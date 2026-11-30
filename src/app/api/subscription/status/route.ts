@@ -39,6 +39,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     tenantId,
     tenantName: tenant.name,
+    hasActiveSubscription: entitlements.hasAccess,
+    isTrial: entitlements.isTrial,
     onboardingStep: tenant.onboardingStep,
     onboardingComplete: tenant.onboardingComplete,
     entitlements,

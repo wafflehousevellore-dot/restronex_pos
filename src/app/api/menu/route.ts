@@ -16,93 +16,102 @@ export async function GET(req: NextRequest) {
 
   const outletId = req.nextUrl.searchParams.get("outletId");
 
-  const [categories, items] = await Promise.all([
-    prisma.menuCategory.findMany({
-      where: { tenantId },
-      include: {
-        items: {
-          select: { id: true, name: true, pricePaise: true, isSoldOut: true, isActive: true },
-        },
-      },
-      orderBy: { sortOrder: "asc" },
-    }),
-    prisma.menuItem.findMany({
-      where: { tenantId },
-      include: {
-        variants: {
-          orderBy: { pricePaise: "asc" },
-        },
-        modifiers: true,
-        category: true,
-        addonLinks: {
-          where: {
-            isActive: true,
-            OR: [{ outletId: null }, ...(outletId ? [{ outletId }] : [])],
-          },
+  const cacheKey = `menu_api_${tenantId}_${outletId || "all"}`;
+  const menuData = await getOrSetCache(
+    cacheKey,
+    async () => {
+      const [categories, items] = await Promise.all([
+        prisma.menuCategory.findMany({
+          where: { tenantId },
           include: {
-            addonGroup: {
+            items: {
+              select: { id: true, name: true, pricePaise: true, isSoldOut: true, isActive: true },
+            },
+          },
+          orderBy: { sortOrder: "asc" },
+        }),
+        prisma.menuItem.findMany({
+          where: { tenantId },
+          include: {
+            variants: {
+              orderBy: { pricePaise: "asc" },
+            },
+            modifiers: true,
+            category: true,
+            addonLinks: {
+              where: {
+                isActive: true,
+                OR: [{ outletId: null }, ...(outletId ? [{ outletId }] : [])],
+              },
               include: {
-                options: {
-                  where: { isActive: true },
-                  orderBy: { sortOrder: "asc" },
+                addonGroup: {
+                  include: {
+                    options: {
+                      where: { isActive: true },
+                      orderBy: { sortOrder: "asc" },
+                    },
+                  },
+                },
+              },
+              orderBy: { sortOrder: "asc" },
+            },
+            recipe: {
+              include: {
+                ingredients: {
+                  include: { inventoryItem: true },
                 },
               },
             },
           },
-          orderBy: { sortOrder: "asc" },
-        },
-        recipe: {
-          include: {
-            ingredients: {
-              include: { inventoryItem: true },
-            },
-          },
-        },
-      },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+          orderBy: { name: "asc" },
+        }),
+      ]);
 
-  // Compute operational menu metrics
-  const totalProducts = items.length;
-  let activeProducts = 0;
-  let inactiveProducts = 0;
-  let outOfStockProducts = 0;
-  let productsWithModifiers = 0;
-  let vegCount = 0;
-  let nonVegCount = 0;
+      // Compute operational menu metrics
+      const totalProducts = items.length;
+      let activeProducts = 0;
+      let inactiveProducts = 0;
+      let outOfStockProducts = 0;
+      let productsWithModifiers = 0;
+      let vegCount = 0;
+      let nonVegCount = 0;
 
-  items.forEach((it) => {
-    if (it.isActive) activeProducts++;
-    else inactiveProducts++;
+      items.forEach((it) => {
+        if (it.isActive) activeProducts++;
+        else inactiveProducts++;
 
-    if (it.isSoldOut) outOfStockProducts++;
+        if (it.isSoldOut) outOfStockProducts++;
 
-    if ((it.addonLinks && it.addonLinks.length > 0) || (it.modifiers && it.modifiers.length > 0)) {
-      productsWithModifiers++;
-    }
+        if ((it.addonLinks && it.addonLinks.length > 0) || (it.modifiers && it.modifiers.length > 0)) {
+          productsWithModifiers++;
+        }
 
-    if (it.isVeg) vegCount++;
-    else nonVegCount++;
-  });
+        if (it.isVeg) vegCount++;
+        else nonVegCount++;
+      });
 
-  const metrics = {
-    totalProducts,
-    activeProducts,
-    inactiveProducts,
-    outOfStockProducts,
-    productsWithModifiers,
-    categoriesCount: categories.length,
-    vegCount,
-    nonVegCount,
-  };
+      const metrics = {
+        totalProducts,
+        activeProducts,
+        inactiveProducts,
+        outOfStockProducts,
+        productsWithModifiers,
+        categoriesCount: categories.length,
+        vegCount,
+        nonVegCount,
+      };
 
-  return NextResponse.json({
-    categories,
-    items,
-    cats: categories,
-    metrics,
-  });
+      return {
+        categories,
+        items,
+        cats: categories,
+        metrics,
+      };
+    },
+    20 // 20s TTL for fast cache hits during busy POS service
+  );
+
+  return NextResponse.json(menuData);
 }
 
 export async function POST(req: NextRequest) {
@@ -115,8 +124,8 @@ export async function POST(req: NextRequest) {
   if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   // Invalidate caches
-  appCache.del(`menu_api_${tenantId}`);
-  appCache.del(`qr_menu_${tenantId}`);
+  appCache.delPrefix(`menu_api_${tenantId}`);
+  appCache.delPrefix(`qr_menu_${tenantId}`);
 
   // 1. Create Category
   if (body.type === "category") {
@@ -259,8 +268,8 @@ export async function PUT(req: NextRequest) {
   if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   // Invalidate caches
-  appCache.del(`menu_api_${tenantId}`);
-  appCache.del(`qr_menu_${tenantId}`);
+  appCache.delPrefix(`menu_api_${tenantId}`);
+  appCache.delPrefix(`qr_menu_${tenantId}`);
 
   // 1. Update Category
   if (body.type === "category") {
@@ -426,8 +435,8 @@ export async function PATCH(req: NextRequest) {
   const { action, itemIds, itemId } = body;
 
   // Invalidate caches
-  appCache.del(`menu_api_${tenantId}`);
-  appCache.del(`qr_menu_${tenantId}`);
+  appCache.delPrefix(`menu_api_${tenantId}`);
+  appCache.delPrefix(`qr_menu_${tenantId}`);
 
   // 1. Bulk Stock Update (In-Stock / Out-of-Stock)
   if (action === "bulk_stock") {
@@ -576,8 +585,8 @@ export async function DELETE(req: NextRequest) {
   }
 
   // Invalidate caches
-  appCache.del(`menu_api_${tenantId}`);
-  appCache.del(`qr_menu_${tenantId}`);
+  appCache.delPrefix(`menu_api_${tenantId}`);
+  appCache.delPrefix(`qr_menu_${tenantId}`);
 
   // 1. Delete Category with Dependency Protection (Section 3)
   if (type === "category") {

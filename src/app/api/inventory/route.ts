@@ -52,13 +52,7 @@ export async function GET(req: NextRequest) {
         supplier: { select: { id: true, name: true, phone: true } },
         outlet: { select: { id: true, name: true } },
         recipeIngredients: {
-          include: {
-            recipe: {
-              include: {
-                menuItem: { select: { id: true, name: true, pricePaise: true } },
-              },
-            },
-          },
+          select: { id: true },
         },
         supplierPrices: {
           include: {

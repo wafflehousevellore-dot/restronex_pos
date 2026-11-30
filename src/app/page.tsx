@@ -141,7 +141,7 @@ export default function HomePage() {
 
           <div className="relative mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-12 pb-16 lg:pt-18 lg:pb-20">
             <div className="grid lg:grid-cols-[1.1fr_1.15fr] gap-10 lg:gap-14 items-center">
-              <div>
+              <div className="relative z-10">
                 <div className="inline-flex items-center gap-2 rounded-full bg-[#E8F5EE] border border-[#16845B]/20 px-3.5 py-1.5 text-xs font-bold text-[#16845B]">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>The Production-Ready Restaurant OS for India</span>
@@ -161,16 +161,18 @@ export default function HomePage() {
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <Link href="/get-started">
-                    <button className="rounded-full bg-[#16845B] px-8 py-3.5 text-sm font-bold text-white hover:bg-[#116B49] transition shadow-xs flex items-center gap-2 cursor-pointer">
-                      <span>Start Now from ₹{starterPlan.priceMonthly}/mo</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
+                  <Link
+                    href="/get-started"
+                    className="rounded-full bg-[#16845B] px-8 py-3.5 text-sm font-bold text-white hover:bg-[#116B49] transition shadow-xs flex items-center gap-2 cursor-pointer"
+                  >
+                    <span>Start Now from ₹{starterPlan.priceMonthly}/mo</span>
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <Link href="/pricing">
-                    <button className="rounded-full border border-[#E5EBE7] bg-white px-7 py-3.5 text-sm font-semibold text-[#172B25] hover:bg-[#F8FAF9] shadow-2xs transition cursor-pointer">
-                      Compare Plans
-                    </button>
+                  <Link
+                    href="/pricing"
+                    className="rounded-full border border-[#E5EBE7] bg-white px-7 py-3.5 text-sm font-semibold text-[#172B25] hover:bg-[#F8FAF9] shadow-2xs transition inline-flex items-center justify-center cursor-pointer"
+                  >
+                    Compare Plans
                   </Link>
                 </div>
 
@@ -254,10 +256,10 @@ export default function HomePage() {
                       <span className="text-xs font-black text-[#16845B] bg-[#E8F5EE] px-2.5 py-1 rounded-full">
                         {step.step}
                       </span>
-                      <Icon className="h-4 w-4 text-[#718078]" />
+                      <Icon className="h-4 w-4 text-[#4D5F57]" />
                     </div>
-                    <h4 className="text-sm font-bold text-[#172B25]">{step.title}</h4>
-                    <p className="text-xs text-[#718078] leading-relaxed">{step.desc}</p>
+                    <h3 className="text-sm font-bold text-[#172B25]">{step.title}</h3>
+                    <p className="text-xs text-[#4D5F57] leading-relaxed">{step.desc}</p>
                   </div>
                 );
               })}
@@ -679,11 +681,11 @@ export default function HomePage() {
             <div className="mt-12 max-w-3xl mx-auto space-y-4">
               {faqs.map((faq, idx) => (
                 <div key={idx} className="p-5 rounded-2xl bg-[#F8FAF9] border border-[#E5EBE7] space-y-2">
-                  <h4 className="text-sm font-bold text-[#172B25] flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-[#172B25] flex items-center gap-2">
                     <HelpCircle className="h-4 w-4 text-[#16845B] shrink-0" />
                     <span>{faq.q}</span>
-                  </h4>
-                  <p className="text-xs text-[#718078] leading-relaxed pl-6">{faq.a}</p>
+                  </h3>
+                  <p className="text-xs text-[#4D5F57] leading-relaxed pl-6">{faq.a}</p>
                 </div>
               ))}
             </div>
@@ -698,23 +700,23 @@ export default function HomePage() {
             <div className="p-8 rounded-3xl bg-white border border-[#E5EBE7] grid sm:grid-cols-4 gap-6 text-center">
               <div>
                 <ShieldCheck className="h-8 w-8 text-[#16845B] mx-auto mb-2" />
-                <h4 className="text-xs font-bold text-[#172B25]">Tenant Isolation</h4>
-                <p className="text-[11px] text-[#718078] mt-1">Strict database row isolation per restaurant entity.</p>
+                <h3 className="text-xs font-bold text-[#172B25]">Tenant Isolation</h3>
+                <p className="text-[11px] text-[#4D5F57] mt-1">Strict database row isolation per restaurant entity.</p>
               </div>
               <div>
                 <Receipt className="h-8 w-8 text-[#16845B] mx-auto mb-2" />
-                <h4 className="text-xs font-bold text-[#172B25]">Paise Integer Math</h4>
-                <p className="text-[11px] text-[#718078] mt-1">Zero floating point discrepancies on tax calculations.</p>
+                <h3 className="text-xs font-bold text-[#172B25]">Paise Integer Math</h3>
+                <p className="text-[11px] text-[#4D5F57] mt-1">Zero floating point discrepancies on tax calculations.</p>
               </div>
               <div>
                 <CreditCard className="h-8 w-8 text-[#16845B] mx-auto mb-2" />
-                <h4 className="text-xs font-bold text-[#172B25]">HMAC Payment Security</h4>
-                <p className="text-[11px] text-[#718078] mt-1">Cryptographically verified Razorpay webhooks.</p>
+                <h3 className="text-xs font-bold text-[#172B25]">HMAC Payment Security</h3>
+                <p className="text-[11px] text-[#4D5F57] mt-1">Cryptographically verified Razorpay webhooks.</p>
               </div>
               <div>
                 <Layers className="h-8 w-8 text-[#16845B] mx-auto mb-2" />
-                <h4 className="text-xs font-bold text-[#172B25]">Audit Logged</h4>
-                <p className="text-[11px] text-[#718078] mt-1">Immutable ledger for all bill voiding & staff edits.</p>
+                <h3 className="text-xs font-bold text-[#172B25]">Audit Logged</h3>
+                <p className="text-[11px] text-[#4D5F57] mt-1">Immutable ledger for all bill voiding & staff edits.</p>
               </div>
             </div>
           </div>

@@ -679,7 +679,7 @@ export async function queueAndDispatchBillPrintJob(
       )}&am=${(order.totalPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Bill for ${invoiceNumber}`)}`;
 
     const qrData =
-      printer.qrEnabled && setting?.qrFooterEnabled !== false
+      (printer ? printer.qrEnabled : true) && setting?.qrFooterEnabled !== false
         ? (!isPaid
             ? upiQrString
             : (order.invoice?.fileUrl ||
@@ -693,8 +693,8 @@ export async function queueAndDispatchBillPrintJob(
         status: existingJob.status as PrintStatus,
         paperWidth: (existingJob.paperWidth === "58mm" ? "58mm" : "80mm"),
         printerId: existingJob.printerId,
-        printerName: printer.name,
-        printerType: printer.type,
+        printerName: printer?.name || effectivePrinterName,
+        printerType: printer?.type || effectivePrinterType,
         requiresClientDispatch: existingJob.status === "QUEUED",
         escPosBase64: parsed.escPosBase64,
         textLines: parsed.textLines,

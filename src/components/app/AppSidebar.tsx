@@ -50,14 +50,14 @@ export interface NavGroup {
 export const navigationGroups: NavGroup[] = [
   {
     id: "overview",
-    title: "OVERVIEW",
+    title: "Overview",
     items: [
       { label: "Dashboard", href: "/app/dashboard", icon: LayoutDashboard },
     ],
   },
   {
     id: "sales",
-    title: "SALES",
+    title: "Sales",
     items: [
       { label: "POS Billing", href: "/app/pos", icon: ShoppingCart, badge: "POS" },
       { label: "Orders", href: "/app/orders", icon: ReceiptText },
@@ -67,7 +67,7 @@ export const navigationGroups: NavGroup[] = [
   },
   {
     id: "kitchen",
-    title: "KITCHEN",
+    title: "Kitchen",
     items: [
       { label: "KDS Screen", href: "/app/kitchen", icon: ChefHat, badge: "Live" },
       { label: "Token Management", href: "/app/tokens", icon: Tv2 },
@@ -75,14 +75,14 @@ export const navigationGroups: NavGroup[] = [
   },
   {
     id: "menu",
-    title: "MENU",
+    title: "Menu",
     items: [
       { label: "Products & Pricing", href: "/app/menu", icon: UtensilsCrossed },
     ],
   },
   {
     id: "channels",
-    title: "CHANNELS",
+    title: "Channels",
     items: [
       { label: "Swiggy & Zomato", href: "/app/integrations/online", icon: Globe },
       { label: "QR & Invoices", href: "/app/settings/integrations", icon: MessageSquareShare },
@@ -91,7 +91,7 @@ export const navigationGroups: NavGroup[] = [
   },
   {
     id: "operations",
-    title: "OPERATIONS",
+    title: "Operations",
     items: [
       { label: "Inventory & Stock", href: "/app/inventory", icon: PackageSearch },
       { label: "Bulk Stock Sales", href: "/app/inventory?tab=BULK_SALES", icon: Store, badge: "Direct" },
@@ -102,7 +102,7 @@ export const navigationGroups: NavGroup[] = [
   },
   {
     id: "business",
-    title: "BUSINESS",
+    title: "Business",
     items: [
       { label: "Reports & Analytics", href: "/app/reports", icon: BarChart3 },
       { label: "Marketplace", href: "/app/marketplace", icon: Layers, badge: "Add-ons" },
@@ -219,7 +219,7 @@ export function AppSidebar({
         )}
 
         {/* Scrollable Grouped Navigation */}
-        <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4 scrollbar-thin">
+        <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4 scrollbar-thin pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
           {navigationGroups.map((group) => {
             const isGroupCollapsed = Boolean(collapsedGroups[group.id]);
 
@@ -230,7 +230,7 @@ export function AppSidebar({
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.id)}
-                    className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#A0ACA5] uppercase hover:text-[#718078] transition"
+                    className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold tracking-normal text-[#718078] hover:text-[#172B25] transition"
                   >
                     <span>{group.title}</span>
                     <span className="text-[#A0ACA5]">
@@ -257,7 +257,7 @@ export function AppSidebar({
                           onClick={onCloseMobile}
                           title={collapsed ? item.label : undefined}
                           className={cn(
-                            "flex items-center rounded-xl text-xs font-semibold transition-all group relative",
+                            "flex items-center rounded-xl text-xs font-semibold transition-all group relative min-h-[44px]",
                             collapsed
                               ? "justify-center p-2.5"
                               : "gap-2.5 px-3 py-2",

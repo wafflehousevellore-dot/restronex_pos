@@ -58,7 +58,7 @@ export function SummaryCard({
       {...props}
     >
       <div className="flex items-start justify-between gap-3 mb-2">
-        <span className="text-xs font-bold text-[#718078] uppercase tracking-wider truncate">
+        <span className="text-xs font-semibold text-[#718078] truncate">
           {title}
         </span>
         {Icon && (
@@ -74,7 +74,7 @@ export function SummaryCard({
       </div>
 
       <div className="space-y-1">
-        <div className="text-2xl font-black text-[#172B25] tracking-tight">
+        <div className="text-2xl font-bold text-[#172B25] tracking-tight tabular-nums">
           {value}
         </div>
 

@@ -560,7 +560,7 @@ export default function GuestQRTableOrderPage({
                   className="flex-1 rounded-xl bg-[#5f259f] hover:bg-[#4d1d82] text-white py-2.5 px-3 text-xs font-extrabold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                 >
                   <ShieldCheck className="h-4 w-4" />
-                  ⚡ Pay via PhonePe (Auto-Verified)
+                  Pay via PhonePe (Instant)
                 </button>
                 <button
                   onClick={() => setIsSettleModalOpen(true)}
@@ -577,8 +577,8 @@ export default function GuestQRTableOrderPage({
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>Table {table.number} bill is paid & settled ({formatINR(activeOrder.totalPaise)})</span>
               </div>
-              <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30 font-black">
-                🟢 VERIFIED PAID
+              <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30 font-bold">
+                Verified Paid
               </span>
             </div>
           )}
@@ -964,8 +964,8 @@ export default function GuestQRTableOrderPage({
                       0% Fee
                     </span>
                   </div>
-                  <div className="text-xs font-black text-[#172B25]">⚡ Pay with PhonePe</div>
-                  <div className="text-[10px] text-[#718078]">Auto-Verified UPI & Cards</div>
+                  <div className="text-xs font-bold text-[#172B25]">Pay with PhonePe</div>
+                  <div className="text-[10px] text-[#718078]">Instant UPI & Cards</div>
                 </button>
 
                 <button
@@ -980,8 +980,8 @@ export default function GuestQRTableOrderPage({
                   <div className="flex items-center justify-between mb-1">
                     <Receipt className="h-4 w-4 text-[#718078]" />
                   </div>
-                  <div className="text-xs font-black">💵 Pay Later</div>
-                  <div className="text-[10px] text-[#718078]">Cash / Card at counter</div>
+                  <div className="text-xs font-bold">Pay at Counter</div>
+                  <div className="text-[10px] text-[#718078]">Cash or Card after dining</div>
                 </button>
               </div>
 
@@ -1042,9 +1042,9 @@ export default function GuestQRTableOrderPage({
                   Opening PhonePe Gateway…
                 </>
               ) : payOnline ? (
-                `🚀 Pay ${formatINR(cartGrandTotalPaise)} via PhonePe & Order →`
+                `Pay ${formatINR(cartGrandTotalPaise)} via PhonePe & Order`
               ) : (
-                `Send Table ${table.number} Order to Kitchen →`
+                `Send Table ${table.number} Order to Kitchen`
               )}
             </button>
           </div>
@@ -1149,7 +1149,7 @@ export default function GuestQRTableOrderPage({
                   ) : (
                     <>
                       <ShieldCheck className="h-4 w-4" />
-                      🚀 Pay {formatINR(activeOrder.totalPaise)} via PhonePe (Auto-Verified)
+                      Pay {formatINR(activeOrder.totalPaise)} via PhonePe
                     </>
                   )}
                 </button>

@@ -42,7 +42,7 @@ export default function Navbar() {
                 >
                   <Link
                     href={link.href}
-                    className="flex items-center gap-1 rounded-full px-3.5 py-2 text-[14px] font-medium text-[#718078] hover:text-[#172B25] hover:bg-[#E8F5EE]/60 transition-colors"
+                    className="flex items-center gap-1 rounded-full px-3.5 py-2 text-[14px] font-medium text-[#4D5F57] hover:text-[#172B25] hover:bg-[#E8F5EE]/60 transition-colors"
                   >
                     {link.label} <ChevronDown className="h-3.5 w-3.5 opacity-60" />
                   </Link>
@@ -57,7 +57,7 @@ export default function Navbar() {
                               className="rounded-xl px-4 py-2.5 hover:bg-[#F8FAF9] transition-colors group"
                             >
                               <div className="text-[13px] font-semibold text-[#172B25] group-hover:text-[#16845B]">{c.label}</div>
-                              <div className="text-[11px] text-[#718078] mt-0.5">Explore capability & workflows</div>
+                              <div className="text-[11px] text-[#4D5F57] mt-0.5">Explore capability & workflows</div>
                             </Link>
                           ))}
                         </div>
@@ -69,7 +69,7 @@ export default function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="rounded-full px-3.5 py-2 text-[14px] font-medium text-[#718078] hover:text-[#172B25] hover:bg-[#E8F5EE]/60 transition-colors"
+                  className="rounded-full px-3.5 py-2 text-[14px] font-medium text-[#4D5F57] hover:text-[#172B25] hover:bg-[#E8F5EE]/60 transition-colors"
                 >
                   {link.label}
                 </Link>
@@ -82,7 +82,7 @@ export default function Navbar() {
             {/* Direct Staff Portal Link */}
             <Link
               href="/staff/login"
-              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium text-[#718078] hover:text-[#16845B] hover:bg-[#E8F5EE]/60 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium text-[#4D5F57] hover:text-[#16845B] hover:bg-[#E8F5EE]/60 transition-colors"
             >
               <UtensilsCrossed className="w-3.5 h-3.5 text-[#16845B]" />
               <span>Staff Portal</span>
@@ -100,13 +100,13 @@ export default function Navbar() {
               >
                 <Building2 className="w-3.5 h-3.5 text-[#16845B]" />
                 <span>Owner Login</span>
-                <ChevronDown className="h-3 w-3 text-[#718078]" />
+                <ChevronDown className="h-3 w-3 text-[#4D5F57]" />
               </Link>
 
               {openDropdown === "login" && (
                 <div className="absolute right-0 top-full pt-2 z-50">
                   <div className="w-[320px] rounded-2xl border border-[#E5EBE7] bg-white p-2.5 shadow-xl">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#718078] px-2.5 py-1.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#4D5F57] px-2.5 py-1.5">
                       Select Login Portal
                     </div>
                     <div className="space-y-1">
@@ -122,7 +122,7 @@ export default function Navbar() {
                             <span>Restaurant Owner</span>
                             <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#E8F5EE] text-[#16845B]">Admin</span>
                           </div>
-                          <div className="text-[11px] text-[#718078] mt-0.5 leading-snug">
+                          <div className="text-[11px] text-[#4D5F57] mt-0.5 leading-snug">
                             Billing, menu, outlets, staff &amp; reports
                           </div>
                         </div>
@@ -140,7 +140,7 @@ export default function Navbar() {
                             <span>Staff Member</span>
                             <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#E8F5EE] text-[#16845B]">POS / KDS</span>
                           </div>
-                          <div className="text-[11px] text-[#718078] mt-0.5 leading-snug">
+                          <div className="text-[11px] text-[#4D5F57] mt-0.5 leading-snug">
                             Fast POS billing, kitchen display &amp; tables
                           </div>
                         </div>

@@ -3,26 +3,34 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-import { 
-  Boxes, 
-  RefreshCw, 
-  Plus, 
-  Check, 
-  X, 
+import {
+  Boxes,
+  RefreshCw,
+  Plus,
+  Check,
+  X,
   SlidersHorizontal,
   ArrowRightLeft
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { InventoryMetricsCards } from "./InventoryMetricsCards";
 import { InventoryTabsNav, InventoryTabType } from "./InventoryTabsNav";
 import { IngredientsTable } from "./IngredientsTable";
 import { IngredientModal } from "./IngredientModal";
-import { RecipeManager } from "./RecipeManager";
-import { PurchaseOrderManager } from "./PurchaseOrderManager";
-import { SupplierManager } from "./SupplierManager";
-import { StockAdjustmentModal } from "./StockAdjustmentModal";
-import { StockTransferModal } from "./StockTransferModal";
-import { BulkSalesManager } from "./BulkSalesManager";
-import { InventoryReportsView } from "./InventoryReportsView";
+
+const TabLoadingSkeleton = () => (
+  <div className="rounded-3xl border border-[#E5EBE7] bg-white p-8 text-center min-h-[300px] flex items-center justify-center animate-pulse">
+    <div className="text-xs font-semibold text-[#4D5F57]">Loading inventory module...</div>
+  </div>
+);
+
+const RecipeManager = dynamic(() => import("./RecipeManager").then(m => m.RecipeManager), { ssr: false, loading: TabLoadingSkeleton });
+const PurchaseOrderManager = dynamic(() => import("./PurchaseOrderManager").then(m => m.PurchaseOrderManager), { ssr: false, loading: TabLoadingSkeleton });
+const SupplierManager = dynamic(() => import("./SupplierManager").then(m => m.SupplierManager), { ssr: false, loading: TabLoadingSkeleton });
+const StockAdjustmentModal = dynamic(() => import("./StockAdjustmentModal").then(m => m.StockAdjustmentModal), { ssr: false });
+const StockTransferModal = dynamic(() => import("./StockTransferModal").then(m => m.StockTransferModal), { ssr: false });
+const BulkSalesManager = dynamic(() => import("./BulkSalesManager").then(m => m.BulkSalesManager), { ssr: false, loading: TabLoadingSkeleton });
+const InventoryReportsView = dynamic(() => import("./InventoryReportsView").then(m => m.InventoryReportsView), { ssr: false, loading: TabLoadingSkeleton });
 
 export function InventoryClient() {
   const searchParams = useSearchParams();
@@ -267,11 +275,10 @@ export function InventoryClient() {
       {/* Toast Notification */}
       {toast && (
         <div
-          className={`fixed top-4 right-4 z-50 p-3.5 rounded-2xl shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-top-2 duration-150 ${
-            toast.type === "success"
-              ? "bg-[#172B25] text-white border border-emerald-500/30"
-              : "bg-red-600 text-white border border-red-400"
-          }`}
+          className={`fixed top-4 right-4 z-50 p-3.5 rounded-2xl shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-top-2 duration-150 ${toast.type === "success"
+            ? "bg-[#172B25] text-white border border-emerald-500/30"
+            : "bg-red-600 text-white border border-red-400"
+            }`}
         >
           {toast.type === "success" ? <Check className="h-4 w-4 text-emerald-400" /> : <X className="h-4 w-4" />}
           <span>{toast.text}</span>

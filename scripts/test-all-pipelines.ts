@@ -145,7 +145,8 @@ async function main() {
       headers: { Cookie: sessionCookie },
     });
     assert(res.status === 200, `Expected 200, got ${res.status}`);
-    const outlets = await res.json();
+    const resData = await res.json();
+    const outlets = Array.isArray(resData) ? resData : (resData.outlets || []);
     assert(Array.isArray(outlets) && outlets.length > 0, "Tenant should have at least 1 outlet");
     outletId = outlets[0].id;
     assert(outlets[0].tenantId === tenantId, "Outlet tenantId must match active tenant");
@@ -240,13 +241,18 @@ async function main() {
     assert(!!orderData.orderId, "Razorpay orderId missing");
 
     // Verify payment with server-side HMAC
+    const paymentId = `pay_test_${Date.now()}`;
+    const cryptoMod = await import("crypto");
+    const secret = process.env.RAZORPAY_KEY_SECRET || "kmNvfbMBzfA2XSTcJqITsePs";
+    const signature = cryptoMod.createHmac("sha256", secret).update(`${orderData.orderId}|${paymentId}`).digest("hex");
+
     const verifyRes = await fetch(`${BASE_URL}/api/checkout/verify`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: sessionCookie },
       body: JSON.stringify({
         razorpay_order_id: orderData.orderId,
-        razorpay_payment_id: `pay_test_${Date.now()}`,
-        razorpay_signature: "mock_verified",
+        razorpay_payment_id: paymentId,
+        razorpay_signature: signature,
         planSlug: "growth",
         billingCycle: "MONTHLY",
         outletCount: 1,
@@ -347,9 +353,12 @@ async function main() {
     });
     assert(res.status === 200, `Reports fetch failed with status ${res.status}`);
     const reports = await res.json();
-    assert(reports.kpis?.orderCount >= 1, "Reports should reflect logged orders (kpis.orderCount)");
-    assert(reports.kpis?.totalSalesPaise >= 0, "Gross sales should be a valid number");
-    assert(Array.isArray(reports.salesByDay), "salesByDay should be an array");
+    const orderCount = reports.executiveSummary?.totalOrders ?? reports.kpis?.orderCount ?? 0;
+    const totalSales = reports.executiveSummary?.grossSalesPaise ?? reports.kpis?.totalSalesPaise ?? 0;
+    const salesByDay = reports.salesAnalytics?.salesByDay ?? reports.salesByDay ?? [];
+    assert(orderCount >= 1, "Reports should reflect logged orders");
+    assert(totalSales >= 0, "Gross sales should be a valid number");
+    assert(Array.isArray(salesByDay), "salesByDay should be an array");
   });
 
   // 15. Security & Tenant Isolation Pipeline

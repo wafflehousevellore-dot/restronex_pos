@@ -5,6 +5,9 @@ import { Logo } from "@/components/Logo";
 export const metadata = {
   title: "Sign In to RestroNex — Select Portal",
   description: "Choose your RestroNex portal: Restaurant Owner & Admin or Staff Workspace (POS & KDS).",
+  alternates: {
+    canonical: "https://www.restronexpos.com/login",
+  },
 };
 
 export default function LoginPage() {
@@ -53,7 +56,7 @@ export default function LoginPage() {
                 <span>Sign In as Owner</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
-              <div className="text-center text-xs text-[#718078]">
+              <div className="text-center text-xs text-[#4D5F57]">
                 New restaurant owner?{" "}
                 <Link href="/owner/signup" className="text-[#16845B] font-semibold hover:underline">
                   Sign up free
@@ -87,7 +90,7 @@ export default function LoginPage() {
                 <span>Sign In to Staff Portal</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
-              <div className="text-center text-xs text-[#718078]">
+              <div className="text-center text-xs text-[#4D5F57]">
                 Have an invitation code?{" "}
                 <Link href="/staff/accept-invitation" className="text-[#16845B] font-semibold hover:underline">
                   Accept invitation
@@ -100,11 +103,11 @@ export default function LoginPage() {
 
       {/* Footer Info */}
       <div className="sm:mx-auto sm:w-full sm:max-w-2xl text-center space-y-3">
-        <div className="flex items-center justify-center gap-2 text-xs text-[#718078]">
+        <div className="flex items-center justify-center gap-2 text-xs text-[#4D5F57]">
           <ShieldCheck className="w-4 h-4 text-[#16845B]" />
           <span>Enterprise Multi-Tenant Security • Clerk Enterprise Authentication</span>
         </div>
-        <div className="flex items-center justify-center gap-4 text-xs text-[#718078]">
+        <div className="flex items-center justify-center gap-4 text-xs text-[#4D5F57]">
           <Link href="/" className="hover:text-[#16845B] transition">Home</Link>
           <span>•</span>
           <Link href="/pricing" className="hover:text-[#16845B] transition">Pricing</Link>

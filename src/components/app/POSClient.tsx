@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useDeferredValue } from "react";
 import { formatINR } from "@/lib/money";
 import { apiFetch } from "@/lib/api";
 import {
@@ -38,15 +38,32 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { POSCategoryNav } from "./pos/POSCategoryNav";
 import { POSProductGrid } from "./pos/POSProductGrid";
 import { POSCustomiseModal } from "./pos/POSCustomiseModal";
-import { POSHoldOrdersModal, HeldOrder } from "./pos/POSHoldOrdersModal";
-import { POSSplitPaymentModal, SplitPaymentResult } from "./pos/POSSplitPaymentModal";
-import { POSRecentOrdersDrawer, RecentPOSOrder } from "./pos/POSRecentOrdersDrawer";
-import { POSShortcutsHelpModal } from "./pos/POSShortcutsHelpModal";
+import type { HeldOrder } from "./pos/POSHoldOrdersModal";
+import type { SplitPaymentResult } from "./pos/POSSplitPaymentModal";
+import type { RecentPOSOrder } from "./pos/POSRecentOrdersDrawer";
+
+const POSHoldOrdersModal = dynamic(
+  () => import("./pos/POSHoldOrdersModal").then((m) => m.POSHoldOrdersModal),
+  { ssr: false }
+);
+const POSSplitPaymentModal = dynamic(
+  () => import("./pos/POSSplitPaymentModal").then((m) => m.POSSplitPaymentModal),
+  { ssr: false }
+);
+const POSRecentOrdersDrawer = dynamic(
+  () => import("./pos/POSRecentOrdersDrawer").then((m) => m.POSRecentOrdersDrawer),
+  { ssr: false }
+);
+const POSShortcutsHelpModal = dynamic(
+  () => import("./pos/POSShortcutsHelpModal").then((m) => m.POSShortcutsHelpModal),
+  { ssr: false }
+);
 import { cn } from "@/lib/utils";
 
 function createCheckoutIdempotencyKey(): string {
@@ -280,7 +297,9 @@ export default function POSClient({
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [items]);
 
-  // Filtered products list
+  const deferredProductSearchQuery = useDeferredValue(productSearchQuery);
+
+  // Filtered products list with deferred query to keep input typing butter-smooth
   const filteredProducts = useMemo(() => {
     let list = items;
 
@@ -298,15 +317,15 @@ export default function POSClient({
       list = list.filter((i) => !i.isSoldOut);
     }
 
-    if (productSearchQuery.trim()) {
-      const q = productSearchQuery.toLowerCase().trim();
+    if (deferredProductSearchQuery.trim()) {
+      const q = deferredProductSearchQuery.toLowerCase().trim();
       list = list.filter(
         (i) => i.name.toLowerCase().includes(q) || (i.category?.name && i.category.name.toLowerCase().includes(q))
       );
     }
 
     return list;
-  }, [items, selectedCategory, dietFilter, inStockOnly, productSearchQuery]);
+  }, [items, selectedCategory, dietFilter, inStockOnly, deferredProductSearchQuery]);
 
   // Load held orders from localStorage on mount
   useEffect(() => {
@@ -1180,9 +1199,9 @@ export default function POSClient({
       )}
 
       {/* Main Three-Panel Desktop POS Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[210px_1fr_400px] xl:grid-cols-[230px_1fr_420px] gap-4 h-[calc(100vh-190px)] min-h-[640px]">
-        {/* PANEL 1: Category Navigation & Diet Filters */}
-        <div className="h-full hidden md:block">
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_340px] lg:grid-cols-[210px_1fr_380px] xl:grid-cols-[230px_1fr_420px] gap-4 h-[calc(100vh-190px)] min-h-[640px]">
+        {/* PANEL 1: Category Navigation & Diet Filters (Desktop) */}
+        <div className="h-full hidden lg:block">
           <POSCategoryNav
             categories={categories}
             selectedCategory={selectedCategory}
@@ -1197,8 +1216,8 @@ export default function POSClient({
 
         {/* PANEL 2: Product Cards Grid & Mobile Categories */}
         <div className="h-full flex flex-col gap-2 min-h-0">
-          {/* Mobile Categories Horizontal Scroller (<md) */}
-          <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none shrink-0">
+          {/* Mobile & Tablet Categories Horizontal Scroller (<lg) */}
+          <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none shrink-0">
             <button
               type="button"
               onClick={() => setSelectedCategory("All")}
@@ -1239,8 +1258,8 @@ export default function POSClient({
           </div>
         </div>
 
-        {/* PANEL 3: Current Order (Cart & Checkout) */}
-        <div className="h-full flex flex-col bg-white border border-[#E5EBE7] rounded-3xl p-4 shadow-2xs overflow-hidden">
+        {/* PANEL 3: Current Order (Cart & Checkout) - Pinned on Tablet (md) and Desktop (lg/xl), Drawer on Phones (<md) */}
+        <div className="h-full hidden md:flex flex-col bg-white border border-[#E5EBE7] rounded-3xl p-4 shadow-2xs overflow-hidden">
           {/* Order Header: Type & Table */}
           <div className="pb-3 border-b border-[#E5EBE7] space-y-2.5 shrink-0">
             {/* Order Type Tabs */}
@@ -1274,7 +1293,7 @@ export default function POSClient({
                     <option value="">Select Table...</option>
                     {tables.map((t) => (
                       <option key={t.id} value={t.id}>
-                        Table {t.number} ({t.area}) {t.status === "OCCUPIED" ? "🔴 Occupied" : "🟢 Free"}
+                        Table {t.number} ({t.area}) — {t.status === "OCCUPIED" ? "Occupied" : "Available"}
                       </option>
                     ))}
                   </select>
@@ -1519,9 +1538,9 @@ export default function POSClient({
         </div>
       </div>
 
-      {/* Mobile Floating Cart Summary Pill (Phones & Tablets) */}
+      {/* Mobile Floating Cart Summary Pill (Phones <md) */}
       {cart.length > 0 && !showMobileCartDrawer && (
-        <div className="fixed bottom-20 left-3 right-3 z-40 lg:hidden">
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 md:hidden">
           <button
             type="button"
             onClick={() => setShowMobileCartDrawer(true)}
@@ -1546,9 +1565,9 @@ export default function POSClient({
         </div>
       )}
 
-      {/* Mobile Slide-Up Cart Checkout Drawer */}
+      {/* Mobile Slide-Up Cart Checkout Drawer (<md) */}
       {showMobileCartDrawer && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-xs lg:hidden animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-xs md:hidden animate-in fade-in duration-200">
           <div className="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl border-t border-[#E5EBE7] animate-in slide-in-from-bottom duration-200 overflow-hidden">
             {/* Drawer Header */}
             <div className="p-4 border-b border-[#E5EBE7] flex items-center justify-between shrink-0 bg-[#F8FAF9]">
@@ -1736,7 +1755,7 @@ export default function POSClient({
             </div>
 
             {/* Quick Action Checkout Buttons at Drawer Bottom */}
-            <div className="p-4 border-t border-[#E5EBE7] bg-white space-y-2 shrink-0">
+            <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-[#E5EBE7] bg-white space-y-2 shrink-0">
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"

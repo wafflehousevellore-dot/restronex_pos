@@ -32,7 +32,7 @@ export default function AppShell({
       if (saved !== null) {
         setCollapsed(saved === "true");
       }
-    } catch {}
+    } catch { }
   }, []);
 
   const handleToggleCollapsed = () => {
@@ -40,7 +40,7 @@ export default function AppShell({
       const next = !prev;
       try {
         localStorage.setItem("restronex_sidebar_collapsed", String(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -48,7 +48,7 @@ export default function AppShell({
   return (
     <PwaProvider>
       <ToastProvider>
-        <div className="min-h-screen bg-[#F8FAF9] text-[#172B25] flex flex-col antialiased">
+        <div className="min-h-screen bg-[#F8FAF9] text-[#172B25] flex flex-col antialiased overflow-x-hidden">
           {/* Reusable Grouped Sidebar for Desktop & Compact Mobile Drawer */}
           <AppSidebar
             collapsed={collapsed}
@@ -63,7 +63,7 @@ export default function AppShell({
           {/* Main Content Area */}
           <div
             className={cn(
-              "flex-1 flex flex-col min-h-screen transition-all duration-300 bg-[#F8FAF9]",
+              "flex-1 flex flex-col min-h-screen transition-all duration-300 bg-[#F8FAF9] min-w-0 overflow-x-hidden",
               collapsed ? "lg:pl-[72px]" : "lg:pl-[260px]"
             )}
           >
@@ -76,7 +76,7 @@ export default function AppShell({
             />
 
             {/* Page Content Body with Safe-Area & Mobile Bottom Nav clearance */}
-            <main className="flex-1 p-3 sm:p-5 lg:p-8 pb-20 lg:pb-8 bg-[#F8FAF9] text-[#172B25] max-w-[1600px] w-full mx-auto">
+            <main className="flex-1 p-2.5 sm:p-5 lg:p-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8 bg-[#F8FAF9] text-[#172B25] max-w-[1600px] w-full mx-auto min-w-0">
               {children}
             </main>
 

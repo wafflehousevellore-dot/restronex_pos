@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession, resolveTenantId } from "@/lib/auth";
+import { getOrSetCache } from "@/lib/cache";
 import { computeEnterpriseReport, DateRangePreset } from "@/lib/enterprise-reporting";
 
 export const dynamic = "force-dynamic";
@@ -26,17 +27,23 @@ export async function GET(req: NextRequest) {
   const staffId = req.nextUrl.searchParams.get("staffId") || null;
 
   try {
-    const report = await computeEnterpriseReport({
-      tenantId,
-      outletId,
-      rangePreset,
-      startDate,
-      endDate,
-      orderType,
-      paymentMethod,
-      categoryId,
-      staffId,
-    });
+    const cacheKey = `report_${tenantId}_${outletId || "all"}_${rangePreset}_${startDate || ""}_${endDate || ""}_${orderType}_${paymentMethod}_${categoryId || ""}_${staffId || ""}`;
+    const report = await getOrSetCache(
+      cacheKey,
+      () =>
+        computeEnterpriseReport({
+          tenantId,
+          outletId,
+          rangePreset,
+          startDate,
+          endDate,
+          orderType,
+          paymentMethod,
+          categoryId,
+          staffId,
+        }),
+      15 // 15-second TTL prevents repeated heavy DB aggregations on tab switching
+    );
 
     return NextResponse.json(report);
   } catch (error: any) {

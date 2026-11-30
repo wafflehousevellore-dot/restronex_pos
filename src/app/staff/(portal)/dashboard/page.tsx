@@ -63,16 +63,16 @@ export default async function StaffDashboardPage() {
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E3EBE6] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#E8F5EE] text-[#16845B]">
-              {role} WORKSPACE
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#E8F5EE] text-[#16845B]">
+              {role} Workspace
             </span>
             <span className="text-xs text-[#6F8279]">• {membership.tenant.name}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0F1E19] mt-1">
-            Hello, {user.name} 👋
+            Station Overview
           </h1>
           <p className="text-sm text-[#4A5D55] mt-0.5">
-            Here is your live station overview for today.
+            Active shift for {user.name}. Live station metrics for today.
           </p>
         </div>
 

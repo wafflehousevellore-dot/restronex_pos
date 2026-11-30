@@ -523,6 +523,8 @@ model Order {
   @@index([tenantId, createdAt])
   @@index([outletId, createdAt])
   @@index([tenantId, status, createdAt])
+  @@index([tenantId, outletId, status, createdAt])
+  @@index([tenantId, customerPhone])
   @@index([tableId])
   @@index([tenantId, aggregatorOrderId])
 }
@@ -562,6 +564,7 @@ model KitchenTicket {
   order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
   @@index([outletId, status])
   @@index([tenantId, outletId, status])
+  @@index([tenantId, outletId, status, createdAt])
 }
 
 model Payment {
@@ -584,6 +587,8 @@ model Payment {
   refunds            PaymentRefund[]
   @@index([orderId])
   @@index([tenantId, createdAt])
+  @@index([tenantId, outletId, createdAt])
+  @@index([tenantId, status, createdAt])
   @@index([razorpayPaymentId])
 }
 
@@ -658,6 +663,7 @@ model InventoryItem {
   stockTransferItems StockTransferItem[]
   @@index([tenantId])
   @@index([tenantId, outletId])
+  @@index([tenantId, outletId, isActive])
   @@index([tenantId, barcode])
   @@index([tenantId, sku])
 }

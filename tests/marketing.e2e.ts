@@ -17,7 +17,7 @@ describe("RestroNex Marketing & Showcase", () => {
     await app.open("/");
 
     // Act
-    await screen.getByRole("button", "Compare Plans").click();
+    await screen.getByRole("link", "Compare Plans").click();
 
     // Assert
     await expect(browser).toHaveURL("/pricing");

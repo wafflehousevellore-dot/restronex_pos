@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -9,7 +10,15 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   turbopack: { root: __dirname },
   experimental: {
-    optimizePackageImports: ["lucide-react", "date-fns", "recharts"],
+    optimizePackageImports: [
+      "lucide-react",
+      "date-fns",
+      "recharts",
+      "@clerk/nextjs",
+      "@clerk/themes",
+      "clsx",
+      "tailwind-merge",
+    ],
   },
   images: {
     formats: ["image/avif", "image/webp"],
@@ -57,15 +66,16 @@ const nextConfig: NextConfig = {
           { key: "Access-Control-Allow-Origin", value: process.env.NEXT_PUBLIC_APP_URL || "*" },
         ],
       },
-      // Private application & portal routes — strictly noindex & nofollow
+      // Static asset caching for CDN & edge performance
       {
-        source: "/(app|staff|owner|platform|platform-admin|checkout|standard-checkout|order|qr|feedback|api|dashboard)/:path*",
+        source: "/(images|icons)/:path*",
         headers: [
-          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" },
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
         ],
       },
+      // Private application & portal routes — strictly noindex & nofollow
       {
-        source: "/(login|sign-in|sign-up)",
+        source: "/(app|staff|platform|platform-admin|checkout|standard-checkout|order|qr|feedback|api|dashboard)/:path*",
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" },
         ],
@@ -74,4 +84,14 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry configuration wrapper
+export default withSentryConfig(nextConfig, {
+  org: "restronex",
+  project: "restronex",
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  reactComponentAnnotation: {
+    enabled: true,
+  },
+  tunnelRoute: "/monitoring",
+});
