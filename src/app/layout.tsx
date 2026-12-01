@@ -3,6 +3,7 @@ import "./globals.css";
 import { brand } from "@/lib/brand";
 import E2BTokenSync from "@/components/E2BTokenSync";
 import { ClerkProvider } from "@clerk/nextjs";
+import { ui } from "@clerk/ui";
 import JsonLd from "@/components/marketing/JsonLd";
 
 export const viewport: Viewport = {
@@ -98,6 +99,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-full flex flex-col antialiased bg-[#F8FAF9] text-[#172B25]">
         <ClerkProvider
+          ui={ui}
           taskUrls={{
             "choose-organization": "/staff/auth-callback",
           }}
