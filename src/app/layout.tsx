@@ -5,6 +5,7 @@ import E2BTokenSync from "@/components/E2BTokenSync";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ui } from "@clerk/ui";
 import JsonLd from "@/components/marketing/JsonLd";
+import { ClerkSessionGuard } from "@/components/auth/ClerkSessionGuard";
 
 export const viewport: Viewport = {
   themeColor: "#16845B",
@@ -100,6 +101,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col antialiased bg-[#F8FAF9] text-[#172B25]">
         <ClerkProvider
           ui={ui}
+          afterSignOutUrl="/login?action=signout"
           taskUrls={{
             "choose-organization": "/staff/auth-callback",
           }}
@@ -125,6 +127,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         >
           <E2BTokenSync />
+          <ClerkSessionGuard />
           {children}
         </ClerkProvider>
       </body>

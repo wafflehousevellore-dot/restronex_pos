@@ -39,8 +39,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let outlet: unknown = null;
   const activeOrgId = await getActiveOrgId();
   if (activeOrgId) {
-    const t = await prisma.tenant.findUnique({ where:{ id: activeOrgId }, include:{ outlets:true }});
-    if(t){ tenant = t; outlet = (t as unknown as { outlets: unknown[] }).outlets[0] || null; }
+    const activeMembership = await prisma.membership.findFirst({
+      where: {
+        userId,
+        status: "ACTIVE",
+        tenant: {
+          status: "ACTIVE",
+          OR: [{ id: activeOrgId }, { clerkOrgId: activeOrgId }],
+        },
+      },
+      include: { tenant: { include: { outlets: true } } },
+    });
+    if (activeMembership?.tenant) {
+      tenant = activeMembership.tenant;
+      outlet = (activeMembership.tenant as unknown as { outlets: unknown[] }).outlets[0] || null;
+    }
   }
   if(!tenant){
     // Prioritize active paid organization so returning customers always land on their working workspace

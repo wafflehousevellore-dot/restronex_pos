@@ -19,6 +19,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useClerk } from "@clerk/nextjs";
+import { clearRestroNexSessionClient } from "@/lib/client-auth";
 
 interface StaffShellProps {
   children: React.ReactNode;
@@ -125,9 +126,8 @@ export function StaffShell({
   }
 
   async function handleSignOut() {
-    await signOut();
-    router.push("/staff/login");
-    router.refresh();
+    await clearRestroNexSessionClient();
+    await signOut({ redirectUrl: "/staff/login" });
   }
 
   return (

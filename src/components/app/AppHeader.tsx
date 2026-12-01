@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { UserButton, OrganizationSwitcher } from "@clerk/nextjs";
+import { UserButton, OrganizationSwitcher, useClerk } from "@clerk/nextjs";
 import {
   Menu,
   ShoppingCart,
@@ -11,9 +11,11 @@ import {
   Sparkles,
   CheckCircle2,
   Store,
+  LogOut,
 } from "lucide-react";
 import { OutletSwitcher, OutletItem } from "@/components/ui/outlet-switcher";
 import { Breadcrumbs, BreadcrumbItem } from "@/components/ui/breadcrumbs";
+import { clearRestroNexSessionClient } from "@/lib/client-auth";
 
 export interface AppHeaderProps {
   onOpenMobile: () => void;
@@ -53,8 +55,14 @@ export function AppHeader({
   outlet,
 }: AppHeaderProps) {
   const pathname = usePathname();
+  const { signOut } = useClerk();
   const breadcrumbItems = React.useMemo(() => buildBreadcrumbs(pathname), [pathname]);
   const [showNotifications, setShowNotifications] = React.useState(false);
+
+  async function handleOwnerSignOut() {
+    await clearRestroNexSessionClient();
+    await signOut({ redirectUrl: "/login" });
+  }
 
   const outlets: OutletItem[] = (tenant?.outlets || []).map((o: any) => ({
     id: o.id,
@@ -192,9 +200,19 @@ export function AppHeader({
           appearance={{
             elements: {
               userButtonAvatarBox: "h-8 w-8 rounded-full border border-[#E5EBE7]",
+              userButtonPopoverActionButton__signOut: { display: "none" },
+              userButtonPopoverActionButton__signOutAll: { display: "none" },
             },
           }}
-        />
+        >
+          <UserButton.MenuItems>
+            <UserButton.Action
+              label="Sign out"
+              labelIcon={<LogOut className="h-4 w-4" />}
+              onClick={() => void handleOwnerSignOut()}
+            />
+          </UserButton.MenuItems>
+        </UserButton>
       </div>
     </header>
   );

@@ -40,11 +40,96 @@ export async function createSession(user: SessionUser, opts?: { secure?: boolean
   return token;
 }
 
+export const AUTH_HTTPONLY_COOKIES = [
+  COOKIE_NAME,
+  ORG_COOKIE,
+  "restronex_platform_mfa",
+] as const;
+
+export const AUTH_CLIENT_COOKIES = [
+  "restronex_outlet",
+  "restronex_session_js",
+] as const;
+
+const EPOCH_EXPIRY = "Thu, 01 Jan 1970 00:00:00 GMT";
+
+/**
+ * Builds Set-Cookie deletion headers across unpartitioned Lax, unpartitioned
+ * SameSite=None, and HTTPS CHIPS Partitioned scopes so cookies minted in either
+ * local HTTP or HTTPS iframe/Preview contexts are deterministically evicted.
+ */
+export function buildClearCookieHeaders(isHttps: boolean): string[] {
+  const headers: string[] = [];
+
+  for (const name of AUTH_HTTPONLY_COOKIES) {
+    headers.push(
+      `${name}=; Path=/; Max-Age=0; Expires=${EPOCH_EXPIRY}; SameSite=Lax; HttpOnly${isHttps ? "; Secure" : ""}`
+    );
+    if (isHttps) {
+      headers.push(
+        `${name}=; Path=/; Max-Age=0; Expires=${EPOCH_EXPIRY}; SameSite=None; Secure; HttpOnly`
+      );
+      headers.push(
+        `${name}=; Path=/; Max-Age=0; Expires=${EPOCH_EXPIRY}; SameSite=None; Secure; Partitioned; HttpOnly`
+      );
+    }
+  }
+
+  for (const name of AUTH_CLIENT_COOKIES) {
+    headers.push(
+      `${name}=; Path=/; Max-Age=0; Expires=${EPOCH_EXPIRY}; SameSite=Lax`
+    );
+    if (isHttps) {
+      headers.push(
+        `${name}=; Path=/; Max-Age=0; Expires=${EPOCH_EXPIRY}; SameSite=Lax; Secure`
+      );
+    }
+  }
+
+  return headers;
+}
+
 export async function clearSession() {
   const c = await cookies();
-  c.delete(COOKIE_NAME);
-  c.delete(ORG_COOKIE);
-  c.delete("restronex_platform_mfa");
+  let isHttps = false;
+  try {
+    isHttps = await isHttpsFromHeaders();
+  } catch {}
+
+  const epoch = new Date(0);
+  for (const name of AUTH_HTTPONLY_COOKIES) {
+    const isPartitionedCandidate = name === COOKIE_NAME || name === ORG_COOKIE;
+    if (isHttps && isPartitionedCandidate) {
+      c.set(name, "", {
+        httpOnly: true,
+        secure: true,
+        sameSite: "none",
+        partitioned: true,
+        path: "/",
+        maxAge: 0,
+        expires: epoch,
+      } as unknown as Record<string, unknown>);
+    } else {
+      c.set(name, "", {
+        httpOnly: true,
+        secure: isHttps,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+        expires: epoch,
+      });
+    }
+  }
+
+  for (const name of AUTH_CLIENT_COOKIES) {
+    c.set(name, "", {
+      httpOnly: false,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+      expires: epoch,
+    });
+  }
 }
 
 // ---------- Clerk-first getSession ----------
