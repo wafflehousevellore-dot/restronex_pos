@@ -1,9 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { brand } from "@/lib/brand";
 import E2BTokenSync from "@/components/E2BTokenSync";
 import { ClerkProvider } from "@clerk/nextjs";
+import { ui } from "@clerk/ui";
 import JsonLd from "@/components/marketing/JsonLd";
+import { ClerkSessionGuard } from "@/components/auth/ClerkSessionGuard";
+
+export const viewport: Viewport = {
+  themeColor: "#16845B",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.restronexpos.com"),
@@ -90,6 +100,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-full flex flex-col antialiased bg-[#F8FAF9] text-[#172B25]">
         <ClerkProvider
+          ui={ui}
+          afterSignOutUrl="/login?action=signout"
           taskUrls={{
             "choose-organization": "/staff/auth-callback",
           }}
@@ -115,6 +127,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         >
           <E2BTokenSync />
+          <ClerkSessionGuard />
           {children}
         </ClerkProvider>
       </body>

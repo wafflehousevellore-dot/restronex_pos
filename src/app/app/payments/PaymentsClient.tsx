@@ -521,7 +521,7 @@ export default function PaymentsClient() {
               }`}
             >
               <Zap className="h-3.5 w-3.5" />
-              ⚡ PhonePe Gateway (0% Fee - Auto Verified)
+              PhonePe Gateway (Auto Verified)
             </button>
             <button
               type="button"
@@ -583,8 +583,11 @@ export default function PaymentsClient() {
               </CardHeader>
               <CardContent className="pt-6 space-y-5">
                 <div className="p-3 bg-[#E8F5EE] border border-[#16845B]/30 rounded-xl text-xs text-[#16845B] font-bold flex items-center justify-between">
-                  <span>🟢 Table Ordering & Online Billing: AUTO-VERIFY ACTIVE</span>
-                  <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30">PhonePe PG v1</span>
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-[#16845B]" />
+                    <span>Table Ordering & Online Billing: Auto-Verify Active</span>
+                  </div>
+                  <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30 font-semibold">PhonePe PG v1</span>
                 </div>
 
                 <form onSubmit={handleSavePhonePe} className="space-y-4">
@@ -685,7 +688,7 @@ export default function PaymentsClient() {
                       disabled={savingPhonePe}
                       className="w-full bg-[#16845B] hover:bg-[#116B49] text-white rounded-full font-bold text-xs h-10 shadow-xs cursor-pointer"
                     >
-                      {savingPhonePe ? "Activating PhonePe..." : "⚡ Save & Activate PhonePe (0% Fee, Auto-Verified)"}
+                      {savingPhonePe ? "Activating PhonePe..." : "Save & Activate PhonePe"}
                     </Button>
                   </div>
                 </form>
@@ -710,8 +713,11 @@ export default function PaymentsClient() {
               </CardHeader>
               <CardContent className="pt-6 space-y-5">
                 <div className="p-3 bg-[#E8F5EE] border border-[#16845B]/30 rounded-xl text-xs text-[#16845B] font-bold flex items-center justify-between">
-                  <span>🟢 Table QR Ordering & Dining Online Payment: ACTIVE</span>
-                  <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30">GPay • PhonePe • Paytm</span>
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-[#16845B]" />
+                    <span>Table QR Ordering & Direct UPI Payment: Active</span>
+                  </div>
+                  <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30 font-semibold">GPay • PhonePe • Paytm</span>
                 </div>
                 <form onSubmit={handleSaveDirectUpi} className="space-y-4">
                   <div className="space-y-1.5">
@@ -810,7 +816,7 @@ export default function PaymentsClient() {
                       disabled={savingUpi}
                       className="w-full bg-[#16845B] hover:bg-[#116B49] text-white rounded-full font-bold text-xs h-10 shadow-xs cursor-pointer"
                     >
-                      {savingUpi ? "Saving UPI Settings..." : "⚡ Save & Activate Direct Dynamic UPI QR (0% Fee)"}
+                      {savingUpi ? "Saving UPI Settings..." : "Save & Activate Dynamic UPI QR"}
                     </Button>
                   </div>
                 </form>

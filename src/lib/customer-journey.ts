@@ -1,4 +1,9 @@
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import {
+  applyTransactionRlsContext,
+  withOptionalRlsTransaction,
+  type RlsContextParams,
+} from "@/lib/rls-context";
 import { GRACE_PERIOD_DAYS } from "@/lib/subscription";
 
 export type CustomerJourneyStatus =
@@ -35,27 +40,104 @@ export interface CustomerJourneyResolution {
  */
 export async function resolveUserCustomerJourney(
   userId: string,
-  preferredPlan?: { planSlug?: string | null; billingCycle?: string | null }
+  preferredPlan?: { planSlug?: string | null; billingCycle?: string | null },
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
 ): Promise<CustomerJourneyResolution> {
   const fallbackPlan = preferredPlan?.planSlug || "starter";
   const fallbackCycle = preferredPlan?.billingCycle || "MONTHLY";
 
-  // 1. Fetch user memberships with tenant, subscriptions and plan
-  const memberships = await prisma.membership.findMany({
-    where: { userId },
-    include: {
-      tenant: {
+  const { memberships, user, pendingReg, pendingTenant } = await withOptionalRlsTransaction(
+    options?.rlsContext ?? { userId, accessMode: "tenant_discovery" },
+    async (tx) => {
+      const memberships = await tx.membership.findMany({
+        where: { userId },
         include: {
-          subscriptions: {
-            include: { plan: true },
-            orderBy: { createdAt: "desc" },
+          tenant: {
+            include: {
+              subscriptions: {
+                include: { plan: true },
+                orderBy: { createdAt: "desc" },
+              },
+              outlets: true,
+            },
           },
-          outlets: true,
         },
-      },
+        orderBy: { createdAt: "asc" },
+      });
+
+      if (memberships.length > 0) {
+        if (
+          !options?.tx &&
+          (!options?.rlsContext || options.rlsContext.accessMode === "tenant_discovery")
+        ) {
+          for (const mem of memberships) {
+            if (mem.tenant.subscriptions.length === 0) {
+              await applyTransactionRlsContext(tx, {
+                userId,
+                tenantId: mem.tenantId,
+                accessMode: "tenant_member",
+              });
+              mem.tenant.subscriptions = await tx.subscription.findMany({
+                where: { tenantId: mem.tenantId },
+                include: { plan: true },
+                orderBy: { createdAt: "desc" },
+              });
+            }
+          }
+        }
+        return { memberships, user: null, pendingReg: null, pendingTenant: null };
+      }
+
+      const user = await tx.user.findUnique({ where: { id: userId } });
+      if (!user?.email) {
+        return { memberships, user, pendingReg: null, pendingTenant: null };
+      }
+
+      await applyTransactionRlsContext(tx, {
+        userId,
+        userEmail: user.email.toLowerCase(),
+        accessMode: "signup_flow",
+      });
+
+      const pendingReg = await tx.pendingRegistration.findFirst({
+        where: { email: user.email, status: "ACTIVATED" },
+        orderBy: { createdAt: "desc" },
+      });
+
+      let pendingTenant = null;
+      if (pendingReg?.tenantId) {
+        pendingTenant = await tx.tenant.findUnique({
+          where: { id: pendingReg.tenantId },
+          include: {
+            subscriptions: { include: { plan: true } },
+          },
+        });
+
+        if (pendingTenant) {
+          await tx.membership.upsert({
+            where: { userId_tenantId: { userId, tenantId: pendingTenant.id } },
+            create: { userId, tenantId: pendingTenant.id, role: "OWNER" },
+            update: {},
+          });
+          if (pendingTenant.subscriptions.length === 0 && !options?.tx) {
+            await applyTransactionRlsContext(tx, {
+              userId,
+              tenantId: pendingTenant.id,
+              accessMode: "tenant_member",
+            });
+            pendingTenant.subscriptions = await tx.subscription.findMany({
+              where: { tenantId: pendingTenant.id },
+              include: { plan: true },
+              orderBy: { createdAt: "desc" },
+            });
+          }
+        }
+      }
+
+      return { memberships, user, pendingReg, pendingTenant };
     },
-    orderBy: { createdAt: "asc" },
-  });
+    { tx: options?.tx }
+  );
 
   const now = new Date();
 
@@ -214,47 +296,23 @@ export async function resolveUserCustomerJourney(
     };
   }
 
-  // 2. User has no tenant yet
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-
-  // Check if user has an activated pending registration or unlinked active payment
-  const pendingReg = user?.email
-    ? await prisma.pendingRegistration.findFirst({
-        where: { email: user.email, status: "ACTIVATED" },
-        orderBy: { createdAt: "desc" },
-      })
-    : null;
-
-  if (pendingReg && pendingReg.tenantId) {
-    const tenant = await prisma.tenant.findUnique({
-      where: { id: pendingReg.tenantId },
-      include: {
-        subscriptions: { include: { plan: true } },
-      },
-    });
-
-    if (tenant) {
-      // Ensure user membership is created
-      await prisma.membership.upsert({
-        where: { userId_tenantId: { userId, tenantId: tenant.id } },
-        create: { userId, tenantId: tenant.id, role: "OWNER" },
-        update: {},
-      });
-
-      return {
-        status: tenant.onboardingComplete ? "ACTIVE_PAID_ONBOARDED" : "NEEDS_ONBOARDING",
-        redirectTo: tenant.onboardingComplete ? "/app/pos" : "/app/onboarding",
-        tenantId: tenant.id,
-        tenantName: tenant.name,
-        subscriptionId: tenant.subscriptions[0]?.id || null,
-        planSlug: tenant.subscriptions[0]?.plan?.slug || fallbackPlan,
-        planName: tenant.subscriptions[0]?.plan?.name || null,
-        isPaid: true,
-        onboardingStep: tenant.onboardingStep,
-        onboardingComplete: tenant.onboardingComplete,
-      };
-    }
+  // 2. User has no tenant yet (pending registration resolved inside transaction above)
+  if (pendingReg && pendingReg.tenantId && pendingTenant) {
+    const tenant = pendingTenant;
+    return {
+      status: tenant.onboardingComplete ? "ACTIVE_PAID_ONBOARDED" : "NEEDS_ONBOARDING",
+      redirectTo: tenant.onboardingComplete ? "/app/pos" : "/app/onboarding",
+      tenantId: tenant.id,
+      tenantName: tenant.name,
+      subscriptionId: tenant.subscriptions[0]?.id || null,
+      planSlug: tenant.subscriptions[0]?.plan?.slug || fallbackPlan,
+      planName: tenant.subscriptions[0]?.plan?.name || null,
+      isPaid: true,
+      onboardingStep: tenant.onboardingStep,
+      onboardingComplete: tenant.onboardingComplete,
+    };
   }
+  void user;
 
   // Brand new user with no tenant and no payment -> Must checkout first
   return {

@@ -1,6 +1,8 @@
 import net from "net";
 import QRCode from "qrcode";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
+import { withOptionalRlsTransaction, type RlsContextParams } from "./rls-context";
 import { buildSignedInvoicePdfUrl } from "./invoice-storage";
 
 export type PrinterProtocol =
@@ -541,12 +543,26 @@ export async function sendToLocalBridge(
   }
 }
 
-export async function selectOutletBillingPrinter(tenantId: string, outletId: string) {
-  const candidates = await prisma.printerDevice.findMany({
-    where: { tenantId, outletId },
-    include: { routingRules: true },
-    orderBy: [{ isDefaultBilling: "desc" }, { createdAt: "asc" }],
-  });
+export async function selectOutletBillingPrinter(
+  tenantId: string,
+  outletId: string,
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+) {
+  const runQuery = (db: Prisma.TransactionClient | typeof prisma) =>
+    db.printerDevice.findMany({
+      where: { tenantId, outletId },
+      include: { routingRules: true },
+      orderBy: [{ isDefaultBilling: "desc" }, { createdAt: "asc" }],
+    });
+
+  const candidates =
+    options?.tx || options?.rlsContext
+      ? await withOptionalRlsTransaction(
+          options.rlsContext || { tenantId, outletId, accessMode: "tenant_member" },
+          (dbTx) => runQuery(dbTx),
+          { tx: options?.tx }
+        )
+      : await runQuery(prisma);
 
   if (candidates.length === 0) return null;
 
@@ -576,6 +592,7 @@ export async function queueAndDispatchBillPrintJob(
     forcePaperWidth?: "58mm" | "80mm";
     baseUrl?: string;
     transport?: PrintTransportOverride;
+    rlsContext?: RlsContextParams;
   }
 ): Promise<{
   jobId: string | null;
@@ -590,218 +607,263 @@ export async function queueAndDispatchBillPrintJob(
   qrData?: string | null;
   error?: string;
 }> {
+  const runDb = async <T>(
+    fn: (db: Prisma.TransactionClient | typeof prisma, tx?: Prisma.TransactionClient) => Promise<T>
+  ): Promise<T> => {
+    if (options?.rlsContext) {
+      return withOptionalRlsTransaction(options.rlsContext, (dbTx) => fn(dbTx, dbTx));
+    }
+    return fn(prisma, undefined);
+  };
+
   try {
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: {
-        tenant: { include: { settings: true } },
-        outlet: true,
-        items: {
-          include: {
-            addons: true,
+    const setup = await runDb(async (db, dbTx) => {
+      const order = await db.order.findUnique({
+        where: { id: orderId },
+        include: {
+          tenant: { include: { settings: true } },
+          outlet: true,
+          items: {
+            include: {
+              addons: true,
+            },
+          },
+          invoice: true,
+          table: true,
+          payments: { orderBy: { createdAt: "asc" } },
+        },
+      });
+
+      if (!order) {
+        return {
+          early: {
+            jobId: null,
+            status: "FAILED" as PrintStatus,
+            paperWidth: "80mm" as const,
+            printerId: null,
+            printerName: null,
+            printerType: null,
+            requiresClientDispatch: false,
+            error: "Order not found",
+          },
+        };
+      }
+
+      const setting = order.tenant.settings;
+      const printer = await selectOutletBillingPrinter(order.tenantId, order.outletId, { tx: dbTx });
+
+      if (setting && setting.autoPrintBill === false) {
+        await db.order
+          .update({ where: { id: order.id }, data: { printStatus: "NOT_CONFIGURED" } })
+          .catch(() => {});
+        return {
+          early: {
+            jobId: null,
+            status: "NOT_CONFIGURED" as PrintStatus,
+            paperWidth: (printer?.paperWidth === "58mm" ? "58mm" : "80mm") as "58mm" | "80mm",
+            printerId: printer?.id || null,
+            printerName: printer?.name || null,
+            printerType: printer?.type || null,
+            requiresClientDispatch: false,
+            error: "Automatic receipt printing is disabled in settings",
+          },
+        };
+      }
+
+      const effectivePrinterType = printer?.type || "OS_PRINT_SERVICE";
+      const effectivePrinterName = printer?.name || "Counter Thermal Printer (Browser / OS)";
+      const paperWidth: "58mm" | "80mm" =
+        options?.forcePaperWidth || (printer?.paperWidth === "58mm" ? "58mm" : "80mm");
+
+      const idempotencyKey = `bill_print_${order.id}`;
+      const existingJob = await db.printJob.findUnique({
+        where: {
+          tenantId_idempotencyKey: {
+            tenantId: order.tenantId,
+            idempotencyKey,
           },
         },
-        invoice: true,
-        table: true,
-        payments: { orderBy: { createdAt: "asc" } },
-      },
-    });
+      });
 
-    if (!order) {
-      return {
-        jobId: null,
-        status: "FAILED",
-        paperWidth: "80mm",
-        printerId: null,
-        printerName: null,
-        printerType: null,
-        requiresClientDispatch: false,
-        error: "Order not found",
-      };
-    }
+      const invoiceNumber =
+        order.invoice?.invoiceNumber || `INV-${order.orderNumber.replace("ORD-", "")}`;
 
-    const setting = order.tenant.settings;
-    const printer = await selectOutletBillingPrinter(order.tenantId, order.outletId);
+      const orderDate = new Date(order.createdAt);
+      const payment = order.payments?.[0];
+      const isPaid = order.isPaid || payment?.status === "COMPLETED";
 
-    // If auto-print disabled in settings
-    if (setting && setting.autoPrintBill === false) {
-      await prisma.order
-        .update({ where: { id: order.id }, data: { printStatus: "NOT_CONFIGURED" } })
-        .catch(() => {});
-      return {
-        jobId: null,
-        status: "NOT_CONFIGURED",
-        paperWidth: (printer?.paperWidth === "58mm" ? "58mm" : "80mm"),
-        printerId: printer?.id || null,
-        printerName: printer?.name || null,
-        printerType: printer?.type || null,
-        requiresClientDispatch: false,
-        error: "Automatic receipt printing is disabled in settings",
-      };
-    }
+      const paymentGateway = await db.tenantPaymentGatewayConfig.findUnique({
+        where: { tenantId: order.tenantId },
+      });
+      const upiVpa =
+        (paymentGateway?.provider === "DIRECT_UPI" ? paymentGateway.keyId : null) ||
+        (paymentGateway?.keyId && paymentGateway.keyId.includes("@") ? paymentGateway.keyId : null) ||
+        process.env.RESTAURANT_UPI_VPA ||
+        "ajaydpi2005@ptyes";
+      const merchantName =
+        paymentGateway?.merchantName || setting?.receiptHeader || order.tenant.name || "WAFFLE PLUM HOUSE";
+      const upiQrString =
+        `upi://pay?pa=${encodeURIComponent(upiVpa)}&pn=${encodeURIComponent(
+          merchantName
+        )}&am=${(order.totalPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Bill for ${invoiceNumber}`)}`;
 
-    // Default to OS / Browser / Counter printer if no dedicated hardware device configured
-    const effectivePrinterType = printer?.type || "OS_PRINT_SERVICE";
-    const effectivePrinterName = printer?.name || "Counter Thermal Printer (Browser / OS)";
-    const paperWidth: "58mm" | "80mm" =
-      options?.forcePaperWidth || (printer?.paperWidth === "58mm" ? "58mm" : "80mm");
+      const qrData =
+        (printer ? printer.qrEnabled : true) && setting?.qrFooterEnabled !== false
+          ? (!isPaid
+              ? upiQrString
+              : (order.invoice?.fileUrl ||
+                 buildSignedInvoicePdfUrl(order.tenantId, invoiceNumber, options?.baseUrl)))
+          : null;
 
-    const idempotencyKey = `bill_print_${order.id}`;
-    const existingJob = await prisma.printJob.findUnique({
-      where: {
-        tenantId_idempotencyKey: {
-          tenantId: order.tenantId,
-          idempotencyKey,
-        },
-      },
-    });
-
-    const invoiceNumber =
-      order.invoice?.invoiceNumber || `INV-${order.orderNumber.replace("ORD-", "")}`;
-
-    const orderDate = new Date(order.createdAt);
-    const payment = order.payments?.[0];
-    const isPaid = order.isPaid || payment?.status === "COMPLETED";
-
-    const paymentGateway = await prisma.tenantPaymentGatewayConfig.findUnique({
-      where: { tenantId: order.tenantId },
-    });
-    const upiVpa =
-      (paymentGateway?.provider === "DIRECT_UPI" ? paymentGateway.keyId : null) ||
-      (paymentGateway?.keyId && paymentGateway.keyId.includes("@") ? paymentGateway.keyId : null) ||
-      process.env.RESTAURANT_UPI_VPA ||
-      "ajaydpi2005@ptyes";
-    const merchantName =
-      paymentGateway?.merchantName || setting?.receiptHeader || order.tenant.name || "WAFFLE PLUM HOUSE";
-    const upiQrString =
-      `upi://pay?pa=${encodeURIComponent(upiVpa)}&pn=${encodeURIComponent(
-        merchantName
-      )}&am=${(order.totalPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Bill for ${invoiceNumber}`)}`;
-
-    const qrData =
-      printer.qrEnabled && setting?.qrFooterEnabled !== false
-        ? (!isPaid
-            ? upiQrString
-            : (order.invoice?.fileUrl ||
-               buildSignedInvoicePdfUrl(order.tenantId, invoiceNumber, options?.baseUrl)))
-        : null;
-
-    if (existingJob) {
-      const parsed = existingJob.contentJson ? JSON.parse(existingJob.contentJson) : {};
-      return {
-        jobId: existingJob.id,
-        status: existingJob.status as PrintStatus,
-        paperWidth: (existingJob.paperWidth === "58mm" ? "58mm" : "80mm"),
-        printerId: existingJob.printerId,
-        printerName: printer.name,
-        printerType: printer.type,
-        requiresClientDispatch: existingJob.status === "QUEUED",
-        escPosBase64: parsed.escPosBase64,
-        textLines: parsed.textLines,
-        qrData: parsed.qrData || qrData,
-        error: existingJob.lastError || undefined,
-      };
-    }
-
-    const receiptInput: ThermalReceiptInput = {
-      restaurantName: setting?.receiptHeader || order.tenant.name,
-      logoUrl: setting?.logoUrl || order.tenant.logoUrl || null,
-      outletName: order.outlet.name,
-      outletAddress: order.outlet.address,
-      outletCity: order.outlet.city,
-      outletPhone: order.outlet.phone,
-      gstin: setting?.gstNumber || null,
-      fssai: setting?.fssaiNumber || null,
-      invoiceNumber,
-      orderNumber: order.orderNumber,
-      dateStr: orderDate.toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }),
-      timeStr: orderDate.toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-      }),
-      orderType: order.type,
-      tableName: order.table?.number || null,
-      customerName: order.customerName || "Walk-in Guest",
-      customerPhone: order.customerPhone || null,
-      items: order.items.map((it: any) => {
-        let modifiers: any[] = [];
-        if (Array.isArray(it.addons) && it.addons.length > 0) {
-          modifiers = it.addons.map((a: any) => ({
-            name: a.optionNameSnapshot,
-            pricePaise: a.pricePaiseSnapshot,
-          }));
-        } else if (it.modifiersJson) {
-          try {
-            const parsed = JSON.parse(it.modifiersJson);
-            if (Array.isArray(parsed)) modifiers = parsed;
-          } catch {}
-        }
+      if (existingJob) {
+        const parsed = existingJob.contentJson ? JSON.parse(existingJob.contentJson) : {};
         return {
-          name: it.name,
-          quantity: it.quantity,
-          unitPricePaise: it.unitPricePaise,
-          totalPaise: it.totalPaise,
-          modifiers,
-          notes: it.notes || null,
+          early: {
+            jobId: existingJob.id,
+            status: existingJob.status as PrintStatus,
+            paperWidth: (existingJob.paperWidth === "58mm" ? "58mm" : "80mm") as "58mm" | "80mm",
+            printerId: existingJob.printerId,
+            printerName: printer?.name || effectivePrinterName,
+            printerType: printer?.type || effectivePrinterType,
+            requiresClientDispatch: existingJob.status === "QUEUED",
+            escPosBase64: parsed.escPosBase64,
+            textLines: parsed.textLines,
+            qrData: parsed.qrData || qrData,
+            error: existingJob.lastError || undefined,
+          },
         };
-      }),
-      subtotalPaise: order.subtotalPaise,
-      discountPaise: order.discountPaise,
-      cgstPaise: Math.floor(order.taxPaise / 2),
-      sgstPaise: order.taxPaise - Math.floor(order.taxPaise / 2),
-      otherTaxesPaise: order.serviceChargePaise || 0,
-      totalPaise: order.totalPaise,
-      payments: (order.payments || []).map((p: any) => ({
-        method: p.method,
-        amountPaise: p.amountPaise,
-        status: p.status,
-        reference: p.reference,
-      })),
-      paymentMethod: payment?.method || (isPaid ? "UPI" : "UNPAID"),
-      paymentStatus: isPaid ? "PAID" : "UNPAID",
-      transactionId: payment?.reference || null,
-      qrData,
-      footerText: setting?.receiptFooter || "Thank you for choosing us!",
-    };
+      }
 
-    const formatted = formatThermalReceipt(receiptInput, paperWidth);
-    const contentPayload = {
-      invoiceNumber,
-      orderNumber: order.orderNumber,
+      const receiptInput: ThermalReceiptInput = {
+        restaurantName: setting?.receiptHeader || order.tenant.name,
+        logoUrl: setting?.logoUrl || order.tenant.logoUrl || null,
+        outletName: order.outlet.name,
+        outletAddress: order.outlet.address,
+        outletCity: order.outlet.city,
+        outletPhone: order.outlet.phone,
+        gstin: setting?.gstNumber || null,
+        fssai: setting?.fssaiNumber || null,
+        invoiceNumber,
+        orderNumber: order.orderNumber,
+        dateStr: orderDate.toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        timeStr: orderDate.toLocaleTimeString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        }),
+        orderType: order.type,
+        tableName: order.table?.number || null,
+        customerName: order.customerName || "Walk-in Guest",
+        customerPhone: order.customerPhone || null,
+        items: order.items.map((it: any) => {
+          let modifiers: any[] = [];
+          if (Array.isArray(it.addons) && it.addons.length > 0) {
+            modifiers = it.addons.map((a: any) => ({
+              name: a.optionNameSnapshot,
+              pricePaise: a.pricePaiseSnapshot,
+            }));
+          } else if (it.modifiersJson) {
+            try {
+              const parsed = JSON.parse(it.modifiersJson);
+              if (Array.isArray(parsed)) modifiers = parsed;
+            } catch {}
+          }
+          return {
+            name: it.name,
+            quantity: it.quantity,
+            unitPricePaise: it.unitPricePaise,
+            totalPaise: it.totalPaise,
+            modifiers,
+            notes: it.notes || null,
+          };
+        }),
+        subtotalPaise: order.subtotalPaise,
+        discountPaise: order.discountPaise,
+        cgstPaise: Math.floor(order.taxPaise / 2),
+        sgstPaise: order.taxPaise - Math.floor(order.taxPaise / 2),
+        otherTaxesPaise: order.serviceChargePaise || 0,
+        totalPaise: order.totalPaise,
+        payments: (order.payments || []).map((p: any) => ({
+          method: p.method,
+          amountPaise: p.amountPaise,
+          status: p.status,
+          reference: p.reference,
+        })),
+        paymentMethod: payment?.method || (isPaid ? "UPI" : "UNPAID"),
+        paymentStatus: isPaid ? "PAID" : "UNPAID",
+        transactionId: payment?.reference || null,
+        qrData,
+        footerText: setting?.receiptFooter || "Thank you for choosing us!",
+      };
+
+      const formatted = formatThermalReceipt(receiptInput, paperWidth);
+      const contentPayload = {
+        invoiceNumber,
+        orderNumber: order.orderNumber,
+        paperWidth,
+        printerType: effectivePrinterType,
+        qrData,
+        textLines: formatted.textLines,
+        escPosBase64: formatted.escPosBase64,
+      };
+
+      return {
+        early: null,
+        order,
+        printer,
+        effectivePrinterName,
+        effectivePrinterType,
+        paperWidth,
+        idempotencyKey,
+        contentPayload,
+        formatted,
+        qrData,
+      };
+    });
+
+    if (setup.early) return setup.early;
+    const {
+      order,
+      printer,
+      effectivePrinterName,
+      effectivePrinterType,
       paperWidth,
-      printerType: effectivePrinterType,
+      idempotencyKey,
+      contentPayload,
+      formatted,
       qrData,
-      textLines: formatted.textLines,
-      escPosBase64: formatted.escPosBase64,
-    };
+    } = setup;
 
     let job;
     try {
-      job = await prisma.printJob.create({
-        data: {
-          tenantId: order.tenantId,
-          outletId: order.outletId,
-          printerId: printer?.id || null,
-          orderId: order.id,
-          idempotencyKey,
-          jobType: "BILL",
-          paperWidth,
-          contentJson: JSON.stringify(contentPayload),
-          status: "QUEUED",
-        },
-      });
+      job = await runDb((db) =>
+        db.printJob.create({
+          data: {
+            tenantId: order.tenantId,
+            outletId: order.outletId,
+            printerId: printer?.id || null,
+            orderId: order.id,
+            idempotencyKey,
+            jobType: "BILL",
+            paperWidth,
+            contentJson: JSON.stringify(contentPayload),
+            status: "QUEUED",
+          },
+        })
+      );
     } catch (createErr: any) {
       if (createErr?.code === "P2002") {
-        const raceJob = await prisma.printJob.findUnique({
-          where: {
-            tenantId_idempotencyKey: { tenantId: order.tenantId, idempotencyKey },
-          },
-        });
+        const raceJob = await runDb((db) =>
+          db.printJob.findUnique({
+            where: {
+              tenantId_idempotencyKey: { tenantId: order.tenantId, idempotencyKey },
+            },
+          })
+        );
         if (raceJob) {
           return {
             jobId: raceJob.id,
@@ -820,7 +882,9 @@ export async function queueAndDispatchBillPrintJob(
       throw createErr;
     }
 
-    const dispatched = await dispatchPrintJob(job.id, options?.transport);
+    const dispatched = await dispatchPrintJob(job.id, options?.transport, {
+      rlsContext: options?.rlsContext,
+    });
 
     return {
       jobId: job.id,
@@ -852,41 +916,64 @@ export async function queueAndDispatchBillPrintJob(
 
 export async function dispatchPrintJob(
   jobId: string,
-  transportOverride?: PrintTransportOverride
+  transportOverride?: PrintTransportOverride,
+  options?: { rlsContext?: RlsContextParams }
 ): Promise<{
   status: PrintStatus;
   requiresClientDispatch: boolean;
   error?: string;
 }> {
-  const job = await prisma.printJob.findUnique({
-    where: { id: jobId },
-    include: { printer: true },
-  });
-
-  if (!job) return { status: "FAILED", requiresClientDispatch: false, error: "Print job not found" };
-  if (job.status === "PRINTED") {
-    return { status: "PRINTED", requiresClientDispatch: false };
-  }
-
-  const printer = job.printer;
-  if (!printer) {
-    // If no dedicated printer hardware is bound in database, route via counter/browser OS_PRINT_SERVICE
-    await prisma.printJob.update({
-      where: { id: job.id },
-      data: { status: "PRINT_REQUESTED", attempts: { increment: 1 }, dispatchedAt: new Date() },
-    });
-    if (job.orderId) {
-      await prisma.order
-        .update({ where: { id: job.orderId }, data: { printStatus: "PRINT_REQUESTED" } })
-        .catch(() => {});
+  const runDb = async <T>(
+    fn: (db: Prisma.TransactionClient | typeof prisma) => Promise<T>
+  ): Promise<T> => {
+    if (options?.rlsContext) {
+      return withOptionalRlsTransaction(options.rlsContext, (dbTx) => fn(dbTx));
     }
-    return { status: "PRINT_REQUESTED", requiresClientDispatch: true };
-  }
+    return fn(prisma);
+  };
 
-  await prisma.printJob.update({
-    where: { id: job.id },
-    data: { status: "PRINTING", attempts: { increment: 1 }, dispatchedAt: new Date() },
+  const preflight = await runDb(async (db) => {
+    const job = await db.printJob.findUnique({
+      where: { id: jobId },
+      include: { printer: true },
+    });
+
+    if (!job) return { early: { status: "FAILED" as PrintStatus, requiresClientDispatch: false, error: "Print job not found" } };
+    if (job.status === "PRINTED") {
+      return { early: { status: "PRINTED" as PrintStatus, requiresClientDispatch: false } };
+    }
+
+    const printer = job.printer;
+    if (!printer) {
+      await db.printJob.update({
+        where: { id: job.id },
+        data: { status: "PRINT_REQUESTED", attempts: { increment: 1 }, dispatchedAt: new Date() },
+      });
+      if (job.orderId) {
+        await db.order
+          .update({ where: { id: job.orderId }, data: { printStatus: "PRINT_REQUESTED" } })
+          .catch(() => {});
+      }
+      return { early: { status: "PRINT_REQUESTED" as PrintStatus, requiresClientDispatch: true } };
+    }
+
+    const claimed = await db.printJob.updateMany({
+      where: {
+        id: job.id,
+        tenantId: job.tenantId,
+        status: { in: ["PENDING", "QUEUED", "OFFLINE", "FAILED"] },
+      },
+      data: { status: "PRINTING", attempts: { increment: 1 }, dispatchedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      return { early: { status: job.status as PrintStatus, requiresClientDispatch: false } };
+    }
+
+    return { early: null, job, printer };
   });
+
+  if (preflight.early) return preflight.early;
+  const { job, printer } = preflight;
 
   const parsed = job.contentJson ? JSON.parse(job.contentJson) : {};
   const escPosBase64: string = parsed.escPosBase64 || "";
@@ -919,7 +1006,6 @@ export async function dispatchPrintJob(
       const host = printer.connectionString.split(":")[0]?.trim() || "";
       const isCloudVercel = Boolean(process.env.VERCEL);
       if (isCloudVercel && isPrivateIpAddress(host)) {
-        // From Vercel cloud, private LAN printers must be polled by POS browser / local bridge agent
         finalStatus = "QUEUED";
         requiresClientDispatch = true;
       } else {
@@ -964,7 +1050,6 @@ export async function dispatchPrintJob(
       requiresClientDispatch = true;
     }
   } else {
-    // USB_THERMAL, BLUETOOTH_THERMAL, OS_PRINT_SERVICE require browser / local terminal execution
     finalStatus = "QUEUED";
     requiresClientDispatch = true;
   }
@@ -976,36 +1061,38 @@ export async function dispatchPrintJob(
       ? new Date(Date.now() + 60_000 * Math.pow(2, job.attempts))
       : null;
 
-  await prisma.printJob.update({
-    where: { id: job.id },
-    data: {
-      status: finalStatus,
-      lastError: errorMsg || null,
-      printedAt: finalStatus === "PRINTED" ? now : undefined,
-      nextRetryAt,
-    },
+  await runDb(async (db) => {
+    await db.printJob.update({
+      where: { id: job.id },
+      data: {
+        status: finalStatus,
+        lastError: errorMsg || null,
+        printedAt: finalStatus === "PRINTED" ? now : undefined,
+        nextRetryAt,
+      },
+    });
+
+    if (finalStatus === "PRINTED" || finalStatus === "OFFLINE") {
+      await db.printerDevice
+        .update({
+          where: { id: printer.id },
+          data: {
+            status: finalStatus === "PRINTED" ? "CONNECTED" : "OFFLINE",
+            lastActiveAt: finalStatus === "PRINTED" ? now : undefined,
+          },
+        })
+        .catch(() => {});
+    }
+
+    if (job.orderId) {
+      await db.order
+        .update({
+          where: { id: job.orderId },
+          data: { printStatus: finalStatus },
+        })
+        .catch(() => {});
+    }
   });
-
-  if (finalStatus === "PRINTED" || finalStatus === "OFFLINE") {
-    await prisma.printerDevice
-      .update({
-        where: { id: printer.id },
-        data: {
-          status: finalStatus === "PRINTED" ? "CONNECTED" : "OFFLINE",
-          lastActiveAt: finalStatus === "PRINTED" ? now : undefined,
-        },
-      })
-      .catch(() => {});
-  }
-
-  if (job.orderId) {
-    await prisma.order
-      .update({
-        where: { id: job.orderId },
-        data: { printStatus: finalStatus },
-      })
-      .catch(() => {});
-  }
 
   return {
     status: finalStatus,

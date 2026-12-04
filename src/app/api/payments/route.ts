@@ -1,55 +1,65 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, resolveTenantId } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { authErrorResponse, getTenantOutletScope, requireStaffContext } from "@/lib/server-auth";
 
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      permission: "pos.view",
+    });
+    const tenantId = membership.tenantId;
+    const allowedOutlets = await getTenantOutletScope(membership, req.nextUrl.searchParams.get("outletId"));
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Tenant context required" }, { status: 400 });
+    const method = req.nextUrl.searchParams.get("method");
+    const status = req.nextUrl.searchParams.get("status");
+    const limit = Math.min(Math.max(1, Number(req.nextUrl.searchParams.get("limit")) || 50), 100);
 
-  const mem = await prisma.membership.findFirst({ where: { tenantId, userId } });
-  if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const outletScope = { outletId: { in: allowedOutlets } };
+    const where: any = { tenantId, ...outletScope };
+    if (method) where.method = method;
+    if (status) where.status = status;
 
-  const method = req.nextUrl.searchParams.get("method");
-  const status = req.nextUrl.searchParams.get("status");
-  const limit = Math.min(Math.max(1, Number(req.nextUrl.searchParams.get("limit")) || 50), 100);
-
-  const where: any = { tenantId };
-  if (method) where.method = method;
-  if (status) where.status = status;
-
-  const [payments, aggregate, refundsAggregate] = await Promise.all([
-    prisma.payment.findMany({
-      where,
-      take: limit,
-      orderBy: { createdAt: "desc" },
-      include: {
-        order: {
-          select: {
-            id: true,
-            orderNumber: true,
-            customerName: true,
-            customerPhone: true,
-            type: true,
-          },
-        },
-        refunds: true,
+    const { payments, aggregate, refundsAggregate } = await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        tenantId,
+        outletId: membership.outletId ?? null,
+        accessMode: "tenant_member",
       },
-    }),
-    prisma.payment.groupBy({
-      by: ["method", "isGatewayConfirmed"],
-      where: { tenantId, status: "COMPLETED" },
-      _sum: { amountPaise: true },
-      _count: { id: true },
-    }),
-    prisma.paymentRefund.aggregate({
-      where: { tenantId, status: "PROCESSED" },
-      _sum: { amountPaise: true },
-      _count: { id: true },
-    }),
-  ]);
+      async (tx) => {
+        const paymentRows = await tx.payment.findMany({
+          where,
+          take: limit,
+          orderBy: { createdAt: "desc" },
+          include: {
+            order: {
+              select: {
+                id: true,
+                orderNumber: true,
+                customerName: true,
+                customerPhone: true,
+                type: true,
+              },
+            },
+            refunds: true,
+          },
+        });
+        const agg = await tx.payment.groupBy({
+          by: ["method", "isGatewayConfirmed"],
+          where: { tenantId, status: "COMPLETED", ...outletScope },
+          _sum: { amountPaise: true },
+          _count: { id: true },
+        });
+        const refundsAgg = await tx.paymentRefund.aggregate({
+          where: { tenantId, status: "PROCESSED", payment: outletScope },
+          _sum: { amountPaise: true },
+          _count: true,
+        });
+        return { payments: paymentRows, aggregate: agg, refundsAggregate: refundsAgg };
+      }
+    );
 
   let totalSalesPaise = 0;
   let onlineGatewayPaise = 0;
@@ -76,21 +86,24 @@ export async function GET(req: NextRequest) {
   }
 
   const totalRefundsPaise = refundsAggregate._sum.amountPaise || 0;
-  const totalRefundsCount = refundsAggregate._count.id || 0;
+  const totalRefundsCount = typeof refundsAggregate._count === "number" ? refundsAggregate._count : 0;
 
-  return NextResponse.json({
-    metrics: {
-      totalSalesPaise,
-      netSalesPaise: Math.max(0, totalSalesPaise - totalRefundsPaise),
-      onlineGatewayPaise,
-      cashPaise,
-      cardTerminalPaise,
-      upiManualPaise,
-      totalSuccessfulCount,
-      totalRefundsPaise,
-      totalRefundsCount,
-    },
-    payments,
-  });
+    return NextResponse.json({
+      metrics: {
+        totalSalesPaise,
+        netSalesPaise: Math.max(0, totalSalesPaise - totalRefundsPaise),
+        onlineGatewayPaise,
+        cashPaise,
+        cardTerminalPaise,
+        upiManualPaise,
+        totalSuccessfulCount,
+        totalRefundsPaise,
+        totalRefundsCount,
+      },
+      payments,
+    });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 

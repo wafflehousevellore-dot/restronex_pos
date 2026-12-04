@@ -1,7 +1,8 @@
 import Razorpay from "razorpay";
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { decryptSecret } from "@/lib/encryption";
 import { getRazorpayKeyId, getRazorpayKeySecret, isRazorpayConfigured } from "@/lib/razorpay";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
 export interface ResolvedGateway {
   mode: "DIRECT" | "ROUTE" | "OFFLINE_ONLY";
@@ -19,15 +20,29 @@ export interface ResolvedGateway {
  * Resolves the payment credentials specifically for a given restaurant tenant.
  * Never defaults diner order money to RestroNex SaaS account unless explicit Route is activated.
  */
-export async function resolveTenantGateway(tenantId: string): Promise<ResolvedGateway> {
-  const config = await prisma.tenantPaymentGatewayConfig.findUnique({
-    where: { tenantId },
-  });
+export async function resolveTenantGateway(
+  tenantId: string,
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+): Promise<ResolvedGateway> {
+  const ctx: RlsContextParams = options?.rlsContext ?? {
+    tenantId,
+    accessMode: "webhook_system",
+  };
 
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId },
-    select: { name: true },
-  });
+  const { config, tenant } = await withOptionalRlsTransaction(
+    ctx,
+    async (tx) => {
+      const cfg = await tx.tenantPaymentGatewayConfig.findUnique({
+        where: { tenantId },
+      });
+      const t = await tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { name: true },
+      });
+      return { config: cfg, tenant: t };
+    },
+    { tx: options?.tx }
+  );
 
   const merchantName = config?.merchantName || tenant?.name || "Restaurant";
 

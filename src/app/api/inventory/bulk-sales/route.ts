@@ -1,32 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { BulkSalesService } from "@/lib/inventory/bulk-sales-service";
+import {
+  authErrorResponse,
+  getTenantOutletScope,
+  requireOutletAccess,
+  requireStaffContext,
+} from "@/lib/server-auth";
 
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
-
-  const memCheck = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!memCheck) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const id = req.nextUrl.searchParams.get("id");
-  const invoiceNumber = req.nextUrl.searchParams.get("invoiceNumber");
-
   try {
-    // Single detail request (for viewing / printing / downloading invoice)
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      permission: "inventory.view",
+    });
+    const tenantId = membership.tenantId;
+    const reqOutletId = req.nextUrl.searchParams.get("outletId");
+    const id = req.nextUrl.searchParams.get("id");
+    const invoiceNumber = req.nextUrl.searchParams.get("invoiceNumber");
+
+    const rlsCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: reqOutletId && reqOutletId !== "ALL" ? reqOutletId : null,
+      accessMode: "tenant_member",
+    };
+
     if (id || invoiceNumber) {
-      const sale = await BulkSalesService.getBulkSaleDetail(tenantId, (id || invoiceNumber)!);
+      const sale = await withRlsTransaction(rlsCtx, async (tx) => {
+        const found = await BulkSalesService.getBulkSaleDetail(tenantId, (id || invoiceNumber)!, { tx });
+        if (!found) return null;
+        if (found.outletId) {
+          await requireOutletAccess(membership, found.outletId, tx);
+        }
+        return found;
+      });
       if (!sale) {
         return NextResponse.json({ error: "Bulk sale record not found" }, { status: 404 });
       }
       return NextResponse.json(sale);
     }
 
-    // List query
-    const outletId = req.nextUrl.searchParams.get("outletId") || undefined;
     const status = req.nextUrl.searchParams.get("status") || undefined;
     const search = req.nextUrl.searchParams.get("search") || undefined;
     const startDate = req.nextUrl.searchParams.get("startDate") || undefined;
@@ -34,50 +49,78 @@ export async function GET(req: NextRequest) {
     const limit = parseInt(req.nextUrl.searchParams.get("limit") || "50", 10);
     const cursor = req.nextUrl.searchParams.get("cursor") || undefined;
 
-    const sales = await BulkSalesService.listBulkSales({
-      tenantId,
-      outletId,
-      status,
-      search,
-      startDate,
-      endDate,
-      limit,
-      cursor,
+    const filteredSales = await withRlsTransaction(rlsCtx, async (tx) => {
+      const allowedOutlets = await getTenantOutletScope(membership, reqOutletId, tx);
+      const sales = await BulkSalesService.listBulkSales(
+        {
+          tenantId,
+          outletId:
+            reqOutletId && reqOutletId !== "ALL"
+              ? reqOutletId
+              : allowedOutlets.length === 1
+              ? allowedOutlets[0]
+              : undefined,
+          status,
+          search,
+          startDate,
+          endDate,
+          limit,
+          cursor,
+        },
+        { tx }
+      );
+      const allowedSet = new Set(allowedOutlets);
+      return Array.isArray(sales)
+        ? sales.filter((s: any) => !s.outletId || allowedSet.has(s.outletId))
+        : sales;
     });
 
-    return NextResponse.json(sales);
+    return NextResponse.json(filteredSales);
   } catch (err: any) {
+    if (typeof err?.status === "number") return authErrorResponse(err);
     console.error("[BulkSales GET Error]:", err);
     return NextResponse.json({ error: err.message || "Failed to load bulk sales" }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const body = await req.json();
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
-
-  const memCheck = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!memCheck) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
   try {
-    const sale = await BulkSalesService.createBulkSale({
-      tenantId,
+    const body = await req.json();
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
       outletId: body.outletId,
-      customerName: body.customerName,
-      customerPhone: body.customerPhone,
-      customerGstin: body.customerGstin,
-      customerAddress: body.customerAddress,
-      items: body.items,
-      paymentMethod: body.paymentMethod,
-      paymentStatus: body.paymentStatus,
-      notes: body.notes,
-      terms: body.terms,
-      isDraft: Boolean(body.isDraft),
-      userId,
+      permission: "inventory.manage",
     });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
+    const rlsContext: RlsContextParams = {
+      userId,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: body.outletId ? String(body.outletId) : null,
+      accessMode: "tenant_member",
+    };
+
+    const sale = await BulkSalesService.createBulkSale(
+      {
+        tenantId,
+        outletId: body.outletId,
+        invoiceNumber: body.invoiceNumber,
+        idempotencyKey: body.idempotencyKey,
+        customerName: body.customerName,
+        customerPhone: body.customerPhone,
+        customerGstin: body.customerGstin,
+        customerAddress: body.customerAddress,
+        items: body.items,
+        paymentMethod: body.paymentMethod,
+        paymentStatus: body.paymentStatus,
+        notes: body.notes,
+        terms: body.terms,
+        isDraft: Boolean(body.isDraft),
+        userId,
+      },
+      { rlsContext }
+    );
 
     return NextResponse.json({
       ok: true,
@@ -85,11 +128,12 @@ export async function POST(req: NextRequest) {
       invoiceNumber: sale.invoiceNumber,
     });
   } catch (err: any) {
+    if (typeof err?.status === "number") return authErrorResponse(err);
     console.error("[BulkSales POST Error]:", err);
     const isClientError =
       err.name === "InsufficientStockError" ||
-      err.message.includes("Insufficient") ||
-      err.message.includes("not found");
+      err.message?.includes("Insufficient") ||
+      err.message?.includes("not found");
     return NextResponse.json(
       { error: err.message || "Failed to create bulk sale" },
       { status: isClientError ? 400 : 500 }
@@ -98,53 +142,80 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const body = await req.json();
-  const { bulkSaleId, action, reason } = body;
-
-  if (!bulkSaleId) {
-    return NextResponse.json({ error: "bulkSaleId is required" }, { status: 400 });
-  }
-
-  const existing = await prisma.bulkSale.findUnique({ where: { id: bulkSaleId } });
-  if (!existing) return NextResponse.json({ error: "Bulk sale not found" }, { status: 404 });
-
-  const memCheck = await prisma.membership.findFirst({ where: { userId, tenantId: existing.tenantId } });
-  if (!memCheck) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
   try {
-    if (action === "CONFIRM_DRAFT") {
-      const updated = await BulkSalesService.confirmDraftSale(existing.tenantId, bulkSaleId, userId);
-      return NextResponse.json({ ok: true, bulkSale: updated });
+    const body = await req.json();
+    const { bulkSaleId, action, reason } = body;
+
+    if (!bulkSaleId) {
+      return NextResponse.json({ error: "bulkSaleId is required" }, { status: 400 });
     }
 
-    if (action === "CANCEL" || action === "REFUND") {
-      const statusTarget = action === "CANCEL" ? "CANCELLED" : "REFUNDED";
-      const updated = await BulkSalesService.cancelOrRefundSale(
-        existing.tenantId,
-        bulkSaleId,
-        statusTarget,
-        reason || "Reversal requested by cashier",
-        userId
-      );
-      return NextResponse.json({ ok: true, bulkSale: updated });
-    }
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      permission: action === "CANCEL" || action === "REFUND" ? "pos.refund" : "inventory.manage",
+    });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
+    const rlsCtx: RlsContextParams = {
+      userId,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
-    if (action === "UPDATE_PAYMENT") {
-      const updated = await prisma.bulkSale.update({
-        where: { id: bulkSaleId },
-        data: {
-          paymentStatus: body.paymentStatus || existing.paymentStatus,
-          paymentMethod: body.paymentMethod || existing.paymentMethod,
-        },
+    const result = await withRlsTransaction(rlsCtx, async (tx) => {
+      const existing = await tx.bulkSale.findFirst({
+        where: { id: String(bulkSaleId), tenantId },
       });
-      return NextResponse.json({ ok: true, bulkSale: updated });
-    }
+      if (!existing) {
+        throw Object.assign(new Error("Bulk sale not found"), { status: 404 });
+      }
+      if (existing.outletId) {
+        await requireOutletAccess(membership, existing.outletId, tx);
+      }
 
-    return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+      if (action === "CONFIRM_DRAFT") {
+        const updated = await BulkSalesService.confirmDraftSale(tenantId, existing.id, userId, { tx });
+        return { ok: true, bulkSale: updated };
+      }
+
+      if (action === "CANCEL" || action === "REFUND") {
+        const statusTarget = action === "CANCEL" ? "CANCELLED" : "REFUNDED";
+        const updated = await BulkSalesService.cancelOrRefundSale(
+          tenantId,
+          existing.id,
+          statusTarget,
+          reason || "Reversal requested by cashier",
+          userId,
+          { tx }
+        );
+        return { ok: true, bulkSale: updated };
+      }
+
+      if (action === "UPDATE_PAYMENT") {
+        await tx.bulkSale.updateMany({
+          where: { id: existing.id, tenantId },
+          data: {
+            paymentStatus: body.paymentStatus || existing.paymentStatus,
+            paymentMethod: body.paymentMethod || existing.paymentMethod,
+          },
+        });
+        const refreshed = await tx.bulkSale.findFirst({
+          where: { id: existing.id, tenantId },
+        });
+        return { ok: true, bulkSale: refreshed };
+      }
+
+      throw Object.assign(new Error("Unknown action"), { status: 400 });
+    });
+
+    return NextResponse.json(result);
   } catch (err: any) {
+    if (typeof err?.status === "number") return authErrorResponse(err);
     console.error("[BulkSales PATCH Error]:", err);
-    return NextResponse.json({ error: err.message || "Failed to update bulk sale" }, { status: 500 });
+    return NextResponse.json(
+      { error: err.message || "Failed to update bulk sale" },
+      { status: err?.status || 500 }
+    );
   }
 }

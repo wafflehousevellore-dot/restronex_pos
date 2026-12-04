@@ -1,5 +1,6 @@
 import crypto from "crypto";
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import {
   AggregatorCredentials,
   AggregatorProvider,
@@ -61,15 +62,24 @@ export class AggregatorConnectionService {
   /**
    * Get connection details for a provider and tenant
    */
-  public static async getConnection(tenantId: string, provider: AggregatorProvider) {
-    const conn = await prisma.aggregatorConnection.findUnique({
-      where: {
-        tenantId_provider: {
-          tenantId,
-          provider,
-        },
-      },
-    });
+  public static async getConnection(
+    tenantId: string,
+    provider: AggregatorProvider,
+    options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+  ) {
+    const conn = await withOptionalRlsTransaction(
+      options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+      (tx) =>
+        tx.aggregatorConnection.findUnique({
+          where: {
+            tenantId_provider: {
+              tenantId,
+              provider,
+            },
+          },
+        }),
+      { tx: options?.tx }
+    );
 
     if (!conn) {
       return {
@@ -119,6 +129,8 @@ export class AggregatorConnectionService {
     pricingStrategy?: PricingStrategy;
     priceHikeValue?: number;
     status?: ConnectionStatus;
+    tx?: Prisma.TransactionClient;
+    rlsContext?: RlsContextParams;
   }) {
     const {
       tenantId,
@@ -137,81 +149,96 @@ export class AggregatorConnectionService {
       encryptedCreds = this.encryptCredentials(credentials);
     }
 
-    const updated = await prisma.aggregatorConnection.upsert({
-      where: {
-        tenantId_provider: {
-          tenantId,
-          provider,
-        },
-      },
-      create: {
-        tenantId,
-        provider,
-        status,
-        credentialsEncrypted: encryptedCreds,
-        testMode,
-        autoAccept,
-        defaultPrepMinutes,
-        pricingStrategy,
-        priceHikeValue,
-      },
-      update: {
-        status,
-        ...(encryptedCreds !== undefined ? { credentialsEncrypted: encryptedCreds } : {}),
-        testMode,
-        autoAccept,
-        defaultPrepMinutes,
-        pricingStrategy,
-        priceHikeValue,
-      },
-    });
+    return withOptionalRlsTransaction(
+      params.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+      async (tx) => {
+        const updated = await tx.aggregatorConnection.upsert({
+          where: {
+            tenantId_provider: {
+              tenantId,
+              provider,
+            },
+          },
+          create: {
+            tenantId,
+            provider,
+            status,
+            credentialsEncrypted: encryptedCreds,
+            testMode,
+            autoAccept,
+            defaultPrepMinutes,
+            pricingStrategy,
+            priceHikeValue,
+          },
+          update: {
+            status,
+            ...(encryptedCreds !== undefined ? { credentialsEncrypted: encryptedCreds } : {}),
+            testMode,
+            autoAccept,
+            defaultPrepMinutes,
+            pricingStrategy,
+            priceHikeValue,
+          },
+        });
 
-    await prisma.auditLog.create({
-      data: {
-        tenantId,
-        action: "UPDATE_AGGREGATOR_CONNECTION",
-        entity: "AggregatorConnection",
-        entityId: updated.id,
-        metadataJson: JSON.stringify({
-          provider,
-          status: updated.status,
-          pricingStrategy: updated.pricingStrategy,
-          hasCredentials: !!updated.credentialsEncrypted,
-        }),
-      },
-    }).catch(() => null);
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            action: "UPDATE_AGGREGATOR_CONNECTION",
+            entity: "AggregatorConnection",
+            entityId: updated.id,
+            metadataJson: JSON.stringify({
+              provider,
+              status: updated.status,
+              pricingStrategy: updated.pricingStrategy,
+              hasCredentials: !!updated.credentialsEncrypted,
+            }),
+          },
+        }).catch(() => null);
 
-    return updated;
+        return updated;
+      },
+      { tx: params.tx }
+    );
   }
 
   /**
    * Disconnect aggregator
    */
-  public static async disconnect(tenantId: string, provider: AggregatorProvider) {
-    await prisma.aggregatorConnection.updateMany({
-      where: { tenantId, provider },
-      data: {
-        status: "DISCONNECTED",
-        credentialsEncrypted: null,
-      },
-    });
+  public static async disconnect(
+    tenantId: string,
+    provider: AggregatorProvider,
+    options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+  ) {
+    await withOptionalRlsTransaction(
+      options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+      async (tx) => {
+        await tx.aggregatorConnection.updateMany({
+          where: { tenantId, provider },
+          data: {
+            status: "DISCONNECTED",
+            credentialsEncrypted: null,
+          },
+        });
 
-    // Also toggle mapped outlets offline
-    await prisma.aggregatorOutletMapping.updateMany({
-      where: { tenantId, provider },
-      data: { isOnline: false },
-    });
+        await tx.aggregatorOutletMapping.updateMany({
+          where: { tenantId, provider },
+          data: { isOnline: false },
+        });
 
-    await prisma.auditLog.create({
-      data: {
-        tenantId,
-        action: "DISCONNECT_AGGREGATOR",
-        entity: "AggregatorConnection",
-        metadataJson: JSON.stringify({
-          provider,
-        }),
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            action: "DISCONNECT_AGGREGATOR",
+            entity: "AggregatorConnection",
+            metadataJson: JSON.stringify({
+              provider,
+            }),
+          },
+        }).catch(() => null);
       },
-    }).catch(() => null);
+      { tx: options?.tx }
+    );
 
     return { success: true };
   }

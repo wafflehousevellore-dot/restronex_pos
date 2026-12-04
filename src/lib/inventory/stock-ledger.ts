@@ -3,7 +3,8 @@
  * Enforces atomic stock deductions, prevents overselling, and guarantees an immutable audit trail.
  */
 
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
 import { convertToBaseUnit } from "./unit-conversion";
 
@@ -96,7 +97,18 @@ export async function recordStockMovement(
     allowNegativeStock = false,
   } = input;
 
-  // 1. Fetch current item state with tenant isolation
+  // 1. Serialize concurrent stock updates on PostgreSQL row and fetch current item state with tenant isolation
+  if (
+    /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "") &&
+    typeof tx.$queryRawUnsafe === "function"
+  ) {
+    await tx.$queryRawUnsafe(
+      `SELECT id FROM public."InventoryItem" WHERE id = $1 AND "tenantId" = $2 FOR UPDATE`,
+      inventoryItemId,
+      tenantId
+    );
+  }
+
   const item = await tx.inventoryItem.findFirst({
     where: { id: inventoryItemId, tenantId },
   });
@@ -258,7 +270,8 @@ export async function deductRecipeStockForOrder(
  */
 export async function checkStockAvailability(
   tenantId: string,
-  items: Array<{ inventoryItemId: string; requiredQuantity: number; unit?: string }>
+  items: Array<{ inventoryItemId: string; requiredQuantity: number; unit?: string }>,
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
 ): Promise<{
   allAvailable: boolean;
   shortages: Array<{
@@ -269,52 +282,58 @@ export async function checkStockAvailability(
     unit: string;
   }>;
 }> {
-  const shortages: Array<{
-    inventoryItemId: string;
-    itemName: string;
-    available: number;
-    required: number;
-    unit: string;
-  }> = [];
+  return await withOptionalRlsTransaction(
+    options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+    async (dbTx) => {
+      const shortages: Array<{
+        inventoryItemId: string;
+        itemName: string;
+        available: number;
+        required: number;
+        unit: string;
+      }> = [];
 
-  for (const req of items) {
-    const item = await prisma.inventoryItem.findFirst({
-      where: { id: req.inventoryItemId, tenantId },
-    });
+      for (const req of items) {
+        const item = await dbTx.inventoryItem.findFirst({
+          where: { id: req.inventoryItemId, tenantId },
+        });
 
-    if (!item) {
-      shortages.push({
-        inventoryItemId: req.inventoryItemId,
-        itemName: "Unknown Item",
-        available: 0,
-        required: req.requiredQuantity,
-        unit: req.unit || "PCS",
-      });
-      continue;
-    }
+        if (!item) {
+          shortages.push({
+            inventoryItemId: req.inventoryItemId,
+            itemName: "Unknown Item",
+            available: 0,
+            required: req.requiredQuantity,
+            unit: req.unit || "PCS",
+          });
+          continue;
+        }
 
-    let reqInBase = req.requiredQuantity;
-    if (req.unit && req.unit !== item.unit) {
-      try {
-        reqInBase = convertToBaseUnit(req.requiredQuantity, req.unit, item);
-      } catch {
-        reqInBase = req.requiredQuantity;
+        let reqInBase = req.requiredQuantity;
+        if (req.unit && req.unit !== item.unit) {
+          try {
+            reqInBase = convertToBaseUnit(req.requiredQuantity, req.unit, item);
+          } catch {
+            reqInBase = req.requiredQuantity;
+          }
+        }
+
+        if (item.currentStock < reqInBase) {
+          shortages.push({
+            inventoryItemId: item.id,
+            itemName: item.name,
+            available: item.currentStock,
+            required: reqInBase,
+            unit: item.unit,
+          });
+        }
       }
-    }
 
-    if (item.currentStock < reqInBase) {
-      shortages.push({
-        inventoryItemId: item.id,
-        itemName: item.name,
-        available: item.currentStock,
-        required: reqInBase,
-        unit: item.unit,
-      });
-    }
-  }
-
-  return {
-    allAvailable: shortages.length === 0,
-    shortages,
-  };
+      return {
+        allAvailable: shortages.length === 0,
+        shortages,
+      };
+    },
+    { tx: options?.tx }
+  );
 }

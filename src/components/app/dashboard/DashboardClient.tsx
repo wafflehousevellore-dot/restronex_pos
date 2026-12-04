@@ -27,16 +27,34 @@ import {
 import { formatINR } from "@/lib/money";
 import { SummaryCard } from "@/components/ui/summary-card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import dynamic from "next/dynamic";
 import { DataTable, ColumnDef } from "@/components/ui/data-table";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import {
-  RevenueTrendChart,
-  OrderVolumeChart,
-  AovTrendChart,
-  OutletComparisonBarChart,
-  TrendPoint,
-} from "./DashboardCharts";
+import type { TrendPoint } from "./DashboardCharts";
 import { cn } from "@/lib/utils";
+
+const ChartSkeleton = () => (
+  <div className="h-[280px] w-full flex items-center justify-center bg-[#F8FAF9]/50 rounded-2xl animate-pulse">
+    <div className="text-xs text-[#4D5F57] font-medium">Loading trend chart...</div>
+  </div>
+);
+
+const RevenueTrendChart = dynamic(
+  () => import("./DashboardCharts").then((m) => m.RevenueTrendChart),
+  { ssr: false, loading: ChartSkeleton }
+);
+const OrderVolumeChart = dynamic(
+  () => import("./DashboardCharts").then((m) => m.OrderVolumeChart),
+  { ssr: false, loading: ChartSkeleton }
+);
+const AovTrendChart = dynamic(
+  () => import("./DashboardCharts").then((m) => m.AovTrendChart),
+  { ssr: false, loading: ChartSkeleton }
+);
+const OutletComparisonBarChart = dynamic(
+  () => import("./DashboardCharts").then((m) => m.OutletComparisonBarChart),
+  { ssr: false, loading: ChartSkeleton }
+);
 
 export interface DashboardClientProps {
   userName: string;
@@ -392,8 +410,9 @@ export function DashboardClient({
           <button
             type="button"
             onClick={() => router.refresh()}
-            className="p-2.5 rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-white text-[#718078] hover:text-[#172B25] transition shadow-2xs"
+            className="p-2.5 rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-white text-[#4D5F57] hover:text-[#172B25] transition shadow-2xs"
             title="Refresh Dashboard Data"
+            aria-label="Refresh Dashboard Data"
           >
             <RotateCcw className={cn("h-4 w-4", isUpdating && "animate-spin")} />
           </button>

@@ -1,4 +1,5 @@
-import { prisma } from "./db";
+import { withOptionalRlsTransaction } from "./rls-context";
+import type { Prisma } from "@/generated/prisma/client";
 
 export type Entitlements = {
   hasActiveSubscription: boolean;
@@ -22,12 +23,29 @@ export type Entitlements = {
   canUseMultiOutlet: boolean;
 };
 
-export async function getEntitlements(tenantId: string): Promise<Entitlements> {
-  const sub = await prisma.subscription.findFirst({
-    where: { tenantId },
-    orderBy: { currentPeriodEnd: "desc" },
-    include: { plan: true },
-  });
+export async function getEntitlements(
+  tenantId: string,
+  options?: {
+    tx?: Prisma.TransactionClient;
+    userId?: string | null;
+    clerkUserId?: string | null;
+  }
+): Promise<Entitlements> {
+  const sub = await withOptionalRlsTransaction(
+    {
+      userId: options?.userId ?? null,
+      clerkUserId: options?.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    },
+    (db) =>
+      db.subscription.findFirst({
+        where: { tenantId },
+        orderBy: { currentPeriodEnd: "desc" },
+        include: { plan: true },
+      }),
+    { tx: options?.tx }
+  );
   if (!sub || !sub.plan) {
     return {
       hasActiveSubscription: false,

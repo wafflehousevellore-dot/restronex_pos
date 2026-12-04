@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
+import { resolveTenantId } from "@/lib/auth";
+import {
+  getAuthenticatedUser,
+  requireOrganizationAccess,
+  requireOutletAccess,
+} from "@/lib/server-auth";
 import { generateInvoicePDF } from "@/lib/invoice-pdf";
 import {
   loadInvoicePdfPayload,
@@ -25,50 +30,119 @@ export async function GET(
     const tid = sp.get("tid");
     const exp = sp.get("exp");
     const sig = sp.get("sig");
+    const publicToken = sp.get("token")?.trim();
 
     let authorizedTenantId: string | undefined;
+    let rlsContext: RlsContextParams;
 
-    // 1. Time-bound HMAC signed access token (used for Meta Cloud API attachment & customer link)
-    if (tid && exp && sig) {
+    if (publicToken) {
+      // 1a. Public invoice token
+      rlsContext = {
+        accessMode: "public_invoice",
+        publicToken,
+      };
+    } else if (tid && exp && sig) {
+      // 1b. Time-bound HMAC signed access token (used for Meta Cloud API attachment & customer link)
       const valid = verifyInvoiceAccessToken(tid, invoiceNumber, exp, sig);
       if (!valid) {
         return NextResponse.json({ error: "Invalid or expired invoice download link" }, { status: 403 });
       }
-      authorizedTenantId = tid;
-    } else {
-      // 2. Otherwise require authenticated session belonging to the invoice's tenant
-      const { userId } = await getSession();
-      if (!userId) {
-        return NextResponse.json({ error: "Authentication required to access private invoice PDF" }, { status: 401 });
-      }
-      const [invMeta, dbUser] = await Promise.all([
-        prisma.invoiceRecord.findFirst({
-          where: { invoiceNumber },
-          select: { tenantId: true },
-        }),
-        prisma.user.findUnique({
-          where: { id: userId },
-          select: { role: true, isPlatformAdmin: true },
-        }),
-      ]);
-      if (!invMeta) {
+      const invTokenRow = await withRlsTransaction(
+        { tenantId: tid, accessMode: "cron_system" },
+        (tx) =>
+          tx.invoiceRecord.findFirst({
+            where: { tenantId: tid, invoiceNumber },
+            select: { publicToken: true },
+          })
+      );
+      if (!invTokenRow) {
         return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
       }
+      authorizedTenantId = tid;
+      rlsContext = invTokenRow.publicToken
+        ? {
+            accessMode: "public_invoice",
+            publicToken: invTokenRow.publicToken,
+          }
+        : {
+            tenantId: tid,
+            accessMode: "cron_system",
+          };
+    } else {
+      // 2. Otherwise require authenticated session belonging to the invoice's tenant
+      let user;
+      try {
+        user = await getAuthenticatedUser();
+      } catch {
+        user = null;
+      }
+      if (!user) {
+        return NextResponse.json({ error: "Authentication required to access private invoice PDF" }, { status: 401 });
+      }
+      const userId = user.id;
+
       const isPlatformOwner = Boolean(
-        dbUser?.role === "PLATFORM_OWNER" && dbUser?.isPlatformAdmin
+        user.isPlatformAdmin && user.role === "PLATFORM_OWNER"
       );
-      if (!isPlatformOwner) {
-        const mem = await prisma.membership.findFirst({
-          where: { userId, tenantId: invMeta.tenantId },
-        });
-        if (!mem) {
+
+      if (isPlatformOwner) {
+        rlsContext = {
+          userId,
+          clerkUserId: user.clerkUserId ?? null,
+          userEmail: user.email,
+          accessMode: "platform_admin",
+        };
+      } else {
+        const tenantId = await resolveTenantId(userId, sp.get("tenantId") || undefined);
+        if (!tenantId) {
           return NextResponse.json({ error: "Forbidden: Cross-tenant invoice access denied" }, { status: 403 });
         }
+        let membership;
+        try {
+          membership = await requireOrganizationAccess(userId, tenantId);
+        } catch {
+          return NextResponse.json({ error: "Forbidden: Cross-tenant invoice access denied" }, { status: 403 });
+        }
+
+        const invMeta = await withRlsTransaction(
+          {
+            userId,
+            clerkUserId: user.clerkUserId ?? null,
+            userEmail: user.email,
+            tenantId,
+            outletId: membership.outletId ?? null,
+            accessMode: "tenant_member",
+          },
+          (tx) =>
+            tx.invoiceRecord.findFirst({
+              where: { invoiceNumber, tenantId },
+              select: { tenantId: true, outletId: true },
+            })
+        );
+        if (!invMeta) {
+          return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
+        }
+        try {
+          await requireOutletAccess(membership, invMeta.outletId);
+        } catch {
+          return NextResponse.json({ error: "Forbidden: Outlet access denied" }, { status: 403 });
+        }
+
+        authorizedTenantId = invMeta.tenantId;
+        rlsContext = {
+          userId,
+          clerkUserId: user.clerkUserId ?? null,
+          userEmail: user.email,
+          tenantId: invMeta.tenantId,
+          outletId: membership.outletId ?? invMeta.outletId,
+          accessMode: "tenant_member",
+        };
       }
-      authorizedTenantId = invMeta.tenantId;
     }
 
-    const payload = await loadInvoicePdfPayload(invoiceNumber, authorizedTenantId);
+    const payload = await loadInvoicePdfPayload(invoiceNumber, authorizedTenantId, {
+      rlsContext,
+    });
     if (!payload) {
       return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
     }

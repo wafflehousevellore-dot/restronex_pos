@@ -1,18 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { prisma } from "@/lib/db";
 import { getWebhookSecret, verifyWebhookSignature } from "@/lib/razorpay";
+import { calcCheckoutTotals, resolveCouponDiscount } from "@/lib/checkout";
 import { decryptSecret } from "@/lib/encryption";
 import { appCache } from "@/lib/cache";
+import { withRlsTransaction } from "@/lib/rls-context";
 
 /**
  * RESTRO NEX UNIFIED RAZORPAY WEBHOOK PIPELINE
- * Handles both System A (Platform SaaS Subscriptions) & System B (Restaurant Customer Payments).
- * Enforces raw body HMAC verification, idempotent durable logging, and atomic state transitions.
+ * Two-phase RLS execution:
+ *   Phase A (webhook_lookup): resolve target tenant & gateway webhook secret (read-only).
+ *   Phase B (webhook_system): tenant-pinned atomic settlement & idempotent deduplication.
  */
 export async function POST(req: NextRequest) {
+  const signature = req.headers.get("x-razorpay-signature")?.trim() || "";
+  if (!signature) {
+    return NextResponse.json(
+      { error: "Missing x-razorpay-signature header" },
+      { status: 401 }
+    );
+  }
+
   const bodyText = await req.text();
-  const signature = req.headers.get("x-razorpay-signature") || "";
+  if (!bodyText) {
+    return NextResponse.json({ error: "Empty webhook body" }, { status: 400 });
+  }
 
   let payload: any;
   try {
@@ -21,13 +33,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const eventType = payload.event as string;
+  const eventType = typeof payload?.event === "string" ? payload.event : "";
+  if (!eventType) {
+    return NextResponse.json({ error: "Missing webhook event type" }, { status: 400 });
+  }
+
   const paymentEntity = payload.payload?.payment?.entity;
   const orderEntity = payload.payload?.order?.entity;
   const subscriptionEntity = payload.payload?.subscription?.entity;
   const refundEntity = payload.payload?.refund?.entity;
 
-  // Extract notes for tenant routing
   const notes =
     paymentEntity?.notes ||
     orderEntity?.notes ||
@@ -35,333 +50,507 @@ export async function POST(req: NextRequest) {
     refundEntity?.notes ||
     {};
 
-  const tenantId = notes.tenantId || notes.tenant_id || null;
+  const notesTenantId = notes.tenantId || notes.tenant_id || null;
   const planSlug = notes.planSlug || notes.plan_slug || null;
   const isSubscriptionEvent =
     eventType.startsWith("subscription.") ||
     notes.type === "SUBSCRIPTION_MANUAL_RENEWAL" ||
     notes.type === "SUBSCRIPTION_PLAN_UPGRADE" ||
-    (planSlug && !notes.orderId);
+    Boolean(planSlug && !notes.orderId);
 
-  // 1. Webhook Signature Verification
-  let signatureVerified = false;
+  // PHASE A: Read-only webhook_lookup to resolve authoritative tenant & secret
+  const lookup = await withRlsTransaction(
+    { accessMode: "webhook_lookup" },
+    async (tx) => {
+      let resolvedTenantId: string | null = notesTenantId;
+      let order: any = null;
+      let payment: any = null;
+      let tenantMismatch = false;
 
-  // If System A (SaaS Subscription): verify with Platform Webhook Secret
-  if (isSubscriptionEvent || !tenantId) {
-    if (signature) {
-      signatureVerified = verifyWebhookSignature(bodyText, signature);
+      if (!isSubscriptionEvent) {
+        const noteOrderId = notes.orderId || notes.order_id;
+        const razorpayOrderId = orderEntity?.id || paymentEntity?.order_id;
+        const razorpayPaymentId = refundEntity?.payment_id || paymentEntity?.id;
+
+        if (eventType === "refund.processed" || eventType === "refund.created") {
+          if (razorpayPaymentId) {
+            payment = await tx.payment.findFirst({ where: { razorpayPaymentId } });
+            if (payment?.tenantId) {
+              if (notesTenantId && notesTenantId !== payment.tenantId) {
+                tenantMismatch = true;
+              } else {
+                resolvedTenantId = payment.tenantId;
+              }
+            }
+          }
+        } else {
+          if (noteOrderId) {
+            order = await tx.order.findUnique({
+              where: { id: noteOrderId },
+              include: { tenant: { select: { currency: true } } },
+            });
+          }
+          if (!order && razorpayOrderId) {
+            const attempt = await tx.paymentAttempt.findFirst({
+              where: { razorpayOrderId },
+              include: { order: { include: { tenant: { select: { currency: true } } } } },
+            });
+            order = attempt?.order || null;
+          }
+          if (order) {
+            if (notesTenantId && notesTenantId !== order.tenantId) {
+              tenantMismatch = true;
+            } else {
+              resolvedTenantId = order.tenantId;
+            }
+          }
+        }
+      }
+
+      const tenantGateway =
+        !isSubscriptionEvent && resolvedTenantId && !tenantMismatch
+          ? await tx.tenantPaymentGatewayConfig.findUnique({
+              where: { tenantId: resolvedTenantId },
+            })
+          : null;
+
+      return { resolvedTenantId, order, payment, tenantGateway, tenantMismatch };
     }
-  } else {
-    // System B (Customer Order): Check if tenant has their own webhook secret configured
-    const tenantGateway = await prisma.tenantPaymentGatewayConfig.findUnique({
-      where: { tenantId },
-    });
-    if (tenantGateway?.webhookSecretEncrypted) {
-      const tenantSecret = decryptSecret(tenantGateway.webhookSecretEncrypted);
-      if (tenantSecret && signature) {
-        const expected = crypto.createHmac("sha256", tenantSecret).update(bodyText).digest("hex");
-        signatureVerified = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+  );
+
+  if (lookup.tenantMismatch) {
+    return NextResponse.json({ error: "Webhook tenant mismatch" }, { status: 403 });
+  }
+
+  const tenantId = lookup.resolvedTenantId;
+  const preloadedOrder = lookup.order;
+  const preloadedPayment = lookup.payment;
+
+  // 1. Mandatory Webhook Secret & Raw-Body HMAC-SHA256 Verification
+  let webhookSecretToVerify = getWebhookSecret();
+  if (!isSubscriptionEvent && tenantId && lookup.tenantGateway) {
+    if (lookup.tenantGateway.provider === "RAZORPAY" && lookup.tenantGateway.webhookSecretEncrypted) {
+      const decryptedTenantSecret = decryptSecret(lookup.tenantGateway.webhookSecretEncrypted);
+      if (!decryptedTenantSecret) {
+        return NextResponse.json(
+          { error: "Tenant webhook secret cannot be decrypted" },
+          { status: 500 }
+        );
       }
-    } else {
-      // Fallback to platform webhook secret if tenant shares platform gateway
-      if (signature) {
-        signatureVerified = verifyWebhookSignature(bodyText, signature);
-      }
+      webhookSecretToVerify = decryptedTenantSecret;
     }
   }
 
-  // Reject unverified webhooks if a signature was provided and webhook secret is set
-  const hasPlatformSecret = !!getWebhookSecret();
-  if (hasPlatformSecret && signature && !signatureVerified) {
+  if (!webhookSecretToVerify) {
     return NextResponse.json(
-      { error: "Invalid webhook HMAC signature — request rejected" },
+      { error: "Webhook verification secret is not configured" },
+      { status: 500 }
+    );
+  }
+
+  const signatureVerified = verifyWebhookSignature(bodyText, signature, webhookSecretToVerify);
+  if (!signatureVerified) {
+    return NextResponse.json(
+      { error: "Invalid webhook HMAC signature" },
+      { status: 401 }
+    );
+  }
+
+  if (!tenantId) {
+    return NextResponse.json(
+      { error: "Unable to resolve target tenant for webhook event" },
       { status: 400 }
     );
   }
 
-  // 2. Durable Idempotency
-  // Distinct deduplication key combining event type and primary entity ID
+  // 2. Deterministic Durable Event ID Deduplication
+  const headerEventId = req.headers.get("x-razorpay-event-id")?.trim();
   const primaryId =
     paymentEntity?.id ||
     orderEntity?.id ||
     subscriptionEntity?.id ||
     refundEntity?.id ||
-    `${Date.now()}`;
-  const eventId = `${eventType}:${primaryId}`;
-
-  const existingEvent = await prisma.webhookEvent.findUnique({ where: { eventId } });
-  if (existingEvent) {
-    return NextResponse.json({
-      ok: true,
-      deduped: true,
-      eventId,
-      processed: existingEvent.processed,
-    });
-  }
-
-  // Durably record the event before processing
-  const webhookRecord = await prisma.webhookEvent.create({
-    data: {
-      provider: "RAZORPAY",
-      eventId,
-      eventType,
-      tenantId,
-      payloadJson: bodyText,
-      processed: false,
-      status: "PENDING",
-      attempts: 1,
-    },
-  });
-
+    crypto.createHash("sha256").update(bodyText).digest("hex").slice(0, 24);
+  const eventId = headerEventId || `${eventType}:${primaryId}`;
   const now = new Date();
+  const systemRlsCtx = { tenantId, accessMode: "webhook_system" as const };
 
+  // PHASE B: Tenant-pinned webhook_system execution
   try {
-    // ----------------------------------------------------
-    // SYSTEM A: SAAS SUBSCRIPTION EVENTS
-    // ----------------------------------------------------
-    if (isSubscriptionEvent) {
-      if (
-        eventType === "payment.captured" ||
-        eventType === "order.paid" ||
-        eventType === "subscription.activated" ||
-        eventType === "subscription.charged"
-      ) {
-        const paymentId = paymentEntity?.id || primaryId;
-        const amountPaise = paymentEntity?.amount || 0;
+    const outcome = await withRlsTransaction(systemRlsCtx, async (tx) => {
+      const existingEvent = await tx.webhookEvent.findUnique({ where: { eventId } });
+      if (existingEvent) {
+        return { deduped: true as const, processed: existingEvent.processed };
+      }
 
-        if (tenantId && planSlug) {
-          const plan = await prisma.subscriptionPlan.findUnique({ where: { slug: planSlug } });
-          if (plan) {
-            const periodDays = notes.billingCycle === "ANNUAL" ? 365 : 30;
-            const newPeriodEnd = new Date(now.getTime() + periodDays * 24 * 60 * 60 * 1000);
+      const webhookRecord = await tx.webhookEvent.create({
+        data: {
+          provider: "RAZORPAY",
+          eventId,
+          eventType,
+          tenantId,
+          payloadJson: bodyText,
+          processed: false,
+          status: "PENDING",
+          attempts: 1,
+        },
+      });
 
-            let sub = await prisma.subscription.findFirst({
-              where: { tenantId, planId: plan.id },
-            });
+      if (isSubscriptionEvent) {
+        if (
+          eventType === "payment.captured" ||
+          eventType === "order.paid" ||
+          eventType === "subscription.activated" ||
+          eventType === "subscription.charged"
+        ) {
+          const paymentId = paymentEntity?.id || primaryId;
+          const amountPaise = Number(paymentEntity?.amount || orderEntity?.amount_paid || 0);
+          const currency = String(paymentEntity?.currency || orderEntity?.currency || "INR").toUpperCase();
+          const billingCycle = String(notes.billingCycle || "MONTHLY").toUpperCase() === "ANNUAL" ? "ANNUAL" : "MONTHLY";
+          const outletCount = Math.max(1, parseInt(String(notes.outletCount || "1"), 10) || 1);
 
-            if (sub) {
-              sub = await prisma.subscription.update({
-                where: { id: sub.id },
-                data: {
-                  status: "ACTIVE",
-                  currentPeriodStart: now,
-                  currentPeriodEnd: newPeriodEnd,
-                  cancelAtPeriodEnd: false,
-                  cancelledAt: null,
+          if (planSlug) {
+            const plan = await tx.subscriptionPlan.findUnique({ where: { slug: planSlug } });
+            if (plan) {
+              const baseTotals = calcCheckoutTotals({
+                planSlug,
+                billingCycle,
+                outletCount,
+                planPricingOverride: plan,
+              });
+              const couponRes = resolveCouponDiscount(notes.coupon, baseTotals.subtotal);
+              const expectedTotals = calcCheckoutTotals({
+                planSlug,
+                billingCycle,
+                outletCount,
+                couponDiscountPaise: couponRes.discountPaise,
+                planPricingOverride: plan,
+              });
+
+              if (currency !== "INR" || amountPaise !== expectedTotals.totalPaise) {
+                const mismatchErr = new Error("Subscription payment amount or currency mismatch");
+                (mismatchErr as any).statusCode = 400;
+                throw mismatchErr;
+              }
+
+              const settlementLockId = `sub_settle:${paymentId}`;
+              const existingLock = await tx.webhookEvent.findUnique({ where: { eventId: settlementLockId } });
+              const dupPay = await tx.subscriptionPayment.findFirst({
+                where: {
+                  OR: [{ providerPaymentId: paymentId }, { razorpayPaymentId: paymentId }],
+                  status: "COMPLETED",
                 },
               });
-            } else {
-              sub = await prisma.subscription.create({
+
+              if (existingLock || dupPay) {
+                await tx.webhookEvent.update({
+                  where: { id: webhookRecord.id },
+                  data: { processed: true, status: "DEDUPED", processedAt: now },
+                });
+                return { deduped: true as const, processed: true };
+              }
+
+              await tx.webhookEvent.create({
+                data: {
+                  provider: "RAZORPAY",
+                  eventId: settlementLockId,
+                  eventType: "SUBSCRIPTION_SETTLEMENT_LOCK",
+                  tenantId,
+                  payloadJson: bodyText,
+                  processed: true,
+                  status: "PROCESSED",
+                  processedAt: now,
+                },
+              });
+
+              const periodDays = billingCycle === "ANNUAL" ? 365 : 30;
+              const newPeriodEnd = new Date(now.getTime() + periodDays * 24 * 60 * 60 * 1000);
+
+              let sub = await tx.subscription.findFirst({
+                where: { tenantId, planId: plan.id },
+              });
+
+              if (sub) {
+                sub = await tx.subscription.update({
+                  where: { id: sub.id },
+                  data: {
+                    status: "ACTIVE",
+                    billingCycle,
+                    currentPeriodStart: now,
+                    currentPeriodEnd: newPeriodEnd,
+                    cancelAtPeriodEnd: false,
+                    cancelledAt: null,
+                  },
+                });
+              } else {
+                sub = await tx.subscription.create({
+                  data: {
+                    tenantId,
+                    planId: plan.id,
+                    status: "ACTIVE",
+                    billingCycle,
+                    currentPeriodStart: now,
+                    currentPeriodEnd: newPeriodEnd,
+                  },
+                });
+              }
+
+              const existingOrderPay = orderEntity?.id
+                ? await tx.subscriptionPayment.findFirst({
+                    where: { providerPaymentId: orderEntity.id },
+                  })
+                : null;
+
+              if (existingOrderPay) {
+                await tx.subscriptionPayment.update({
+                  where: { id: existingOrderPay.id },
+                  data: {
+                    status: "COMPLETED",
+                    amountPaise,
+                    providerPaymentId: paymentId,
+                    razorpayPaymentId: paymentId,
+                    razorpayOrderId: orderEntity?.id || null,
+                  },
+                });
+              } else {
+                await tx.subscriptionPayment.create({
+                  data: {
+                    subscriptionId: sub.id,
+                    tenantId,
+                    amountPaise,
+                    status: "COMPLETED",
+                    provider: "RAZORPAY",
+                    providerPaymentId: paymentId,
+                    razorpayPaymentId: paymentId,
+                    razorpayOrderId: orderEntity?.id || null,
+                  },
+                });
+              }
+
+              await tx.auditLog.create({
                 data: {
                   tenantId,
-                  planId: plan.id,
-                  status: "ACTIVE",
-                  billingCycle: notes.billingCycle || "MONTHLY",
-                  currentPeriodStart: now,
-                  currentPeriodEnd: newPeriodEnd,
+                  action: "SUBSCRIPTION_ACTIVATED_VIA_WEBHOOK",
+                  entity: "Subscription",
+                  entityId: sub.id,
+                  metadataJson: JSON.stringify({ eventId, paymentId, amountPaise, planSlug }),
                 },
               });
             }
-
-            // Create or update subscription payment record
-            await prisma.subscriptionPayment.upsert({
-              where: { id: webhookRecord.id },
-              create: {
-                subscriptionId: sub.id,
-                tenantId,
-                amountPaise,
-                status: "COMPLETED",
-                provider: "RAZORPAY",
-                providerPaymentId: paymentId,
-                razorpayPaymentId: paymentId,
-                razorpayOrderId: orderEntity?.id || null,
-              },
-              update: {
-                status: "COMPLETED",
-              },
-            });
-
-            await prisma.auditLog.create({
-              data: {
-                tenantId,
-                action: "SUBSCRIPTION_ACTIVATED_VIA_WEBHOOK",
-                entity: "Subscription",
-                entityId: sub.id,
-                metadataJson: JSON.stringify({ eventId, paymentId, amountPaise, planSlug }),
-              },
-            });
           }
-        }
-      } else if (eventType === "payment.failed" || eventType === "subscription.halted") {
-        if (tenantId) {
-          const sub = await prisma.subscription.findFirst({
+        } else if (eventType === "payment.failed" || eventType === "subscription.halted") {
+          const sub = await tx.subscription.findFirst({
             where: { tenantId },
             orderBy: { createdAt: "desc" },
           });
           if (sub) {
-            await prisma.subscription.update({
+            await tx.subscription.update({
               where: { id: sub.id },
               data: { status: "PAST_DUE" },
             });
           }
-        }
-      } else if (
-        eventType === "subscription.cancelled" ||
-        eventType === "subscription.completed"
-      ) {
-        if (tenantId) {
-          const sub = await prisma.subscription.findFirst({
+        } else if (
+          eventType === "subscription.cancelled" ||
+          eventType === "subscription.completed"
+        ) {
+          const sub = await tx.subscription.findFirst({
             where: { tenantId, status: "ACTIVE" },
           });
           if (sub) {
-            await prisma.subscription.update({
+            await tx.subscription.update({
               where: { id: sub.id },
               data: { status: "CANCELLED", cancelledAt: now },
             });
           }
         }
-      }
-    }
+      } else {
+        // SYSTEM B: RESTAURANT CUSTOMER ORDERS & PAYMENTS
+        if (eventType === "payment.captured" || eventType === "order.paid") {
+          const paymentId = paymentEntity?.id || primaryId;
+          const amountPaise = Number(paymentEntity?.amount || orderEntity?.amount_paid || 0);
+          const currency = String(paymentEntity?.currency || orderEntity?.currency || "INR").toUpperCase();
+          const razorpayOrderId = orderEntity?.id || paymentEntity?.order_id;
+          const order = preloadedOrder;
 
-    // ----------------------------------------------------
-    // SYSTEM B: RESTAURANT CUSTOMER ORDERS & PAYMENTS
-    // ----------------------------------------------------
-    else {
-      const orderId = notes.orderId || notes.order_id;
+          if (order && order.tenantId === tenantId) {
+            const expectedCurrency = (order.tenant?.currency || "INR").toUpperCase();
+            if (currency !== expectedCurrency || amountPaise !== order.totalPaise) {
+              const mismatchErr = new Error("Order payment amount or currency mismatch");
+              (mismatchErr as any).statusCode = 400;
+              throw mismatchErr;
+            }
 
-      if (eventType === "payment.captured" || eventType === "order.paid") {
-        const paymentId = paymentEntity?.id || primaryId;
-        const amountPaise = paymentEntity?.amount || 0;
-        const razorpayOrderId = orderEntity?.id || paymentEntity?.order_id;
-
-        // Find associated order
-        let order = null;
-        if (orderId) {
-          order = await prisma.order.findUnique({ where: { id: orderId } });
-        } else if (razorpayOrderId) {
-          const attempt = await prisma.paymentAttempt.findFirst({
-            where: { razorpayOrderId },
-            include: { order: true },
-          });
-          order = attempt?.order || null;
-        }
-
-        if (order && !order.isPaid) {
-          await prisma.$transaction(async (tx) => {
-            // Update attempt if exists
-            if (razorpayOrderId) {
-              await tx.paymentAttempt.updateMany({
-                where: { razorpayOrderId },
+            const dupPay = await tx.payment.findFirst({
+              where: { razorpayPaymentId: paymentId },
+            });
+            if (!dupPay) {
+              const claimed = await tx.order.updateMany({
+                where: { id: order.id, tenantId, isPaid: false },
                 data: {
-                  status: "CAPTURED",
-                  razorpayPaymentId: paymentId,
-                  verifiedAt: now,
+                  isPaid: true,
+                  status: "BILLED",
+                  paidAt: now,
+                  billClosedAt: now,
+                },
+              });
+              if (claimed.count > 0) {
+                if (razorpayOrderId) {
+                  await tx.paymentAttempt.updateMany({
+                    where: { razorpayOrderId, orderId: order.id },
+                    data: {
+                      status: "CAPTURED",
+                      razorpayPaymentId: paymentId,
+                      verifiedAt: now,
+                    },
+                  });
+                }
+
+                await tx.payment.create({
+                  data: {
+                    orderId: order.id,
+                    tenantId: order.tenantId,
+                    outletId: order.outletId,
+                    method: "RAZORPAY_ONLINE",
+                    amountPaise,
+                    status: "COMPLETED",
+                    isGatewayConfirmed: true,
+                    razorpayPaymentId: paymentId,
+                    reference: paymentId,
+                  },
+                });
+              }
+            }
+          }
+        } else if (eventType === "payment.failed") {
+          const razorpayOrderId = orderEntity?.id || paymentEntity?.order_id;
+          if (razorpayOrderId) {
+            await tx.paymentAttempt.updateMany({
+              where: { razorpayOrderId, tenantId },
+              data: {
+                status: "FAILED",
+                errorCode: paymentEntity?.error_code,
+                errorMessage: paymentEntity?.error_description,
+              },
+            });
+          }
+        } else if (eventType === "refund.processed" || eventType === "refund.created") {
+          const razorpayRefundId = refundEntity?.id || primaryId;
+          const razorpayPaymentId = refundEntity?.payment_id || paymentEntity?.id;
+
+          if (razorpayPaymentId && razorpayRefundId) {
+            const payment =
+              preloadedPayment ||
+              (await tx.payment.findFirst({
+                where: { razorpayPaymentId, tenantId },
+              }));
+            if (payment && payment.tenantId === tenantId) {
+              const refundAmount = Number(refundEntity?.amount || payment.amountPaise);
+              const pendingRefundId = refundEntity?.notes?.pendingRefundId;
+              const existingRefund = await tx.paymentRefund.findFirst({
+                where: pendingRefundId
+                  ? { OR: [{ razorpayRefundId }, { id: String(pendingRefundId) }] }
+                  : { razorpayRefundId },
+              });
+              if (existingRefund) {
+                if (existingRefund.status !== "PROCESSED" || !existingRefund.razorpayRefundId) {
+                  await tx.paymentRefund.update({
+                    where: { id: existingRefund.id },
+                    data: { status: "PROCESSED", amountPaise: refundAmount, razorpayRefundId },
+                  });
+                }
+              } else {
+                await tx.paymentRefund.create({
+                  data: {
+                    tenantId: payment.tenantId || tenantId,
+                    paymentId: payment.id,
+                    orderId: payment.orderId,
+                    amountPaise: refundAmount,
+                    reason: refundEntity?.notes?.reason || "Refund via Razorpay Webhook",
+                    status: "PROCESSED",
+                    razorpayRefundId,
+                  },
+                });
+              }
+
+              const processedRefunds = await tx.paymentRefund.findMany({
+                where: { paymentId: payment.id, status: "PROCESSED" },
+                select: { amountPaise: true },
+              });
+              const totalRefunded = processedRefunds.reduce((sum, r) => sum + r.amountPaise, 0);
+
+              await tx.payment.update({
+                where: { id: payment.id },
+                data: {
+                  status: totalRefunded >= payment.amountPaise ? "REFUNDED" : "PARTIALLY_REFUNDED",
+                  refundedPaise: totalRefunded,
                 },
               });
             }
-
-            // Create Payment record
-            await tx.payment.create({
-              data: {
-                orderId: order.id,
-                tenantId: order.tenantId,
-                outletId: order.outletId,
-                method: "RAZORPAY_ONLINE",
-                amountPaise: amountPaise || order.totalPaise,
-                status: "COMPLETED",
-                isGatewayConfirmed: true,
-                razorpayPaymentId: paymentId,
-                reference: paymentId,
-              },
-            });
-
-            // Mark order as paid
-            await tx.order.update({
-              where: { id: order.id },
-              data: {
-                isPaid: true,
-                status: "BILLED",
-                paidAt: now,
-                billClosedAt: now,
-              },
-            });
-          });
-          appCache.delPrefix(`report_${order.tenantId}`);
-        }
-      } else if (eventType === "payment.failed") {
-        const razorpayOrderId = orderEntity?.id || paymentEntity?.order_id;
-        if (razorpayOrderId) {
-          await prisma.paymentAttempt.updateMany({
-            where: { razorpayOrderId },
-            data: {
-              status: "FAILED",
-              errorCode: paymentEntity?.error_code,
-              errorMessage: paymentEntity?.error_description,
-            },
-          });
-        }
-      } else if (eventType === "refund.processed" || eventType === "refund.created") {
-        const razorpayRefundId = refundEntity?.id || primaryId;
-        const razorpayPaymentId = refundEntity?.payment_id || paymentEntity?.id;
-
-        if (razorpayPaymentId) {
-          const payment = await prisma.payment.findFirst({
-            where: { razorpayPaymentId },
-          });
-          if (payment) {
-            const refundAmount = refundEntity?.amount || payment.amountPaise;
-            await prisma.paymentRefund.upsert({
-              where: { id: webhookRecord.id },
-              create: {
-                tenantId: payment.tenantId || "",
-                paymentId: payment.id,
-                orderId: payment.orderId,
-                amountPaise: refundAmount,
-                reason: refundEntity?.notes?.reason || "Refund via Razorpay Webhook",
-                status: "PROCESSED",
-                razorpayRefundId,
-              },
-              update: {
-                status: "PROCESSED",
-              },
-            });
-
-            await prisma.payment.update({
-              where: { id: payment.id },
-              data: {
-                status: "REFUNDED",
-                refundedPaise: refundAmount,
-              },
-            });
-            appCache.delPrefix(`report_${payment.tenantId}`);
           }
         }
       }
+
+      await tx.webhookEvent.update({
+        where: { id: webhookRecord.id },
+        data: {
+          processed: true,
+          status: "PROCESSED",
+          processedAt: now,
+        },
+      });
+
+      return { deduped: false as const };
+    });
+
+    if (outcome.deduped) {
+      return NextResponse.json({
+        ok: true,
+        deduped: true,
+        eventId,
+        processed: outcome.processed,
+      });
     }
 
-    // Mark event as processed durably
-    await prisma.webhookEvent.update({
-      where: { id: webhookRecord.id },
-      data: {
-        processed: true,
-        status: "PROCESSED",
-        processedAt: now,
-      },
-    });
-
+    appCache.delPrefix(`report_${tenantId}`);
     return NextResponse.json({ ok: true, eventId, processed: true });
   } catch (err: any) {
-    console.error("Webhook processing error:", err);
-    await prisma.webhookEvent.update({
-      where: { id: webhookRecord.id },
-      data: {
-        processed: false,
-        status: "FAILED",
-        error: err.message,
-      },
-    });
+    if (err?.code === "P2002") {
+      return NextResponse.json({ ok: true, deduped: true, eventId });
+    }
+    console.error("Webhook processing error:", eventId, err?.message || err);
 
-    // Return 500 so Razorpay retries
-    return NextResponse.json({ ok: false, error: err.message, eventId }, { status: 500 });
+    await withRlsTransaction(systemRlsCtx, async (tx) => {
+      const existing = await tx.webhookEvent.findUnique({ where: { eventId } });
+      if (existing) {
+        await tx.webhookEvent.update({
+          where: { id: existing.id },
+          data: {
+            processed: false,
+            status: "FAILED",
+            error: String(err?.message || "Webhook processing failed").slice(0, 500),
+          },
+        });
+      } else {
+        await tx.webhookEvent.create({
+          data: {
+            provider: "RAZORPAY",
+            eventId,
+            eventType,
+            tenantId,
+            payloadJson: bodyText,
+            processed: false,
+            status: "FAILED",
+            error: String(err?.message || "Webhook processing failed").slice(0, 500),
+            attempts: 1,
+          },
+        });
+      }
+    }).catch(() => {});
+
+    const statusCode = typeof err?.statusCode === "number" ? err.statusCode : 500;
+    return NextResponse.json(
+      { ok: false, error: statusCode === 400 ? "Invalid webhook payment payload" : "Webhook processing failed", eventId },
+      { status: statusCode }
+    );
   }
 }

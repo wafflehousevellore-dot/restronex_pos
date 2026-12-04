@@ -4,7 +4,7 @@
  * renewal reminders (7d, 3d, 1d, 0d), and access restrictions.
  */
 
-import { prisma } from "./db";
+import { withRlsTransaction } from "./rls-context";
 import { GRACE_PERIOD_DAYS, REMINDER_CHECKPOINTS_DAYS } from "./subscription-plans-config";
 
 export type SubscriptionLifecycleStatus =
@@ -130,15 +130,14 @@ export async function runDurableSubscriptionReminderCheck(): Promise<{
   }>;
 }> {
   const now = new Date();
-  const subscriptions = await prisma.subscription.findMany({
-    where: {
-      status: { in: ["ACTIVE", "PAST_DUE", "GRACE_PERIOD"] },
-    },
-    include: {
-      tenant: true,
-      plan: true,
-    },
-  });
+  const candidates = await withRlsTransaction({ accessMode: "cron_scheduler" }, (tx) =>
+    tx.subscription.findMany({
+      where: {
+        status: { in: ["ACTIVE", "PAST_DUE", "GRACE_PERIOD"] },
+      },
+      select: { id: true, tenantId: true },
+    })
+  );
 
   const remindersSent: Array<{
     subscriptionId: string;
@@ -153,88 +152,101 @@ export async function runDurableSubscriptionReminderCheck(): Promise<{
     newStatus: string;
   }> = [];
 
-  for (const sub of subscriptions) {
-    const lifecycle = evaluateSubscriptionLifecycle({
-      status: sub.status,
-      currentPeriodStart: sub.currentPeriodStart,
-      currentPeriodEnd: sub.currentPeriodEnd,
-      gracePeriodEndsAt: sub.gracePeriodEndsAt,
-      cancelledAt: sub.cancelledAt,
-      cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-    });
+  for (const candidate of candidates) {
+    await withRlsTransaction(
+      { tenantId: candidate.tenantId, accessMode: "cron_system" },
+      async (tx) => {
+        const sub = await tx.subscription.findFirst({
+          where: { id: candidate.id, tenantId: candidate.tenantId },
+          include: {
+            tenant: true,
+            plan: true,
+          },
+        });
+        if (!sub) return;
 
-    // Check if status in DB needs transition
-    if (lifecycle.effectiveStatus === "EXPIRED" && sub.status !== "EXPIRED") {
-      await prisma.subscription.update({
-        where: { id: sub.id },
-        data: { status: "EXPIRED" },
-      });
-      statusTransitions.push({
-        subscriptionId: sub.id,
-        previousStatus: sub.status,
-        newStatus: "EXPIRED",
-      });
-      continue;
-    } else if (lifecycle.effectiveStatus === "GRACE_PERIOD" && sub.status === "ACTIVE") {
-      await prisma.subscription.update({
-        where: { id: sub.id },
-        data: { status: "PAST_DUE" },
-      });
-      statusTransitions.push({
-        subscriptionId: sub.id,
-        previousStatus: sub.status,
-        newStatus: "PAST_DUE",
-      });
-    }
+        const lifecycle = evaluateSubscriptionLifecycle({
+          status: sub.status,
+          currentPeriodStart: sub.currentPeriodStart,
+          currentPeriodEnd: sub.currentPeriodEnd,
+          gracePeriodEndsAt: sub.gracePeriodEndsAt,
+          cancelledAt: sub.cancelledAt,
+          cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+        });
 
-    // Determine applicable reminder checkpoint (7, 3, 1, 0 days)
-    for (const checkpoint of REMINDER_CHECKPOINTS_DAYS) {
-      if (lifecycle.daysRemaining <= checkpoint && lifecycle.daysRemaining > checkpoint - 1) {
-        // Attempt to create durable in-app notification
-        const title =
-          checkpoint === 0
-            ? "Your RestroNex Subscription Renews Today"
-            : `Your Subscription Renews in ${checkpoint} Day${checkpoint > 1 ? "s" : ""}`;
-
-        const message =
-          checkpoint === 0
-            ? `Your ${sub.plan?.name || "RestroNex"} plan renewal is due today. Renew now to avoid entering grace period.`
-            : `Your ${sub.plan?.name || "RestroNex"} plan will renew in ${checkpoint} days. Review your plan and billing details in Subscription Settings.`;
-
-        try {
-          await prisma.subscriptionNotification.create({
-            data: {
-              subscriptionId: sub.id,
-              tenantId: sub.tenantId,
-              daysBefore: checkpoint,
-              channel: "IN_APP",
-              title,
-              message,
-              status: "SENT",
-              sentAt: now,
-              metadataJson: JSON.stringify({
-                planSlug: sub.plan?.slug,
-                currentPeriodEnd: sub.currentPeriodEnd.toISOString(),
-                evaluatedDaysRemaining: lifecycle.daysRemaining,
-              }),
-            },
+        // Check if status in DB needs transition
+        if (lifecycle.effectiveStatus === "EXPIRED" && sub.status !== "EXPIRED") {
+          await tx.subscription.update({
+            where: { id: sub.id },
+            data: { status: "EXPIRED" },
           });
-          remindersSent.push({
+          statusTransitions.push({
             subscriptionId: sub.id,
-            tenantId: sub.tenantId,
-            daysBefore: checkpoint,
-            title,
+            previousStatus: sub.status,
+            newStatus: "EXPIRED",
           });
-        } catch {
-          // Unique constraint violation means reminder was already dispatched for this checkpoint.
+          return;
+        } else if (lifecycle.effectiveStatus === "GRACE_PERIOD" && sub.status === "ACTIVE") {
+          await tx.subscription.update({
+            where: { id: sub.id },
+            data: { status: "PAST_DUE" },
+          });
+          statusTransitions.push({
+            subscriptionId: sub.id,
+            previousStatus: sub.status,
+            newStatus: "PAST_DUE",
+          });
         }
-        break; // Only one checkpoint per evaluation
+
+        // Determine applicable reminder checkpoint (7, 3, 1, 0 days)
+        for (const checkpoint of REMINDER_CHECKPOINTS_DAYS) {
+          if (lifecycle.daysRemaining <= checkpoint && lifecycle.daysRemaining > checkpoint - 1) {
+            const title =
+              checkpoint === 0
+                ? "Your RestroNex Subscription Renews Today"
+                : `Your Subscription Renews in ${checkpoint} Day${checkpoint > 1 ? "s" : ""}`;
+
+            const message =
+              checkpoint === 0
+                ? `Your ${sub.plan?.name || "RestroNex"} plan renewal is due today. Renew now to avoid entering grace period.`
+                : `Your ${sub.plan?.name || "RestroNex"} plan will renew in ${checkpoint} days. Review your plan and billing details in Subscription Settings.`;
+
+            try {
+              await tx.subscriptionNotification.create({
+                data: {
+                  subscriptionId: sub.id,
+                  tenantId: sub.tenantId,
+                  daysBefore: checkpoint,
+                  channel: "IN_APP",
+                  title,
+                  message,
+                  status: "SENT",
+                  sentAt: now,
+                  metadataJson: JSON.stringify({
+                    planSlug: sub.plan?.slug,
+                    currentPeriodEnd: sub.currentPeriodEnd.toISOString(),
+                    evaluatedDaysRemaining: lifecycle.daysRemaining,
+                  }),
+                },
+              });
+              remindersSent.push({
+                subscriptionId: sub.id,
+                tenantId: sub.tenantId,
+                daysBefore: checkpoint,
+                title,
+              });
+            } catch {
+              // Unique constraint violation means reminder was already dispatched for this checkpoint.
+            }
+            break; // Only one checkpoint per evaluation
+          }
+        }
       }
-    }
+    );
   }
 
   return {
-    processedCount: subscriptions.length,
+    processedCount: candidates.length,
     remindersSent,
     statusTransitions,
   };

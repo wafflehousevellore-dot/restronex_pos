@@ -1,4 +1,6 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { ensureInvoicePublicToken } from "./invoice-token-service";
 import {
   buildSmsMessage,
@@ -40,16 +42,29 @@ export interface CustomerMessageDispatchResult {
 /**
  * Resolves SMS configuration for a tenant from IntegrationConfig or env fallback.
  */
-export async function resolveTenantSmsConfig(tenantId: string): Promise<SmsProviderConfig> {
+export async function resolveTenantSmsConfig(
+  tenantId: string,
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+): Promise<SmsProviderConfig> {
   try {
-    const configRow = await prisma.integrationConfig.findUnique({
-      where: {
-        tenantId_provider: {
-          tenantId,
-          provider: "SMS",
+    const queryConfig = (db: Prisma.TransactionClient | typeof prisma) =>
+      db.integrationConfig.findUnique({
+        where: {
+          tenantId_provider: {
+            tenantId,
+            provider: "SMS",
+          },
         },
-      },
-    });
+      });
+
+    const configRow =
+      options?.tx || options?.rlsContext
+        ? await withOptionalRlsTransaction(
+            options.rlsContext || { tenantId, accessMode: "tenant_member" },
+            (dbTx) => queryConfig(dbTx),
+            { tx: options?.tx }
+          )
+        : await queryConfig(prisma);
 
     if (configRow?.configJson) {
       const parsed = JSON.parse(configRow.configJson);
@@ -93,21 +108,49 @@ export async function dispatchCustomerInvoiceMessages(params: {
   forceRetry?: boolean;
   channels?: Array<"WHATSAPP" | "SMS">;
   useMock?: boolean;
+  rlsContext?: RlsContextParams;
 }): Promise<CustomerMessageDispatchResult> {
-  const { orderId, tenantId, outletId, baseUrl, forceRetry = false } = params;
+  const { orderId, tenantId, outletId, baseUrl, forceRetry = false, rlsContext } = params;
   const activeChannels = params.channels || ["WHATSAPP", "SMS"];
 
-  // 1. Fetch order details with payments and invoice
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
-    include: {
-      tenant: { include: { settings: true } },
-      outlet: true,
-      invoice: true,
-      payments: { orderBy: { createdAt: "asc" } },
-    },
+  const runDb = async <T>(
+    fn: (db: Prisma.TransactionClient | typeof prisma, tx?: Prisma.TransactionClient) => Promise<T>
+  ): Promise<T> => {
+    if (rlsContext) {
+      return withOptionalRlsTransaction(rlsContext, (dbTx) => fn(dbTx, dbTx));
+    }
+    return fn(prisma, undefined);
+  };
+
+  // 1. Fetch order details and public token inside short DB transaction
+  const orderAndToken = await runDb(async (db, dbTx) => {
+    const order = await db.order.findUnique({
+      where: { id: orderId },
+      include: {
+        tenant: { include: { settings: true } },
+        outlet: true,
+        invoice: true,
+        payments: { orderBy: { createdAt: "asc" } },
+      },
+    });
+
+    if (!order) return { order: null, publicToken: null };
+    const rawPhoneCheck = order.customerPhone || order.invoice?.customerPhone;
+    if (!rawPhoneCheck || !rawPhoneCheck.trim()) {
+      return { order, publicToken: null };
+    }
+
+    const tokenRes = await ensureInvoicePublicToken({
+      orderId: order.id,
+      tenantId: order.tenantId,
+      outletId: order.outletId,
+      tx: dbTx,
+      rlsContext,
+    });
+    return { order, publicToken: tokenRes.publicToken };
   });
 
+  const order = orderAndToken.order;
   if (!order) {
     return {
       ok: false,
@@ -117,7 +160,7 @@ export async function dispatchCustomerInvoiceMessages(params: {
   }
 
   const rawPhone = order.customerPhone || order.invoice?.customerPhone;
-  if (!rawPhone || !rawPhone.trim()) {
+  if (!rawPhone || !rawPhone.trim() || !orderAndToken.publicToken) {
     return {
       ok: true,
       whatsapp: { status: "SKIPPED", provider: "META", error: "No customer phone provided" },
@@ -126,13 +169,7 @@ export async function dispatchCustomerInvoiceMessages(params: {
   }
 
   const normalizedPhone = normalizePhone(rawPhone);
-
-  // 2. Ensure public secure token
-  const { publicToken } = await ensureInvoicePublicToken({
-    orderId: order.id,
-    tenantId: order.tenantId,
-    outletId: order.outletId,
-  });
+  const publicToken = orderAndToken.publicToken;
 
   const base = baseUrl || process.env.NEXT_PUBLIC_APP_URL || "";
   const invoiceUrl = `${base}/invoice/${publicToken}`;
@@ -163,7 +200,7 @@ export async function dispatchCustomerInvoiceMessages(params: {
   const whatsAppText = buildWhatsAppMessage(messageData);
   const smsText = buildSmsMessage(messageData);
 
-  // 4. Concurrently dispatch channels
+  // 4. Dispatch channels (all HTTP/Meta/SMS calls outside DB transactions)
   const result: CustomerMessageDispatchResult = {
     ok: true,
     publicToken,
@@ -175,14 +212,15 @@ export async function dispatchCustomerInvoiceMessages(params: {
   // WhatsApp Channel
   if (activeChannels.includes("WHATSAPP")) {
     try {
-      // Deduplication check
-      const existingWa = await prisma.customerMessageLog.findFirst({
-        where: {
-          orderId: order.id,
-          channel: "WHATSAPP",
-          status: { in: ["SENT", "DELIVERED"] },
-        },
-      });
+      const existingWa = await runDb((db) =>
+        db.customerMessageLog.findFirst({
+          where: {
+            orderId: order.id,
+            channel: "WHATSAPP",
+            status: { in: ["SENT", "DELIVERED"] },
+          },
+        })
+      );
 
       if (existingWa && !forceRetry) {
         result.whatsapp = {
@@ -204,7 +242,8 @@ export async function dispatchCustomerInvoiceMessages(params: {
             baseUrl,
           },
           order.tenantId,
-          order.outletId
+          order.outletId,
+          rlsContext
         );
 
         result.whatsapp = {
@@ -214,23 +253,24 @@ export async function dispatchCustomerInvoiceMessages(params: {
           error: waRes.error,
         };
 
-        // Persist message log
-        await prisma.customerMessageLog.create({
-          data: {
-            tenantId: order.tenantId,
-            outletId: order.outletId,
-            orderId: order.id,
-            invoiceId: order.invoice?.id,
-            recipientPhone: normalizedPhone,
-            channel: "WHATSAPP",
-            provider: waProvider.name,
-            status: waRes.status,
-            providerMessageId: waRes.messageId,
-            errorMessage: waRes.error,
-            messageBody: whatsAppText,
-            sentAt: waRes.ok ? new Date() : undefined,
-          },
-        });
+        await runDb((db) =>
+          db.customerMessageLog.create({
+            data: {
+              tenantId: order.tenantId,
+              outletId: order.outletId,
+              orderId: order.id,
+              invoiceId: order.invoice?.id,
+              recipientPhone: normalizedPhone,
+              channel: "WHATSAPP",
+              provider: waProvider.name,
+              status: waRes.status,
+              providerMessageId: waRes.messageId,
+              errorMessage: waRes.error,
+              messageBody: whatsAppText,
+              sentAt: waRes.ok ? new Date() : undefined,
+            },
+          })
+        );
       }
     } catch (waErr: any) {
       console.warn("[CustomerMessaging] WhatsApp non-fatal error:", waErr);
@@ -241,13 +281,19 @@ export async function dispatchCustomerInvoiceMessages(params: {
   // SMS Channel
   if (activeChannels.includes("SMS")) {
     try {
-      // Deduplication check
-      const existingSms = await prisma.customerMessageLog.findFirst({
-        where: {
-          orderId: order.id,
-          channel: "SMS",
-          status: { in: ["SENT", "DELIVERED"] },
-        },
+      const { existingSms, smsConfig } = await runDb(async (db, dbTx) => {
+        const existing = await db.customerMessageLog.findFirst({
+          where: {
+            orderId: order.id,
+            channel: "SMS",
+            status: { in: ["SENT", "DELIVERED"] },
+          },
+        });
+        const cfg =
+          existing && !forceRetry
+            ? null
+            : await resolveTenantSmsConfig(order.tenantId, { tx: dbTx, rlsContext });
+        return { existingSms: existing, smsConfig: cfg };
       });
 
       if (existingSms && !forceRetry) {
@@ -257,18 +303,18 @@ export async function dispatchCustomerInvoiceMessages(params: {
           messageId: existingSms.providerMessageId || undefined,
         };
       } else {
-        const smsConfig = await resolveTenantSmsConfig(order.tenantId);
-        const effectiveProviderType = params.useMock ? "MOCK" : smsConfig.provider;
+        const cfg = smsConfig || { provider: "MOCK" };
+        const effectiveProviderType = params.useMock ? "MOCK" : cfg.provider;
         const smsProvider = getSmsProvider(effectiveProviderType);
 
         const smsRes = await smsProvider.send(
           {
             recipientPhone: normalizedPhone,
             messageText: smsText,
-            senderId: smsConfig.senderId,
-            dltTemplateId: smsConfig.templateId,
+            senderId: cfg.senderId,
+            dltTemplateId: cfg.templateId,
           },
-          smsConfig
+          cfg
         );
 
         result.sms = {
@@ -278,23 +324,24 @@ export async function dispatchCustomerInvoiceMessages(params: {
           error: smsRes.error,
         };
 
-        // Persist message log
-        await prisma.customerMessageLog.create({
-          data: {
-            tenantId: order.tenantId,
-            outletId: order.outletId,
-            orderId: order.id,
-            invoiceId: order.invoice?.id,
-            recipientPhone: normalizedPhone,
-            channel: "SMS",
-            provider: smsProvider.name,
-            status: smsRes.status,
-            providerMessageId: smsRes.messageId,
-            errorMessage: smsRes.error,
-            messageBody: smsText,
-            sentAt: smsRes.ok ? new Date() : undefined,
-          },
-        });
+        await runDb((db) =>
+          db.customerMessageLog.create({
+            data: {
+              tenantId: order.tenantId,
+              outletId: order.outletId,
+              orderId: order.id,
+              invoiceId: order.invoice?.id,
+              recipientPhone: normalizedPhone,
+              channel: "SMS",
+              provider: smsProvider.name,
+              status: smsRes.status,
+              providerMessageId: smsRes.messageId,
+              errorMessage: smsRes.error,
+              messageBody: smsText,
+              sentAt: smsRes.ok ? new Date() : undefined,
+            },
+          })
+        );
       }
     } catch (smsErr: any) {
       console.warn("[CustomerMessaging] SMS non-fatal error:", smsErr);
@@ -313,6 +360,7 @@ export async function retryCustomerInvoiceMessage(params: {
   orderId: string;
   channel: "WHATSAPP" | "SMS";
   baseUrl?: string;
+  rlsContext?: RlsContextParams;
 }): Promise<CustomerMessageDispatchResult> {
   return dispatchCustomerInvoiceMessages({
     orderId: params.orderId,
@@ -320,5 +368,6 @@ export async function retryCustomerInvoiceMessage(params: {
     baseUrl: params.baseUrl,
     forceRetry: true,
     channels: [params.channel],
+    rlsContext: params.rlsContext,
   });
 }

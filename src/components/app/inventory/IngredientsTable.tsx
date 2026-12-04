@@ -109,7 +109,97 @@ export function IngredientsTable({
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-[#E5EBE7] overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
+          {/* Mobile Card View (<md) */}
+          <div className="md:hidden divide-y divide-[#E5EBE7]">
+            {filteredItems.map((item) => {
+              const stock = item.currentStock;
+              const threshold = item.lowStockThreshold || 5;
+              const isOut = item.isOutOfStock;
+              const isLow = item.isLowStock;
+              const assetValue = item.stockValuePaise || 0;
+              const pct = Math.min(100, Math.round((stock / (threshold * 2)) * 100));
+
+              return (
+                <div key={item.id} className="p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-extrabold text-[#172B25] text-sm">{item.name}</div>
+                      <div className="text-[11px] text-[#718078] font-medium">
+                        Unit: {item.unit} • {formatINR(item.costPerUnitPaise || 0)} / {item.unit}
+                      </div>
+                    </div>
+                    {isOut ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-red-700 bg-red-100 px-2.5 py-0.5 rounded-full">
+                        Out of Stock
+                      </span>
+                    ) : isLow ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">
+                        Low Stock
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                        Optimal
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Stock progress bar */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="font-bold text-[#172B25]">
+                        Stock: {stock} {item.unit}
+                      </span>
+                      <span className="font-semibold text-[#16845B]">
+                        Value: {formatINR(assetValue)}
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          isOut ? "bg-red-500" : isLow ? "bg-amber-500" : "bg-[#16845B]"
+                        }`}
+                        style={{ width: `${Math.max(5, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Quick Action buttons */}
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[11px] text-[#718078]">
+                      Reorder: {threshold} {item.unit}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onQuickRestock(item)}
+                        className="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-50 text-[#16845B] hover:bg-emerald-100 transition shadow-2xs"
+                      >
+                        + Restock
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onQuickWaste(item)}
+                        className="px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 transition shadow-2xs"
+                      >
+                        Waste
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onEditItem(item)}
+                        className="p-1.5 rounded-lg border border-[#E5EBE7] text-[#718078] hover:text-[#172B25] hover:bg-gray-50 transition shadow-2xs"
+                        title="Edit Ingredient"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F4F6F5] border-b border-[#E5EBE7] text-[#718078] uppercase text-[10px] font-black tracking-wider">
                 <tr>

@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { prisma } from "@/lib/db";
-import { logPlatformAdminAction, requirePlatformOwnerApi } from "@/lib/platform-auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import {
+  getPlatformAdminRlsContext,
+  logPlatformAdminAction,
+  requirePlatformOwnerApi,
+} from "@/lib/platform-auth";
 import {
   decryptTotpSecret,
   generateBackupCodes,
@@ -24,52 +28,70 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cred = await prisma.platformMfaCredential.findUnique({
-      where: { userId: guard.auth.user.id },
+    const rlsContext = getPlatformAdminRlsContext(guard.auth.user);
+    const result = await withRlsTransaction(rlsContext, async (tx) => {
+      const cred = await tx.platformMfaCredential.findUnique({
+        where: { userId: guard.auth.user.id },
+      });
+
+      if (!cred?.pendingSecretEnc) {
+        return {
+          error: "No pending Authenticator setup found. Start setup again.",
+          status: 400 as const,
+        };
+      }
+
+      if (cred.pendingCreatedAt && Date.now() - cred.pendingCreatedAt.getTime() > 15 * 60 * 1000) {
+        return {
+          error: "Setup QR expired after 15 minutes. Generate a fresh QR code.",
+          status: 400 as const,
+        };
+      }
+
+      const plainSecret = decryptTotpSecret(cred.pendingSecretEnc);
+      const verified = verifyTotpToken(plainSecret, code, -1);
+      if (!verified.valid || verified.matchedStep === undefined) {
+        return {
+          error: "Incorrect 6-digit code. Ensure your device clock is accurate and try again.",
+          status: 400 as const,
+        };
+      }
+
+      const plainBackupCodes = generateBackupCodes(8);
+      const backupCodesHashJson = serializeBackupCodes(plainBackupCodes);
+      const now = new Date();
+
+      await tx.platformMfaCredential.update({
+        where: { userId: guard.auth.user.id },
+        data: {
+          enabled: true,
+          secretEnc: cred.pendingSecretEnc,
+          pendingSecretEnc: null,
+          pendingCreatedAt: null,
+          backupCodesHashJson,
+          lastUsedStep: verified.matchedStep,
+          failedAttempts: 0,
+          lockedUntil: null,
+          enrolledAt: now,
+          lastVerifiedAt: now,
+        },
+      });
+
+      await logPlatformAdminAction({
+        userId: guard.auth.user.id,
+        action: "PLATFORM_MFA_TOTP_ENROLLED",
+        entity: "PlatformMfaCredential",
+        entityId: guard.auth.user.id,
+        metadata: { backupCodesIssued: plainBackupCodes.length },
+        tx,
+      });
+
+      return { ok: true as const, backupCodes: plainBackupCodes, enrolledAt: now };
     });
 
-    if (!cred?.pendingSecretEnc) {
-      return NextResponse.json(
-        { error: "No pending Authenticator setup found. Start setup again." },
-        { status: 400 }
-      );
+    if ("error" in result) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
     }
-
-    if (cred.pendingCreatedAt && Date.now() - cred.pendingCreatedAt.getTime() > 15 * 60 * 1000) {
-      return NextResponse.json(
-        { error: "Setup QR expired after 15 minutes. Generate a fresh QR code." },
-        { status: 400 }
-      );
-    }
-
-    const plainSecret = decryptTotpSecret(cred.pendingSecretEnc);
-    const verified = verifyTotpToken(plainSecret, code, -1);
-    if (!verified.valid || verified.matchedStep === undefined) {
-      return NextResponse.json(
-        { error: "Incorrect 6-digit code. Ensure your device clock is accurate and try again." },
-        { status: 400 }
-      );
-    }
-
-    const plainBackupCodes = generateBackupCodes(8);
-    const backupCodesHashJson = serializeBackupCodes(plainBackupCodes);
-    const now = new Date();
-
-    await prisma.platformMfaCredential.update({
-      where: { userId: guard.auth.user.id },
-      data: {
-        enabled: true,
-        secretEnc: cred.pendingSecretEnc,
-        pendingSecretEnc: null,
-        pendingCreatedAt: null,
-        backupCodesHashJson,
-        lastUsedStep: verified.matchedStep,
-        failedAttempts: 0,
-        lockedUntil: null,
-        enrolledAt: now,
-        lastVerifiedAt: now,
-      },
-    });
 
     const { sessionId } = await auth();
     await setPlatformMfaCookie({
@@ -78,18 +100,10 @@ export async function POST(req: NextRequest) {
       sessionId: sessionId || "",
     });
 
-    await logPlatformAdminAction({
-      userId: guard.auth.user.id,
-      action: "PLATFORM_MFA_TOTP_ENROLLED",
-      entity: "PlatformMfaCredential",
-      entityId: guard.auth.user.id,
-      metadata: { backupCodesIssued: plainBackupCodes.length },
-    });
-
     return NextResponse.json({
       ok: true,
-      backupCodes: plainBackupCodes,
-      enrolledAt: now.toISOString(),
+      backupCodes: result.backupCodes,
+      enrolledAt: result.enrolledAt.toISOString(),
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Failed to enable 2FA" }, { status: 500 });

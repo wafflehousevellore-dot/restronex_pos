@@ -3,16 +3,19 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { UserButton, OrganizationSwitcher } from "@clerk/nextjs";
+import { UserButton, OrganizationSwitcher, useClerk } from "@clerk/nextjs";
 import {
   Menu,
   ShoppingCart,
   Bell,
   Sparkles,
   CheckCircle2,
+  Store,
+  LogOut,
 } from "lucide-react";
 import { OutletSwitcher, OutletItem } from "@/components/ui/outlet-switcher";
 import { Breadcrumbs, BreadcrumbItem } from "@/components/ui/breadcrumbs";
+import { clearRestroNexSessionClient } from "@/lib/client-auth";
 
 export interface AppHeaderProps {
   onOpenMobile: () => void;
@@ -52,8 +55,14 @@ export function AppHeader({
   outlet,
 }: AppHeaderProps) {
   const pathname = usePathname();
+  const { signOut } = useClerk();
   const breadcrumbItems = React.useMemo(() => buildBreadcrumbs(pathname), [pathname]);
   const [showNotifications, setShowNotifications] = React.useState(false);
+
+  async function handleOwnerSignOut() {
+    await clearRestroNexSessionClient();
+    await signOut({ redirectUrl: "/login" });
+  }
 
   const outlets: OutletItem[] = (tenant?.outlets || []).map((o: any) => ({
     id: o.id,
@@ -65,17 +74,25 @@ export function AppHeader({
   return (
     <header className="sticky top-0 z-20 h-[68px] flex items-center justify-between gap-3 border-b border-[#E5EBE7] bg-white/95 backdrop-blur-md px-4 sm:px-6 shadow-2xs">
       {/* Left: Hamburger & Breadcrumbs */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobile}
-          className="lg:hidden p-2 rounded-xl border border-[#E5EBE7] bg-white text-[#172B25] hover:bg-[#F8FAF9] shadow-2xs transition"
+          className="lg:hidden p-2 rounded-xl border border-[#E5EBE7] bg-white text-[#172B25] hover:bg-[#F8FAF9] shadow-2xs transition shrink-0"
           aria-label="Open navigation menu"
         >
           <Menu className="h-5 w-5" />
         </button>
 
-        {/* Dynamic Breadcrumbs */}
+        {/* Mobile Outlet / Restaurant Indicator (<sm) */}
+        <div className="sm:hidden flex items-center gap-1.5 min-w-0">
+          <Store className="h-4 w-4 text-[#16845B] shrink-0" />
+          <span className="font-bold text-xs text-[#172B25] truncate max-w-[130px]">
+            {outlet?.name || tenant?.name || "RestroNex"}
+          </span>
+        </div>
+
+        {/* Dynamic Breadcrumbs (>=sm) */}
         <div className="hidden sm:block min-w-0">
           <Breadcrumbs items={breadcrumbItems} />
         </div>
@@ -128,8 +145,9 @@ export function AppHeader({
           <button
             type="button"
             onClick={() => setShowNotifications(!showNotifications)}
-            className="p-2 rounded-xl border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] shadow-2xs transition relative"
+            className="p-2 rounded-xl border border-[#E5EBE7] bg-white text-[#4D5F57] hover:text-[#172B25] hover:bg-[#F8FAF9] shadow-2xs transition relative"
             title="Notifications"
+            aria-label="View notifications"
           >
             <Bell className="h-4 w-4" />
             <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#16845B]" />
@@ -182,9 +200,19 @@ export function AppHeader({
           appearance={{
             elements: {
               userButtonAvatarBox: "h-8 w-8 rounded-full border border-[#E5EBE7]",
+              userButtonPopoverActionButton__signOut: { display: "none" },
+              userButtonPopoverActionButton__signOutAll: { display: "none" },
             },
           }}
-        />
+        >
+          <UserButton.MenuItems>
+            <UserButton.Action
+              label="Sign out"
+              labelIcon={<LogOut className="h-4 w-4" />}
+              onClick={() => void handleOwnerSignOut()}
+            />
+          </UserButton.MenuItems>
+        </UserButton>
       </div>
     </header>
   );

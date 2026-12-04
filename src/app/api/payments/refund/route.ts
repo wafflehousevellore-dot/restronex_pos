@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, resolveTenantId } from "@/lib/auth";
-import { prisma } from "@/lib/db";
 import { resolveTenantGateway } from "@/lib/tenant-gateway";
 import { appCache } from "@/lib/cache";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { authErrorResponse, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
 
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
   let body: any;
   try {
     body = await req.json();
@@ -18,21 +15,46 @@ export async function POST(req: NextRequest) {
   const { paymentId, amountPaise, reason = "Customer requested refund" } = body;
   if (!paymentId) return NextResponse.json({ error: "paymentId is required" }, { status: 400 });
 
-  const payment = await prisma.payment.findUnique({
-    where: { id: paymentId },
-    include: { order: true },
-  });
-
-  if (!payment) return NextResponse.json({ error: "Payment record not found" }, { status: 404 });
-
-  const tenantId = await resolveTenantId(userId, payment.order.tenantId);
-  if (!tenantId || tenantId !== payment.order.tenantId) {
-    return NextResponse.json({ error: "Forbidden: Cannot refund payments for another tenant" }, { status: 403 });
+  let userId: string;
+  let clerkUserId: string | null = null;
+  let membership: Awaited<ReturnType<typeof requireStaffContext>>["membership"];
+  try {
+    const staffCtx = await requireStaffContext({
+      tenantId: typeof body.tenantId === "string" && body.tenantId.trim() ? body.tenantId.trim() : undefined,
+      permission: "pos.refund",
+    });
+    userId = staffCtx.user.id;
+    clerkUserId = staffCtx.user.clerkUserId ?? null;
+    membership = staffCtx.membership;
+  } catch (err) {
+    return authErrorResponse(err);
   }
 
-  const mem = await prisma.membership.findFirst({ where: { tenantId, userId } });
-  if (!mem || (mem.role !== "OWNER" && mem.role !== "OUTLET_MANAGER")) {
-    return NextResponse.json({ error: "Forbidden: Only owners and managers can issue refunds" }, { status: 403 });
+  const tenantId = membership.tenantId;
+  const rlsCtx = {
+    userId,
+    clerkUserId,
+    tenantId,
+    outletId: membership.outletId ?? null,
+    accessMode: "tenant_member" as const,
+  };
+
+  const payment = await withRlsTransaction(rlsCtx, (tx) =>
+    tx.payment.findUnique({
+      where: { id: paymentId },
+      include: { order: true },
+    })
+  );
+
+  if (!payment) return NextResponse.json({ error: "Payment record not found" }, { status: 404 });
+  if (payment.order.tenantId !== tenantId) {
+    return NextResponse.json({ error: "Forbidden: Cross-tenant payment access denied" }, { status: 403 });
+  }
+
+  try {
+    await requireOutletAccess(membership, payment.order.outletId);
+  } catch (err) {
+    return authErrorResponse(err);
   }
 
   const availableRefundable = payment.amountPaise - payment.refundedPaise;
@@ -51,12 +73,57 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const outletRlsCtx = { ...rlsCtx, outletId: payment.order.outletId };
   let razorpayRefundId: string | null = null;
+  let pendingRefundId: string | null = null;
 
-  // If online gateway payment, initiate refund through tenant's Razorpay account
+  // Persist a durable PENDING PaymentRefund before initiating external gateway refund
+  const reservation = await withRlsTransaction(outletRlsCtx, async (tx) => {
+    const freshPayment = await tx.payment.findUnique({ where: { id: payment.id } });
+    if (!freshPayment) return { error: "Payment record not found", status: 404 as const };
+
+    const activePending = await tx.paymentRefund.findMany({
+      where: { paymentId: payment.id, status: "PENDING" },
+      select: { amountPaise: true },
+    });
+    const pendingSum = activePending.reduce((s, r) => s + r.amountPaise, 0);
+    const remaining = freshPayment.amountPaise - freshPayment.refundedPaise - pendingSum;
+    if (refundAmount > remaining) {
+      return {
+        error: `Refund amount (₹${(refundAmount / 100).toFixed(2)}) exceeds available refundable balance (₹${(Math.max(0, remaining) / 100).toFixed(2)})`,
+        status: 400 as const,
+      };
+    }
+
+    const pendingRef = await tx.paymentRefund.create({
+      data: {
+        tenantId,
+        paymentId: payment.id,
+        orderId: payment.orderId,
+        amountPaise: refundAmount,
+        reason,
+        status: "PENDING",
+        createdById: userId,
+      },
+    });
+    return { error: null, status: 200 as const, pendingRef };
+  });
+
+  if (reservation.error || !reservation.pendingRef) {
+    return NextResponse.json({ error: reservation.error }, { status: reservation.status });
+  }
+  pendingRefundId = reservation.pendingRef.id;
+
+  // If online gateway payment, initiate refund through tenant's Razorpay account (outside DB tx)
   if (payment.isGatewayConfirmed && payment.razorpayPaymentId) {
-    const gateway = await resolveTenantGateway(tenantId);
+    const gateway = await resolveTenantGateway(tenantId, { rlsContext: outletRlsCtx });
     if (!gateway.client) {
+      await withRlsTransaction(outletRlsCtx, (tx) =>
+        tx.paymentRefund.update({
+          where: { id: pendingRefundId! },
+          data: { status: "FAILED" },
+        })
+      ).catch(() => {});
       return NextResponse.json(
         { error: "Tenant Razorpay gateway is not configured to process automated online refunds" },
         { status: 500 }
@@ -71,11 +138,18 @@ export async function POST(req: NextRequest) {
           orderId: payment.orderId,
           orderNumber: payment.order.orderNumber,
           tenantId,
+          pendingRefundId,
         },
       });
       razorpayRefundId = rzRefund.id;
     } catch (err: any) {
       console.error("Razorpay refund API call failed:", err);
+      await withRlsTransaction(outletRlsCtx, (tx) =>
+        tx.paymentRefund.update({
+          where: { id: pendingRefundId! },
+          data: { status: "FAILED" },
+        })
+      ).catch(() => {});
       return NextResponse.json(
         { error: `Razorpay online refund failed: ${err.message || "Gateway error"}` },
         { status: 500 }
@@ -84,63 +158,66 @@ export async function POST(req: NextRequest) {
   }
 
   const now = new Date();
-  const updatedTotalRefunded = payment.refundedPaise + refundAmount;
-  const isFullRefund = updatedTotalRefunded >= payment.amountPaise;
 
-  const refundRecord = await prisma.$transaction(async (tx) => {
-    // 1. Create PaymentRefund record
-    const ref = await tx.paymentRefund.create({
-      data: {
-        tenantId,
-        paymentId: payment.id,
-        orderId: payment.orderId,
-        amountPaise: refundAmount,
-        reason,
-        status: "PROCESSED",
-        razorpayRefundId,
-        createdById: userId,
-      },
-    });
-
-    // 2. Update Payment status & refunded total
-    await tx.payment.update({
-      where: { id: payment.id },
-      data: {
-        refundedPaise: updatedTotalRefunded,
-        status: isFullRefund ? "REFUNDED" : "PARTIALLY_REFUNDED",
-      },
-    });
-
-    // 3. Update Order status if full refund
-    if (isFullRefund) {
-      await tx.order.update({
-        where: { id: payment.orderId },
+  const refundRecord = await withRlsTransaction(
+    outletRlsCtx,
+    async (tx) => {
+      // 1. Finalize durable PaymentRefund record as PROCESSED
+      const ref = await tx.paymentRefund.update({
+        where: { id: pendingRefundId! },
         data: {
-          status: "CANCELLED",
+          status: "PROCESSED",
+          razorpayRefundId,
         },
       });
+
+      const processedRefunds = await tx.paymentRefund.findMany({
+        where: { paymentId: payment.id, status: "PROCESSED" },
+        select: { amountPaise: true },
+      });
+      const updatedTotalRefunded = processedRefunds.reduce((s, r) => s + r.amountPaise, 0);
+      const isFullRefund = updatedTotalRefunded >= payment.amountPaise;
+
+      // 2. Update Payment status & refunded total
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          refundedPaise: updatedTotalRefunded,
+          status: isFullRefund ? "REFUNDED" : "PARTIALLY_REFUNDED",
+        },
+      });
+
+      // 3. Update Order status only on full refund
+      if (isFullRefund) {
+        await tx.order.update({
+          where: { id: payment.orderId },
+          data: {
+            status: "CANCELLED",
+          },
+        });
+      }
+
+      // 4. Audit Log
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: "PAYMENT_REFUND_PROCESSED",
+          entity: "PaymentRefund",
+          entityId: ref.id,
+          metadataJson: JSON.stringify({
+            paymentId: payment.id,
+            orderId: payment.orderId,
+            refundAmountPaise: refundAmount,
+            isFullRefund,
+            razorpayRefundId,
+          }),
+        },
+      });
+
+      return ref;
     }
-
-    // 4. Audit Log
-    await tx.auditLog.create({
-      data: {
-        tenantId,
-        userId,
-        action: "PAYMENT_REFUND_PROCESSED",
-        entity: "PaymentRefund",
-        entityId: ref.id,
-        metadataJson: JSON.stringify({
-          paymentId: payment.id,
-          orderId: payment.orderId,
-          refundAmountPaise: refundAmount,
-          isFullRefund,
-          razorpayRefundId,
-        }),
-      },
-    });
-
-    return ref;
-  });
+  );
 
   appCache.delPrefix(`report_${tenantId}`);
 

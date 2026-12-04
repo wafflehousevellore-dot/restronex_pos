@@ -1,196 +1,253 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import type { Prisma } from "@/generated/prisma/client";
+import {
+  requireStaffContext,
+  getTenantOutletScope,
+  requireOutletAccess,
+  requirePermission,
+  authErrorResponse,
+} from "@/lib/server-auth";
+import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache, getOrSetCache } from "@/lib/cache";
+import { broadcastKdsEvent } from "@/lib/kds-events";
 import {
   acknowledgeKitchenTicket,
   updateKitchenTicketStatus,
+  type KitchenTicketMutationResult,
 } from "@/lib/order-ingestion";
 
 export const dynamic = "force-dynamic";
 
+function httpError(status: number, message: string): Error & { status: number } {
+  const err = new Error(message) as Error & { status: number };
+  err.status = status;
+  return err;
+}
+
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
+    const outletId = req.nextUrl.searchParams.get("outletId");
+    const ticketId = req.nextUrl.searchParams.get("ticketId");
+    const station = req.nextUrl.searchParams.get("station");
+    const status = req.nextUrl.searchParams.get("status");
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
+      permission: "kitchen.view",
+    });
+    const tenantId = membership.tenantId;
+    const allowedOutletIds = await getTenantOutletScope(membership, outletId);
+    if (allowedOutletIds.length === 0) {
+      return ticketId ? NextResponse.json({ error: "Ticket not found" }, { status: 404 }) : NextResponse.json([]);
+    }
 
-  const memChk = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!memChk) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const rlsCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: allowedOutletIds.length === 1 ? allowedOutletIds[0] : null,
+      accessMode: "tenant_member",
+    };
 
-  const outletId = req.nextUrl.searchParams.get("outletId");
-  const station = req.nextUrl.searchParams.get("station");
-  const status = req.nextUrl.searchParams.get("status");
-
-  const whereClause: any = { tenantId };
-  if (outletId) whereClause.outletId = outletId;
-  if (station && station !== "ALL") whereClause.station = station;
-  if (status && status !== "ALL") whereClause.status = status;
-
-  // Single-flight coalescing cache (3s TTL) across all KDS screens in this outlet/station
-  const cacheKey = `kds_${tenantId}_${outletId || "ALL"}_${station || "ALL"}_${status || "ALL"}`;
-  const tickets = await getOrSetCache(
-    cacheKey,
-    async () => {
-      return prisma.kitchenTicket.findMany({
-        where: whereClause,
+    const ticketInclude = {
+      order: {
         include: {
-          order: {
-            include: {
-              items: {
-                include: {
-                  addons: true,
-                },
-              },
-              table: { select: { id: true, number: true, area: true } },
-              payments: { orderBy: { createdAt: "desc" }, take: 1 },
-            },
+          items: { include: { addons: true } },
+          table: { select: { id: true, number: true, area: true } },
+          payments: {
+            select: { id: true, method: true, amountPaise: true, status: true, createdAt: true },
+            orderBy: { createdAt: "desc" as const },
+            take: 1,
           },
         },
-        orderBy: [
-          { priority: "desc" },
-          { createdAt: "desc" },
-        ],
-        take: 80,
-      });
-    },
-    3
-  );
-
-  // ETag conditional check (prevents redundant JSON serialization & payload bandwidth if unchanged)
-  const hashPayload = tickets
-    .map((t: any) => `${t.id}:${t.status}:${t.updatedAt instanceof Date ? t.updatedAt.getTime() : t.updatedAt || ""}`)
-    .join(";");
-  const etag = `"${crypto.createHash("md5").update(hashPayload).digest("hex")}"`;
-
-  const clientEtag = req.headers.get("if-none-match");
-  if (clientEtag && clientEtag === etag) {
-    return new Response(null, {
-      status: 304,
-      headers: {
-        ETag: etag,
-        "Cache-Control": "private, no-cache",
       },
-    });
-  }
+    } satisfies Prisma.KitchenTicketInclude;
 
-  const res = NextResponse.json(tickets);
-  res.headers.set("ETag", etag);
-  res.headers.set("Cache-Control", "private, no-cache");
-  return res;
+    if (ticketId) {
+      const ticket = await withRlsTransaction(rlsCtx, (tx) =>
+        tx.kitchenTicket.findFirst({
+          where: { id: ticketId, tenantId, outletId: { in: allowedOutletIds } },
+          include: ticketInclude,
+        })
+      );
+      if (!ticket) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
+      return NextResponse.json(ticket, { headers: { "Cache-Control": "private, no-cache" } });
+    }
+
+    const whereClause: Prisma.KitchenTicketWhereInput = { tenantId, outletId: { in: allowedOutletIds } };
+    if (station && station !== "ALL") whereClause.station = station;
+    if (status && status !== "ALL") whereClause.status = status;
+
+    // Single-flight coalescing cache (3s TTL) across all KDS screens in this outlet/station
+    const cacheKey = `kds_${tenantId}_${allowedOutletIds.join(",")}_${station || "ALL"}_${status || "ALL"}`;
+    const tickets = await getOrSetCache(
+      cacheKey,
+      () =>
+        withRlsTransaction(rlsCtx, (tx) =>
+          tx.kitchenTicket.findMany({
+            where: whereClause,
+            include: ticketInclude,
+            orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
+            take: 80,
+          })
+        ),
+      3
+    );
+
+    // ETag conditional check (prevents redundant JSON serialization & payload bandwidth if unchanged)
+    const hashPayload = tickets
+      .map((t: any) => `${t.id}:${t.status}:${t.updatedAt instanceof Date ? t.updatedAt.getTime() : t.updatedAt || ""}`)
+      .join(";");
+    const etag = `"${crypto.createHash("md5").update(hashPayload).digest("hex")}"`;
+
+    const clientEtag = req.headers.get("if-none-match");
+    if (clientEtag && clientEtag === etag) {
+      return new Response(null, {
+        status: 304,
+        headers: { ETag: etag, "Cache-Control": "private, no-cache" },
+      });
+    }
+
+    const res = NextResponse.json(tickets);
+    res.headers.set("ETag", etag);
+    res.headers.set("Cache-Control", "private, no-cache");
+    return res;
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function PATCH(req: NextRequest) {
-  const { userId, user } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
-  const body = await req.json().catch(() => ({}));
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
-
-  const { ticketId, status, action } = body;
-  if (!ticketId) {
-    return NextResponse.json({ error: "ticketId is required" }, { status: 400 });
-  }
-
-  // 1. Acknowledge Ticket
-  if (action === "ACKNOWLEDGE" || action === "ACK") {
-    const res = await acknowledgeKitchenTicket({
-      ticketId,
-      tenantId,
-      userId,
-      userName: user?.name || "Kitchen Staff",
+  try {
+    const body = await req.json().catch(() => ({}));
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      permission: "kitchen.update_status",
     });
-    if (!res.ok) {
-      return NextResponse.json({ error: res.error }, { status: 400 });
-    }
-    appCache.delPrefix(`kds_${tenantId}`);
-    return NextResponse.json(res.ticket);
-  }
+    const tenantId = membership.tenantId;
+    const userName = user?.name || "Kitchen Staff";
 
-  // 2. Reprint KOT
-  if (action === "REPRINT_KOT") {
-    const ticket = await prisma.kitchenTicket.findFirst({
-      where: { id: ticketId, tenantId },
-      include: {
-        order: {
-          include: {
-            items: {
-              include: {
-                addons: true,
+    const { ticketId, status, action } = body;
+    if (!ticketId) {
+      return NextResponse.json({ error: "ticketId is required" }, { status: 400 });
+    }
+    const isAck = action === "ACKNOWLEDGE" || action === "ACK";
+    const isReprint = action === "REPRINT_KOT";
+    if (!isAck && !isReprint && !status) {
+      return NextResponse.json({ error: "Invalid action or status parameter" }, { status: 400 });
+    }
+    if (isReprint) requirePermission(membership, "kitchen.manage_orders");
+
+    const baseCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
+
+    const outcome = await withRlsTransaction(
+      baseCtx,
+      async (tx): Promise<KitchenTicketMutationResult & { message?: string }> => {
+        const ownedTicket = await tx.kitchenTicket.findFirst({
+          where: { id: String(ticketId), tenantId },
+          select: { id: true, outletId: true },
+        });
+        if (!ownedTicket) throw httpError(404, "Ticket not found");
+        await requireOutletAccess(membership, ownedTicket.outletId, tx);
+        const outletId = ownedTicket.outletId;
+        await applyTransactionRlsContext(tx, { ...baseCtx, outletId });
+
+        if (isAck) {
+          return acknowledgeKitchenTicket(tx, { ticketId: ownedTicket.id, tenantId, outletId, userName });
+        }
+
+        if (isReprint) {
+          const ticket = await tx.kitchenTicket.findFirst({
+            where: { id: ownedTicket.id, tenantId, outletId },
+            include: {
+              order: {
+                include: {
+                  items: { include: { addons: true } },
+                  table: { select: { id: true, number: true } },
+                },
               },
             },
-            table: true,
-          },
-        },
+          });
+          if (!ticket) throw httpError(404, "Ticket not found");
+          if (ticket.order.tenantId !== tenantId || ticket.order.outletId !== outletId) {
+            throw httpError(403, "Kitchen ticket order does not belong to this outlet");
+          }
+
+          const bumped = await tx.kitchenTicket.updateMany({
+            where: { id: ticket.id, tenantId, outletId, reprintCount: ticket.reprintCount },
+            data: { reprintCount: { increment: 1 } },
+          });
+          if (bumped.count !== 1) throw httpError(409, "Kitchen ticket changed concurrently");
+          const updated = await tx.kitchenTicket.findFirst({ where: { id: ticket.id, tenantId, outletId } });
+          const reprintCount = updated?.reprintCount ?? ticket.reprintCount + 1;
+
+          const order = ticket.order;
+          const kotLines = [
+            "========================================",
+            "     ** KOT REPRINT / DUPLICATE **      ",
+            "========================================",
+            `Order: ${order.orderNumber}  Source: ${order.type}`,
+            `Type:  ${order.serviceMode}  Station: ${ticket.station}`,
+            `Reprint #: ${reprintCount}`,
+            `Time:  ${new Date().toLocaleTimeString("en-IN")}`,
+            ...(order.table?.number ? [`Table: ${order.table.number}`] : []),
+            "----------------------------------------",
+            ...order.items.map((it) => `${it.name.padEnd(28, " ")} ×${it.quantity}`),
+            "----------------------------------------",
+            ...(order.notes ? [`NOTE: ${order.notes}`, "----------------------------------------"] : []),
+            "========================================",
+          ].join("\n");
+
+          await tx.printJob.create({
+            data: {
+              tenantId,
+              outletId,
+              orderId: order.id,
+              idempotencyKey: `kot_reprint_${ticket.id}_${reprintCount}`,
+              jobType: "KOT",
+              paperWidth: "80mm",
+              contentJson: JSON.stringify({
+                ticketId: ticket.id,
+                orderNumber: order.orderNumber,
+                isReprint: true,
+                reprintCount,
+                textPlain: kotLines,
+              }),
+              status: "QUEUED",
+            },
+          });
+          return { ok: true, ticket: updated, message: "KOT reprint queued" };
+        }
+
+        return updateKitchenTicketStatus(tx, {
+          ticketId: ownedTicket.id,
+          tenantId,
+          outletId,
+          status: String(status),
+          userName,
+        });
       },
-    });
+      { maxWait: 15000, timeout: 20000 }
+    );
 
-    if (!ticket) {
-      return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
+    if (!outcome.ok) {
+      return NextResponse.json({ error: outcome.error }, { status: outcome.httpStatus ?? 400 });
     }
-
-    const updated = await prisma.kitchenTicket.update({
-      where: { id: ticketId },
-      data: { reprintCount: { increment: 1 } },
-    });
-
-    // Create Reprint Print Job
-    const order = ticket.order;
-    const kotLines = [
-      "========================================",
-      "     ** KOT REPRINT / DUPLICATE **      ",
-      "========================================",
-      `Order: ${order.orderNumber}  Source: ${order.type}`,
-      `Type:  ${order.serviceMode}  Station: ${ticket.station}`,
-      `Reprint #: ${updated.reprintCount}`,
-      `Time:  ${new Date().toLocaleTimeString("en-IN")}`,
-      ...(order.table?.number ? [`Table: ${order.table.number}`] : []),
-      "----------------------------------------",
-      ...order.items.map((it) => `${it.name.padEnd(28, " ")} ×${it.quantity}`),
-      "----------------------------------------",
-      ...(order.notes ? [`NOTE: ${order.notes}`, "----------------------------------------"] : []),
-      "========================================",
-    ].join("\n");
-
-    await prisma.printJob.create({
-      data: {
-        tenantId,
-        outletId: ticket.outletId,
-        orderId: order.id,
-        idempotencyKey: `kot_reprint_${ticket.id}_${updated.reprintCount}`,
-        jobType: "KOT",
-        paperWidth: "80mm",
-        contentJson: JSON.stringify({
-          ticketId: ticket.id,
-          orderNumber: order.orderNumber,
-          isReprint: true,
-          reprintCount: updated.reprintCount,
-          textPlain: kotLines,
-        }),
-        status: "QUEUED",
-      },
-    });
-
-    return NextResponse.json({ ok: true, ticket: updated, message: "KOT reprint queued" });
-  }
-
-  // 3. Update Status (RECEIVED -> ACCEPTED -> PREPARING -> READY -> COMPLETED)
-  if (status) {
-    const res = await updateKitchenTicketStatus({
-      ticketId,
-      tenantId,
-      status,
-      userName: user?.name,
-    });
-    if (!res.ok) {
-      return NextResponse.json({ error: res.error }, { status: 400 });
-    }
+    if (outcome.event) broadcastKdsEvent(outcome.event);
     appCache.delPrefix(`kds_${tenantId}`);
-    return NextResponse.json(res.ticket);
-  }
 
-  return NextResponse.json({ error: "Invalid action or status parameter" }, { status: 400 });
+    if (isReprint) {
+      return NextResponse.json({ ok: true, ticket: outcome.ticket, message: outcome.message });
+    }
+    return NextResponse.json(outcome.ticket);
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

@@ -88,7 +88,7 @@ export default async function ChooseOrganizationPage() {
 
           <div className="mt-6 pt-4 border-t border-[#EEF3F0] text-center">
             <Link
-              href="/staff/login"
+              href="/staff/login?action=switch"
               className="text-xs font-semibold text-[#6F8279] hover:text-[#0F1E19] transition"
             >
               Sign out or switch user

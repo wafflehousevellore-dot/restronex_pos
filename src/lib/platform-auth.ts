@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { prisma } from "./db";
+import type { Prisma } from "@/generated/prisma/client";
+import {
+  applyTransactionRlsContext,
+  withOptionalRlsTransaction,
+  withRlsTransaction,
+  type RlsContextParams,
+} from "./rls-context";
 import {
   countRemainingBackupCodes,
   getPlatformMfaCookie,
   verifyPlatformMfaSessionToken,
 } from "./platform-totp";
 import {
-  ALL_PLATFORM_ROLES,
   hasPlatformPermission,
   PlatformPermission,
   PlatformRole,
@@ -102,42 +107,61 @@ export async function verifyPlatformAdminClerkIdentity(): Promise<PlatformOwnerI
     const verifiedEmail = primaryEmailObj?.emailAddress?.toLowerCase() || "";
     const isEmailVerified = primaryEmailObj?.verification?.status === "verified";
 
-    const dbUser = await prisma.user.findUnique({
-      where: { clerkId: clerkUserId },
-    });
+    const { dbUser, unauthorizedReason } = await withRlsTransaction(
+      {
+        clerkUserId,
+        userEmail: verifiedEmail || null,
+        accessMode: "signup_flow",
+      },
+      async (tx) => {
+        const found = await tx.user.findUnique({
+          where: { clerkId: clerkUserId },
+        });
 
-    const isRecognizedPlatformRole =
-      dbUser &&
-      dbUser.isPlatformAdmin &&
-      ALL_PLATFORM_ROLES.includes(dbUser.role as PlatformRole);
+        const isOwnerRole =
+          Boolean(found) &&
+          found!.isPlatformAdmin === true &&
+          found!.role === "PLATFORM_OWNER";
 
-    const isPlatformOwnerRole = dbUser?.role === "PLATFORM_OWNER";
-    const isOwnerEmailMatch =
-      dbUser?.email.toLowerCase() === PRIMARY_PLATFORM_OWNER_EMAIL &&
-      verifiedEmail === PRIMARY_PLATFORM_OWNER_EMAIL;
+        const isOwnerEmailMatch =
+          found?.email.toLowerCase() === PRIMARY_PLATFORM_OWNER_EMAIL &&
+          verifiedEmail === PRIMARY_PLATFORM_OWNER_EMAIL;
 
-    // Platform Owner is strictly restricted to wafflehousevellore@gmail.com
-    if (!isRecognizedPlatformRole || (isPlatformOwnerRole && !isOwnerEmailMatch)) {
-      if (dbUser) {
-        await prisma.auditLog
-          .create({
-            data: {
-              userId: dbUser.id,
-              action: "UNAUTHORIZED_PLATFORM_ACCESS_ATTEMPT",
-              entity: "PlatformAdmin",
-              entityId: dbUser.id,
-              metadataJson: JSON.stringify({
-                attemptedEmail: verifiedEmail || dbUser.email,
-                clerkUserId,
-                role: dbUser.role,
-                isPlatformAdmin: dbUser.isPlatformAdmin,
-                timestamp: new Date().toISOString(),
-              }),
-            },
-          })
-          .catch(() => {});
+        // Platform Owner is strictly restricted to verified PLATFORM_OWNER + wafflehousevellore@gmail.com
+        if (!isOwnerRole || !isOwnerEmailMatch) {
+          if (found) {
+            await applyTransactionRlsContext(tx, {
+              userId: found.id,
+              clerkUserId,
+              userEmail: verifiedEmail || null,
+              accessMode: "signup_flow",
+            });
+            await tx.auditLog
+              .create({
+                data: {
+                  userId: found.id,
+                  action: "UNAUTHORIZED_PLATFORM_ACCESS_ATTEMPT",
+                  entity: "PlatformAdmin",
+                  entityId: found.id,
+                  metadataJson: JSON.stringify({
+                    attemptedEmail: verifiedEmail || found.email,
+                    clerkUserId,
+                    role: found.role,
+                    isPlatformAdmin: found.isPlatformAdmin,
+                    timestamp: new Date().toISOString(),
+                  }),
+                },
+              })
+              .catch(() => {});
+          }
+          return { dbUser: found, unauthorizedReason: "FORBIDDEN" as const };
+        }
+
+        return { dbUser: found, unauthorizedReason: null };
       }
+    );
 
+    if (unauthorizedReason || !dbUser) {
       return {
         ok: false,
         reason: "FORBIDDEN",
@@ -190,6 +214,15 @@ export async function verifyPlatformAdminClerkIdentity(): Promise<PlatformOwnerI
 // Backward compatibility alias
 export const verifyPlatformOwnerClerkIdentity = verifyPlatformAdminClerkIdentity;
 
+export function getPlatformAdminRlsContext(user: PlatformAdminUser): RlsContextParams {
+  return {
+    userId: user.id,
+    clerkUserId: user.clerkId,
+    userEmail: user.email,
+    accessMode: "platform_admin",
+  };
+}
+
 /**
  * Verifies Platform Admin session, checking Clerk identity and 2FA/MFA.
  */
@@ -208,9 +241,13 @@ export async function getPlatformAdminSession(): Promise<PlatformOwnerAuthResult
 
     const { dbUser, clerkUserId, sessionId, clerkMfaEnrolled, factor1Age, factor2Age } = idResult;
 
-    const mfaCred = await prisma.platformMfaCredential.findUnique({
-      where: { userId: dbUser.id },
-    });
+    const mfaCred = await withRlsTransaction(
+      getPlatformAdminRlsContext(dbUser),
+      (tx) =>
+        tx.platformMfaCredential.findUnique({
+          where: { userId: dbUser.id },
+        })
+    );
 
     const totpEnabled = Boolean(mfaCred?.enabled && mfaCred?.secretEnc);
     const mfaEnrolled = totpEnabled || clerkMfaEnrolled;
@@ -303,8 +340,8 @@ export async function requirePlatformPermissionApi(requiredPermission?: Platform
 
   // Check granular capability if specified
   if (requiredPermission && !hasPlatformPermission(result.user.role, requiredPermission)) {
-    await prisma.auditLog
-      .create({
+    await withRlsTransaction(getPlatformAdminRlsContext(result.user), (tx) =>
+      tx.auditLog.create({
         data: {
           userId: result.user.id,
           action: "PLATFORM_PERMISSION_DENIED",
@@ -317,7 +354,7 @@ export async function requirePlatformPermissionApi(requiredPermission?: Platform
           }),
         },
       })
-      .catch(() => {});
+    ).catch(() => {});
 
     return {
       ok: false as const,
@@ -369,21 +406,31 @@ export async function logPlatformAdminAction(params: {
   entityId?: string | null;
   tenantId?: string | null;
   metadata?: Record<string, unknown>;
+  tx?: Prisma.TransactionClient;
+  rlsContext?: RlsContextParams;
 }) {
   try {
-    await prisma.auditLog.create({
-      data: {
+    await withOptionalRlsTransaction(
+      params.rlsContext ?? {
         userId: params.userId,
-        tenantId: params.tenantId || null,
-        action: params.action,
-        entity: params.entity,
-        entityId: params.entityId || null,
-        metadataJson: JSON.stringify({
-          ...(params.metadata || {}),
-          recordedAt: new Date().toISOString(),
-        }),
+        accessMode: "platform_admin",
       },
-    });
+      (tx) =>
+        tx.auditLog.create({
+          data: {
+            userId: params.userId,
+            tenantId: params.tenantId || null,
+            action: params.action,
+            entity: params.entity,
+            entityId: params.entityId || null,
+            metadataJson: JSON.stringify({
+              ...(params.metadata || {}),
+              recordedAt: new Date().toISOString(),
+            }),
+          },
+        }),
+      { tx: params.tx }
+    );
   } catch (err) {
     console.error("[platform-auth] Failed to record audit log:", err);
   }

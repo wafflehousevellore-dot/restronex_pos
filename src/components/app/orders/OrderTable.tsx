@@ -268,7 +268,139 @@ export function OrderTable({
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col">
-      <div className="overflow-x-auto">
+      {/* Mobile Responsive Order Cards (<md) */}
+      <div className="md:hidden divide-y divide-slate-100">
+        {isLoading ? (
+          Array.from({ length: 4 }).map((_, idx) => (
+            <div key={idx} className="p-4 space-y-2.5 animate-pulse">
+              <div className="h-4 bg-slate-100 rounded w-1/3" />
+              <div className="h-3 bg-slate-100 rounded w-1/2" />
+              <div className="h-6 bg-slate-100 rounded w-full" />
+            </div>
+          ))
+        ) : paginatedOrders.length === 0 ? (
+          <div className="py-12 text-center text-slate-500 p-4">
+            <Utensils className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+            <p className="text-sm font-semibold text-slate-700">No orders found</p>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Try adjusting your filters or check back for new orders.
+            </p>
+          </div>
+        ) : (
+          paginatedOrders.map((order) => {
+            const totalItemsCount = order.items?.reduce((s, it) => s + it.quantity, 0) || 0;
+            const itemsPreview = order.items
+              ?.map((it) => `${it.quantity}× ${it.name}`)
+              .slice(0, 3)
+              .join(", ");
+            const hasMoreItems = (order.items?.length || 0) > 3;
+
+            return (
+              <div
+                key={order.id}
+                onClick={() => onSelectOrder(order)}
+                className="p-3.5 space-y-2 hover:bg-slate-50/80 active:bg-slate-100 transition cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-bold text-slate-900 text-sm truncate">{order.orderNumber}</span>
+                    {getSourceBadge(order)}
+                  </div>
+                  {getStatusBadge(order.status)}
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slate-600">
+                  <span className="font-semibold text-slate-800 truncate max-w-[180px]">
+                    {order.customerName || "Walk-in Guest"}
+                    {order.table && (
+                      <span className="text-indigo-600 font-bold ml-1.5">
+                        • Table {order.table.number}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-[11px] text-slate-400 shrink-0 flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    {getRelativeTime(order.createdAt)}
+                  </span>
+                </div>
+
+                {order.items && order.items.length > 0 && (
+                  <div className="text-[11px] text-slate-500 line-clamp-1 bg-slate-50 p-1.5 rounded-lg border border-slate-100">
+                    {itemsPreview}
+                    {hasMoreItems && ` +${order.items.length - 3} more`}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-extrabold text-[#16845B]">
+                      {formatINR(order.totalPaise)}
+                    </span>
+                    {order.isPaid ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        <Check className="w-2.5 h-2.5" /> Paid
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
+                        Unpaid
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    {(order.status === "OPEN" || order.status === "PLACED") && (
+                      <button
+                        type="button"
+                        onClick={() => onQuickStatusChange(order.id, "ACCEPTED")}
+                        className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition shadow-2xs"
+                      >
+                        Accept
+                      </button>
+                    )}
+                    {order.status === "ACCEPTED" && (
+                      <button
+                        type="button"
+                        onClick={() => onQuickStatusChange(order.id, "PREPARING")}
+                        className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center gap-1 transition shadow-2xs"
+                      >
+                        <Play className="w-2.5 h-2.5 fill-current" /> Cook
+                      </button>
+                    )}
+                    {order.status === "PREPARING" && (
+                      <button
+                        type="button"
+                        onClick={() => onQuickStatusChange(order.id, "READY")}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 transition shadow-2xs"
+                      >
+                        <Check className="w-2.5 h-2.5" /> Ready
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => onQuickPrint(order)}
+                      className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition shadow-2xs"
+                      title="Print Bill"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectOrder(order)}
+                      className="p-1 rounded text-slate-400 hover:text-slate-700 transition"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop / Tablet Table View (hidden on mobile <md) */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
             <tr>

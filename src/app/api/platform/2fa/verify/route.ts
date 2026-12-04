@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { logPlatformAdminAction, verifyPlatformOwnerClerkIdentity } from "@/lib/platform-auth";
+import {
+  getPlatformAdminRlsContext,
+  logPlatformAdminAction,
+  verifyPlatformOwnerClerkIdentity,
+} from "@/lib/platform-auth";
 import { verifyStoredPlatformMfaChallenge } from "@/lib/platform-mfa-service";
 import { setPlatformMfaCookie } from "@/lib/platform-totp";
 
@@ -16,7 +20,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Verification code is required." }, { status: 400 });
     }
 
-    const res = await verifyStoredPlatformMfaChallenge(idRes.dbUser.id, rawCode, "UNLOCK");
+    const rlsContext = getPlatformAdminRlsContext(idRes.dbUser);
+    const res = await verifyStoredPlatformMfaChallenge(idRes.dbUser.id, rawCode, "UNLOCK", {
+      rlsContext,
+    });
     if ("error" in res) {
       return NextResponse.json({ error: res.error }, { status: res.status });
     }
@@ -36,6 +43,7 @@ export async function POST(req: NextRequest) {
         method: res.method,
         ...(res.remainingBackupCodes !== undefined ? { remainingBackupCodes: res.remainingBackupCodes } : {}),
       },
+      rlsContext,
     });
 
     return NextResponse.json({ ok: true, method: res.method });

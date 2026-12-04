@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { requirePlatformPermissionApi } from "@/lib/platform-auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { getPlatformAdminRlsContext, requirePlatformPermissionApi } from "@/lib/platform-auth";
 import { calculateGstBreakdownPaise, generateSaaSInvoiceNumber } from "@/lib/subscription-plans-config";
 
 export async function GET(req: NextRequest) {
@@ -10,22 +10,26 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const tenantId = url.searchParams.get("tenantId");
 
-  const payments = await prisma.subscriptionPayment.findMany({
-    where: {
-      status: "COMPLETED",
-      ...(tenantId ? { tenantId } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    include: {
-      subscription: {
-        include: {
-          tenant: true,
-          plan: true,
+  const payments = await withRlsTransaction(
+    getPlatformAdminRlsContext(guard.auth.user),
+    (tx) =>
+      tx.subscriptionPayment.findMany({
+        where: {
+          status: "COMPLETED",
+          ...(tenantId ? { tenantId } : {}),
         },
-      },
-    },
-  });
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: {
+          subscription: {
+            include: {
+              tenant: true,
+              plan: true,
+            },
+          },
+        },
+      })
+  );
 
   // Enrich each subscription payment into a certified SaaS invoice record
   const invoices = payments.map((p, index) => {

@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import {
+  requireStaffContext,
+  getTenantOutletScope,
+  requireOutletAccess,
+  authErrorResponse,
+} from "@/lib/server-auth";
+import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
+
+function httpError(status: number, message: string): Error & { status: number } {
+  const err = new Error(message) as Error & { status: number };
+  err.status = status;
+  return err;
+}
 
 export interface AttendanceItem {
   id: string;
@@ -30,58 +41,73 @@ const ATTENDANCE_PROVIDER = "staff_attendance_ledger";
  * Retrieves attendance punch records or generates CSV export.
  */
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
+    const outletId = req.nextUrl.searchParams.get("outletId");
+    const dateParam = req.nextUrl.searchParams.get("date");
+    const isExport = req.nextUrl.searchParams.get("export") === "true";
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
-
-  const outletId = req.nextUrl.searchParams.get("outletId");
-  const dateParam = req.nextUrl.searchParams.get("date");
-  const isExport = req.nextUrl.searchParams.get("export") === "true";
-
-  const config = await prisma.integrationConfig.findUnique({
-    where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
-  });
-
-  let records: AttendanceItem[] = [];
-  if (config?.configJson) {
-    try {
-      records = JSON.parse(config.configJson);
-    } catch {
-      records = [];
-    }
-  }
-
-  if (outletId) {
-    records = records.filter((r) => r.outletId === outletId);
-  }
-
-  if (dateParam) {
-    records = records.filter((r) => r.date === dateParam);
-  }
-
-  if (isExport) {
-    // Generate CSV
-    const headers = "ID,Date,Employee Name,Employee Code,Role,Outlet,Check In,Check Out,Status,Method,Hours Worked\n";
-    const rows = records.map((r) => {
-      const checkIn = r.checkInTime ? new Date(r.checkInTime).toLocaleTimeString() : "";
-      const checkOut = r.checkOutTime ? new Date(r.checkOutTime).toLocaleTimeString() : "";
-      return `"${r.id}","${r.date}","${r.employeeName}","${r.employeeCode || ""}","${r.role}","${r.outletName || ""}","${checkIn}","${checkOut}","${r.status}","${r.checkInMethod}","${r.hoursWorked || 0}"`;
-    }).join("\n");
-
-    return new Response(headers + rows, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="attendance-${dateParam || "all"}.csv"`,
-      },
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
+      permission: "attendance.view",
     });
-  }
+    const tenantId = membership.tenantId;
+    const allowedList = await getTenantOutletScope(membership, outletId);
+    const allowedOutlets = new Set(allowedList);
 
-  return NextResponse.json({
-    ok: true,
-    records,
-  });
+    const config = await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        tenantId,
+        outletId: allowedList.length === 1 ? allowedList[0] : null,
+        accessMode: "tenant_member",
+      },
+      (tx) =>
+        tx.integrationConfig.findUnique({
+          where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
+        })
+    );
+
+    let records: AttendanceItem[] = [];
+    if (config?.configJson) {
+      try {
+        records = JSON.parse(config.configJson);
+      } catch {
+        records = [];
+      }
+    }
+
+    records = records.filter((r) => allowedOutlets.has(r.outletId));
+
+    if (dateParam) {
+      records = records.filter((r) => r.date === dateParam);
+    }
+
+    if (isExport) {
+      // Generate CSV
+      const headers = "ID,Date,Employee Name,Employee Code,Role,Outlet,Check In,Check Out,Status,Method,Hours Worked\n";
+      const rows = records.map((r) => {
+        const checkIn = r.checkInTime ? new Date(r.checkInTime).toLocaleTimeString() : "";
+        const checkOut = r.checkOutTime ? new Date(r.checkOutTime).toLocaleTimeString() : "";
+        return `"${r.id}","${r.date}","${r.employeeName}","${r.employeeCode || ""}","${r.role}","${r.outletName || ""}","${checkIn}","${checkOut}","${r.status}","${r.checkInMethod}","${r.hoursWorked || 0}"`;
+      }).join("\n");
+
+      return new Response(headers + rows, {
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="attendance-${dateParam || "all"}.csv"`,
+        },
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      records,
+    });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 /**
@@ -89,130 +115,154 @@ export async function GET(req: NextRequest) {
  * Check-in punch (self or manager logged).
  */
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const body = await req.json();
+    const {
+      outletId,
+      membershipId,
+      employeeName,
+      employeeCode,
+      role,
+      checkInMethod = "SELF_POS",
+      shiftName = "Morning",
+      scheduledStartTime = "09:00",
+      notes,
+    } = body;
 
-  const body = await req.json();
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
-
-  const {
-    outletId,
-    membershipId,
-    employeeName,
-    employeeCode,
-    role,
-    checkInMethod = "SELF_POS",
-    shiftName = "Morning",
-    scheduledStartTime = "09:00",
-    notes,
-  } = body;
-
-  if (!outletId || !membershipId) {
-    return NextResponse.json({ error: "outletId and membershipId are required" }, { status: 400 });
-  }
-
-  const outlet = await prisma.outlet.findUnique({
-    where: { id: outletId },
-    select: { id: true, name: true },
-  });
-
-  const now = new Date();
-  const todayStr = now.toISOString().split("T")[0];
-
-  // Determine late arrival: if check-in is > 15 minutes past scheduled start time
-  let status: AttendanceItem["status"] = "PRESENT";
-  if (scheduledStartTime) {
-    const [schedH, schedM] = scheduledStartTime.split(":").map(Number);
-    const scheduledDateObj = new Date(now);
-    scheduledDateObj.setHours(schedH || 9, schedM || 0, 0, 0);
-
-    const diffMinutes = (now.getTime() - scheduledDateObj.getTime()) / (1000 * 60);
-    if (diffMinutes > 15) {
-      status = "LATE";
+    if (!outletId || !membershipId) {
+      return NextResponse.json({ error: "outletId and membershipId are required" }, { status: 400 });
     }
-  }
 
-  const recordId = `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const newRecord: AttendanceItem = {
-    id: recordId,
-    tenantId,
-    outletId,
-    outletName: outlet?.name || "Main Outlet",
-    membershipId,
-    employeeName: employeeName || "Staff Member",
-    employeeCode: employeeCode || undefined,
-    role: role || "STAFF",
-    date: todayStr,
-    checkInTime: now.toISOString(),
-    checkOutTime: null,
-    status,
-    checkInMethod,
-    shiftName,
-    notes: notes || undefined,
-    verifiedBy: userId,
-    createdAt: now.toISOString(),
-  };
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      outletId: String(outletId),
+      permission: "attendance.manage",
+    });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
 
-  const existingConfig = await prisma.integrationConfig.findUnique({
-    where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
-  });
-
-  let records: AttendanceItem[] = [];
-  if (existingConfig?.configJson) {
-    try {
-      records = JSON.parse(existingConfig.configJson);
-    } catch {
-      records = [];
-    }
-  }
-
-  // Check if already checked in today without checkout
-  const existingActive = records.find(
-    (r) => r.membershipId === membershipId && r.date === todayStr && !r.checkOutTime
-  );
-
-  if (existingActive) {
-    return NextResponse.json({
-      error: "Employee is already clocked in today. Please punch check-out first.",
-    }, { status: 400 });
-  }
-
-  records.unshift(newRecord);
-  if (records.length > 1000) records = records.slice(0, 1000);
-
-  await prisma.integrationConfig.upsert({
-    where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
-    create: {
-      tenantId,
-      provider: ATTENDANCE_PROVIDER,
-      status: "ACTIVE",
-      configJson: JSON.stringify(records),
-      lastSyncAt: new Date(),
-    },
-    update: {
-      configJson: JSON.stringify(records),
-      lastSyncAt: new Date(),
-    },
-  });
-
-  await prisma.auditLog.create({
-    data: {
-      tenantId,
+    const rlsCtx: RlsContextParams = {
       userId,
-      action: "STAFF_ATTENDANCE_CHECKIN",
-      entity: "StaffAttendance",
-      entityId: recordId,
-      metadataJson: JSON.stringify({
-        employeeName,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: String(outletId),
+      accessMode: "tenant_member",
+    };
+
+    const now = new Date();
+    const todayStr = now.toISOString().split("T")[0];
+
+    let status: AttendanceItem["status"] = "PRESENT";
+    if (scheduledStartTime) {
+      const [schedH, schedM] = scheduledStartTime.split(":").map(Number);
+      const scheduledDateObj = new Date(now);
+      scheduledDateObj.setHours(schedH || 9, schedM || 0, 0, 0);
+
+      const diffMinutes = (now.getTime() - scheduledDateObj.getTime()) / (1000 * 60);
+      if (diffMinutes > 15) {
+        status = "LATE";
+      }
+    }
+
+    const newRecord = await withRlsTransaction(rlsCtx, async (tx) => {
+      const targetMember = await tx.membership.findFirst({
+        where: { id: String(membershipId), tenantId, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (!targetMember) {
+        throw httpError(403, "Target staff membership not found in organization");
+      }
+
+      const outlet = await tx.outlet.findFirst({
+        where: { id: String(outletId), tenantId, status: "ACTIVE" },
+        select: { id: true, name: true },
+      });
+      if (!outlet) {
+        throw httpError(403, "Target outlet is inactive or does not belong to organization");
+      }
+
+      const recordId = `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const rec: AttendanceItem = {
+        id: recordId,
+        tenantId,
+        outletId: String(outletId),
+        outletName: outlet.name,
+        membershipId: String(membershipId),
+        employeeName: employeeName || "Staff Member",
+        employeeCode: employeeCode || undefined,
+        role: role || "STAFF",
+        date: todayStr,
+        checkInTime: now.toISOString(),
+        checkOutTime: null,
         status,
         checkInMethod,
-        outletId,
-      }),
-    },
-  });
+        shiftName,
+        notes: notes || undefined,
+        verifiedBy: userId,
+        createdAt: now.toISOString(),
+      };
 
-  return NextResponse.json({ ok: true, record: newRecord });
+      const existingConfig = await tx.integrationConfig.findUnique({
+        where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
+      });
+
+      let records: AttendanceItem[] = [];
+      if (existingConfig?.configJson) {
+        try {
+          records = JSON.parse(existingConfig.configJson);
+        } catch {
+          records = [];
+        }
+      }
+
+      const existingActive = records.find(
+        (r) => r.membershipId === membershipId && r.date === todayStr && !r.checkOutTime
+      );
+      if (existingActive) {
+        throw httpError(400, "Employee is already clocked in today. Please punch check-out first.");
+      }
+
+      records.unshift(rec);
+      if (records.length > 1000) records = records.slice(0, 1000);
+
+      await tx.integrationConfig.upsert({
+        where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
+        create: {
+          tenantId,
+          provider: ATTENDANCE_PROVIDER,
+          status: "ACTIVE",
+          configJson: JSON.stringify(records),
+          lastSyncAt: new Date(),
+        },
+        update: {
+          configJson: JSON.stringify(records),
+          lastSyncAt: new Date(),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: "STAFF_ATTENDANCE_CHECKIN",
+          entity: "StaffAttendance",
+          entityId: recordId,
+          metadataJson: JSON.stringify({
+            employeeName,
+            status,
+            checkInMethod,
+            outletId: String(outletId),
+          }),
+        },
+      });
+
+      return rec;
+    });
+
+    return NextResponse.json({ ok: true, record: newRecord });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 /**
@@ -220,82 +270,96 @@ export async function POST(req: NextRequest) {
  * Check-out punch: calculates total hours worked and sets HALF_DAY status if < 4 hours.
  */
 export async function PATCH(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const body = await req.json();
+    const { recordId, notes, tenantId: requestedTenantId } = body;
 
-  const body = await req.json();
-  const { recordId, notes } = body;
-
-  if (!recordId) {
-    return NextResponse.json({ error: "recordId is required" }, { status: 400 });
-  }
-
-  const existingMembership = await prisma.membership.findFirst({
-    where: { userId },
-  });
-  if (!existingMembership) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const tenantId = existingMembership.tenantId;
-
-  const existingConfig = await prisma.integrationConfig.findUnique({
-    where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
-  });
-
-  let records: AttendanceItem[] = [];
-  if (existingConfig?.configJson) {
-    try {
-      records = JSON.parse(existingConfig.configJson);
-    } catch {
-      records = [];
+    if (!recordId) {
+      return NextResponse.json({ error: "recordId is required" }, { status: 400 });
     }
-  }
 
-  const idx = records.findIndex((r) => r.id === recordId);
-  if (idx === -1) {
-    return NextResponse.json({ error: "Attendance record not found" }, { status: 404 });
-  }
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId || undefined,
+      permission: "attendance.manage",
+    });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
 
-  const target = records[idx];
-  const now = new Date();
-  target.checkOutTime = now.toISOString();
-
-  // Compute hours worked
-  const checkInDate = new Date(target.checkInTime);
-  const diffHours = Math.max(0, (now.getTime() - checkInDate.getTime()) / (1000 * 60 * 60));
-  target.hoursWorked = Number(diffHours.toFixed(1));
-
-  if (target.hoursWorked < 4 && target.status !== "LATE") {
-    target.status = "HALF_DAY";
-  }
-
-  if (notes) {
-    target.notes = notes;
-  }
-
-  records[idx] = target;
-
-  await prisma.integrationConfig.update({
-    where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
-    data: {
-      configJson: JSON.stringify(records),
-      lastSyncAt: new Date(),
-    },
-  });
-
-  await prisma.auditLog.create({
-    data: {
-      tenantId,
+    const rlsCtx: RlsContextParams = {
       userId,
-      action: "STAFF_ATTENDANCE_CHECKOUT",
-      entity: "StaffAttendance",
-      entityId: recordId,
-      metadataJson: JSON.stringify({
-        employeeName: target.employeeName,
-        hoursWorked: target.hoursWorked,
-        status: target.status,
-      }),
-    },
-  });
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
-  return NextResponse.json({ ok: true, record: target });
+    const target = await withRlsTransaction(rlsCtx, async (tx) => {
+      const existingConfig = await tx.integrationConfig.findUnique({
+        where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
+      });
+
+      let records: AttendanceItem[] = [];
+      if (existingConfig?.configJson) {
+        try {
+          records = JSON.parse(existingConfig.configJson);
+        } catch {
+          records = [];
+        }
+      }
+
+      const idx = records.findIndex((r) => r.id === recordId);
+      if (idx === -1) {
+        throw httpError(404, "Attendance record not found");
+      }
+
+      const rec = records[idx];
+      await requireOutletAccess(membership, rec.outletId, tx);
+      await applyTransactionRlsContext(tx, { ...rlsCtx, outletId: rec.outletId });
+
+      const now = new Date();
+      rec.checkOutTime = now.toISOString();
+
+      const checkInDate = new Date(rec.checkInTime);
+      const diffHours = Math.max(0, (now.getTime() - checkInDate.getTime()) / (1000 * 60 * 60));
+      rec.hoursWorked = Number(diffHours.toFixed(1));
+
+      if (rec.hoursWorked < 4 && rec.status !== "LATE") {
+        rec.status = "HALF_DAY";
+      }
+
+      if (notes) {
+        rec.notes = notes;
+      }
+
+      records[idx] = rec;
+
+      await tx.integrationConfig.update({
+        where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
+        data: {
+          configJson: JSON.stringify(records),
+          lastSyncAt: new Date(),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: "STAFF_ATTENDANCE_CHECKOUT",
+          entity: "StaffAttendance",
+          entityId: recordId,
+          metadataJson: JSON.stringify({
+            employeeName: rec.employeeName,
+            hoursWorked: rec.hoursWorked,
+            status: rec.status,
+          }),
+        },
+      });
+
+      return rec;
+    });
+
+    return NextResponse.json({ ok: true, record: target });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

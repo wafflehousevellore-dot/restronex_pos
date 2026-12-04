@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
+import { withRlsTransaction } from "@/lib/rls-context";
 import {
   ALL_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
@@ -66,16 +66,21 @@ const SYSTEM_ROLES_METADATA: Record<string, { label: string; desc: string; color
  * Returns all system roles with default permissions, plus custom roles and permission groups metadata.
  */
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
+      permission: "staff.view",
+    });
+    const tenantId = membership.tenantId;
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
-
-  // Load custom roles
-  const config = await prisma.integrationConfig.findUnique({
-    where: { tenantId_provider: { tenantId, provider: ROLES_PROVIDER } },
-  });
+    const config = await withRlsTransaction(
+      { userId: user.id, clerkUserId: user.clerkUserId ?? null, tenantId, accessMode: "tenant_member" },
+      (tx) =>
+        tx.integrationConfig.findUnique({
+          where: { tenantId_provider: { tenantId, provider: ROLES_PROVIDER } },
+        })
+    );
 
   let customRoles: CustomRoleItem[] = [];
   if (config?.configJson) {
@@ -104,6 +109,9 @@ export async function GET(req: NextRequest) {
     allPermissions: ALL_PERMISSIONS,
     permissionGroups: PERMISSION_GROUPS,
   });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 /**
@@ -111,19 +119,14 @@ export async function GET(req: NextRequest) {
  * Create or update a custom role.
  */
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
-  const body = await req.json();
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
-
-  const currentMembership = await prisma.membership.findFirst({
-    where: { userId, tenantId },
-  });
-  if (!currentMembership || (currentMembership.role !== "OWNER" && currentMembership.role !== "MANAGER" && currentMembership.role !== "HEAD_OFFICE")) {
-    return NextResponse.json({ error: "Insufficient permissions to manage roles" }, { status: 403 });
-  }
+  try {
+    const body = await req.json();
+    const { user, membership: currentMembership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
+    });
+    const tenantId = currentMembership.tenantId;
+    const userId = user.id;
 
   const { id, name, label, description, color, permissions } = body;
   if (!name || !label) {
@@ -137,68 +140,78 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Cannot create a role with a reserved system role name" }, { status: 400 });
   }
 
-  const existingConfig = await prisma.integrationConfig.findUnique({
-    where: { tenantId_provider: { tenantId, provider: ROLES_PROVIDER } },
-  });
-
-  let customRoles: CustomRoleItem[] = [];
-  if (existingConfig?.configJson) {
-    try {
-      customRoles = JSON.parse(existingConfig.configJson);
-    } catch {
-      customRoles = [];
-    }
-  }
-
-  const roleId = id || `role_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const validPermissions = Array.isArray(permissions)
     ? permissions.filter((p: string) => ALL_PERMISSIONS.includes(p as PermissionKey))
     : [];
 
-  const roleItem: CustomRoleItem = {
-    id: roleId,
-    name: normalizedName,
-    label: label.trim(),
-    description: description?.trim() || "",
-    color: color || "bg-violet-50 text-violet-800 border-violet-200",
-    isSystemRole: false,
-    permissions: validPermissions,
-    updatedAt: new Date().toISOString(),
-  };
+  const roleItem = await withRlsTransaction(
+    { userId, clerkUserId: user.clerkUserId ?? null, tenantId, accessMode: "tenant_member" },
+    async (tx) => {
+      const existingConfig = await tx.integrationConfig.findUnique({
+        where: { tenantId_provider: { tenantId, provider: ROLES_PROVIDER } },
+      });
 
-  const existingIdx = customRoles.findIndex((r) => r.id === roleId);
-  if (existingIdx >= 0) {
-    customRoles[existingIdx] = roleItem;
-  } else {
-    roleItem.createdAt = new Date().toISOString();
-    customRoles.push(roleItem);
-  }
+      let customRoles: CustomRoleItem[] = [];
+      if (existingConfig?.configJson) {
+        try {
+          customRoles = JSON.parse(existingConfig.configJson);
+        } catch {
+          customRoles = [];
+        }
+      }
 
-  await prisma.integrationConfig.upsert({
-    where: { tenantId_provider: { tenantId, provider: ROLES_PROVIDER } },
-    create: {
-      tenantId,
-      provider: ROLES_PROVIDER,
-      status: "ACTIVE",
-      configJson: JSON.stringify(customRoles),
-      lastSyncAt: new Date(),
-    },
-    update: {
-      configJson: JSON.stringify(customRoles),
-      lastSyncAt: new Date(),
-    },
-  });
+      const roleId = id || `role_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const item: CustomRoleItem = {
+        id: roleId,
+        name: normalizedName,
+        label: label.trim(),
+        description: description?.trim() || "",
+        color: color || "bg-violet-50 text-violet-800 border-violet-200",
+        isSystemRole: false,
+        permissions: validPermissions,
+        updatedAt: new Date().toISOString(),
+      };
 
-  await prisma.auditLog.create({
-    data: {
-      tenantId,
-      userId,
-      action: existingIdx >= 0 ? "ROLE_UPDATED" : "ROLE_CREATED",
-      entity: "RoleDefinition",
-      entityId: roleId,
-      metadataJson: JSON.stringify({ name: normalizedName, label, permissionsCount: validPermissions.length }),
-    },
-  });
+      const existingIdx = customRoles.findIndex((r) => r.id === roleId);
+      if (existingIdx >= 0) {
+        customRoles[existingIdx] = item;
+      } else {
+        item.createdAt = new Date().toISOString();
+        customRoles.push(item);
+      }
+
+      await tx.integrationConfig.upsert({
+        where: { tenantId_provider: { tenantId, provider: ROLES_PROVIDER } },
+        create: {
+          tenantId,
+          provider: ROLES_PROVIDER,
+          status: "ACTIVE",
+          configJson: JSON.stringify(customRoles),
+          lastSyncAt: new Date(),
+        },
+        update: {
+          configJson: JSON.stringify(customRoles),
+          lastSyncAt: new Date(),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: existingIdx >= 0 ? "ROLE_UPDATED" : "ROLE_CREATED",
+          entity: "RoleDefinition",
+          entityId: roleId,
+          metadataJson: JSON.stringify({ name: normalizedName, label, permissionsCount: validPermissions.length }),
+        },
+      });
+
+      return item;
+    }
+  );
 
   return NextResponse.json({ ok: true, role: roleItem });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

@@ -42,7 +42,7 @@ export function ConfirmationDialog({
   const isDestructive = variant === "destructive";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in"
@@ -54,7 +54,7 @@ export function ConfirmationDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="relative z-50 w-full max-w-md rounded-3xl border border-[#E5EBE7] bg-white p-6 shadow-xl animate-in zoom-in-95 duration-150"
+        className="relative z-50 w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-[#E5EBE7] bg-white p-6 shadow-xl animate-in slide-in-from-bottom sm:zoom-in-95 duration-150"
       >
         <button
           type="button"

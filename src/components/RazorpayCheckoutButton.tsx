@@ -10,7 +10,13 @@ declare global {
 }
 
 interface RazorpayCheckoutButtonProps {
-  amountPaise?: number; // In paise: e.g., 9900 = ₹99
+  planSlug?: string;
+  billingCycle?: "MONTHLY" | "ANNUAL";
+  outletCount?: number;
+  coupon?: string;
+  orderId?: string;
+  /** Optional display-only estimated total in paise (never transmitted as authoritative amount). */
+  amountPaise?: number;
   currency?: string;
   name?: string;
   description?: string;
@@ -27,7 +33,12 @@ interface RazorpayCheckoutButtonProps {
 }
 
 export function RazorpayCheckoutButton({
-  amountPaise = 9900, // ₹99 default Starter
+  planSlug = "starter",
+  billingCycle = "MONTHLY",
+  outletCount = 1,
+  coupon,
+  orderId,
+  amountPaise,
   currency = "INR",
   name = "RestroNEX",
   description = "Standard Subscription / Order",
@@ -80,15 +91,21 @@ export function RazorpayCheckoutButton({
         throw new Error("Failed to load Razorpay checkout SDK. Please check your internet connection.");
       }
 
-      // STEP 1: Call Backend to Create Order
+      // STEP 1: Call Backend to Create Order using trusted planSlug/orderId (server calculates authoritative amount)
+      const receipt = `rcpt_${Date.now()}`;
+      const orderPayload = orderId
+        ? { orderId, receipt }
+        : {
+            planSlug,
+            billingCycle,
+            outletCount,
+            ...(coupon?.trim() ? { coupon: coupon.trim().toUpperCase() } : {}),
+            receipt,
+          };
       const orderRes = await fetch("/api/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount: amountPaise,
-          currency,
-          receipt: `rcpt_${Date.now()}`,
-        }),
+        body: JSON.stringify(orderPayload),
       });
 
       const orderData = await orderRes.json();
@@ -199,7 +216,10 @@ export function RazorpayCheckoutButton({
           ? "Initializing Checkout..."
           : verifying
           ? "Verifying Payment..."
-          : children || `Pay ₹${(amountPaise / 100).toFixed(2)} with Razorpay`}
+          : children ||
+            (typeof amountPaise === "number" && amountPaise > 0
+              ? `Pay ₹${(amountPaise / 100).toFixed(2)} with Razorpay`
+              : "Pay with Razorpay")}
       </button>
 
       {errorMsg && (
