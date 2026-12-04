@@ -1,11 +1,12 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import { NextFetchEvent, NextRequest, NextResponse } from "next/server";
+import { enforcePreviewReadOnlyGate } from "@/lib/preview-guard";
 
 const PROTECTED = ["/app", "/platform", "/platform-admin", "/checkout", "/organization"];
 const PUBLIC_STAFF_ROUTES = ["/staff/login", "/staff/accept-invitation", "/staff/auth-callback"];
 const PUBLIC_OWNER_ROUTES = ["/owner/login", "/owner/signup", "/login"];
 
-export default clerkMiddleware(async (auth, req) => {
+const clerkHandler = clerkMiddleware(async (auth, req) => {
   const session = req.cookies.get("restronex_session")?.value;
   const tokenParam = req.nextUrl.searchParams.get("token") || req.headers.get("x-auth-token");
   const isJWTAuth = !!session || !!tokenParam;
@@ -61,6 +62,14 @@ export default clerkMiddleware(async (auth, req) => {
     }
   }
 });
+
+export default function proxy(req: NextRequest, event: NextFetchEvent) {
+  const blocked = enforcePreviewReadOnlyGate(req);
+  if (blocked) {
+    return blocked;
+  }
+  return clerkHandler(req, event);
+}
 
 export const config = {
   matcher: [

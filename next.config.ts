@@ -3,6 +3,21 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 
 const isProd = process.env.NODE_ENV === "production";
 
+function resolveAllowedCorsOrigin(): string | null {
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    return process.env.NEXT_PUBLIC_APP_URL;
+  }
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`;
+  }
+  if (process.env.VERCEL_ENV === "preview" || isProd) {
+    return null;
+  }
+  return "http://localhost:3000";
+}
+
+const allowedCorsOrigin = resolveAllowedCorsOrigin();
+
 const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
@@ -63,7 +78,9 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
           { key: "X-XSS-Protection", value: "1; mode=block" },
           { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, e2b-traffic-access-token, x-e2b-token, x-forwarded-proto" },
-          { key: "Access-Control-Allow-Origin", value: process.env.NEXT_PUBLIC_APP_URL || "*" },
+          ...(allowedCorsOrigin
+            ? [{ key: "Access-Control-Allow-Origin", value: allowedCorsOrigin }]
+            : []),
         ],
       },
       // Static asset caching for CDN & edge performance
