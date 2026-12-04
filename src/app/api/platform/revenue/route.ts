@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requirePlatformPermissionApi } from "@/lib/platform-auth";
+import { getPlatformAdminRlsContext, requirePlatformPermissionApi } from "@/lib/platform-auth";
 import { calculatePlatformFinancialMetrics } from "@/lib/platform-revenue";
 
 export async function GET() {
@@ -7,7 +7,9 @@ export async function GET() {
   if (!guard.ok) return guard.response;
 
   try {
-    const metrics = await calculatePlatformFinancialMetrics();
+    const metrics = await calculatePlatformFinancialMetrics({
+      rlsContext: getPlatformAdminRlsContext(guard.auth.user),
+    });
     return NextResponse.json({ ok: true, metrics });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || "Failed to calculate revenue metrics" }, { status: 500 });

@@ -1,4 +1,5 @@
 import { queueAndSendWhatsAppInvoice, resolveWhatsAppConfig } from "@/lib/whatsapp-invoice";
+import type { RlsContextParams } from "@/lib/rls-context";
 
 export interface WhatsAppSendPayload {
   orderId: string;
@@ -21,7 +22,12 @@ export interface WhatsAppSendResult {
 
 export interface WhatsAppProvider {
   name: "META" | "MOCK";
-  send(payload: WhatsAppSendPayload, tenantId: string, outletId?: string): Promise<WhatsAppSendResult>;
+  send(
+    payload: WhatsAppSendPayload,
+    tenantId: string,
+    outletId?: string,
+    rlsContext?: RlsContextParams
+  ): Promise<WhatsAppSendResult>;
 }
 
 export class MockWhatsAppProvider implements WhatsAppProvider {
@@ -62,10 +68,11 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
   async send(
     payload: WhatsAppSendPayload,
     tenantId: string,
-    outletId?: string
+    outletId?: string,
+    rlsContext?: RlsContextParams
   ): Promise<WhatsAppSendResult> {
     try {
-      const cfg = await resolveWhatsAppConfig(tenantId, outletId);
+      const cfg = await resolveWhatsAppConfig(tenantId, outletId, { rlsContext });
       if (!cfg.enabled || !cfg.phoneNumberId || !cfg.accessToken) {
         return {
           ok: false,
@@ -77,6 +84,7 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
 
       const res = await queueAndSendWhatsAppInvoice(payload.orderId, {
         baseUrl: payload.baseUrl,
+        rlsContext,
       });
 
       if (res.queued) {

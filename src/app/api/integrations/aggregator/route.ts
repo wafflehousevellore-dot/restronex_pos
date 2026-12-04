@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import {
+  requireStaffContext,
+  assertOutletOwnedByTenant,
+  requireOutletAccess,
+  getTenantOutletScope,
+  authErrorResponse,
+} from "@/lib/server-auth";
 import { AggregatorProvider, PricingStrategy, ConnectionStatus } from "@/lib/integrations/core/integration-types";
 import { AggregatorConnectionService } from "@/lib/integrations/services/connection-service";
 import { AggregatorOutletMappingService } from "@/lib/integrations/services/outlet-mapping-service";
@@ -9,102 +15,32 @@ import { AggregatorOrderIngestionService } from "@/lib/integrations/services/ord
 import { AggregatorReconciliationService } from "@/lib/integrations/services/reconciliation-service";
 import { AggregatorStatusSyncService } from "@/lib/integrations/services/status-sync-service";
 
-async function getAuthContext(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return null;
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return null;
-  return { userId, tenantId };
-}
-
 export async function GET(req: NextRequest) {
-  const ctx = await getAuthContext(req);
-  if (!ctx) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const { tenantId } = ctx;
-
-  const action = req.nextUrl.searchParams.get("action") || "status";
-  const provider = (req.nextUrl.searchParams.get("provider")?.toUpperCase() as AggregatorProvider) || undefined;
-
   try {
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
+      permission: "settings.view",
+    });
+    const tenantId = membership.tenantId;
+    const rlsCtx = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email,
+      tenantId,
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member" as const,
+    };
+
+    const action = req.nextUrl.searchParams.get("action") || "status";
+    const provider = (req.nextUrl.searchParams.get("provider")?.toUpperCase() as AggregatorProvider) || undefined;
+
     if (action === "status") {
-      const swiggyConn = await AggregatorConnectionService.getConnection(tenantId, "SWIGGY");
-      const zomatoConn = await AggregatorConnectionService.getConnection(tenantId, "ZOMATO");
+      const allowedOutlets = await getTenantOutletScope(membership);
 
-      const results = await Promise.all([
-        prisma.tenant.findUnique({
-          where: { id: tenantId },
-          select: { id: true, name: true, slug: true },
-        }),
-        prisma.outlet.count({ where: { tenantId } }),
-        prisma.outlet.findMany({
-          where: { tenantId },
-          select: { id: true, name: true, slug: true, city: true, status: true },
-          orderBy: { createdAt: "asc" },
-        }),
-        prisma.aggregatorOutletMapping.findMany({
-          where: { tenantId },
-        }),
-        prisma.aggregatorOrderReference.count({
-          where: {
-            tenantId,
-            orderStatus: { in: ["PLACED", "ACCEPTED", "PREPARING", "READY_FOR_PICKUP"] },
-            rawPayloadJson: { not: { contains: '"test":true' } },
-            order: { status: { notIn: ["BILLED", "CANCELLED", "REFUNDED", "COMPLETED"] } },
-          },
-        }),
-        prisma.aggregatorOrderReference.count({
-          where: {
-            tenantId,
-            OR: [
-              { rawPayloadJson: { contains: '"test":true' } },
-              { providerOrderId: { contains: "TEST" } },
-            ],
-          },
-        }),
-        prisma.aggregatorSyncJob.findMany({
-          where: { tenantId },
-          orderBy: { createdAt: "desc" },
-          take: 5,
-        }),
-        prisma.aggregatorExceptionQueue.count({
-          where: { tenantId, isResolved: false },
-        }),
-        prisma.aggregatorWebhookEvent.count({
-          where: { provider: "SWIGGY", OR: [{ tenantId }, { tenantId: null }] },
-        }),
-        prisma.aggregatorWebhookEvent.count({
-          where: { provider: "ZOMATO", OR: [{ tenantId }, { tenantId: null }] },
-        }),
-        prisma.aggregatorWebhookEvent.count({
-          where: { provider: "SWIGGY", status: "PROCESSED", OR: [{ tenantId }, { tenantId: null }] },
-        }),
-        prisma.aggregatorWebhookEvent.count({
-          where: { provider: "ZOMATO", status: "PROCESSED", OR: [{ tenantId }, { tenantId: null }] },
-        }),
-        prisma.aggregatorWebhookEvent.findFirst({
-          where: { provider: "SWIGGY", OR: [{ tenantId }, { tenantId: null }] },
-          orderBy: { createdAt: "desc" },
-          select: { createdAt: true },
-        }),
-        prisma.aggregatorWebhookEvent.findFirst({
-          where: { provider: "ZOMATO", OR: [{ tenantId }, { tenantId: null }] },
-          orderBy: { createdAt: "desc" },
-          select: { createdAt: true },
-        }),
-        prisma.aggregatorExceptionQueue.count({
-          where: { tenantId, provider: "SWIGGY", isResolved: false },
-        }),
-        prisma.aggregatorExceptionQueue.count({
-          where: { tenantId, provider: "ZOMATO", isResolved: false },
-        }),
-        prisma.aggregatorExceptionQueue.findMany({
-          where: { tenantId },
-          orderBy: { createdAt: "desc" },
-          take: 5,
-        }),
-      ]);
-
-      const [
+      const {
+        swiggyConn,
+        zomatoConn,
         tenant,
         outletsCount,
         allOutlets,
@@ -122,7 +58,105 @@ export async function GET(req: NextRequest) {
         swiggyExceptionsCount,
         zomatoExceptionsCount,
         recentExceptions,
-      ] = results;
+      } = await withRlsTransaction(rlsCtx, async (tx) => {
+        const swiggyConn = await AggregatorConnectionService.getConnection(tenantId, "SWIGGY", { tx, rlsContext: rlsCtx });
+        const zomatoConn = await AggregatorConnectionService.getConnection(tenantId, "ZOMATO", { tx, rlsContext: rlsCtx });
+        const tenant = await tx.tenant.findUnique({
+          where: { id: tenantId },
+          select: { id: true, name: true, slug: true },
+        });
+        const outletsCount = await tx.outlet.count({ where: { tenantId, id: { in: allowedOutlets } } });
+        const allOutlets = await tx.outlet.findMany({
+          where: { tenantId, id: { in: allowedOutlets } },
+          select: { id: true, name: true, slug: true, city: true, status: true },
+          orderBy: { createdAt: "asc" },
+        });
+        const allMappings = await tx.aggregatorOutletMapping.findMany({
+          where: { tenantId, outletId: { in: allowedOutlets } },
+        });
+        const genuineActiveOrdersCount = await tx.aggregatorOrderReference.count({
+          where: {
+            tenantId,
+            outletId: { in: allowedOutlets },
+            orderStatus: { in: ["PLACED", "ACCEPTED", "PREPARING", "READY_FOR_PICKUP"] },
+            rawPayloadJson: { not: { contains: '"test":true' } },
+            order: { status: { notIn: ["BILLED", "CANCELLED", "REFUNDED", "COMPLETED"] } },
+          },
+        });
+        const testOrdersCount = await tx.aggregatorOrderReference.count({
+          where: {
+            tenantId,
+            outletId: { in: allowedOutlets },
+            OR: [
+              { rawPayloadJson: { contains: '"test":true' } },
+              { providerOrderId: { contains: "TEST" } },
+            ],
+          },
+        });
+        const syncJobs = await tx.aggregatorSyncJob.findMany({
+          where: { tenantId, outletId: { in: allowedOutlets } },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+        });
+        const exceptionsCount = await tx.aggregatorExceptionQueue.count({
+          where: { tenantId, isResolved: false },
+        });
+        const swiggyWebhooksCount = await tx.aggregatorWebhookEvent.count({
+          where: { provider: "SWIGGY", tenantId },
+        });
+        const zomatoWebhooksCount = await tx.aggregatorWebhookEvent.count({
+          where: { provider: "ZOMATO", tenantId },
+        });
+        const swiggyProcessedWebhooksCount = await tx.aggregatorWebhookEvent.count({
+          where: { provider: "SWIGGY", status: "PROCESSED", tenantId },
+        });
+        const zomatoProcessedWebhooksCount = await tx.aggregatorWebhookEvent.count({
+          where: { provider: "ZOMATO", status: "PROCESSED", tenantId },
+        });
+        const latestSwiggyWebhook = await tx.aggregatorWebhookEvent.findFirst({
+          where: { provider: "SWIGGY", tenantId },
+          orderBy: { createdAt: "desc" },
+          select: { createdAt: true },
+        });
+        const latestZomatoWebhook = await tx.aggregatorWebhookEvent.findFirst({
+          where: { provider: "ZOMATO", tenantId },
+          orderBy: { createdAt: "desc" },
+          select: { createdAt: true },
+        });
+        const swiggyExceptionsCount = await tx.aggregatorExceptionQueue.count({
+          where: { tenantId, provider: "SWIGGY", isResolved: false },
+        });
+        const zomatoExceptionsCount = await tx.aggregatorExceptionQueue.count({
+          where: { tenantId, provider: "ZOMATO", isResolved: false },
+        });
+        const recentExceptions = await tx.aggregatorExceptionQueue.findMany({
+          where: { tenantId },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+        });
+
+        return {
+          swiggyConn,
+          zomatoConn,
+          tenant,
+          outletsCount,
+          allOutlets,
+          allMappings,
+          genuineActiveOrdersCount,
+          testOrdersCount,
+          syncJobs,
+          exceptionsCount,
+          swiggyWebhooksCount,
+          zomatoWebhooksCount,
+          swiggyProcessedWebhooksCount,
+          zomatoProcessedWebhooksCount,
+          latestSwiggyWebhook,
+          latestZomatoWebhook,
+          swiggyExceptionsCount,
+          zomatoExceptionsCount,
+          recentExceptions,
+        };
+      });
 
       const swiggyMappings = allMappings.filter((m) => m.provider === "SWIGGY");
       const zomatoMappings = allMappings.filter((m) => m.provider === "ZOMATO");
@@ -406,6 +440,10 @@ export async function GET(req: NextRequest) {
       const startDateStr = req.nextUrl.searchParams.get("startDate");
       const endDateStr = req.nextUrl.searchParams.get("endDate");
       const outletId = req.nextUrl.searchParams.get("outletId") || undefined;
+      if (outletId) {
+        await assertOutletOwnedByTenant(outletId, tenantId);
+        await requireOutletAccess(membership, outletId);
+      }
 
       const data = await AggregatorReconciliationService.getReconciliation({
         tenantId,
@@ -429,29 +467,51 @@ export async function GET(req: NextRequest) {
     }
 
     if (action === "exception_queue") {
-      const exceptions = await prisma.aggregatorExceptionQueue.findMany({
-        where: { tenantId },
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      });
+      const exceptions = await withRlsTransaction(rlsCtx, (tx) =>
+        tx.aggregatorExceptionQueue.findMany({
+          where: { tenantId },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        })
+      );
       return NextResponse.json({ exceptions });
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (err) {
+    if (typeof (err as any)?.status === "number") {
+      return authErrorResponse(err);
+    }
     console.error("[Aggregator API GET Error]:", err);
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
-  const ctx = await getAuthContext(req);
-  if (!ctx) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const { tenantId } = ctx;
-
   try {
     const body = await req.json();
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || req.nextUrl.searchParams.get("tenantId") || undefined,
+      roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
+    });
+    const tenantId = membership.tenantId;
     const action = body.action;
+    const rlsCtx = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email,
+      tenantId,
+      outletId: membership.outletId ?? (body.outletId ? String(body.outletId) : null),
+      accessMode: "tenant_member" as const,
+    };
+
+    if (body.outletId) {
+      await assertOutletOwnedByTenant(String(body.outletId), tenantId, {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+      });
+      await requireOutletAccess(membership, String(body.outletId));
+    }
 
     if (action === "save_connection") {
       const {
@@ -477,9 +537,11 @@ export async function POST(req: NextRequest) {
         defaultPrepMinutes: defaultPrepMinutes ?? 15,
         pricingStrategy: pricingStrategy || "MASTER_EQUAL",
         priceHikeValue: priceHikeValue ?? 0,
+        rlsContext: rlsCtx,
       });
 
-      return NextResponse.json({ success: true, connection: updated });
+      const { credentialsEncrypted: _enc, ...safeConnection } = updated;
+      return NextResponse.json({ success: true, connection: safeConnection });
     }
 
     if (action === "disconnect") {
@@ -574,14 +636,22 @@ export async function POST(req: NextRequest) {
     if (action === "simulate_order") {
       const { provider = "SWIGGY", outletId, items: requestedItems } = body;
 
-      // Find mapped outlet or first outlet
-      const mapping = await prisma.aggregatorOutletMapping.findFirst({
-        where: {
-          tenantId,
-          provider,
-          ...(outletId ? { outletId } : {}),
-        },
-        include: { outlet: true },
+      const { mapping, menuItems } = await withRlsTransaction(rlsCtx, async (tx) => {
+        const mapping = await tx.aggregatorOutletMapping.findFirst({
+          where: {
+            tenantId,
+            provider,
+            ...(outletId ? { outletId } : {}),
+          },
+          include: { outlet: true },
+        });
+        const menuItems = mapping
+          ? await tx.menuItem.findMany({
+              where: { tenantId, isActive: true },
+              take: 3,
+            })
+          : [];
+        return { mapping, menuItems };
       });
 
       if (!mapping) {
@@ -590,12 +660,6 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-
-      // Fetch sample menu items for realistic test
-      const menuItems = await prisma.menuItem.findMany({
-        where: { tenantId, isActive: true },
-        take: 3,
-      });
 
       const testItems = (requestedItems && requestedItems.length > 0)
         ? requestedItems
@@ -663,14 +727,19 @@ export async function POST(req: NextRequest) {
       const { exceptionId, resolutionNotes } = body;
       if (!exceptionId) return NextResponse.json({ error: "exceptionId is required" }, { status: 400 });
 
-      await prisma.aggregatorExceptionQueue.update({
-        where: { id: exceptionId },
-        data: {
-          isResolved: true,
-          resolutionNotes: resolutionNotes || "Resolved by operator",
-          resolvedAt: new Date(),
-        },
-      });
+      const updated = await withRlsTransaction(rlsCtx, (tx) =>
+        tx.aggregatorExceptionQueue.updateMany({
+          where: { id: exceptionId, tenantId },
+          data: {
+            isResolved: true,
+            resolutionNotes: resolutionNotes || "Resolved by operator",
+            resolvedAt: new Date(),
+          },
+        })
+      );
+      if (updated.count === 0) {
+        return NextResponse.json({ error: "Exception record not found in organization" }, { status: 404 });
+      }
 
       return NextResponse.json({ success: true });
     }
@@ -679,8 +748,11 @@ export async function POST(req: NextRequest) {
       const { provider } = body;
       if (!provider) return NextResponse.json({ error: "Provider is required" }, { status: 400 });
 
-      const conn = await AggregatorConnectionService.getConnection(tenantId, provider);
-      const mappings = await prisma.aggregatorOutletMapping.findMany({ where: { tenantId, provider } });
+      const { conn, mappings } = await withRlsTransaction(rlsCtx, async (tx) => {
+        const conn = await AggregatorConnectionService.getConnection(tenantId, provider, { tx, rlsContext: rlsCtx });
+        const mappings = await tx.aggregatorOutletMapping.findMany({ where: { tenantId, provider } });
+        return { conn, mappings };
+      });
       const hasSecret = provider === "SWIGGY" ? !!process.env.SWIGGY_WEBHOOK_SECRET : !!process.env.ZOMATO_WEBHOOK_SECRET;
 
       if (!conn.hasCredentials) {
@@ -716,17 +788,20 @@ export async function POST(req: NextRequest) {
       const { jobId } = body;
       if (!jobId) return NextResponse.json({ error: "jobId is required" }, { status: 400 });
 
-      const result = await AggregatorStatusSyncService.retryJob(jobId);
+      const result = await AggregatorStatusSyncService.retryJob(jobId, tenantId);
       return NextResponse.json(result);
     }
 
     if (action === "process_sync_queue") {
-      const result = await AggregatorStatusSyncService.processPendingSyncJobs();
+      const result = await AggregatorStatusSyncService.processPendingSyncJobs(tenantId);
       return NextResponse.json(result);
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (err) {
+    if (typeof (err as any)?.status === "number") {
+      return authErrorResponse(err);
+    }
     console.error("[Aggregator API POST Error]:", err);
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

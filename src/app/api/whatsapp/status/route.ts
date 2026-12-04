@@ -1,41 +1,60 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import {
+  requireStaffContext,
+  requireOutletAccess,
+  authErrorResponse,
+} from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const orderId = req.nextUrl.searchParams.get("orderId");
+    if (!orderId) return NextResponse.json({ error: "orderId required" }, { status: 400 });
 
-  const orderId = req.nextUrl.searchParams.get("orderId");
-  if (!orderId) return NextResponse.json({ error: "orderId required" }, { status: 400 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      permission: "orders.view",
+    });
+    const tenantId = membership.tenantId;
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
+    const rlsCtx = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email,
+      tenantId,
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member" as const,
+    };
 
-  const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const orderMeta = await withRlsTransaction(rlsCtx, (tx) =>
+      tx.order.findFirst({
+        where: { id: orderId, tenantId },
+        select: { id: true, outletId: true, whatsappStatus: true, printStatus: true, customerPhone: true },
+      })
+    );
+    if (!orderMeta) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+    await requireOutletAccess(membership, orderMeta.outletId);
 
-  const [order, queueItem, printJob] = await Promise.all([
-    prisma.order.findFirst({
-      where: { id: orderId, tenantId },
-      select: { id: true, whatsappStatus: true, printStatus: true, customerPhone: true },
-    }),
-    prisma.whatsAppMessageQueue.findFirst({
-      where: { orderId, tenantId },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.printJob.findFirst({
-      where: { orderId, tenantId, jobType: "BILL" },
-      include: { printer: { select: { name: true, type: true, paperWidth: true } } },
-      orderBy: { createdAt: "desc" },
-    }),
-  ]);
-
-  if (!order) {
-    return NextResponse.json({ error: "Order not found" }, { status: 404 });
-  }
+    const { queueItem, printJob } = await withRlsTransaction(
+      { ...rlsCtx, outletId: orderMeta.outletId },
+      async (tx) => {
+        const queueItem = await tx.whatsAppMessageQueue.findFirst({
+          where: { orderId, tenantId },
+          orderBy: { createdAt: "desc" },
+        });
+        const printJob = await tx.printJob.findFirst({
+          where: { orderId, tenantId, jobType: "BILL" },
+          include: { printer: { select: { name: true, type: true, paperWidth: true } } },
+          orderBy: { createdAt: "desc" },
+        });
+        return { queueItem, printJob };
+      }
+    );
+    const order = orderMeta;
 
   const phone = queueItem?.recipientPhone || order.customerPhone || "";
   const maskedPhone =
@@ -71,4 +90,7 @@ export async function GET(req: NextRequest) {
           status: order.printStatus || "NOT_CONFIGURED",
         },
   });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

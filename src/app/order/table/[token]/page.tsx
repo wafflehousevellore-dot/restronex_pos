@@ -111,8 +111,8 @@ export default function GuestQRTableOrderPage({
         setVerifyingPhonePe(true);
         setPhonePeStatusMsg("Verifying payment with PhonePe…");
 
-        // Verify with PhonePe API
-        fetch(`/api/payments/phonepe/status?orderId=${returnOrderId}`)
+        // Verify with PhonePe API (includes table QR token proof)
+        fetch(`/api/payments/phonepe/status?orderId=${encodeURIComponent(returnOrderId)}&token=${encodeURIComponent(token)}`)
           .then((r) => r.json())
           .then((res) => {
             if (res.ok && res.isPaid) {

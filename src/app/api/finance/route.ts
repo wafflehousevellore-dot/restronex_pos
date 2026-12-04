@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { getTimeZoneDayBoundsUtc, getTimeZoneRangeBoundsUtc } from "@/lib/timezone";
+import { authErrorResponse, getTenantOutletScope, requireStaffContext } from "@/lib/server-auth";
 
 export interface FinanceSummaryData {
   timeZone: string;
@@ -82,116 +82,133 @@ export interface FinanceSummaryData {
  * Aggregates complete restaurant financial ledger from database records.
  */
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      permission: "reports.financial",
+    });
+    const tenantId = membership.tenantId;
+    const allowedOutlets = await getTenantOutletScope(membership, req.nextUrl.searchParams.get("outletId"));
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Tenant context required" }, { status: 400 });
+    const rawOutletId = req.nextUrl.searchParams.get("outletId")?.trim() || null;
+    const outletId = rawOutletId && rawOutletId !== "ALL" ? rawOutletId : null;
 
-  const membership = await prisma.membership.findFirst({
-    where: { userId, tenantId },
-  });
-  if (!membership) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const daysParam = parseInt(req.nextUrl.searchParams.get("days") || "30", 10);
+    const days = Math.max(1, Math.min(365, Number.isFinite(daysParam) ? daysParam : 30));
 
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId },
-    select: { timeZone: true, name: true },
-  });
-  const timeZone = tenant?.timeZone || "Asia/Kolkata";
+    const customStartDate = req.nextUrl.searchParams.get("startDate");
+    const customEndDate = req.nextUrl.searchParams.get("endDate");
 
-  const rawOutletId = req.nextUrl.searchParams.get("outletId")?.trim() || null;
-  const outletId = rawOutletId && rawOutletId !== "ALL" ? rawOutletId : null;
-
-  const daysParam = parseInt(req.nextUrl.searchParams.get("days") || "30", 10);
-  const days = Math.max(1, Math.min(365, Number.isFinite(daysParam) ? daysParam : 30));
-
-  const customStartDate = req.nextUrl.searchParams.get("startDate");
-  const customEndDate = req.nextUrl.searchParams.get("endDate");
-
-  const now = new Date();
-  let currentBounds: { startUtc: Date; endUtc: Date; startStr: string; endStr: string };
-
-  if (customStartDate && customEndDate) {
-    const sBounds = getTimeZoneDayBoundsUtc(customStartDate, timeZone);
-    const eBounds = getTimeZoneDayBoundsUtc(customEndDate, timeZone);
-    currentBounds = {
-      startUtc: sBounds.startOfDay,
-      endUtc: eBounds.endOfDay,
-      startStr: customStartDate,
-      endStr: customEndDate,
+    const rlsCtx = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email,
+      tenantId,
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member" as const,
     };
-  } else {
-    const rBounds = getTimeZoneRangeBoundsUtc(days, timeZone, now);
-    currentBounds = {
-      startUtc: rBounds.startDate,
-      endUtc: rBounds.endDate,
-      startStr: rBounds.startDate.toISOString().split("T")[0],
-      endStr: rBounds.endDate.toISOString().split("T")[0],
-    };
-  }
 
-  // Previous equivalent period for comparison
-  const durationMs = currentBounds.endUtc.getTime() - currentBounds.startUtc.getTime();
-  const prevStartUtc = new Date(currentBounds.startUtc.getTime() - durationMs);
-  const prevEndUtc = new Date(currentBounds.startUtc.getTime() - 1);
+    const { timeZone, currentBounds, outlets, currentOrders, prevOrders, refunds } =
+      await withRlsTransaction(rlsCtx, async (tx) => {
+        const tenant = await tx.tenant.findUnique({
+          where: { id: tenantId },
+          select: { timeZone: true, name: true },
+        });
+        const tz = tenant?.timeZone || "Asia/Kolkata";
 
-  // Fetch Outlets
-  const outlets = await prisma.outlet.findMany({
-    where: { tenantId, status: "ACTIVE" },
-    select: { id: true, name: true, city: true },
-    orderBy: { name: "asc" },
-  });
+        const now = new Date();
+        let bounds: { startUtc: Date; endUtc: Date; startStr: string; endStr: string };
 
-  // Query Current Period Orders
-  const currentOrders = await prisma.order.findMany({
-    where: {
-      tenantId,
-      ...(outletId ? { outletId } : {}),
-      createdAt: { gte: currentBounds.startUtc, lte: currentBounds.endUtc },
-    },
-    select: {
-      id: true,
-      outletId: true,
-      status: true,
-      serviceMode: true,
-      channel: true,
-      subtotalPaise: true,
-      taxPaise: true,
-      discountPaise: true,
-      serviceChargePaise: true,
-      totalPaise: true,
-      createdAt: true,
-      payments: {
-        where: { status: { in: ["COMPLETED", "PARTIALLY_REFUNDED"] } },
-        select: {
-          method: true,
-          amountPaise: true,
-          refundedPaise: true,
-        },
-      },
-    },
-  });
+        if (customStartDate && customEndDate) {
+          const sBounds = getTimeZoneDayBoundsUtc(customStartDate, tz);
+          const eBounds = getTimeZoneDayBoundsUtc(customEndDate, tz);
+          bounds = {
+            startUtc: sBounds.startOfDay,
+            endUtc: eBounds.endOfDay,
+            startStr: customStartDate,
+            endStr: customEndDate,
+          };
+        } else {
+          const rBounds = getTimeZoneRangeBoundsUtc(days, tz, now);
+          bounds = {
+            startUtc: rBounds.startDate,
+            endUtc: rBounds.endDate,
+            startStr: rBounds.startDate.toISOString().split("T")[0],
+            endStr: rBounds.endDate.toISOString().split("T")[0],
+          };
+        }
 
-  // Query Previous Period Orders for Growth Calculation
-  const prevOrders = await prisma.order.findMany({
-    where: {
-      tenantId,
-      ...(outletId ? { outletId } : {}),
-      status: { not: "CANCELLED" },
-      createdAt: { gte: prevStartUtc, lte: prevEndUtc },
-    },
-    select: { totalPaise: true },
-  });
+        const durationMs = bounds.endUtc.getTime() - bounds.startUtc.getTime();
+        const prevStartUtc = new Date(bounds.startUtc.getTime() - durationMs);
+        const prevEndUtc = new Date(bounds.startUtc.getTime() - 1);
 
-  // Query Processed Refunds in Period
-  const refunds = await prisma.paymentRefund.findMany({
-    where: {
-      tenantId,
-      status: "PROCESSED",
-      createdAt: { gte: currentBounds.startUtc, lte: currentBounds.endUtc },
-    },
-    select: { amountPaise: true, orderId: true },
-  });
+        const outletFilter = outletId ? { id: outletId } : { id: { in: allowedOutlets } };
+        const outletOrderFilter = outletId ? { outletId } : { outletId: { in: allowedOutlets } };
+
+        const outlets = await tx.outlet.findMany({
+          where: { tenantId, status: "ACTIVE", ...outletFilter },
+          select: { id: true, name: true, city: true },
+          orderBy: { name: "asc" },
+        });
+
+        const currentOrders = await tx.order.findMany({
+          where: {
+            tenantId,
+            ...outletOrderFilter,
+            createdAt: { gte: bounds.startUtc, lte: bounds.endUtc },
+          },
+          select: {
+            id: true,
+            outletId: true,
+            status: true,
+            serviceMode: true,
+            channel: true,
+            subtotalPaise: true,
+            taxPaise: true,
+            discountPaise: true,
+            serviceChargePaise: true,
+            totalPaise: true,
+            createdAt: true,
+            payments: {
+              where: { status: { in: ["COMPLETED", "PARTIALLY_REFUNDED"] } },
+              select: {
+                method: true,
+                amountPaise: true,
+                refundedPaise: true,
+              },
+            },
+          },
+        });
+
+        const prevOrders = await tx.order.findMany({
+          where: {
+            tenantId,
+            ...outletOrderFilter,
+            status: { not: "CANCELLED" },
+            createdAt: { gte: prevStartUtc, lte: prevEndUtc },
+          },
+          select: { totalPaise: true },
+        });
+
+        const refunds = await tx.paymentRefund.findMany({
+          where: {
+            tenantId,
+            status: "PROCESSED",
+            payment: outletOrderFilter,
+            createdAt: { gte: bounds.startUtc, lte: bounds.endUtc },
+          },
+          select: { amountPaise: true, orderId: true },
+        });
+
+        return {
+          timeZone: tz,
+          currentBounds: bounds,
+          outlets,
+          currentOrders,
+          prevOrders,
+          refunds,
+        };
+      });
 
   // Calculate Headline Financials
   let grossSalesPaise = 0;
@@ -396,5 +413,8 @@ export async function GET(req: NextRequest) {
     channels,
   };
 
-  return NextResponse.json(response);
+    return NextResponse.json(response);
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

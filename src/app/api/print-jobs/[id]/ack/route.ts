@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { requireStaffContext, requireOutletAccess, authErrorResponse } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -20,64 +20,83 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const { id } = await params;
+    const body = await req.json();
+    const status = String(body?.status || "").toUpperCase();
+    const lastError = body?.lastError ? String(body.lastError) : null;
 
-  const { id } = await params;
-  const body = await req.json();
-  const status = String(body?.status || "").toUpperCase();
-  const lastError = body?.lastError ? String(body.lastError) : null;
+    if (!ALLOWED_ACK_STATUSES.has(status)) {
+      return NextResponse.json({ error: "Invalid print ack status" }, { status: 400 });
+    }
 
-  if (!ALLOWED_ACK_STATUSES.has(status)) {
-    return NextResponse.json({ error: "Invalid print ack status" }, { status: 400 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: body?.tenantId || undefined,
+      permission: "pos.view",
+    });
+    const tenantId = membership.tenantId;
+
+    const rlsCtx = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email,
+      tenantId,
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member" as const,
+    };
+
+    const job = await withRlsTransaction(rlsCtx, (tx) =>
+      tx.printJob.findFirst({ where: { id, tenantId } })
+    );
+    if (!job) return NextResponse.json({ error: "Print job not found" }, { status: 404 });
+
+    await requireOutletAccess(membership, job.outletId);
+
+    const now = new Date();
+    const updated = await withRlsTransaction(
+      { ...rlsCtx, outletId: job.outletId },
+      async (tx) => {
+        const updatedJob = await tx.printJob.update({
+          where: { id: job.id },
+          data: {
+            status,
+            lastError,
+            printedAt: status === "PRINTED" ? now : undefined,
+            nextRetryAt:
+              (status === "OFFLINE" || status === "FAILED") && job.attempts < job.maxRetries
+                ? new Date(Date.now() + 60_000 * Math.pow(2, Math.max(0, job.attempts - 1)))
+                : null,
+          },
+        });
+
+        if (job.printerId && (status === "PRINTED" || status === "OFFLINE" || status === "FAILED")) {
+          await tx.printerDevice
+            .updateMany({
+              where: { id: job.printerId, tenantId: job.tenantId },
+              data: {
+                status: status === "PRINTED" ? "CONNECTED" : status === "OFFLINE" ? "OFFLINE" : "ERROR",
+                lastActiveAt: status === "PRINTED" ? now : undefined,
+              },
+            })
+            .catch(() => {});
+        }
+
+        if (job.orderId) {
+          await tx.order
+            .updateMany({
+              where: { id: job.orderId, tenantId: job.tenantId },
+              data: { printStatus: status },
+            })
+            .catch(() => {});
+        }
+
+        return updatedJob;
+      }
+    );
+
+    return NextResponse.json({ ok: true, jobId: updated.id, status: updated.status });
+  } catch (err) {
+    return authErrorResponse(err);
   }
-
-  const job = await prisma.printJob.findUnique({ where: { id } });
-  if (!job) return NextResponse.json({ error: "Print job not found" }, { status: 404 });
-
-  const tenantId = await resolveTenantId(userId, job.tenantId);
-  if (!tenantId || tenantId !== job.tenantId) {
-    return NextResponse.json({ error: "Tenant verification mismatch" }, { status: 403 });
-  }
-
-  const mem = await prisma.membership.findFirst({ where: { userId, tenantId: job.tenantId } });
-  if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const now = new Date();
-  const updated = await prisma.printJob.update({
-    where: { id: job.id },
-    data: {
-      status,
-      lastError,
-      printedAt: status === "PRINTED" ? now : undefined,
-      nextRetryAt:
-        (status === "OFFLINE" || status === "FAILED") && job.attempts < job.maxRetries
-          ? new Date(Date.now() + 60_000 * Math.pow(2, Math.max(0, job.attempts - 1)))
-          : null,
-    },
-  });
-
-  if (job.printerId && (status === "PRINTED" || status === "OFFLINE" || status === "FAILED")) {
-    await prisma.printerDevice
-      .update({
-        where: { id: job.printerId },
-        data: {
-          status: status === "PRINTED" ? "CONNECTED" : status === "OFFLINE" ? "OFFLINE" : "ERROR",
-          lastActiveAt: status === "PRINTED" ? now : undefined,
-        },
-      })
-      .catch(() => {});
-  }
-
-  if (job.orderId) {
-    await prisma.order
-      .update({
-        where: { id: job.orderId },
-        data: { printStatus: status },
-      })
-      .catch(() => {});
-  }
-
-  return NextResponse.json({ ok: true, jobId: updated.id, status: updated.status });
 }
 

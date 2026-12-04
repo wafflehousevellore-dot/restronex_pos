@@ -1,45 +1,64 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import {
+  requireStaffContext,
+  getTenantOutletScope,
+  authErrorResponse,
+} from "@/lib/server-auth";
+import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { ingestOrder, cancelOrder, OrderSource } from "@/lib/order-ingestion";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * KDS simulation creates synthetic orders. It is disabled in production unless explicitly
+ * enabled for a controlled demo, and always requires a manager-level role plus kitchen.manage_orders.
+ */
+function isSimulationEnabled(): boolean {
+  if (process.env.NODE_ENV !== "production") return true;
+  return process.env.ENABLE_KDS_SIMULATION === "true";
+}
+
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  }
+  try {
+    if (!isSimulationEnabled()) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    const body = await req.json().catch(() => ({}));
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      outletId: body.outletId ? String(body.outletId) : undefined,
+      roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
+      permission: "kitchen.manage_orders",
+    });
+    const tenantId = membership.tenantId;
 
-  const body = await req.json().catch(() => ({}));
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId) {
-    return NextResponse.json({ error: "Tenant required" }, { status: 400 });
-  }
+    const allowedOutlets = await getTenantOutletScope(membership, body.outletId ? String(body.outletId) : undefined);
+    const outletId = allowedOutlets[0];
 
-  const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!mem) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+    if (!outletId) {
+      return NextResponse.json({ error: "No outlet found for tenant" }, { status: 400 });
+    }
 
-  const outletId = body.outletId
-    ? String(body.outletId)
-    : (await prisma.outlet.findFirst({ where: { tenantId } }))?.id;
-
-  if (!outletId) {
-    return NextResponse.json({ error: "No outlet found for tenant" }, { status: 400 });
-  }
+    const rlsContext: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId,
+      accessMode: "tenant_member",
+    };
 
   const action = String(body.action || "SIMULATE_ORDER").toUpperCase();
   const source = (String(body.source || "TABLE_QR").toUpperCase()) as OrderSource;
 
   if (action === "CANCEL_LATEST" || action === "SIMULATE_CANCELLATION") {
     // Find the latest active ticket/order for this outlet to cancel
-    const latestTicket = await prisma.kitchenTicket.findFirst({
-      where: { tenantId, outletId, status: { notIn: ["CANCELLED", "COMPLETED"] } },
-      orderBy: { createdAt: "desc" },
-      include: { order: true },
-    });
+    const latestTicket = await withRlsTransaction(rlsContext, (tx) =>
+      tx.kitchenTicket.findFirst({
+        where: { tenantId, outletId, status: { notIn: ["CANCELLED", "COMPLETED"] } },
+        orderBy: { createdAt: "desc" },
+        include: { order: { select: { orderNumber: true, type: true } } },
+      })
+    );
 
     if (!latestTicket) {
       return NextResponse.json({
@@ -54,7 +73,7 @@ export async function POST(req: NextRequest) {
       orderNumber: latestTicket.order.orderNumber,
       reason: body.reason || `Customer cancelled via ${latestTicket.order.type} app`,
       source: latestTicket.order.type,
-    });
+    }, { rlsContext });
 
     return NextResponse.json({
       ok: cancelRes.ok,
@@ -123,7 +142,7 @@ export async function POST(req: NextRequest) {
         : source === "ZOMATO"
         ? { name: "Amit Verma", phone: "+91 9876501234", etaMinutes: 15 }
         : undefined,
-  });
+  }, { rlsContext });
 
   return NextResponse.json({
     ok: ingestRes.ok,
@@ -133,4 +152,7 @@ export async function POST(req: NextRequest) {
     orderId: ingestRes.orderId,
     message: `Simulated order ${orderNumber} received and routed to KDS with audio alert!`,
   });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

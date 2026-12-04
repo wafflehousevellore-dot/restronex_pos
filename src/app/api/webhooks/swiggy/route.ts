@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { SwiggyIntegrationProvider } from "@/lib/integrations/providers/swiggy/adapter";
 import { AggregatorOrderIngestionService } from "@/lib/integrations/services/order-ingestion-service";
 import { AggregatorConnectionService } from "@/lib/integrations/services/connection-service";
+import { withRlsTransaction } from "@/lib/rls-context";
 
 export const dynamic = "force-dynamic";
 
@@ -17,104 +17,155 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Malformed JSON payload" }, { status: 400 });
   }
 
-  // 1. Resolve tenant-specific or platform webhook secret
-  let resolvedSecret = process.env.SWIGGY_WEBHOOK_SECRET;
-  let resolvedTenantId: string | undefined = undefined;
-  let resolvedOutletId: string | undefined = undefined;
-
   const rawStoreId = payload?.restaurant_id || payload?.store_id || payload?.vendor_id;
-  if (rawStoreId) {
-    try {
-      const mapping = await prisma.aggregatorOutletMapping.findFirst({
-        where: {
-          provider: "SWIGGY",
-          providerStoreId: String(rawStoreId),
-        },
-      });
+  const rawOrderId = payload?.order_id ? String(payload.order_id) : undefined;
+  const untrustedTenantId =
+    typeof (payload?.tenantId || payload?.tenant_id) === "string"
+      ? String(payload?.tenantId || payload?.tenant_id).trim()
+      : null;
 
-      if (mapping) {
-        resolvedTenantId = mapping.tenantId;
-        resolvedOutletId = mapping.outletId;
-        const conn = await prisma.aggregatorConnection.findUnique({
-          where: { tenantId_provider: { tenantId: mapping.tenantId, provider: "SWIGGY" } },
+  // PHASE A: Read-only webhook_lookup to resolve unique tenant & outlet mapping
+  const lookup = await withRlsTransaction(
+    { accessMode: "webhook_lookup" },
+    async (tx) => {
+      let tenantId: string | null = null;
+      let outletId: string | null = null;
+
+      if (rawStoreId) {
+        const mappings = await tx.aggregatorOutletMapping.findMany({
+          where: { provider: "SWIGGY", providerStoreId: String(rawStoreId) },
         });
-        const creds = AggregatorConnectionService.decryptCredentials(conn?.credentialsEncrypted);
-        if (creds?.webhookSecret) {
-          resolvedSecret = creds.webhookSecret;
-        }
+        if (mappings.length === 0) return { errorStatus: 404, error: "Unknown store mapping" };
+        if (mappings.length > 1) return { errorStatus: 409, error: "Ambiguous store mapping" };
+        tenantId = mappings[0].tenantId;
+        outletId = mappings[0].outletId;
+      } else if (rawOrderId) {
+        const refs = await tx.aggregatorOrderReference.findMany({
+          where: { provider: "SWIGGY", providerOrderId: rawOrderId },
+        });
+        if (refs.length === 0) return { errorStatus: 404, error: "Unknown order reference" };
+        if (refs.length > 1) return { errorStatus: 409, error: "Ambiguous order reference" };
+        tenantId = refs[0].tenantId;
+        outletId = refs[0].outletId;
+      } else {
+        return { errorStatus: 400, error: "Missing store or order identifier" };
       }
-    } catch (e) {
-      console.warn("[Swiggy Webhook] Store mapping resolution warning:", e);
+
+      const conn = await tx.aggregatorConnection.findUnique({
+        where: { tenantId_provider: { tenantId, provider: "SWIGGY" } },
+      });
+      const creds = AggregatorConnectionService.decryptCredentials(conn?.credentialsEncrypted);
+      return {
+        errorStatus: null,
+        error: null,
+        tenantId,
+        outletId,
+        secret: creds?.webhookSecret || process.env.SWIGGY_WEBHOOK_SECRET || null,
+      };
     }
+  );
+
+  if (lookup.errorStatus || !lookup.tenantId || !lookup.outletId) {
+    return NextResponse.json(
+      { error: lookup.error || "Unable to resolve store mapping" },
+      { status: lookup.errorStatus || 404 }
+    );
   }
 
-  // 2. Cryptographic signature verification
-  const isValid = provider.verifyWebhookSignature(req.headers, rawBody, resolvedSecret);
-  if (!isValid) {
+  if (untrustedTenantId && untrustedTenantId !== lookup.tenantId) {
+    return NextResponse.json({ error: "Payload tenant mismatch" }, { status: 403 });
+  }
+
+  // Cryptographic signature verification (fail closed when secret is unconfigured)
+  if (!lookup.secret || !provider.verifyWebhookSignature(req.headers, rawBody, lookup.secret)) {
     return NextResponse.json({ error: "Invalid webhook signature" }, { status: 401 });
   }
 
+  const resolvedTenantId = lookup.tenantId;
+  const resolvedOutletId = lookup.outletId;
   const eventType = payload.event_type || (payload.order_items ? "ORDER_PLACED" : "ORDER_STATUS_UPDATE");
   const eventId = payload.event_id || payload.delivery_id || `swg_evt_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-  const orderId = payload.order_id ? String(payload.order_id) : undefined;
+  const orderId = rawOrderId;
+  const systemCtx = {
+    tenantId: resolvedTenantId,
+    outletId: resolvedOutletId,
+    accessMode: "webhook_system" as const,
+  };
 
+  // PHASE B: Tenant-pinned webhook_system execution
   try {
-    // 3. Record webhook event in AggregatorWebhookEvent with tenant context
-    await prisma.aggregatorWebhookEvent.upsert({
-      where: {
-        provider_eventId: {
+    const outcome = await withRlsTransaction(systemCtx, async (tx) => {
+      const existingEvt = await tx.aggregatorWebhookEvent.findUnique({
+        where: { provider_eventId: { provider: "SWIGGY", eventId } },
+      });
+      if (existingEvt && existingEvt.status === "PROCESSED") {
+        return { deduped: true as const };
+      }
+
+      await tx.aggregatorWebhookEvent.upsert({
+        where: { provider_eventId: { provider: "SWIGGY", eventId } },
+        create: {
+          tenantId: resolvedTenantId,
           provider: "SWIGGY",
           eventId,
+          eventType,
+          payloadJson: rawBody,
+          status: "RECEIVED",
         },
-      },
-      create: {
-        tenantId: resolvedTenantId,
-        provider: "SWIGGY",
-        eventId,
-        eventType,
-        payloadJson: rawBody,
-        status: "RECEIVED",
-      },
-      update: {
-        tenantId: resolvedTenantId,
-        payloadJson: rawBody,
-      },
+        update: {
+          tenantId: resolvedTenantId,
+          payloadJson: rawBody,
+        },
+      });
+
+      if (eventType === "ORDER_PLACED" || payload.order_items) {
+        const normalized = provider.parseOrderPayload(rawBody);
+        await AggregatorOrderIngestionService.processOrder(normalized, {
+          expectedTenantId: resolvedTenantId,
+          tx,
+          rlsContext: systemCtx,
+        });
+      } else if (payload.status === "CANCELLED" || payload.cancel_reason) {
+        await AggregatorOrderIngestionService.cancelOrder({
+          provider: "SWIGGY",
+          providerOrderId: String(payload.order_id),
+          tenantId: resolvedTenantId,
+          reason: payload.cancel_reason,
+          tx,
+          rlsContext: systemCtx,
+        });
+      } else if (payload.rider) {
+        await AggregatorOrderIngestionService.updateRiderStatus({
+          provider: "SWIGGY",
+          providerOrderId: String(payload.order_id),
+          tenantId: resolvedTenantId,
+          riderName: payload.rider.name,
+          riderPhone: payload.rider.phone_number,
+          riderStatus: payload.rider.status,
+          tx,
+          rlsContext: systemCtx,
+        });
+      }
+
+      await tx.aggregatorWebhookEvent.updateMany({
+        where: { provider: "SWIGGY", eventId },
+        data: { status: "PROCESSED", processedAt: new Date() },
+      });
+
+      return { deduped: false as const };
     });
 
-    // 4. Route and process event
-    if (eventType === "ORDER_PLACED" || payload.order_items) {
-      const normalized = provider.parseOrderPayload(rawBody);
-      await AggregatorOrderIngestionService.processOrder(normalized);
-    } else if (payload.status === "CANCELLED" || payload.cancel_reason) {
-      await AggregatorOrderIngestionService.cancelOrder({
-        provider: "SWIGGY",
-        providerOrderId: String(payload.order_id),
-        reason: payload.cancel_reason,
-      });
-    } else if (payload.rider) {
-      await AggregatorOrderIngestionService.updateRiderStatus({
-        provider: "SWIGGY",
-        providerOrderId: String(payload.order_id),
-        riderName: payload.rider.name,
-        riderPhone: payload.rider.phone_number,
-        riderStatus: payload.rider.status,
-      });
+    if (outcome.deduped) {
+      return NextResponse.json({ ok: true, deduped: true, eventId });
     }
-
-    // 5. Mark webhook event processed
-    await prisma.aggregatorWebhookEvent.updateMany({
-      where: { provider: "SWIGGY", eventId },
-      data: { status: "PROCESSED", processedAt: new Date() },
-    });
 
     const ack = provider.formatWebhookAck(eventType, orderId, "SUCCESS");
     return NextResponse.json(ack.body, { status: ack.status });
   } catch (err: any) {
     console.error("[Swiggy Webhook Processing Error]:", err);
 
-    // Record exception if unmapped store or parsing failure
-    if (resolvedTenantId) {
-      await prisma.aggregatorExceptionQueue.create({
+    await withRlsTransaction(systemCtx, (tx) =>
+      tx.aggregatorExceptionQueue.create({
         data: {
           tenantId: resolvedTenantId,
           outletId: resolvedOutletId,
@@ -124,8 +175,8 @@ export async function POST(req: NextRequest) {
           reason: err.message || "Failed to process Swiggy order webhook",
           payloadJson: rawBody,
         },
-      }).catch(() => null);
-    }
+      })
+    ).catch(() => null);
 
     const ack = provider.formatWebhookAck(eventType, orderId, "FAILURE", err.message);
     return NextResponse.json(ack.body, { status: ack.status });

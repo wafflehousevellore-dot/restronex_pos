@@ -1,13 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
-import { prisma } from "@/lib/db";
 import { resolveTenantGateway } from "@/lib/tenant-gateway";
+import { verifyOrderPaymentViaRazorpayApi, verifyPaymentSignature } from "@/lib/razorpay";
+import { withRlsTransaction } from "@/lib/rls-context";
+import {
+  authErrorResponse,
+  getAuthenticatedUser,
+  requireOutletAccess,
+  requireStaffContext,
+} from "@/lib/server-auth";
 import { appCache } from "@/lib/cache";
 import { generateAndPersistInvoicePdf } from "@/lib/invoice-storage";
 import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
 import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
 
 export async function POST(req: NextRequest) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   let body: any;
   try {
     body = await req.json();
@@ -21,75 +32,154 @@ export async function POST(req: NextRequest) {
     razorpay_order_id,
     razorpay_payment_id,
     razorpay_signature,
-  } = body;
+  } = body || {};
 
-  if (!orderId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+  if (
+    typeof orderId !== "string" ||
+    typeof razorpay_order_id !== "string" ||
+    typeof razorpay_payment_id !== "string" ||
+    typeof razorpay_signature !== "string" ||
+    !orderId.trim() ||
+    !razorpay_order_id.trim() ||
+    !razorpay_payment_id.trim() ||
+    !razorpay_signature.trim()
+  ) {
     return NextResponse.json(
       { error: "Missing required payment parameters (orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature)" },
       { status: 400 }
     );
   }
 
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
-    include: { table: true },
-  });
-
-  if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
-
-  // Idempotency check: if this Razorpay payment ID was already processed
-  const existingPayment = await prisma.payment.findFirst({
-    where: { razorpayPaymentId: razorpay_payment_id },
-  });
-  if (existingPayment && existingPayment.status === "COMPLETED") {
-    return NextResponse.json({
-      ok: true,
-      deduped: true,
-      isPaid: true,
-      paymentId: existingPayment.id,
-      orderId: order.id,
-    });
+  if (!/^[a-f0-9]{64}$/i.test(razorpay_signature.trim())) {
+    return NextResponse.json(
+      { error: "Malformed Razorpay signature format", isPaid: false },
+      { status: 400 }
+    );
   }
 
-  // Resolve restaurant merchant credentials
-  const gateway = await resolveTenantGateway(order.tenantId);
-  if (!gateway.keySecret) {
+  let membership: Awaited<ReturnType<typeof requireStaffContext>>["membership"];
+  try {
+    const staffCtx = await requireStaffContext({
+      tenantId: typeof body.tenantId === "string" && body.tenantId.trim() ? body.tenantId.trim() : undefined,
+      permission: "pos.process_payment",
+    });
+    membership = staffCtx.membership;
+  } catch (authErr) {
+    return authErrorResponse(authErr);
+  }
+
+  const rlsCtx = {
+    userId: user.id,
+    clerkUserId: user.clerkUserId ?? null,
+    tenantId: membership.tenantId,
+    outletId: membership.outletId ?? null,
+    accessMode: "tenant_member" as const,
+  };
+
+  const preflight = await withRlsTransaction(rlsCtx, async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: {
+        table: true,
+        tenant: { select: { id: true, currency: true, status: true } },
+      },
+    });
+    if (!order) return { order: null, attempt: null, existingPayment: null };
+
+    const attempt = await tx.paymentAttempt.findFirst({
+      where: {
+        ...(attemptId ? { id: String(attemptId) } : {}),
+        orderId: order.id,
+        tenantId: order.tenantId,
+        outletId: order.outletId,
+        razorpayOrderId: razorpay_order_id,
+        gatewayType: { in: ["DIRECT_RAZORPAY", "PLATFORM_ROUTE"] },
+      },
+    });
+
+    const existingPayment = await tx.payment.findFirst({
+      where: { razorpayPaymentId: razorpay_payment_id },
+    });
+
+    return { order, attempt, existingPayment };
+  });
+
+  const { order, attempt, existingPayment } = preflight;
+  if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  if (order.tenantId !== membership.tenantId) {
+    return NextResponse.json({ error: "Forbidden: Cross-tenant order access denied" }, { status: 403 });
+  }
+
+  try {
+    await requireOutletAccess(membership, order.outletId);
+  } catch (authErr) {
+    return authErrorResponse(authErr);
+  }
+
+  const orderRlsCtx = {
+    ...rlsCtx,
+    outletId: order.outletId,
+  };
+
+  if (!attempt || attempt.amountPaise !== order.totalPaise) {
+    return NextResponse.json(
+      { error: "No matching payment attempt found for this order and Razorpay order ID" },
+      { status: 400 }
+    );
+  }
+
+  // Reject duplicate or replayed payment verification requests
+  if (existingPayment && existingPayment.status === "COMPLETED") {
+    return NextResponse.json(
+      {
+        ok: false,
+        deduped: true,
+        error: "Duplicate or replayed payment verification rejected",
+        orderId: order.id,
+      },
+      { status: 409 }
+    );
+  }
+  if (order.isPaid) {
+    return NextResponse.json(
+      {
+        ok: false,
+        deduped: true,
+        error: "Order is already paid and settled",
+        orderId: order.id,
+      },
+      { status: 409 }
+    );
+  }
+
+  // Resolve restaurant merchant credentials (outside DB settlement tx)
+  const gateway = await resolveTenantGateway(order.tenantId, { rlsContext: orderRlsCtx });
+  if (!gateway.keyId || !gateway.keySecret) {
     return NextResponse.json(
       { error: "Tenant payment gateway credentials are not configured or cannot be decrypted" },
       { status: 500 }
     );
   }
 
-  // Verify HMAC-SHA256 signature
-  const expectedSignature = crypto
-    .createHmac("sha256", gateway.keySecret)
-    .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-    .digest("hex");
+  // Verify HMAC-SHA256 signature (no mock_verified bypass permitted)
+  const signaturesMatch = verifyPaymentSignature({
+    razorpay_order_id,
+    razorpay_payment_id,
+    razorpay_signature,
+    keySecret: gateway.keySecret,
+  });
 
-  let signaturesMatch = false;
-  if (expectedSignature.length === razorpay_signature.length) {
-    try {
-      signaturesMatch = crypto.timingSafeEqual(
-        Buffer.from(expectedSignature),
-        Buffer.from(razorpay_signature)
-      );
-    } catch {
-      signaturesMatch = false;
-    }
-  }
-
-  if (!signaturesMatch && razorpay_signature !== "mock_verified") {
-    // Record failed attempt
-    if (attemptId) {
-      await prisma.paymentAttempt.update({
-        where: { id: attemptId },
+  if (!signaturesMatch) {
+    await withRlsTransaction(orderRlsCtx, (tx) =>
+      tx.paymentAttempt.update({
+        where: { id: attempt.id },
         data: {
           status: "FAILED",
           errorCode: "SIGNATURE_MISMATCH",
           errorMessage: "Cryptographic signature mismatch on backend verification",
         },
-      });
-    }
+      })
+    );
 
     return NextResponse.json(
       {
@@ -100,40 +190,40 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Verify live captured amount & currency directly with Razorpay API (outside DB tx)
+  const expectedCurrency = (order.tenant?.currency || "INR").toUpperCase();
+  const gatewayVerify = await verifyOrderPaymentViaRazorpayApi({
+    keyId: gateway.keyId,
+    keySecret: gateway.keySecret,
+    razorpayOrderId: razorpay_order_id,
+    razorpayPaymentId: razorpay_payment_id,
+    expectedAmountPaise: order.totalPaise,
+    expectedCurrency,
+  });
+
+  if (!gatewayVerify.ok) {
+    await withRlsTransaction(orderRlsCtx, (tx) =>
+      tx.paymentAttempt.update({
+        where: { id: attempt.id },
+        data: {
+          status: "FAILED",
+          errorCode: "GATEWAY_VERIFICATION_FAILED",
+          errorMessage: gatewayVerify.error,
+        },
+      })
+    );
+    return NextResponse.json(
+      { error: gatewayVerify.error, isPaid: false },
+      { status: gatewayVerify.status }
+    );
+  }
+
   const now = new Date();
 
-  // Atomic settlement transaction
-  const result = await prisma.$transaction(async (tx) => {
-    // 1. Update attempt
-    if (attemptId) {
-      await tx.paymentAttempt.update({
-        where: { id: attemptId },
-        data: {
-          status: "CAPTURED",
-          razorpayPaymentId: razorpay_payment_id,
-          verifiedAt: now,
-        },
-      });
-    }
-
-    // 2. Create gateway-confirmed Payment record
-    const payment = await tx.payment.create({
-      data: {
-        orderId: order.id,
-        tenantId: order.tenantId,
-        outletId: order.outletId,
-        method: "RAZORPAY_ONLINE",
-        amountPaise: order.totalPaise,
-        status: "COMPLETED",
-        isGatewayConfirmed: true,
-        razorpayPaymentId: razorpay_payment_id,
-        reference: razorpay_payment_id,
-      },
-    });
-
-    // 3. Mark Order as Paid and Billed
-    const updatedOrder = await tx.order.update({
-      where: { id: order.id },
+  // Atomic settlement transaction under tenant_member RLS context
+  const result = await withRlsTransaction(orderRlsCtx, async (tx) => {
+    const claimed = await tx.order.updateMany({
+      where: { id: order.id, tenantId: order.tenantId, isPaid: false },
       data: {
         isPaid: true,
         status: "BILLED",
@@ -141,19 +231,58 @@ export async function POST(req: NextRequest) {
         billClosedAt: now,
       },
     });
+    if (claimed.count === 0) {
+      return null;
+    }
 
-    // 4. Update Table state if table was assigned
+    const replayInTx = await tx.payment.findFirst({
+      where: { razorpayPaymentId: razorpay_payment_id },
+    });
+    if (replayInTx) {
+      return null;
+    }
+
+    await tx.paymentAttempt.update({
+      where: { id: attempt.id },
+      data: {
+        status: "CAPTURED",
+        razorpayPaymentId: razorpay_payment_id,
+        verifiedAt: now,
+      },
+    });
+
+    const payment = await tx.payment.create({
+      data: {
+        orderId: order.id,
+        tenantId: order.tenantId,
+        outletId: order.outletId,
+        method: "RAZORPAY_ONLINE",
+        amountPaise: gatewayVerify.payment.amountPaise,
+        status: "COMPLETED",
+        isGatewayConfirmed: true,
+        razorpayPaymentId: razorpay_payment_id,
+        reference: razorpay_payment_id,
+      },
+    });
+
+    const updatedOrder = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
+
     if (order.tableId) {
-      await tx.table.update({
-        where: { id: order.tableId },
-        data: {
-          orderTotalPaise: 0,
-        },
+      await tx.table.updateMany({
+        where: { id: order.tableId, tenantId: order.tenantId },
+        data: { orderTotalPaise: 0 },
       });
     }
 
     return { payment, order: updatedOrder };
   });
+
+  if (!result) {
+    return NextResponse.json(
+      { ok: false, deduped: true, error: "Order already settled or duplicate payment replay", orderId: order.id },
+      { status: 409 }
+    );
+  }
 
   if (order.table?.qrToken) {
     appCache.del(`qr_table_${order.table.qrToken}`);

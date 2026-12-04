@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { GST_BPS } from "@/lib/checkout";
 import { isRazorpayConfigured, isRazorpayLiveMode, isWebhookConfigured } from "@/lib/razorpay";
 import { ensureSeedPlans } from "@/lib/seed";
 import {
+  getPlatformAdminRlsContext,
   logPlatformAdminAction,
   PRIMARY_PLATFORM_OWNER_EMAIL,
   requirePlatformOwnerApi,
@@ -13,12 +14,16 @@ export async function GET() {
   const guard = await requirePlatformOwnerApi();
   if (!guard.ok) return guard.response;
 
-  const [tenantCount, outletCount, userCount, activeSubCount] = await Promise.all([
-    prisma.tenant.count(),
-    prisma.outlet.count(),
-    prisma.user.count(),
-    prisma.subscription.count({ where: { status: "ACTIVE" } }),
-  ]);
+  const { tenantCount, outletCount, userCount, activeSubCount } = await withRlsTransaction(
+    getPlatformAdminRlsContext(guard.auth.user),
+    async (tx) => {
+      const tenantCount = await tx.tenant.count();
+      const outletCount = await tx.outlet.count();
+      const userCount = await tx.user.count();
+      const activeSubCount = await tx.subscription.count({ where: { status: "ACTIVE" } });
+      return { tenantCount, outletCount, userCount, activeSubCount };
+    }
+  );
 
   return NextResponse.json({
     primaryOwnerEmail: PRIMARY_PLATFORM_OWNER_EMAIL,
@@ -53,12 +58,17 @@ export async function POST(req: NextRequest) {
       demoStatus?: string;
     };
 
+    const rlsContext = getPlatformAdminRlsContext(guard.auth.user);
+
     if (action === "SYNC_PLANS") {
-      await ensureSeedPlans();
-      await logPlatformAdminAction({
-        userId: guard.auth.user.id,
-        action: "PLATFORM_PLANS_SYNCED",
-        entity: "SubscriptionPlan",
+      await withRlsTransaction(rlsContext, async (tx) => {
+        await ensureSeedPlans({ tx, rlsContext });
+        await logPlatformAdminAction({
+          userId: guard.auth.user.id,
+          action: "PLATFORM_PLANS_SYNCED",
+          entity: "SubscriptionPlan",
+          tx,
+        });
       });
       return NextResponse.json({ ok: true, message: "Plans synchronized with central pricing config." });
     }
@@ -71,16 +81,20 @@ export async function POST(req: NextRequest) {
       if (!allowed.includes(demoStatus)) {
         return NextResponse.json({ error: "Invalid demo status" }, { status: 400 });
       }
-      const updated = await prisma.demoRequest.update({
-        where: { id: demoRequestId },
-        data: { status: demoStatus },
-      });
-      await logPlatformAdminAction({
-        userId: guard.auth.user.id,
-        action: "PLATFORM_DEMO_REQUEST_UPDATED",
-        entity: "DemoRequest",
-        entityId: demoRequestId,
-        metadata: { status: demoStatus },
+      const updated = await withRlsTransaction(rlsContext, async (tx) => {
+        const res = await tx.demoRequest.update({
+          where: { id: demoRequestId },
+          data: { status: demoStatus },
+        });
+        await logPlatformAdminAction({
+          userId: guard.auth.user.id,
+          action: "PLATFORM_DEMO_REQUEST_UPDATED",
+          entity: "DemoRequest",
+          entityId: demoRequestId,
+          metadata: { status: demoStatus },
+          tx,
+        });
+        return res;
       });
       return NextResponse.json({ ok: true, demoRequest: updated });
     }

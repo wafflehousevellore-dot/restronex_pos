@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import type { Prisma } from "@/generated/prisma/client";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { authErrorResponse, requireStaffContext } from "@/lib/server-auth";
 import {
   getLoyaltyConfig,
   saveLoyaltyConfig,
@@ -10,328 +11,516 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
-
-  const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const [config, customers, recentTxns] = await Promise.all([
-    getLoyaltyConfig(tenantId),
-    prisma.customer.findMany({
-      where: { tenantId },
-      select: { loyaltyPoints: true },
-    }),
-    prisma.loyaltyTxn.findMany({
-      where: { customer: { tenantId } },
-      orderBy: { createdAt: "desc" },
-      take: 40,
-      include: {
-        customer: { select: { id: true, name: true, phone: true } },
-      },
-    }),
-  ]);
-
-  // Aggregate program figures
-  const totalBalance = customers.reduce((sum, c) => sum + Math.max(0, c.loyaltyPoints), 0);
-  const activeMembers = customers.filter((c) => c.loyaltyPoints > 0).length;
-
-  let totalIssued = 0;
-  let totalRedeemed = 0;
-  for (const t of recentTxns) {
-    if (t.points > 0) totalIssued += t.points;
-    else totalRedeemed += Math.abs(t.points);
+async function acquireOrderLoyaltyLock(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  scope: "earn" | "reverse"
+): Promise<void> {
+  if (!/^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "")) {
+    return;
   }
+  const lockKey = `loyalty_${scope}:${tenantId}:${orderId}`;
+  await (tx as any).$executeRawUnsafe(
+    `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext($1))`,
+    lockKey
+  );
+}
 
-  return NextResponse.json({
-    config,
-    stats: {
-      totalBalance,
-      activeMembers,
-      recentIssued: totalIssued,
-      recentRedeemed: totalRedeemed,
-    },
-    transactions: recentTxns,
-  });
+export async function GET(req: NextRequest) {
+  try {
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      permission: "pos.view",
+    });
+    const tenantId = membership.tenantId;
+    const rlsContext = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member" as const,
+    };
+
+    const { config, customers, recentTxns } = await withRlsTransaction(rlsContext, async (tx) => {
+      const loyaltyCfg = await getLoyaltyConfig(tenantId, { tx });
+      const custRows = await tx.customer.findMany({
+        where: { tenantId },
+        select: { loyaltyPoints: true },
+      });
+      const txnRows = await tx.loyaltyTxn.findMany({
+        where: { customer: { tenantId } },
+        orderBy: { createdAt: "desc" },
+        take: 40,
+        include: {
+          customer: { select: { id: true, name: true, phone: true } },
+        },
+      });
+      return { config: loyaltyCfg, customers: custRows, recentTxns: txnRows };
+    });
+
+    // Aggregate program figures
+    const totalBalance = customers.reduce((sum, c) => sum + Math.max(0, c.loyaltyPoints), 0);
+    const activeMembers = customers.filter((c) => c.loyaltyPoints > 0).length;
+
+    let totalIssued = 0;
+    let totalRedeemed = 0;
+    for (const t of recentTxns) {
+      if (t.points > 0) totalIssued += t.points;
+      else totalRedeemed += Math.abs(t.points);
+    }
+
+    return NextResponse.json({
+      config,
+      stats: {
+        totalBalance,
+        activeMembers,
+        recentIssued: totalIssued,
+        recentRedeemed: totalRedeemed,
+      },
+      transactions: recentTxns,
+    });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
-  const tenantId = await resolveTenantId(userId);
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
-
-  const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const body = await req.json();
-  const { action } = body;
-
-  const config = await getLoyaltyConfig(tenantId);
-
-  // 1. Update program rules
-  if (action === "UPDATE_CONFIG") {
-    const updated = await saveLoyaltyConfig(tenantId, body.config);
-    return NextResponse.json({ success: true, config: updated });
-  }
-
-  // 2. Points Earn on Order
-  if (action === "EARN") {
-    if (!config.enabled) {
-      return NextResponse.json({ error: "Loyalty rewards program is currently disabled." }, { status: 400 });
-    }
-
-    const { customerId, customerPhone, orderId, eligibleAmountPaise } = body;
-    if (!customerId && !customerPhone) {
-      return NextResponse.json({ error: "Customer identification required." }, { status: 400 });
-    }
-
-    const customer = await prisma.customer.findFirst({
-      where: {
-        tenantId,
-        ...(customerId ? { id: customerId } : { phone: customerPhone }),
-      },
+  try {
+    const body = await req.json();
+    const { action } = body;
+    const isAdminAction = ["UPDATE_CONFIG", "ADJUST", "REVERSE"].includes(String(action));
+    const { user, membership } = await requireStaffContext({
+      tenantId: typeof body?.tenantId === "string" ? body.tenantId : undefined,
+      ...(isAdminAction
+        ? { roles: ["OWNER", "MANAGER", "HEAD_OFFICE"] }
+        : { permission: "pos.view" }),
     });
+    const tenantId = membership.tenantId;
+    const rlsContext = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member" as const,
+    };
 
-    if (!customer) {
-      return NextResponse.json({ error: "Customer not found." }, { status: 404 });
-    }
-
-    // Idempotency: Prevent awarding points twice for the exact same order
-    if (orderId) {
-      const existingTxn = await prisma.loyaltyTxn.findFirst({
-        where: {
-          customerId: customer.id,
-          reference: { contains: orderId },
-          type: "EARNED",
-        },
+    // 1. Update program rules
+    if (action === "UPDATE_CONFIG") {
+      const updated = await withRlsTransaction(rlsContext, async (tx) => {
+        return await saveLoyaltyConfig(tenantId, body.config, { tx });
       });
-      if (existingTxn) {
-        return NextResponse.json({
-          success: true,
-          pointsEarned: existingTxn.points,
-          balance: customer.loyaltyPoints,
-          alreadyProcessed: true,
+      return NextResponse.json({ success: true, config: updated });
+    }
+
+    // 2. Points Earn on Order
+    if (action === "EARN") {
+      const { customerId, customerPhone, orderId, eligibleAmountPaise } = body;
+      if (!customerId && !customerPhone) {
+        return NextResponse.json({ error: "Customer identification required." }, { status: 400 });
+      }
+
+      const res = await withRlsTransaction(rlsContext, async (tx) => {
+        const config = await getLoyaltyConfig(tenantId, { tx });
+        if (!config.enabled) {
+          return { status: 400 as const, payload: { error: "Loyalty rewards program is currently disabled." } };
+        }
+
+        let ownedOrder: { id: string; orderNumber: string } | null = null;
+        if (orderId) {
+          ownedOrder = await tx.order.findFirst({
+            where: {
+              tenantId,
+              OR: [{ id: String(orderId) }, { orderNumber: String(orderId) }],
+            },
+            select: { id: true, orderNumber: true },
+          });
+          if (!ownedOrder) {
+            return { status: 404 as const, payload: { error: "Order not found in organization." } };
+          }
+          await acquireOrderLoyaltyLock(tx, tenantId, ownedOrder.id, "earn");
+        }
+
+        const customer = await tx.customer.findFirst({
+          where: {
+            tenantId,
+            ...(customerId ? { id: String(customerId) } : { phone: String(customerPhone) }),
+          },
         });
-      }
-    }
 
-    // Tier multiplier calculation
-    const offers = await getOffersConfig(tenantId);
-    const tier = determineMembershipTier(customer.totalSpentPaise, offers.membershipTiers);
+        if (!customer) {
+          return { status: 404 as const, payload: { error: "Customer not found." } };
+        }
 
-    const eligibleRs = Math.floor((eligibleAmountPaise || 0) / 100);
-    const basePoints = Math.floor((eligibleRs / 100) * config.pointsPerHundredRupees);
-    const pointsEarned = Math.max(1, Math.round(basePoints * (tier.pointsMultiplier || 1.0)));
+        // Idempotency: Prevent awarding points twice for the same order across EARN/EARNED
+        if (ownedOrder) {
+          const existingTxn = await tx.loyaltyTxn.findFirst({
+            where: {
+              customerId: customer.id,
+              type: { in: ["EARN", "EARNED"] },
+              OR: [
+                { reference: { contains: ownedOrder.id } },
+                { reference: { contains: ownedOrder.orderNumber } },
+              ],
+            },
+          });
+          if (existingTxn) {
+            return {
+              status: 200 as const,
+              payload: {
+                success: true,
+                pointsEarned: existingTxn.points,
+                balance: customer.loyaltyPoints,
+                alreadyProcessed: true,
+              },
+            };
+          }
+        }
 
-    if (pointsEarned <= 0) {
-      return NextResponse.json({ success: true, pointsEarned: 0, balance: customer.loyaltyPoints });
-    }
+        const offers = await getOffersConfig(tenantId, { tx });
+        const tier = determineMembershipTier(customer.totalSpentPaise, offers.membershipTiers);
 
-    // Atomic update
-    const [updatedCust, txn] = await prisma.$transaction([
-      prisma.customer.update({
-        where: { id: customer.id },
-        data: { loyaltyPoints: { increment: pointsEarned } },
-      }),
-      prisma.loyaltyTxn.create({
-        data: {
-          customerId: customer.id,
-          points: pointsEarned,
-          type: "EARNED",
-          reference: orderId ? `Order #${orderId} (${tier.name} ${tier.pointsMultiplier}x)` : "Bill Earn",
-        },
-      }),
-    ]);
+        const eligibleRs = Math.floor((Number(eligibleAmountPaise) || 0) / 100);
+        const basePoints = Math.floor((eligibleRs / 100) * config.pointsPerHundredRupees);
+        const pointsEarned = Math.max(1, Math.round(basePoints * (tier.pointsMultiplier || 1.0)));
 
-    return NextResponse.json({
-      success: true,
-      pointsEarned,
-      newBalance: updatedCust.loyaltyPoints,
-      transaction: txn,
-    });
-  }
+        if (pointsEarned <= 0) {
+          return {
+            status: 200 as const,
+            payload: { success: true, pointsEarned: 0, balance: customer.loyaltyPoints },
+          };
+        }
 
-  // 3. Points Redemption at POS
-  if (action === "REDEEM") {
-    if (!config.enabled) {
-      return NextResponse.json({ error: "Loyalty rewards program is currently disabled." }, { status: 400 });
-    }
-
-    const { customerId, customerPhone, pointsToRedeem, orderId, orderSubtotalPaise } = body;
-    const pts = parseInt(String(pointsToRedeem || 0), 10);
-
-    if (pts <= 0) {
-      return NextResponse.json({ error: "Invalid points amount specified." }, { status: 400 });
-    }
-
-    if (pts < config.minRedemptionPoints) {
-      return NextResponse.json(
-        { error: `Minimum ${config.minRedemptionPoints} points required for redemption.` },
-        { status: 400 }
-      );
-    }
-
-    if (config.maxRedemptionPoints > 0 && pts > config.maxRedemptionPoints) {
-      return NextResponse.json(
-        { error: `Maximum ${config.maxRedemptionPoints} points can be redeemed per bill.` },
-        { status: 400 }
-      );
-    }
-
-    const customer = await prisma.customer.findFirst({
-      where: {
-        tenantId,
-        ...(customerId ? { id: customerId } : { phone: customerPhone }),
-      },
-    });
-
-    if (!customer) {
-      return NextResponse.json({ error: "Customer not found." }, { status: 404 });
-    }
-
-    if (customer.loyaltyPoints < pts) {
-      return NextResponse.json(
-        { error: `Insufficient loyalty balance. Available: ${customer.loyaltyPoints} points.` },
-        { status: 400 }
-      );
-    }
-
-    // Calculate discount
-    const discountPaise = pts * config.rupeesPerPoint * 100;
-    if (orderSubtotalPaise && config.maxDiscountPercentage > 0) {
-      const maxAllowedDiscountPaise = Math.round(orderSubtotalPaise * (config.maxDiscountPercentage / 100));
-      if (discountPaise > maxAllowedDiscountPaise) {
-        return NextResponse.json(
-          {
-            error: `Points discount exceeds max allowed ${config.maxDiscountPercentage}% cap of bill (Max: ₹${Math.round(
-              maxAllowedDiscountPaise / 100
-            )}).`,
-          },
-          { status: 400 }
-        );
-      }
-    }
-
-    // Atomic update
-    const [updatedCust, txn] = await prisma.$transaction([
-      prisma.customer.update({
-        where: { id: customer.id },
-        data: { loyaltyPoints: { decrement: pts } },
-      }),
-      prisma.loyaltyTxn.create({
-        data: {
-          customerId: customer.id,
-          points: -pts,
-          type: "REDEEMED",
-          reference: orderId ? `Redemption for Order #${orderId}` : "Bill Redemption",
-        },
-      }),
-    ]);
-
-    return NextResponse.json({
-      success: true,
-      pointsRedeemed: pts,
-      discountPaise,
-      newBalance: updatedCust.loyaltyPoints,
-      transaction: txn,
-    });
-  }
-
-  // 4. Manual Adjustment with reason
-  if (action === "ADJUST") {
-    const { customerId, points, reason } = body;
-    const pts = parseInt(String(points || 0), 10);
-
-    if (!pts) {
-      return NextResponse.json({ error: "Non-zero adjustment points required." }, { status: 400 });
-    }
-
-    const customer = await prisma.customer.findFirst({
-      where: { id: customerId, tenantId },
-    });
-
-    if (!customer) {
-      return NextResponse.json({ error: "Customer not found." }, { status: 404 });
-    }
-
-    const newBalance = customer.loyaltyPoints + pts;
-    if (newBalance < 0) {
-      return NextResponse.json(
-        { error: `Cannot debit points below 0. Current balance: ${customer.loyaltyPoints}.` },
-        { status: 400 }
-      );
-    }
-
-    const [updatedCust, txn] = await prisma.$transaction([
-      prisma.customer.update({
-        where: { id: customer.id },
-        data: { loyaltyPoints: newBalance },
-      }),
-      prisma.loyaltyTxn.create({
-        data: {
-          customerId: customer.id,
-          points: pts,
-          type: "MANUAL_ADJUSTMENT",
-          reference: reason || "Manual Staff Adjustment",
-        },
-      }),
-    ]);
-
-    return NextResponse.json({
-      success: true,
-      pointsAdjusted: pts,
-      newBalance: updatedCust.loyaltyPoints,
-      transaction: txn,
-    });
-  }
-
-  // 5. Points Reversal on Refund / Cancellation
-  if (action === "REVERSE") {
-    const { orderId } = body;
-    if (!orderId) {
-      return NextResponse.json({ error: "OrderId required for loyalty reversal." }, { status: 400 });
-    }
-
-    // Find all txns referencing this order
-    const txns = await prisma.loyaltyTxn.findMany({
-      where: {
-        reference: { contains: orderId },
-        type: { in: ["EARNED", "REDEEMED"] },
-      },
-    });
-
-    if (txns.length === 0) {
-      return NextResponse.json({ success: true, message: "No loyalty transactions associated with order." });
-    }
-
-    for (const t of txns) {
-      // If points were earned, reverse by deducting them
-      // If points were redeemed, restore by crediting them back
-      const reversePoints = -t.points;
-      await prisma.$transaction([
-        prisma.customer.update({
-          where: { id: t.customerId },
-          data: { loyaltyPoints: { increment: reversePoints } },
-        }),
-        prisma.loyaltyTxn.create({
+        await tx.customer.updateMany({
+          where: { id: customer.id, tenantId },
+          data: { loyaltyPoints: { increment: pointsEarned } },
+        });
+        const updatedCust = await tx.customer.findFirst({
+          where: { id: customer.id, tenantId },
+        });
+        const txn = await tx.loyaltyTxn.create({
           data: {
-            customerId: t.customerId,
-            points: reversePoints,
-            type: "REFUND_REVERSAL",
-            reference: `Reversal for Order #${orderId}`,
+            customerId: customer.id,
+            points: pointsEarned,
+            type: "EARNED",
+            reference: ownedOrder
+              ? `Order #${ownedOrder.orderNumber} (${ownedOrder.id}) (${tier.name} ${tier.pointsMultiplier}x)`
+              : "Bill Earn",
           },
-        }),
-      ]);
+        });
+
+        return {
+          status: 200 as const,
+          payload: {
+            success: true,
+            pointsEarned,
+            newBalance: updatedCust?.loyaltyPoints ?? customer.loyaltyPoints + pointsEarned,
+            transaction: txn,
+          },
+        };
+      });
+
+      return NextResponse.json(res.payload, { status: res.status });
     }
 
-    return NextResponse.json({ success: true, reversedCount: txns.length });
-  }
+    // 3. Points Redemption at POS (atomic conditional balance debit)
+    if (action === "REDEEM") {
+      const { customerId, customerPhone, pointsToRedeem, orderId, orderSubtotalPaise } = body;
+      const pts = parseInt(String(pointsToRedeem || 0), 10);
 
-  return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+      if (!Number.isFinite(pts) || pts <= 0) {
+        return NextResponse.json({ error: "Invalid points amount specified." }, { status: 400 });
+      }
+      if (!customerId && !customerPhone) {
+        return NextResponse.json({ error: "Customer identification required." }, { status: 400 });
+      }
+
+      const res = await withRlsTransaction(rlsContext, async (tx) => {
+        const config = await getLoyaltyConfig(tenantId, { tx });
+        if (!config.enabled) {
+          return { status: 400 as const, payload: { error: "Loyalty rewards program is currently disabled." } };
+        }
+
+        if (pts < config.minRedemptionPoints) {
+          return {
+            status: 400 as const,
+            payload: { error: `Minimum ${config.minRedemptionPoints} points required for redemption.` },
+          };
+        }
+
+        if (config.maxRedemptionPoints > 0 && pts > config.maxRedemptionPoints) {
+          return {
+            status: 400 as const,
+            payload: { error: `Maximum ${config.maxRedemptionPoints} points can be redeemed per bill.` },
+          };
+        }
+
+        let ownedOrder: { id: string; orderNumber: string } | null = null;
+        if (orderId) {
+          ownedOrder = await tx.order.findFirst({
+            where: {
+              tenantId,
+              OR: [{ id: String(orderId) }, { orderNumber: String(orderId) }],
+            },
+            select: { id: true, orderNumber: true },
+          });
+          if (!ownedOrder) {
+            return { status: 404 as const, payload: { error: "Order not found in organization." } };
+          }
+        }
+
+        const customer = await tx.customer.findFirst({
+          where: {
+            tenantId,
+            ...(customerId ? { id: String(customerId) } : { phone: String(customerPhone) }),
+          },
+        });
+
+        if (!customer) {
+          return { status: 404 as const, payload: { error: "Customer not found." } };
+        }
+
+        const discountPaise = pts * config.rupeesPerPoint * 100;
+        if (orderSubtotalPaise && config.maxDiscountPercentage > 0) {
+          const maxAllowedDiscountPaise = Math.round(
+            Number(orderSubtotalPaise) * (config.maxDiscountPercentage / 100)
+          );
+          if (discountPaise > maxAllowedDiscountPaise) {
+            return {
+              status: 400 as const,
+              payload: {
+                error: `Points discount exceeds max allowed ${config.maxDiscountPercentage}% cap of bill (Max: ₹${Math.round(
+                  maxAllowedDiscountPaise / 100
+                )}).`,
+              },
+            };
+          }
+        }
+
+        // Atomic conditional balance debit prevents concurrent over-redemption / negative balance
+        const debited = await tx.customer.updateMany({
+          where: {
+            id: customer.id,
+            tenantId,
+            loyaltyPoints: { gte: pts },
+          },
+          data: { loyaltyPoints: { decrement: pts } },
+        });
+
+        if (debited.count === 0) {
+          return {
+            status: 400 as const,
+            payload: {
+              error: `Insufficient loyalty balance. Available: ${customer.loyaltyPoints} points.`,
+            },
+          };
+        }
+
+        const updatedCust = await tx.customer.findFirst({
+          where: { id: customer.id, tenantId },
+        });
+
+        const txn = await tx.loyaltyTxn.create({
+          data: {
+            customerId: customer.id,
+            points: -pts,
+            type: "REDEEMED",
+            reference: ownedOrder
+              ? `Redemption for Order #${ownedOrder.orderNumber} (${ownedOrder.id})`
+              : "Bill Redemption",
+          },
+        });
+
+        return {
+          status: 200 as const,
+          payload: {
+            success: true,
+            pointsRedeemed: pts,
+            discountPaise,
+            newBalance: updatedCust?.loyaltyPoints ?? customer.loyaltyPoints - pts,
+            transaction: txn,
+          },
+        };
+      });
+
+      return NextResponse.json(res.payload, { status: res.status });
+    }
+
+    // 4. Manual Adjustment with reason (atomic conditional update)
+    if (action === "ADJUST") {
+      const { customerId, points, reason } = body;
+      const pts = parseInt(String(points || 0), 10);
+
+      if (!Number.isFinite(pts) || !pts) {
+        return NextResponse.json({ error: "Non-zero adjustment points required." }, { status: 400 });
+      }
+      if (!customerId) {
+        return NextResponse.json({ error: "Customer ID is required." }, { status: 400 });
+      }
+
+      const res = await withRlsTransaction(rlsContext, async (tx) => {
+        const customer = await tx.customer.findFirst({
+          where: { id: String(customerId), tenantId },
+        });
+
+        if (!customer) {
+          return { status: 404 as const, payload: { error: "Customer not found." } };
+        }
+
+        if (pts < 0) {
+          const debitAmt = Math.abs(pts);
+          const adjusted = await tx.customer.updateMany({
+            where: {
+              id: customer.id,
+              tenantId,
+              loyaltyPoints: { gte: debitAmt },
+            },
+            data: { loyaltyPoints: { decrement: debitAmt } },
+          });
+          if (adjusted.count === 0) {
+            return {
+              status: 400 as const,
+              payload: {
+                error: `Cannot debit points below 0. Current balance: ${customer.loyaltyPoints}.`,
+              },
+            };
+          }
+        } else {
+          await tx.customer.updateMany({
+            where: { id: customer.id, tenantId },
+            data: { loyaltyPoints: { increment: pts } },
+          });
+        }
+
+        const updatedCust = await tx.customer.findFirst({
+          where: { id: customer.id, tenantId },
+        });
+
+        const txn = await tx.loyaltyTxn.create({
+          data: {
+            customerId: customer.id,
+            points: pts,
+            type: "MANUAL_ADJUSTMENT",
+            reference: reason || "Manual Staff Adjustment",
+          },
+        });
+
+        return {
+          status: 200 as const,
+          payload: {
+            success: true,
+            pointsAdjusted: pts,
+            newBalance: updatedCust?.loyaltyPoints ?? customer.loyaltyPoints + pts,
+            transaction: txn,
+          },
+        };
+      });
+
+      return NextResponse.json(res.payload, { status: res.status });
+    }
+
+    // 5. Points Reversal on Refund / Cancellation (serialized, idempotent, replay-protected)
+    if (action === "REVERSE") {
+      const { orderId } = body;
+      if (!orderId) {
+        return NextResponse.json({ error: "OrderId required for loyalty reversal." }, { status: 400 });
+      }
+
+      const res = await withRlsTransaction(rlsContext, async (tx) => {
+        const ownedOrder = await tx.order.findFirst({
+          where: {
+            tenantId,
+            OR: [{ id: String(orderId) }, { orderNumber: String(orderId) }],
+          },
+          select: { id: true, orderNumber: true },
+        });
+        if (!ownedOrder) {
+          return { status: 404 as const, payload: { error: "Order not found in organization." } };
+        }
+
+        // Serialize concurrent reversals for the same order inside PostgreSQL transaction
+        await acquireOrderLoyaltyLock(tx, tenantId, ownedOrder.id, "reverse");
+
+        // Guard against duplicate reversal replay
+        const alreadyReversed = await tx.loyaltyTxn.findFirst({
+          where: {
+            customer: { tenantId },
+            type: "REFUND_REVERSAL",
+            OR: [
+              { reference: { contains: ownedOrder.id } },
+              { reference: { contains: ownedOrder.orderNumber } },
+            ],
+          },
+        });
+
+        if (alreadyReversed) {
+          return {
+            status: 409 as const,
+            payload: { error: "Loyalty points for this order have already been reversed." },
+          };
+        }
+
+        // Find all EARN/EARNED/REDEEM/REDEEMED txns referencing this order scoped to tenant
+        const txns = await tx.loyaltyTxn.findMany({
+          where: {
+            customer: { tenantId },
+            OR: [
+              { reference: { contains: ownedOrder.id } },
+              { reference: { contains: ownedOrder.orderNumber } },
+            ],
+            type: { in: ["EARN", "EARNED", "REDEEM", "REDEEMED"] },
+          },
+        });
+
+        if (txns.length === 0) {
+          return {
+            status: 200 as const,
+            payload: { success: true, message: "No loyalty transactions associated with order." },
+          };
+        }
+
+        let reversedCount = 0;
+        for (const t of txns) {
+          const reversePoints = -t.points;
+          const customer = await tx.customer.findFirst({
+            where: { id: t.customerId, tenantId },
+            select: { id: true, loyaltyPoints: true },
+          });
+          if (!customer) continue;
+
+          // Clamp negative reversals so balance never drops below 0
+          const effectiveDelta =
+            reversePoints < 0
+              ? -Math.min(Math.max(0, customer.loyaltyPoints), Math.abs(reversePoints))
+              : reversePoints;
+
+          if (effectiveDelta !== 0) {
+            await tx.customer.updateMany({
+              where: { id: customer.id, tenantId },
+              data: { loyaltyPoints: { increment: effectiveDelta } },
+            });
+          }
+
+          await tx.loyaltyTxn.create({
+            data: {
+              customerId: customer.id,
+              points: effectiveDelta,
+              type: "REFUND_REVERSAL",
+              reference: `Reversal for Order #${ownedOrder.orderNumber} (${ownedOrder.id})`,
+            },
+          });
+          reversedCount += 1;
+        }
+
+        return {
+          status: 200 as const,
+          payload: { success: true, reversedCount },
+        };
+      });
+
+      return NextResponse.json(res.payload, { status: res.status });
+    }
+
+    return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

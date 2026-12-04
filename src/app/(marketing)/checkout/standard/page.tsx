@@ -1,13 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { RazorpayCheckoutButton } from "@/components/RazorpayCheckoutButton";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, CheckCircle2 } from "lucide-react";
-import { brand } from "@/lib/brand";
+import { brand, pricingPlans } from "@/lib/brand";
+import { calcCheckoutTotals, resolveCouponDiscount } from "@/lib/checkout";
 
 export default function StandardCheckoutPage() {
-  const [amountRupees, setAmountRupees] = useState("99");
+  const [planSlug, setPlanSlug] = useState<string>(pricingPlans[0]?.slug || "starter");
+  const [billingCycle, setBillingCycle] = useState<"MONTHLY" | "ANNUAL">("MONTHLY");
+  const [outletCount, setOutletCount] = useState<number>(1);
+  const [coupon, setCoupon] = useState<string>("");
   const [name, setName] = useState("RestroNEX Customer");
   const [email, setEmail] = useState<string>(brand.contact.email);
   const [contact, setContact] = useState("+919513008467");
@@ -17,7 +21,30 @@ export default function StandardCheckoutPage() {
     setLogs((prev) => [`[${new Date().toLocaleTimeString()}] ${msg}`, ...prev]);
   };
 
-  const amountPaise = Math.round((parseFloat(amountRupees) || 0) * 100);
+  const selectedPlan = useMemo(
+    () => pricingPlans.find((p) => p.slug === planSlug) || pricingPlans[0],
+    [planSlug]
+  );
+
+  const boundedOutlets = Math.max(1, Math.min(outletCount, selectedPlan?.maxOutlets || 1));
+
+  const totals = useMemo(() => {
+    const base = calcCheckoutTotals({
+      planSlug: selectedPlan.slug,
+      billingCycle,
+      outletCount: boundedOutlets,
+    });
+    const couponInfo = resolveCouponDiscount(coupon, base.subtotal);
+    return {
+      ...calcCheckoutTotals({
+        planSlug: selectedPlan.slug,
+        billingCycle,
+        outletCount: boundedOutlets,
+        couponDiscountPaise: couponInfo.discountPaise,
+      }),
+      couponValid: couponInfo.discountPaise > 0,
+    };
+  }, [selectedPlan.slug, billingCycle, boundedOutlets, coupon]);
 
   return (
     <div className="min-h-screen bg-[#F8FAF9] text-[#172B25] p-6 md:p-12">
@@ -30,7 +57,7 @@ export default function StandardCheckoutPage() {
             </div>
             <h1 className="text-3xl font-extrabold text-[#172B25] tracking-tight">Payment Gateway Integration</h1>
             <p className="text-[#718078] text-sm mt-1">
-              Test end-to-end server order creation, modal checkout, and cryptographic HMAC-SHA256 signature verification.
+              Test end-to-end server-calculated plan order creation, modal checkout, and cryptographic HMAC-SHA256 signature verification.
             </p>
           </div>
           <Link
@@ -43,26 +70,78 @@ export default function StandardCheckoutPage() {
         </div>
 
         <div className="bg-white border border-[#E5EBE7] rounded-2xl p-6 space-y-5 shadow-xs">
-          <h2 className="text-base font-bold text-[#172B25]">Payment Parameters</h2>
+          <h2 className="text-base font-bold text-[#172B25]">Subscription Checkout Parameters</h2>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#172B25] uppercase tracking-wider mb-1.5">
-              Amount (INR) — Minimum ₹1.00 (100 paise)
-            </label>
-            <div className="relative">
-              <span className="absolute left-3.5 top-2.5 text-[#718078] font-bold">₹</span>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#172B25] uppercase tracking-wider mb-1.5">
+                Plan
+              </label>
+              <select
+                value={selectedPlan.slug}
+                onChange={(e) => {
+                  const nextPlan = pricingPlans.find((p) => p.slug === e.target.value);
+                  setPlanSlug(e.target.value);
+                  if (nextPlan && outletCount > nextPlan.maxOutlets) {
+                    setOutletCount(nextPlan.maxOutlets);
+                  }
+                }}
+                className="w-full bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#172B25] focus:outline-none focus:border-[#16845B]"
+              >
+                {pricingPlans.map((p) => (
+                  <option key={p.slug} value={p.slug}>
+                    {p.name} (₹{p.priceMonthly}/mo)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#172B25] uppercase tracking-wider mb-1.5">
+                Billing Cycle
+              </label>
+              <select
+                value={billingCycle}
+                onChange={(e) => setBillingCycle(e.target.value === "ANNUAL" ? "ANNUAL" : "MONTHLY")}
+                className="w-full bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#172B25] focus:outline-none focus:border-[#16845B]"
+              >
+                <option value="MONTHLY">Monthly</option>
+                <option value="ANNUAL">Annual</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#172B25] uppercase tracking-wider mb-1.5">
+                Outlets (max {selectedPlan.maxOutlets})
+              </label>
               <input
                 type="number"
-                min="1"
-                step="1"
-                value={amountRupees}
-                onChange={(e) => setAmountRupees(e.target.value)}
-                className="w-full bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl pl-8 pr-4 py-2.5 text-sm font-semibold text-[#172B25] focus:outline-none focus:border-[#16845B] focus:ring-2 focus:ring-[#16845B]/20 transition"
+                min={1}
+                max={selectedPlan.maxOutlets}
+                value={boundedOutlets}
+                onChange={(e) => setOutletCount(Math.max(1, parseInt(e.target.value || "1", 10) || 1))}
+                className="w-full bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#172B25] focus:outline-none focus:border-[#16845B]"
               />
             </div>
-            <span className="text-xs text-[#718078] mt-1.5 block">
-              Converted amount: <b>{amountPaise} paise</b>
-            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+            <div>
+              <label className="block text-xs font-semibold text-[#172B25] uppercase tracking-wider mb-1.5">
+                Promo Code (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. WELCOME10"
+                value={coupon}
+                onChange={(e) => setCoupon(e.target.value)}
+                className="w-full bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-3.5 py-2 text-sm text-[#172B25] focus:outline-none focus:border-[#16845B]"
+              />
+            </div>
+            <div className="bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-4 py-2.5 text-xs text-[#718078]">
+              Server-calculated total (incl. 18% GST):{" "}
+              <b className="text-[#172B25] text-sm">₹{(totals.totalPaise / 100).toFixed(2)}</b> ({totals.totalPaise} paise)
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -104,9 +183,13 @@ export default function StandardCheckoutPage() {
 
           <div className="pt-2">
             <RazorpayCheckoutButton
-              amountPaise={amountPaise}
+              planSlug={selectedPlan.slug}
+              billingCycle={billingCycle}
+              outletCount={boundedOutlets}
+              coupon={coupon}
+              amountPaise={totals.totalPaise}
               name="RestroNEX Standard Checkout"
-              description={`Payment of ₹${amountRupees}`}
+              description={`${selectedPlan.name} (${billingCycle}) — Server-calculated total ₹${(totals.totalPaise / 100).toFixed(2)}`}
               prefill={{ name, email, contact }}
               onSuccess={(data) => {
                 addLog(`SUCCESS: Order ${data.order_id} verified with payment ${data.payment_id}`);
@@ -166,7 +249,7 @@ export default function StandardCheckoutPage() {
           </div>
           <ul className="list-disc pl-5 space-y-1">
             <li>
-              <code>POST /api/create-order</code>: Generates order via Razorpay SDK (minimum 100 paise)
+              <code>POST /api/create-order</code>: Resolves server-side DB plan pricing + 18% GST for authenticated sessions
             </li>
             <li>
               <code>POST /api/verify-payment</code>: Cryptographically validates <code>HMAC-SHA256</code>

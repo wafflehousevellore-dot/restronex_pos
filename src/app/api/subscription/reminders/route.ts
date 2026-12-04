@@ -1,32 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, resolveTenantId } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { processSubscriptionRenewalReminders } from "@/lib/renewal-reminders";
 import { logPlatformAdminAction, requirePlatformOwnerApi } from "@/lib/platform-auth";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function GET(req: NextRequest) {
+  try {
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
+      permission: "subscription.view",
+    });
+    const tenantId = membership.tenantId;
 
-  const tenantId = await resolveTenantId(userId);
-  if (!tenantId) return NextResponse.json({ notifications: [] });
+    const notifications = await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        tenantId,
+        outletId: membership.outletId ?? null,
+        accessMode: "tenant_member",
+      },
+      (tx) =>
+        tx.subscriptionNotification.findMany({
+          where: { tenantId },
+          orderBy: { createdAt: "desc" },
+          take: 10,
+        })
+    );
 
-  const notifications = await prisma.subscriptionNotification.findMany({
-    where: { tenantId },
-    orderBy: { createdAt: "desc" },
-    take: 10,
-  });
-
-  return NextResponse.json({ notifications });
+    return NextResponse.json({ notifications });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function POST(req: NextRequest) {
   // Allow verified Platform Owner via Clerk or authorized Cron secret
   const authHeader = req.headers.get("authorization");
-  const cronSecret = process.env.CRON_SECRET || "restronex-cron-secret-2026";
-  const isCron = authHeader === `Bearer ${cronSecret}`;
+  const cronSecret = process.env.CRON_SECRET;
+  const isCron = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
 
   let adminUserId: string | null = null;
   if (!isCron) {

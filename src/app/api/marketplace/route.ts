@@ -1,47 +1,82 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { resolveTenantId } from "@/lib/auth";
+import {
+  getAuthenticatedUser,
+  requireOrganizationAccess,
+  authErrorResponse,
+} from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const { userId, user } = await getSession();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-    }
+    const user = await getAuthenticatedUser();
+    const userId = user.id;
 
-    const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId");
+    const isAdminBypass = Boolean(user.isPlatformAdmin && requestedTenantId);
+
+    const tenantId = isAdminBypass
+      ? requestedTenantId!
+      : await resolveTenantId(userId, requestedTenantId, {
+          allowPlatformAdmin: true,
+          verifiedPlatformAdmin: user.isPlatformAdmin,
+        });
     if (!tenantId) {
       return NextResponse.json({ error: "No active restaurant organization context" }, { status: 400 });
     }
 
-    const mem = await prisma.membership.findFirst({
-      where: { userId, tenantId },
-    });
-    if (!mem && !user?.isPlatformAdmin) {
-      return NextResponse.json({ error: "Forbidden: Not a member of this restaurant" }, { status: 403 });
-    }
+    const rlsCtx = isAdminBypass
+      ? {
+          userId,
+          clerkUserId: user.clerkUserId ?? null,
+          userEmail: user.email,
+          tenantId,
+          accessMode: "platform_admin" as const,
+        }
+      : {
+          userId,
+          clerkUserId: user.clerkUserId ?? null,
+          userEmail: user.email,
+          tenantId,
+          accessMode: "tenant_member" as const,
+        };
+
+    const mem = isAdminBypass
+      ? await withRlsTransaction(rlsCtx, (tx) =>
+          tx.membership.findFirst({ where: { userId, tenantId, status: "ACTIVE" } })
+        )
+      : await requireOrganizationAccess(userId, tenantId);
 
     const isOwnerOrManager = Boolean(
-      user?.isPlatformAdmin ||
-      mem?.role === "OWNER" ||
-      mem?.role === "ORG_ADMIN" ||
-      mem?.role === "OUTLET_MANAGER"
+      user.isPlatformAdmin ||
+      ["OWNER", "MANAGER", "HEAD_OFFICE", "ORG_ADMIN", "OUTLET_MANAGER"].includes(mem?.role || "")
     );
 
-    // 1. Fetch active subscription to check plan entitlements
-    const activeSub = await prisma.subscription.findFirst({
-      where: {
-        tenantId,
-        status: "ACTIVE",
-        currentPeriodEnd: { gte: new Date() },
-      },
-      include: {
-        plan: true,
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const { activeSub, allServices, activations } = await withRlsTransaction(
+      { ...rlsCtx, outletId: mem?.outletId ?? null },
+      async (tx) => {
+        const activeSub = await tx.subscription.findFirst({
+          where: {
+            tenantId,
+            status: "ACTIVE",
+            currentPeriodEnd: { gte: new Date() },
+          },
+          include: {
+            plan: true,
+          },
+          orderBy: { createdAt: "desc" },
+        });
+        const allServices = await tx.marketplaceService.findMany({
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        });
+        const activations = await tx.organizationServiceActivation.findMany({
+          where: { tenantId },
+        });
+        return { activeSub, allServices, activations };
+      }
+    );
 
     const planSlug = activeSub?.plan?.slug?.toUpperCase() || "STARTER";
     const planTier = planSlug.includes("SCALE")
@@ -49,16 +84,6 @@ export async function GET(req: NextRequest) {
       : planSlug.includes("GROWTH")
       ? "GROWTH"
       : "STARTER";
-
-    // 2. Fetch all registered Marketplace Services
-    const allServices = await prisma.marketplaceService.findMany({
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    });
-
-    // 3. Fetch existing activations for this tenant
-    const activations = await prisma.organizationServiceActivation.findMany({
-      where: { tenantId },
-    });
 
     const activationMap = new Map(activations.map((a) => [a.serviceId, a]));
 
@@ -124,6 +149,9 @@ export async function GET(req: NextRequest) {
       tenantId,
     });
   } catch (error: any) {
+    if (typeof error?.status === "number") {
+      return authErrorResponse(error);
+    }
     console.error("[Marketplace GET] Error:", error);
     return NextResponse.json(
       { error: error?.message || "Failed to load marketplace catalog" },

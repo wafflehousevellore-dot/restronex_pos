@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
 export interface SelectedAddonInput {
   optionId: string;
@@ -67,8 +69,10 @@ export async function validateAndPriceCartItems(params: {
   tenantId: string;
   outletId?: string | null;
   items: CartItemValidationInput[];
+  tx?: Prisma.TransactionClient;
+  rlsContext?: RlsContextParams;
 }): Promise<OrderValidationResult> {
-  const { tenantId, outletId, items } = params;
+  const { tenantId, outletId, items, tx, rlsContext } = params;
 
   if (!items || items.length === 0) {
     return { ok: false, error: "Order must contain at least one item", items: [], subtotalPaise: 0 };
@@ -80,32 +84,39 @@ export async function validateAndPriceCartItems(params: {
   // Extract unique menu item IDs
   const uniqueItemIds = Array.from(new Set(items.map((i) => i.menuItemId)));
 
-  // Load all products with active add-on associations in single database query
-  const menuItems = await prisma.menuItem.findMany({
-    where: {
-      id: { in: uniqueItemIds },
-      tenantId,
-    },
-    include: {
-      addonLinks: {
-        where: {
-          isActive: true,
-          OR: [{ outletId: null }, ...(outletId ? [{ outletId }] : [])],
-        },
-        include: {
-          addonGroup: {
-            include: {
-              options: {
-                where: { isActive: true },
-                orderBy: { sortOrder: "asc" },
+  const queryMenuItems = (db: Prisma.TransactionClient | typeof prisma) =>
+    db.menuItem.findMany({
+      where: {
+        id: { in: uniqueItemIds },
+        tenantId,
+      },
+      include: {
+        addonLinks: {
+          where: {
+            isActive: true,
+            OR: [{ outletId: null }, ...(outletId ? [{ outletId }] : [])],
+          },
+          include: {
+            addonGroup: {
+              include: {
+                options: {
+                  where: { isActive: true },
+                  orderBy: { sortOrder: "asc" },
+                },
               },
             },
           },
+          orderBy: { sortOrder: "asc" },
         },
-        orderBy: { sortOrder: "asc" },
       },
-    },
-  });
+    });
+
+  // Load all products with active add-on associations inside RLS transaction when available
+  const menuItems = tx
+    ? await queryMenuItems(tx)
+    : rlsContext
+      ? await withOptionalRlsTransaction(rlsContext, (rlsTx) => queryMenuItems(rlsTx))
+      : await queryMenuItems(prisma);
 
   const menuItemMap = new Map(menuItems.map((m) => [m.id, m]));
 

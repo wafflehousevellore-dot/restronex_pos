@@ -4,10 +4,16 @@
  * unique invoice generation, and audit-compliant sales registers.
  */
 
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
 import { recordStockMovement, InsufficientStockError } from "./stock-ledger";
 import { convertToBaseUnit } from "./unit-conversion";
+
+export interface BulkSaleRlsOptions {
+  tx?: Prisma.TransactionClient;
+  rlsContext?: RlsContextParams;
+}
 
 export interface BulkSaleItemInput {
   inventoryItemId: string;
@@ -21,6 +27,8 @@ export interface BulkSaleItemInput {
 export interface CreateBulkSaleInput {
   tenantId: string;
   outletId: string;
+  invoiceNumber?: string;
+  idempotencyKey?: string;
   customerName?: string;
   customerPhone?: string;
   customerGstin?: string;
@@ -112,14 +120,24 @@ export function calculateBulkSaleTotals(input: BulkSaleCalculationInput) {
   };
 }
 
+async function acquireBulkSaleLock(tx: Prisma.TransactionClient, tenantId: string, key: string): Promise<void> {
+  if (!/^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "")) return;
+  await (tx as any).$executeRawUnsafe(
+    `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext($1))`,
+    `bulk_sale:${tenantId}:${key}`
+  );
+}
+
 export class BulkSalesService {
   /**
-   * Create and record a new bulk sale with atomic stock deduction.
+   * Create and record a new bulk sale with atomic stock deduction & idempotency protection.
    */
-  static async createBulkSale(input: CreateBulkSaleInput) {
+  static async createBulkSale(input: CreateBulkSaleInput, options?: BulkSaleRlsOptions) {
     const {
       tenantId,
       outletId,
+      invoiceNumber: requestedInvoiceNumber,
+      idempotencyKey,
       customerName,
       customerPhone,
       customerGstin,
@@ -137,276 +155,346 @@ export class BulkSalesService {
       throw new Error("Bulk sale must contain at least one inventory product.");
     }
 
-    // Verify outlet belongs to tenant
-    const outlet = await prisma.outlet.findFirst({
-      where: { id: outletId, tenantId },
-    });
-    if (!outlet) {
-      throw new Error("Invalid outlet specified for tenant.");
-    }
+    const rlsCtx: RlsContextParams = options?.rlsContext ?? {
+      userId: userId || null,
+      tenantId,
+      outletId,
+      accessMode: "tenant_member",
+    };
 
-    // Load and validate all inventory items
-    const itemIds = items.map((i) => i.inventoryItemId);
-    const dbItems = await prisma.inventoryItem.findMany({
-      where: { id: { in: itemIds }, tenantId },
-    });
-    const dbItemMap = new Map(dbItems.map((it) => [it.id, it]));
+    const result = await withOptionalRlsTransaction(
+      rlsCtx,
+      async (tx) => {
+        const deterministicInvoice = requestedInvoiceNumber?.trim()
+          ? requestedInvoiceNumber.trim()
+          : idempotencyKey?.trim()
+          ? `BS-KEY-${idempotencyKey.trim().slice(0, 48)}`
+          : null;
 
-    if (dbItems.length !== itemIds.length) {
-      throw new Error("One or more inventory items were not found or belong to another tenant.");
-    }
+        if (deterministicInvoice) {
+          await acquireBulkSaleLock(tx, tenantId, deterministicInvoice);
+          const existingSale = await tx.bulkSale.findFirst({
+            where: { tenantId, invoiceNumber: deterministicInvoice },
+            include: { items: true },
+          });
+          if (existingSale) {
+            return existingSale;
+          }
+        }
 
-    // Calculate line totals and verify stock availability
-    let subtotalPaise = 0;
-    let totalDiscountPaise = 0;
-    let totalTaxPaise = 0;
+        // Verify outlet belongs to tenant
+        const outlet = await tx.outlet.findFirst({
+          where: { id: outletId, tenantId },
+        });
+        if (!outlet) {
+          throw new Error("Invalid outlet specified for tenant.");
+        }
 
-    const preparedLineItems = items.map((line) => {
-      const dbItem = dbItemMap.get(line.inventoryItemId)!;
-      const unit = line.sellingUnit || dbItem.sellingUnit || dbItem.unit;
-      const qty = Math.abs(line.quantity);
+        // Load and validate all inventory items strictly scoped to tenantId
+        const itemIds = Array.from(new Set(items.map((i) => String(i.inventoryItemId))));
+        const dbItems = await tx.inventoryItem.findMany({
+          where: { id: { in: itemIds }, tenantId },
+        });
+        const dbItemMap = new Map(dbItems.map((it) => [it.id, it]));
 
-      // Convert selling quantity to base inventory unit
-      let baseQtyDeducted = qty;
-      try {
-        baseQtyDeducted = convertToBaseUnit(qty, unit, dbItem);
-      } catch {
-        baseQtyDeducted = qty;
-      }
+        if (dbItems.length !== itemIds.length) {
+          throw new Error("One or more inventory items were not found or belong to another tenant.");
+        }
 
-      // Check stock if not draft
-      if (!isDraft && dbItem.currentStock < baseQtyDeducted) {
-        throw new InsufficientStockError(
-          dbItem.name,
-          dbItem.currentStock,
-          baseQtyDeducted,
-          dbItem.unit,
-          dbItem.id
-        );
-      }
+        // Calculate line totals and verify stock availability
+        let subtotalPaise = 0;
+        let totalDiscountPaise = 0;
+        let totalTaxPaise = 0;
 
-      const unitPrice = Math.max(0, line.unitPricePaise);
-      const lineSubtotal = Math.round(qty * unitPrice);
-      const discount = Math.min(lineSubtotal, Math.max(0, line.discountPaise || 0));
-      const taxable = lineSubtotal - discount;
-      const taxRateBps = line.taxRateBps !== undefined ? line.taxRateBps : dbItem.taxRateBps || 0;
-      const taxAmount = Math.round((taxable * taxRateBps) / 10000);
-      const lineTotal = taxable + taxAmount;
+        const preparedLineItems = items.map((line) => {
+          const dbItem = dbItemMap.get(String(line.inventoryItemId))!;
+          const unit = line.sellingUnit || dbItem.sellingUnit || dbItem.unit;
+          const qty = Math.abs(Number(line.quantity));
 
-      subtotalPaise += lineSubtotal;
-      totalDiscountPaise += discount;
-      totalTaxPaise += taxAmount;
+          let baseQtyDeducted = qty;
+          try {
+            baseQtyDeducted = convertToBaseUnit(qty, unit, dbItem);
+          } catch {
+            baseQtyDeducted = qty;
+          }
 
-      return {
-        inventoryItemId: dbItem.id,
-        productName: dbItem.name,
-        sku: dbItem.sku || null,
-        quantity: qty,
-        sellingUnit: unit,
-        baseQuantityDeducted: baseQtyDeducted,
-        unitPricePaise: unitPrice,
-        discountPaise: discount,
-        taxRateBps,
-        taxPaise: taxAmount,
-        totalPaise: lineTotal,
-      };
-    });
+          if (!isDraft && dbItem.currentStock < baseQtyDeducted) {
+            throw new InsufficientStockError(
+              dbItem.name,
+              dbItem.currentStock,
+              baseQtyDeducted,
+              dbItem.unit,
+              dbItem.id
+            );
+          }
 
-    const grandTotalPaise = subtotalPaise - totalDiscountPaise + totalTaxPaise;
-    const invoiceNumber = generateBulkSaleInvoiceNumber();
-    const status = isDraft ? "DRAFT" : "CONFIRMED";
+          const unitPrice = Math.max(0, Number(line.unitPricePaise));
+          const lineSubtotal = Math.round(qty * unitPrice);
+          const discount = Math.min(lineSubtotal, Math.max(0, Number(line.discountPaise || 0)));
+          const taxable = lineSubtotal - discount;
+          const taxRateBps = line.taxRateBps !== undefined ? Number(line.taxRateBps) : dbItem.taxRateBps || 0;
+          const taxAmount = Math.round((taxable * taxRateBps) / 10000);
+          const lineTotal = taxable + taxAmount;
 
-    // Execute transactional persistence & stock deduction
-    const result = await prisma.$transaction(async (tx) => {
-      // 1. Create BulkSale header
-      const bulkSale = await tx.bulkSale.create({
-        data: {
-          tenantId,
-          outletId,
-          invoiceNumber,
-          customerName: customerName?.trim() || "Walk-in Customer",
-          customerPhone: customerPhone?.trim() || null,
-          customerGstin: customerGstin?.trim() || null,
-          customerAddress: customerAddress?.trim() || null,
-          status,
-          subtotalPaise,
-          discountPaise: totalDiscountPaise,
-          taxPaise: totalTaxPaise,
-          totalPaise: grandTotalPaise,
-          paymentMethod,
-          paymentStatus,
-          notes: notes?.trim() || null,
-          terms: terms?.trim() || null,
-          createdById: userId || null,
-        },
-      });
+          subtotalPaise += lineSubtotal;
+          totalDiscountPaise += discount;
+          totalTaxPaise += taxAmount;
 
-      // 2. Create BulkSale line items
-      for (const line of preparedLineItems) {
-        await tx.bulkSaleItem.create({
+          return {
+            inventoryItemId: dbItem.id,
+            productName: dbItem.name,
+            sku: dbItem.sku || null,
+            quantity: qty,
+            sellingUnit: unit,
+            baseQuantityDeducted: baseQtyDeducted,
+            unitPricePaise: unitPrice,
+            discountPaise: discount,
+            taxRateBps,
+            taxPaise: taxAmount,
+            totalPaise: lineTotal,
+          };
+        });
+
+        const grandTotalPaise = subtotalPaise - totalDiscountPaise + totalTaxPaise;
+        const invoiceNumber = deterministicInvoice || generateBulkSaleInvoiceNumber();
+        const status = isDraft ? "DRAFT" : "CONFIRMED";
+
+        // 1. Create BulkSale header
+        const bulkSale = await tx.bulkSale.create({
           data: {
-            bulkSaleId: bulkSale.id,
-            ...line,
+            tenantId,
+            outletId,
+            invoiceNumber,
+            customerName: customerName?.trim() || "Walk-in Customer",
+            customerPhone: customerPhone?.trim() || null,
+            customerGstin: customerGstin?.trim() || null,
+            customerAddress: customerAddress?.trim() || null,
+            status,
+            subtotalPaise,
+            discountPaise: totalDiscountPaise,
+            taxPaise: totalTaxPaise,
+            totalPaise: grandTotalPaise,
+            paymentMethod,
+            paymentStatus,
+            notes: notes?.trim() || null,
+            terms: terms?.trim() || null,
+            createdById: userId || null,
           },
         });
 
-        // 3. If confirmed (not draft), deduct stock atomically via Stock Ledger
-        if (!isDraft) {
-          await recordStockMovement(tx, {
-            tenantId,
-            outletId,
-            inventoryItemId: line.inventoryItemId,
-            type: "BULK_SALE",
-            quantity: -line.baseQuantityDeducted,
-            reference: `Bulk Sale Invoice #${invoiceNumber}`,
-            notes: `Customer: ${bulkSale.customerName}`,
-            userId,
+        // 2. Create BulkSale line items & deduct stock atomically
+        for (const line of preparedLineItems) {
+          await tx.bulkSaleItem.create({
+            data: {
+              bulkSaleId: bulkSale.id,
+              ...line,
+            },
           });
+
+          if (!isDraft) {
+            await recordStockMovement(tx, {
+              tenantId,
+              outletId,
+              inventoryItemId: line.inventoryItemId,
+              type: "BULK_SALE",
+              quantity: -line.baseQuantityDeducted,
+              reference: `Bulk Sale Invoice #${invoiceNumber}`,
+              notes: `Customer: ${bulkSale.customerName}`,
+              userId,
+            });
+          }
         }
-      }
 
-      // 4. Audit Log
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          userId: userId || null,
-          action: isDraft ? "BULK_SALE_DRAFT_CREATED" : "BULK_SALE_CONFIRMED",
-          entity: "BulkSale",
-          entityId: bulkSale.id,
-          metadataJson: JSON.stringify({
-            invoiceNumber,
-            totalPaise: grandTotalPaise,
-            customerName: bulkSale.customerName,
-            itemCount: preparedLineItems.length,
-          }),
-        },
-      });
+        // 3. Audit Log
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: userId || null,
+            action: isDraft ? "BULK_SALE_DRAFT_CREATED" : "BULK_SALE_CONFIRMED",
+            entity: "BulkSale",
+            entityId: bulkSale.id,
+            metadataJson: JSON.stringify({
+              invoiceNumber,
+              totalPaise: grandTotalPaise,
+              customerName: bulkSale.customerName,
+              itemCount: preparedLineItems.length,
+            }),
+          },
+        });
 
-      return bulkSale;
-    });
+        return bulkSale;
+      },
+      { tx: options?.tx }
+    );
 
     appCache.delPrefix(`report_${tenantId}`);
     return result;
   }
 
   /**
-   * Confirm an existing DRAFT bulk sale and deduct stock.
+   * Confirm an existing DRAFT bulk sale atomically and deduct stock without retry double-deduction.
    */
-  static async confirmDraftSale(tenantId: string, bulkSaleId: string, userId?: string) {
-    const sale = await prisma.bulkSale.findFirst({
-      where: { id: bulkSaleId, tenantId },
-      include: { items: true },
-    });
+  static async confirmDraftSale(
+    tenantId: string,
+    bulkSaleId: string,
+    userId?: string,
+    options?: BulkSaleRlsOptions
+  ) {
+    const rlsCtx: RlsContextParams = options?.rlsContext ?? {
+      userId: userId || null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
-    if (!sale) throw new Error("Bulk sale not found.");
-    if (sale.status !== "DRAFT") {
-      throw new Error(`Cannot confirm sale with status '${sale.status}'.`);
-    }
-
-    return await prisma.$transaction(async (tx) => {
-      // Deduct stock for all items
-      for (const item of sale.items) {
-        await recordStockMovement(tx, {
-          tenantId,
-          outletId: sale.outletId,
-          inventoryItemId: item.inventoryItemId,
-          type: "BULK_SALE",
-          quantity: -item.baseQuantityDeducted,
-          reference: `Bulk Sale Invoice #${sale.invoiceNumber}`,
-          notes: `Confirmed Draft: ${sale.customerName}`,
-          userId,
+    const res = await withOptionalRlsTransaction(
+      rlsCtx,
+      async (tx) => {
+        const sale = await tx.bulkSale.findFirst({
+          where: { id: bulkSaleId, tenantId },
+          include: { items: true },
         });
-      }
+        if (!sale) throw new Error("Bulk sale not found.");
 
-      const updated = await tx.bulkSale.update({
-        where: { id: sale.id },
-        data: { status: "CONFIRMED" },
-      });
+        const claimed = await tx.bulkSale.updateMany({
+          where: { id: sale.id, tenantId, status: "DRAFT" },
+          data: { status: "CONFIRMED" },
+        });
+        if (claimed.count === 0) {
+          throw Object.assign(
+            new Error(`Cannot confirm sale with status '${sale.status}'.`),
+            { status: 409 }
+          );
+        }
 
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          userId: userId || null,
-          action: "BULK_SALE_DRAFT_CONFIRMED",
-          entity: "BulkSale",
-          entityId: sale.id,
-          metadataJson: JSON.stringify({ invoiceNumber: sale.invoiceNumber }),
-        },
-      });
+        for (const item of sale.items) {
+          await recordStockMovement(tx, {
+            tenantId,
+            outletId: sale.outletId,
+            inventoryItemId: item.inventoryItemId,
+            type: "BULK_SALE",
+            quantity: -item.baseQuantityDeducted,
+            reference: `Bulk Sale Invoice #${sale.invoiceNumber}`,
+            notes: `Confirmed Draft: ${sale.customerName}`,
+            userId,
+          });
+        }
 
-      return updated;
-    });
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: userId || null,
+            action: "BULK_SALE_DRAFT_CONFIRMED",
+            entity: "BulkSale",
+            entityId: sale.id,
+            metadataJson: JSON.stringify({ invoiceNumber: sale.invoiceNumber }),
+          },
+        });
+
+        return await tx.bulkSale.findFirst({
+          where: { id: sale.id, tenantId },
+          include: { items: true },
+        });
+      },
+      { tx: options?.tx }
+    );
+
+    appCache.delPrefix(`report_${tenantId}`);
+    return res;
   }
 
   /**
-   * Cancel or refund a confirmed bulk sale, safely reversing stock deductions.
+   * Cancel or refund a bulk sale atomically, preventing duplicate reversal on retries.
    */
   static async cancelOrRefundSale(
     tenantId: string,
     bulkSaleId: string,
     action: "CANCELLED" | "REFUNDED",
     reason: string,
-    userId?: string
+    userId?: string,
+    options?: BulkSaleRlsOptions
   ) {
-    const sale = await prisma.bulkSale.findFirst({
-      where: { id: bulkSaleId, tenantId },
-      include: { items: true },
-    });
+    const rlsCtx: RlsContextParams = options?.rlsContext ?? {
+      userId: userId || null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
-    if (!sale) throw new Error("Bulk sale not found.");
-    if (sale.status === "CANCELLED" || sale.status === "REFUNDED") {
-      throw new Error(`Sale is already marked as ${sale.status}.`);
-    }
-
-    const wasConfirmed = sale.status === "CONFIRMED";
-
-    return await prisma.$transaction(async (tx) => {
-      // If sale was confirmed, reverse the stock deductions
-      if (wasConfirmed) {
-        for (const item of sale.items) {
-          await recordStockMovement(tx, {
-            tenantId,
-            outletId: sale.outletId,
-            inventoryItemId: item.inventoryItemId,
-            type: "BULK_SALE_REFUND",
-            quantity: item.baseQuantityDeducted, // Positive to restore stock
-            reference: `Reversal for #${sale.invoiceNumber}: ${reason}`,
-            userId,
-          });
+    const res = await withOptionalRlsTransaction(
+      rlsCtx,
+      async (tx) => {
+        const sale = await tx.bulkSale.findFirst({
+          where: { id: bulkSaleId, tenantId },
+          include: { items: true },
+        });
+        if (!sale) throw new Error("Bulk sale not found.");
+        if (sale.status === "CANCELLED" || sale.status === "REFUNDED") {
+          throw Object.assign(
+            new Error(`Sale is already marked as ${sale.status}.`),
+            { status: 409 }
+          );
         }
-      }
 
-      const updated = await tx.bulkSale.update({
-        where: { id: sale.id },
-        data: {
-          status: action,
-          notes: sale.notes ? `${sale.notes}\n[${action}]: ${reason}` : `[${action}]: ${reason}`,
-        },
-      });
+        const claimed = await tx.bulkSale.updateMany({
+          where: {
+            id: sale.id,
+            tenantId,
+            status: { in: ["DRAFT", "CONFIRMED"] },
+          },
+          data: {
+            status: action,
+            notes: sale.notes ? `${sale.notes}\n[${action}]: ${reason}` : `[${action}]: ${reason}`,
+          },
+        });
+        if (claimed.count === 0) {
+          throw Object.assign(new Error("Sale has already been cancelled or refunded."), { status: 409 });
+        }
 
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          userId: userId || null,
-          action: `BULK_SALE_${action}`,
-          entity: "BulkSale",
-          entityId: sale.id,
-          metadataJson: JSON.stringify({
-            invoiceNumber: sale.invoiceNumber,
-            reason,
-            reversalCount: wasConfirmed ? sale.items.length : 0,
-          }),
-        },
-      });
+        const wasConfirmed = sale.status === "CONFIRMED";
+        if (wasConfirmed) {
+          for (const item of sale.items) {
+            await recordStockMovement(tx, {
+              tenantId,
+              outletId: sale.outletId,
+              inventoryItemId: item.inventoryItemId,
+              type: "BULK_SALE_REFUND",
+              quantity: item.baseQuantityDeducted,
+              reference: `Reversal for #${sale.invoiceNumber}: ${reason}`,
+              userId,
+            });
+          }
+        }
 
-      return updated;
-    });
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: userId || null,
+            action: `BULK_SALE_${action}`,
+            entity: "BulkSale",
+            entityId: sale.id,
+            metadataJson: JSON.stringify({
+              invoiceNumber: sale.invoiceNumber,
+              reason,
+              reversalCount: wasConfirmed ? sale.items.length : 0,
+            }),
+          },
+        });
+
+        return await tx.bulkSale.findFirst({
+          where: { id: sale.id, tenantId },
+          include: { items: true },
+        });
+      },
+      { tx: options?.tx }
+    );
+
+    appCache.delPrefix(`report_${tenantId}`);
+    return res;
   }
 
   /**
    * Query bulk sales history with pagination, filters, and outlet context.
    */
-  static async listBulkSales(filter: BulkSaleFilter) {
+  static async listBulkSales(filter: BulkSaleFilter, options?: BulkSaleRlsOptions) {
     const { tenantId, outletId, status, startDate, endDate, search, limit = 50, cursor } = filter;
 
     const where: any = { tenantId };
@@ -432,63 +520,75 @@ export class BulkSalesService {
       ];
     }
 
-    const sales = await prisma.bulkSale.findMany({
-      where,
-      take: Math.min(limit, 100),
-      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
-      include: {
-        outlet: { select: { id: true, name: true, city: true } },
-        items: {
+    return await withOptionalRlsTransaction(
+      options?.rlsContext ?? { tenantId, outletId: outletId && outletId !== "ALL" ? outletId : null, accessMode: "tenant_member" },
+      async (tx) => {
+        return await tx.bulkSale.findMany({
+          where,
+          take: Math.min(limit, 100),
+          ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
           include: {
-            inventoryItem: { select: { id: true, name: true, unit: true, sku: true } },
+            outlet: { select: { id: true, name: true, city: true } },
+            items: {
+              include: {
+                inventoryItem: { select: { id: true, name: true, unit: true, sku: true } },
+              },
+            },
           },
-        },
+          orderBy: { saleDate: "desc" },
+        });
       },
-      orderBy: { saleDate: "desc" },
-    });
-
-    return sales;
+      { tx: options?.tx }
+    );
   }
 
   /**
    * Retrieve single bulk sale by ID or invoice number for rendering invoice.
    */
-  static async getBulkSaleDetail(tenantId: string, identifier: string) {
-    const sale = await prisma.bulkSale.findFirst({
-      where: {
-        tenantId,
-        OR: [{ id: identifier }, { invoiceNumber: identifier }],
-      },
-      include: {
-        tenant: {
-          select: {
-            id: true,
-            name: true,
-            phone: true,
-            email: true,
-            address: true,
-            city: true,
-            state: true,
-            pincode: true,
+  static async getBulkSaleDetail(
+    tenantId: string,
+    identifier: string,
+    options?: BulkSaleRlsOptions
+  ) {
+    return await withOptionalRlsTransaction(
+      options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+      async (tx) => {
+        return await tx.bulkSale.findFirst({
+          where: {
+            tenantId,
+            OR: [{ id: identifier }, { invoiceNumber: identifier }],
           },
-        },
-        outlet: {
-          select: {
-            id: true,
-            name: true,
-            address: true,
-            city: true,
-            phone: true,
-          },
-        },
-        items: {
           include: {
-            inventoryItem: true,
+            tenant: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                email: true,
+                address: true,
+                city: true,
+                state: true,
+                pincode: true,
+              },
+            },
+            outlet: {
+              select: {
+                id: true,
+                name: true,
+                address: true,
+                city: true,
+                phone: true,
+              },
+            },
+            items: {
+              include: {
+                inventoryItem: true,
+              },
+            },
           },
-        },
+        });
       },
-    });
-
-    return sale;
+      { tx: options?.tx }
+    );
   }
 }

@@ -1,5 +1,6 @@
 import crypto from "crypto";
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
 export interface PublicInvoiceVerificationResult {
   ok: boolean;
@@ -68,35 +69,47 @@ export async function ensureInvoicePublicToken(params: {
   tenantId: string;
   outletId?: string;
   expiresInDays?: number;
+  tx?: Prisma.TransactionClient;
+  rlsContext?: RlsContextParams;
 }): Promise<{ publicToken: string; tokenExpiresAt: Date }> {
   const expiresInDays = params.expiresInDays ?? 90;
   const tokenExpiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
 
-  const existing = await prisma.invoiceRecord.findUnique({
-    where: { orderId: params.orderId },
-  });
+  return withOptionalRlsTransaction(
+    params.rlsContext || {
+      tenantId: params.tenantId,
+      outletId: params.outletId ?? null,
+      accessMode: "tenant_member",
+    },
+    async (db) => {
+      const existing = await db.invoiceRecord.findUnique({
+        where: { orderId: params.orderId },
+      });
 
-  if (existing?.publicToken && !existing.tokenRevoked) {
-    return {
-      publicToken: existing.publicToken,
-      tokenExpiresAt: existing.tokenExpiresAt || tokenExpiresAt,
-    };
-  }
+      if (existing?.publicToken && !existing.tokenRevoked) {
+        return {
+          publicToken: existing.publicToken,
+          tokenExpiresAt: existing.tokenExpiresAt || tokenExpiresAt,
+        };
+      }
 
-  const publicToken = generateUnguessableToken();
+      const publicToken = generateUnguessableToken();
 
-  if (existing) {
-    await prisma.invoiceRecord.update({
-      where: { id: existing.id },
-      data: {
-        publicToken,
-        tokenExpiresAt,
-        tokenRevoked: false,
-      },
-    });
-  }
+      if (existing) {
+        await db.invoiceRecord.update({
+          where: { id: existing.id },
+          data: {
+            publicToken,
+            tokenExpiresAt,
+            tokenRevoked: false,
+          },
+        });
+      }
 
-  return { publicToken, tokenExpiresAt };
+      return { publicToken, tokenExpiresAt };
+    },
+    { tx: params.tx }
+  );
 }
 
 /**
@@ -112,31 +125,49 @@ export async function verifyInvoicePublicToken(
     return { ok: false, error: "INVALID_TOKEN" };
   }
 
-  const invoice = await prisma.invoiceRecord.findFirst({
-    where: { publicToken: clean },
-    include: {
-      order: {
-        include: {
-          items: {
-            include: { addons: true },
-          },
-          payments: {
-            orderBy: { createdAt: "asc" },
-          },
-          table: true,
-        },
-      },
-      tenant: {
-        include: {
-          settings: true,
-        },
-      },
+  const loaded = await withRlsTransaction(
+    {
+      accessMode: "public_invoice",
+      publicToken: clean,
     },
-  });
+    async (tx) => {
+      const invoice = await tx.invoiceRecord.findFirst({
+        where: { publicToken: clean },
+        include: {
+          order: {
+            include: {
+              items: {
+                include: { addons: true },
+              },
+              payments: {
+                orderBy: { createdAt: "asc" },
+              },
+              table: true,
+            },
+          },
+          tenant: {
+            include: {
+              settings: true,
+            },
+          },
+        },
+      });
 
-  if (!invoice) {
+      if (!invoice) return null;
+
+      const outlet = await tx.outlet.findUnique({
+        where: { id: invoice.outletId },
+      });
+
+      return { invoice, outlet };
+    }
+  );
+
+  if (!loaded || !loaded.invoice) {
     return { ok: false, error: "NOT_FOUND" };
   }
+
+  const { invoice, outlet } = loaded;
 
   if (invoice.tokenRevoked) {
     return { ok: false, error: "REVOKED" };
@@ -146,25 +177,9 @@ export async function verifyInvoicePublicToken(
     return { ok: false, error: "EXPIRED" };
   }
 
-  // Increment view counter asynchronously (non-blocking)
-  prisma.invoiceRecord
-    .update({
-      where: { id: invoice.id },
-      data: {
-        viewCount: { increment: 1 },
-        lastViewedAt: new Date(),
-      },
-    })
-    .catch(() => {});
-
   const order = invoice.order;
   const tenant = invoice.tenant;
   const settings = tenant?.settings;
-
-  // Outlet lookup
-  const outlet = await prisma.outlet.findUnique({
-    where: { id: invoice.outletId },
-  });
 
   // Calculate actual payment status from persisted records
   const recordedPayments = order?.payments || [];
@@ -271,52 +286,69 @@ export async function verifyInvoicePublicToken(
 /**
  * Revoke an existing public token for security or reissue purposes.
  */
-export async function revokeInvoicePublicToken(params: {
-  invoiceId?: string;
-  orderId?: string;
-  tenantId: string;
-}): Promise<boolean> {
+export async function revokeInvoicePublicToken(
+  params: {
+    invoiceId?: string;
+    orderId?: string;
+    tenantId: string;
+  },
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+): Promise<boolean> {
   const where: any = { tenantId: params.tenantId };
   if (params.invoiceId) where.id = params.invoiceId;
   else if (params.orderId) where.orderId = params.orderId;
   else return false;
 
-  await prisma.invoiceRecord.updateMany({
-    where,
-    data: { tokenRevoked: true },
-  });
+  await withOptionalRlsTransaction(
+    options?.rlsContext ?? { tenantId: params.tenantId, accessMode: "tenant_member" },
+    (tx) =>
+      tx.invoiceRecord.updateMany({
+        where,
+        data: { tokenRevoked: true },
+      }),
+    { tx: options?.tx }
+  );
   return true;
 }
 
 /**
  * Regenerate a fresh unguessable token, invalidating prior links.
  */
-export async function regenerateInvoicePublicToken(params: {
-  invoiceId?: string;
-  orderId?: string;
-  tenantId: string;
-  expiresInDays?: number;
-}): Promise<{ publicToken: string; tokenExpiresAt: Date } | null> {
+export async function regenerateInvoicePublicToken(
+  params: {
+    invoiceId?: string;
+    orderId?: string;
+    tenantId: string;
+    expiresInDays?: number;
+  },
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+): Promise<{ publicToken: string; tokenExpiresAt: Date } | null> {
   const where: any = { tenantId: params.tenantId };
   if (params.invoiceId) where.id = params.invoiceId;
   else if (params.orderId) where.orderId = params.orderId;
   else return null;
 
-  const invoice = await prisma.invoiceRecord.findFirst({ where });
-  if (!invoice) return null;
+  return withOptionalRlsTransaction(
+    options?.rlsContext ?? { tenantId: params.tenantId, accessMode: "tenant_member" },
+    async (tx) => {
+      const invoice = await tx.invoiceRecord.findFirst({ where });
+      if (!invoice) return null;
 
-  const publicToken = generateUnguessableToken();
-  const expiresInDays = params.expiresInDays ?? 90;
-  const tokenExpiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
+      const publicToken = generateUnguessableToken();
+      const expiresInDays = params.expiresInDays ?? 90;
+      const tokenExpiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
 
-  await prisma.invoiceRecord.update({
-    where: { id: invoice.id },
-    data: {
-      publicToken,
-      tokenExpiresAt,
-      tokenRevoked: false,
+      await tx.invoiceRecord.update({
+        where: { id: invoice.id },
+        data: {
+          publicToken,
+          tokenExpiresAt,
+          tokenRevoked: false,
+        },
+      });
+
+      return { publicToken, tokenExpiresAt };
     },
-  });
-
-  return { publicToken, tokenExpiresAt };
+    { tx: options?.tx }
+  );
 }
