@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 import { calcCheckoutTotals } from "@/lib/checkout";
-import { createMockOrder, getRazorpayKeyId, isRazorpayConfigured } from "@/lib/razorpay";
+import { createMockOrder, getRazorpayKeyId, isRazorpayConfigured, isRazorpayTestMockEnabled } from "@/lib/razorpay";
 import { ensureSeedPlans } from "@/lib/seed";
 
 export async function POST(req: NextRequest) {
@@ -81,6 +81,7 @@ export async function POST(req: NextRequest) {
               userId,
               planSlug: currentSub.plan!.slug,
               billingCycle,
+              outletCount: String(Math.max(1, outletsCount)),
               type: "SUBSCRIPTION_MANUAL_RENEWAL",
             },
           }),
@@ -89,11 +90,23 @@ export async function POST(req: NextRequest) {
         if (!r.ok) throw new Error(j.error?.description || `Razorpay order creation failed (${r.status})`);
         razorpayOrder = { id: j.id, amount: j.amount, currency: j.currency };
       } catch (e: any) {
-        console.warn("Razorpay API order error, falling back to mock:", e.message);
-        razorpayOrder = createMockOrder({ amountPaise: totals.totalPaise, receipt });
+        if (isRazorpayTestMockEnabled()) {
+          console.warn("Razorpay API order error, falling back to mock in test mode:", e.message);
+          razorpayOrder = createMockOrder({ amountPaise: totals.totalPaise, receipt });
+        } else {
+          return NextResponse.json(
+            { error: e?.message || "Payment gateway temporarily unavailable" },
+            { status: 503 }
+          );
+        }
       }
-    } else {
+    } else if (isRazorpayTestMockEnabled()) {
       razorpayOrder = createMockOrder({ amountPaise: totals.totalPaise, receipt });
+    } else {
+      return NextResponse.json(
+        { error: "Razorpay payment gateway is not configured" },
+        { status: 503 }
+      );
     }
 
     const paymentRecord = await withRlsTransaction(rlsCtx, (tx) =>

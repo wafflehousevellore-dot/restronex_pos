@@ -11,6 +11,7 @@ import {
 } from "./message-templates";
 import { getSmsProvider, SmsProviderConfig } from "./sms-providers";
 import { getWhatsAppProvider } from "./whatsapp-providers";
+import { decryptSecret } from "@/lib/encryption";
 
 export type DeliveryStatus =
   | "PENDING"
@@ -70,11 +71,11 @@ export async function resolveTenantSmsConfig(
       const parsed = JSON.parse(configRow.configJson);
       return {
         provider: parsed.provider || "FAST2SMS",
-        apiKey: parsed.apiKey || process.env.FAST2SMS_API_KEY,
+        apiKey: (parsed.apiKey ? decryptSecret(parsed.apiKey) : undefined) || process.env.FAST2SMS_API_KEY,
         senderId: parsed.senderId || "RSTRNX",
         templateId: parsed.templateId,
-        accountSid: parsed.accountSid || process.env.TWILIO_ACCOUNT_SID,
-        authToken: parsed.authToken || process.env.TWILIO_AUTH_TOKEN,
+        accountSid: (parsed.accountSid ? decryptSecret(parsed.accountSid) : undefined) || process.env.TWILIO_ACCOUNT_SID,
+        authToken: (parsed.authToken ? decryptSecret(parsed.authToken) : undefined) || process.env.TWILIO_AUTH_TOKEN,
         fromNumber: parsed.fromNumber || process.env.TWILIO_FROM_NUMBER,
       };
     }

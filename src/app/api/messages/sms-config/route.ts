@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 import { getSmsProvider } from "@/lib/messaging/sms-providers";
+import { encryptSecret } from "@/lib/encryption";
 
 export async function GET(req: NextRequest) {
   try {
@@ -112,11 +113,20 @@ export async function POST(req: NextRequest) {
     // Persist SMS config
     const configPayload = {
       provider: provider || "FAST2SMS",
-      apiKey: apiKey?.startsWith("****") ? undefined : apiKey,
+      apiKey:
+        apiKey && !apiKey.startsWith("****")
+          ? encryptSecret(apiKey)
+          : undefined,
       senderId: senderId || "RSTRNX",
       templateId,
-      accountSid: accountSid?.startsWith("****") ? undefined : accountSid,
-      authToken: authToken === "********" ? undefined : authToken,
+      accountSid:
+        accountSid && !accountSid.startsWith("****")
+          ? encryptSecret(accountSid)
+          : undefined,
+      authToken:
+        authToken && authToken !== "********"
+          ? encryptSecret(authToken)
+          : undefined,
       fromNumber,
     };
 

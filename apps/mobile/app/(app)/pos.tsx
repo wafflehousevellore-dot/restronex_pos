@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShoppingCart } from "lucide-react-native";
@@ -65,6 +65,7 @@ export default function PosScreen() {
   const [lastOrder, setLastOrder] = useState<NormalizedOrderReceipt | null>(null);
   const [printStatusMsg, setPrintStatusMsg] = useState<string | null>(null);
   const canDiscount = hasMobilePermission(context?.activeRole, "pos.apply_discount");
+  const pendingIdempotencyKeyRef = useRef<string | null>(null);
 
   const menuQuery = useQuery({
     queryKey: ["menu", context?.activeTenantId],
@@ -161,7 +162,10 @@ export default function PosScreen() {
       if (!isOnline) {
         throw new Error("Offline: draft saved locally. Reconnect to complete checkout & payment.");
       }
-      const idempotencyKey = generateIdempotencyKey("pos");
+      if (!pendingIdempotencyKeyRef.current) {
+        pendingIdempotencyKeyRef.current = generateIdempotencyKey("pos");
+      }
+      const idempotencyKey = pendingIdempotencyKeyRef.current;
       const discountPaise = canDiscount
         ? Math.max(0, Math.round(Number(discountRupees || 0) * 100))
         : 0;
@@ -205,6 +209,7 @@ export default function PosScreen() {
       return normalizeCreatedOrderResponse(res);
     },
     onSuccess: (order) => {
+      pendingIdempotencyKeyRef.current = null;
       setCart([]);
       setCustomerPhone("");
       setDiscountRupees("");
@@ -240,7 +245,7 @@ export default function PosScreen() {
       ) : (
         cart.map((line, idx) => (
           <View
-            key={`${line.menuItem.id}_${line.variantId || "base"}`}
+            key={`${line.menuItem.id}_${line.variantId || "base"}_${(line.addonIds || []).slice().sort().join("-")}`}
             style={{
               flexDirection: "row",
               alignItems: "center",

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 import { calculatePlanChange } from "@/lib/subscription";
-import { createMockOrder, getRazorpayKeyId, isRazorpayConfigured } from "@/lib/razorpay";
+import { createMockOrder, getRazorpayKeyId, isRazorpayConfigured, isRazorpayTestMockEnabled } from "@/lib/razorpay";
 
 export async function POST(req: NextRequest) {
   try {
@@ -73,6 +73,7 @@ export async function POST(req: NextRequest) {
         newPlanPriceMonthlyPaise: newPlan.priceMonthlyPaise,
         currentPlanPriceAnnualPaise: currentSub.plan.priceAnnualPaise,
         newPlanPriceAnnualPaise: newPlan.priceAnnualPaise,
+        currentBillingCycle: currentSub.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY",
         billingCycle: (billingCycle as "MONTHLY" | "ANNUAL") || "MONTHLY",
         daysRemainingInPeriod: daysRemaining,
         totalDaysInPeriod: totalDays,
@@ -116,11 +117,23 @@ export async function POST(req: NextRequest) {
           const j = await r.json();
           if (!r.ok) throw new Error(j.error?.description || "Razorpay upgrade order failed");
           razorpayOrder = { id: j.id, amount: j.amount, currency: j.currency };
-        } catch {
-          razorpayOrder = createMockOrder({ amountPaise: changeCalc.payablePaise, receipt });
+        } catch (err: any) {
+          if (isRazorpayTestMockEnabled()) {
+            razorpayOrder = createMockOrder({ amountPaise: changeCalc.payablePaise, receipt });
+          } else {
+            return NextResponse.json(
+              { error: err?.message || "Payment gateway temporarily unavailable" },
+              { status: 503 }
+            );
+          }
         }
-      } else {
+      } else if (isRazorpayTestMockEnabled()) {
         razorpayOrder = createMockOrder({ amountPaise: changeCalc.payablePaise, receipt });
+      } else {
+        return NextResponse.json(
+          { error: "Razorpay payment gateway is not configured" },
+          { status: 503 }
+        );
       }
 
       await withRlsTransaction(rlsCtx, (tx) =>

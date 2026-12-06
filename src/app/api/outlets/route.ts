@@ -68,16 +68,23 @@ export async function GET(req: NextRequest) {
         (tx) =>
           tx.membership.findMany({
             where: { userId, status: "ACTIVE", tenant: { status: "ACTIVE" } },
+            include: { outletMembers: { where: { status: "ACTIVE" }, select: { outletId: true } } },
           })
       );
       if (memberships.length === 0) return NextResponse.json([]);
 
       for (const m of memberships) {
+        const assignedIds = Array.from(
+          new Set([
+            ...(m.outletId ? [m.outletId] : []),
+            ...m.outletMembers.map((om) => om.outletId),
+          ])
+        );
         const allowed = await getTenantOutletScope({
           ...m,
           permissions: [],
           tenant: { id: m.tenantId, name: "", slug: "", status: "ACTIVE", onboardingComplete: true },
-          authorizedOutlets: [],
+          authorizedOutlets: assignedIds.map((id) => ({ id, name: "", status: "ACTIVE" })),
         } as any);
         const rlsCtx = {
           userId,
@@ -188,6 +195,7 @@ export async function POST(req: NextRequest) {
     const { user, membership } = await requireStaffContext({
       tenantId: body.tenantId || undefined,
       roles: ["OWNER", "HEAD_OFFICE"],
+      requireSubscription: true,
     });
     const tenantId = membership.tenantId;
     const userId = user.id;

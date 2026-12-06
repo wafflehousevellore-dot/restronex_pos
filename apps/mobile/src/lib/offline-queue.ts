@@ -9,6 +9,7 @@ export interface OfflineQueueItem {
   kind: OfflineMutationKind;
   endpoint: string;
   method: "POST" | "PATCH";
+  tenantId?: string | null;
   payload: Record<string, unknown>;
   status: "pending" | "syncing" | "failed";
   errorMessage?: string;
@@ -71,16 +72,21 @@ export async function syncOfflineQueue(
         method: item.method,
         body: { ...item.payload, idempotencyKey: item.idempotencyKey },
         idempotencyKey: item.idempotencyKey,
+        headers: item.tenantId ? { "x-tenant-id": item.tenantId } : undefined,
       });
       synced++;
     } catch (err: any) {
+      const status = typeof err?.status === "number" ? err.status : 0;
+      const isPermanentClientError = status >= 400 && status < 500 && status !== 408 && status !== 429;
       failed++;
-      remaining.push({
-        ...item,
-        status: "failed",
-        attempts: item.attempts + 1,
-        errorMessage: err?.message || "Sync failed",
-      });
+      if (!isPermanentClientError && item.attempts < 5) {
+        remaining.push({
+          ...item,
+          status: "failed",
+          attempts: item.attempts + 1,
+          errorMessage: err?.message || "Sync failed",
+        });
+      }
     }
   }
 

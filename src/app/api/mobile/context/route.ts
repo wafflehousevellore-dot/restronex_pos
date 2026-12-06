@@ -48,6 +48,8 @@ export async function GET(req: NextRequest) {
     let entitlements: Awaited<ReturnType<typeof getEntitlements>> | null = null;
 
     if (activeMembership) {
+      const hasAllOutlets = ["OWNER", "HEAD_OFFICE"].includes(activeMembership.role);
+      const scopedOutletIds = activeMembership.authorizedOutlets.map((o) => o.id);
       outlets = await withRlsTransaction(
         {
           userId: user.id,
@@ -57,7 +59,11 @@ export async function GET(req: NextRequest) {
         },
         (tx) =>
           tx.outlet.findMany({
-            where: { tenantId: activeMembership.tenantId, status: "ACTIVE" },
+            where: {
+              tenantId: activeMembership.tenantId,
+              status: "ACTIVE",
+              ...(hasAllOutlets ? {} : { id: { in: scopedOutletIds } }),
+            },
             select: { id: true, name: true, city: true, status: true },
             orderBy: { createdAt: "asc" },
           })

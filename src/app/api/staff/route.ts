@@ -330,6 +330,21 @@ export async function PATCH(req: NextRequest) {
         throw httpError(403, "Only owners can modify or assign owner/head-office accounts");
       }
 
+      if (
+        permissions !== undefined &&
+        !["OWNER", "HEAD_OFFICE"].includes(currentMembership.role)
+      ) {
+        throw httpError(403, "Only owners or head-office can modify custom permissions");
+      }
+
+      if (
+        targetMembership.userId === userId &&
+        currentMembership.role !== "OWNER" &&
+        (requestedRole !== undefined || permissions !== undefined || status !== undefined)
+      ) {
+        throw httpError(403, "Self-modification of role, permissions, or status is not allowed");
+      }
+
       if (outletId !== undefined && outletId) {
         await assertOutletOwnedByTenant(String(outletId), targetMembership.tenantId, { tx, userId, clerkUserId: user.clerkUserId });
       }

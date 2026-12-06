@@ -296,6 +296,20 @@ export async function POST(req: NextRequest) {
             taxRateBps: 1800,
             serviceChargeBps: 0,
           });
+          const effectiveDiscountPaise = Math.min(Math.max(0, d.discountPaise || 0), totals.subtotal);
+
+          if (d.splitPayments && d.splitPayments.length > 0) {
+            const invalidSplit = d.splitPayments.some(
+              (sp) => !Number.isFinite(sp.amountPaise) || sp.amountPaise <= 0
+            );
+            const splitSum = d.splitPayments.reduce((acc, sp) => acc + Math.round(sp.amountPaise), 0);
+            if (invalidSplit || splitSum !== totals.total) {
+              throw httpError(
+                400,
+                `Split payments sum (${splitSum}) must equal exact order total (${totals.total})`
+              );
+            }
+          }
 
           // 4. Create primary Order record
           const o = await tx.order.create({
@@ -313,7 +327,7 @@ export async function POST(req: NextRequest) {
               notes: d.notes,
               subtotalPaise: totals.subtotal,
               taxPaise: totals.tax,
-              discountPaise: totals.afterDiscount !== totals.subtotal ? d.discountPaise : 0,
+              discountPaise: effectiveDiscountPaise,
               serviceChargePaise: totals.service,
               totalPaise: totals.total,
               createdById: userId,
@@ -410,7 +424,7 @@ export async function POST(req: NextRequest) {
               invoiceNumber,
               subtotalPaise: totals.subtotal,
               taxPaise: totals.tax,
-              discountPaise: d.discountPaise || 0,
+              discountPaise: effectiveDiscountPaise,
               totalPaise: totals.total,
               customerName: d.customerName?.trim() || undefined,
               customerPhone: d.customerPhone?.trim() || undefined,

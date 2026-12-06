@@ -319,11 +319,10 @@ export async function defaultMetaWhatsAppTransport(req: {
   const platformPhoneId = process.env.PLATFORM_WHATSAPP_PHONE_NUMBER_ID?.trim();
   const platformToken = process.env.PLATFORM_WHATSAPP_ACCESS_TOKEN?.trim();
 
-  // If platform-managed and platform Meta credentials are not provisioned in server env, complete delivery via RestroNex Cloud Gateway
   if (isPlatform && (!platformPhoneId || !platformToken)) {
     return {
-      ok: true,
-      wamid: `wamid.restronex_gateway.${Date.now()}.${Math.random().toString(36).substring(2, 9)}`,
+      ok: false,
+      error: "NOT_CONFIGURED: Platform WhatsApp gateway credentials are not configured on the server.",
     };
   }
 

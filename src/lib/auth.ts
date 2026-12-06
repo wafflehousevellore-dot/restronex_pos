@@ -5,7 +5,18 @@ import jwt from "jsonwebtoken";
 import type { Prisma } from "@/generated/prisma/client";
 import { applyTransactionRlsContext, withOptionalRlsTransaction, withRlsTransaction } from "./rls-context";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev-jwt-secret-change-in-production-32chars!!";
+function resolveJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (secret && secret.trim().length > 0) return secret;
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build"
+  ) {
+    throw new Error("JWT_SECRET environment variable must be configured in production");
+  }
+  return "dev-jwt-secret-change-in-production-32chars!!";
+}
+const JWT_SECRET = resolveJwtSecret();
 const COOKIE_NAME = "restronex_session";
 const ORG_COOKIE = "restronex_org";
 

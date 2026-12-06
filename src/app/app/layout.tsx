@@ -1,12 +1,23 @@
 export const dynamic = "force-dynamic";
 import AppShell from "@/components/app/AppShell";
 import { getSession, getActiveOrgId } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev-jwt-secret-change-in-production-32chars!!";
+function resolveLayoutJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (secret && secret.trim().length > 0) return secret;
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build"
+  ) {
+    throw new Error("JWT_SECRET environment variable must be configured in production");
+  }
+  return "dev-jwt-secret-change-in-production-32chars!!";
+}
+const JWT_SECRET = resolveLayoutJwtSecret();
 
 async function getSessionWithTokenFallback(): Promise<{ user: { id:string; email:string; name:string; avatarUrl?:string|null; isPlatformAdmin?:boolean }|null, userId:string|null }>{
   const base = await getSession();
@@ -22,7 +33,10 @@ async function getSessionWithTokenFallback(): Promise<{ user: { id:string; email
     const token = jsToken || h.get("x-auth-token") || "";
     if(token){
       const decoded = jwt.verify(token, JWT_SECRET) as unknown as { sub:string };
-      const dbUser = await prisma.user.findUnique({ where:{ id: decoded.sub }});
+      const dbUser = await withRlsTransaction(
+        { userId: decoded.sub, accessMode: "tenant_discovery" },
+        (tx) => tx.user.findUnique({ where: { id: decoded.sub } })
+      );
       if(dbUser){
         // Also seed httpOnly cookie for next navigation via response (layout can't set, but POS page will)
         return { user: { id:dbUser.id, email:dbUser.email, name:dbUser.name, avatarUrl:dbUser.avatarUrl, isPlatformAdmin:dbUser.isPlatformAdmin }, userId: dbUser.id };
@@ -39,26 +53,51 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let outlet: unknown = null;
   const activeOrgId = await getActiveOrgId();
   if (activeOrgId) {
-    const t = await prisma.tenant.findUnique({ where:{ id: activeOrgId }, include:{ outlets:true }});
-    if(t){ tenant = t; outlet = (t as unknown as { outlets: unknown[] }).outlets[0] || null; }
+    const activeMem = await withRlsTransaction(
+      { userId, tenantId: activeOrgId, accessMode: "tenant_member" },
+      (tx) =>
+        tx.membership.findFirst({
+          where: {
+            userId,
+            tenantId: activeOrgId,
+            status: "ACTIVE",
+            tenant: { status: "ACTIVE" },
+          },
+          include: { tenant: { include: { outlets: true } } },
+        })
+    );
+    if (activeMem?.tenant) {
+      tenant = activeMem.tenant;
+      outlet = (activeMem.tenant as unknown as { outlets: unknown[] }).outlets[0] || null;
+    }
   }
-  if(!tenant){
+  if (!tenant) {
     // Prioritize active paid organization so returning customers always land on their working workspace
-    const mem = await prisma.membership.findFirst({
-      where:{
-        userId,
-        tenant: {
-          subscriptions: {
-            some: { status: "ACTIVE", currentPeriodEnd: { gte: new Date() } }
-          }
-        }
-      },
-      include:{ tenant:{ include:{ outlets:true } } }
-    }) || await prisma.membership.findFirst({
-      where:{ userId },
-      include:{ tenant:{ include:{ outlets:true } } }
-    });
-    if(mem){ tenant = mem.tenant; outlet = (mem.tenant as unknown as { outlets: unknown[] }).outlets[0]||null; }
+    const mem = await withRlsTransaction(
+      { userId, accessMode: "tenant_discovery" },
+      async (tx) =>
+        (await tx.membership.findFirst({
+          where: {
+            userId,
+            status: "ACTIVE",
+            tenant: {
+              status: "ACTIVE",
+              subscriptions: {
+                some: { status: "ACTIVE", currentPeriodEnd: { gte: new Date() } },
+              },
+            },
+          },
+          include: { tenant: { include: { outlets: true } } },
+        })) ||
+        (await tx.membership.findFirst({
+          where: { userId, status: "ACTIVE", tenant: { status: "ACTIVE" } },
+          include: { tenant: { include: { outlets: true } } },
+        }))
+    );
+    if (mem) {
+      tenant = mem.tenant;
+      outlet = (mem.tenant as unknown as { outlets: unknown[] }).outlets[0] || null;
+    }
   }
   return <AppShell user={user as unknown as never} tenant={tenant as never} outlet={outlet as never}>{children}</AppShell>;
 }

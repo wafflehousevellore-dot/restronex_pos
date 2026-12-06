@@ -3,6 +3,7 @@ import { signInSchema } from "@/lib/validators";
 import bcrypt from "bcryptjs";
 import { createSession, isHttpsFromRequest } from "@/lib/auth";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
+import { sanitizeInternalRedirectPath } from "@/lib/redirect-safety";
 
 export async function GET(){
   return NextResponse.json({ error: "Method Not Allowed. Use official authentication." }, { status: 405 });
@@ -73,16 +74,20 @@ export async function POST(req: NextRequest){
     const token = await createSession({ id:user.id, email:user.email, name:user.name, isPlatformAdmin: false }, { secure: isHttps });
     const mem = authLookup.mem;
 
-    const nextUrl = (data.next as string) || req.nextUrl.searchParams.get("next") || "/app/dashboard";
+    const rawNextUrl = (data.next as string) || req.nextUrl.searchParams.get("next");
+    const nextUrl = sanitizeInternalRedirectPath(rawNextUrl, {
+      allowedPrefixes: ["/app", "/checkout", "/organization", "/staff"],
+      excludedPrefixes: ["/staff/login", "/staff/auth-callback"],
+      fallback: "/app/dashboard",
+    });
     const plan = (data.plan as string) || req.nextUrl.searchParams.get("plan");
     const cycle = (data.cycle as string) || req.nextUrl.searchParams.get("cycle");
     const accept = req.headers.get("accept") || "";
     if (ct.includes("form-urlencoded") || accept.includes("text/html")) {
-      const html = `<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=${nextUrl}"><script>window.location.href="${nextUrl}"</script></head><body>Redirecting to dashboard... <a href="${nextUrl}">click here</a></body></html>`;
-      const res = new NextResponse(html, { status: 200, headers: { "Content-Type": "text/html" } });
+      const res = NextResponse.redirect(new URL(nextUrl, req.url), 303);
       res.cookies.set("restronex_session", token, { httpOnly: true, secure: isHttps, sameSite: isHttps ? "none" : "lax", path: "/", maxAge: 60*60*24*7 });
       if (mem?.tenantId) {
-        res.cookies.set("restronex_org", mem.tenantId, { path: "/", maxAge: 60*60*24*30, sameSite: "lax" });
+        res.cookies.set("restronex_org", mem.tenantId, { httpOnly: true, secure: isHttps, path: "/", maxAge: 60*60*24*30, sameSite: "lax" });
       }
       if (plan) res.cookies.set("restronex_plan", plan, { path:"/", maxAge:60*60*24*30 });
       if (cycle) res.cookies.set("restronex_cycle", cycle, { path:"/", maxAge:60*60*24*30 });
@@ -97,7 +102,7 @@ export async function POST(req: NextRequest){
     });
     jsonRes.cookies.set("restronex_session", token, { httpOnly: true, secure: isHttps, sameSite: isHttps ? "none" : "lax", path: "/", maxAge: 60*60*24*7 });
     if (mem?.tenantId) {
-      jsonRes.cookies.set("restronex_org", mem.tenantId, { path: "/", maxAge: 60*60*24*30, sameSite: "lax" });
+      jsonRes.cookies.set("restronex_org", mem.tenantId, { httpOnly: true, secure: isHttps, path: "/", maxAge: 60*60*24*30, sameSite: "lax" });
     }
     if (plan) jsonRes.cookies.set("restronex_plan", plan, { path:"/", maxAge:60*60*24*30 });
     if (cycle) jsonRes.cookies.set("restronex_cycle", cycle, { path:"/", maxAge:60*60*24*30 });

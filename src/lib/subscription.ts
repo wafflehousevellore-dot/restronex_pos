@@ -145,6 +145,7 @@ export function calculatePlanChange({
   newPlanPriceMonthlyPaise,
   currentPlanPriceAnnualPaise,
   newPlanPriceAnnualPaise,
+  currentBillingCycle,
   billingCycle,
   daysRemainingInPeriod,
   totalDaysInPeriod,
@@ -153,6 +154,7 @@ export function calculatePlanChange({
   newPlanPriceMonthlyPaise: number;
   currentPlanPriceAnnualPaise?: number;
   newPlanPriceAnnualPaise?: number;
+  currentBillingCycle?: "MONTHLY" | "ANNUAL";
   billingCycle: "MONTHLY" | "ANNUAL";
   daysRemainingInPeriod: number;
   totalDaysInPeriod: number;
@@ -162,8 +164,9 @@ export function calculatePlanChange({
   newPlanChargePaise: number;
   payablePaise: number;
 } {
+  const effectiveCurrentCycle = currentBillingCycle || billingCycle;
   const currentTotal =
-    billingCycle === "ANNUAL"
+    effectiveCurrentCycle === "ANNUAL"
       ? (currentPlanPriceAnnualPaise ?? currentPlanPriceMonthlyPaise * 10)
       : currentPlanPriceMonthlyPaise;
   const newTotal =

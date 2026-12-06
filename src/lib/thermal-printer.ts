@@ -699,17 +699,18 @@ export async function queueAndDispatchBillPrintJob(
         (paymentGateway?.provider === "DIRECT_UPI" ? paymentGateway.keyId : null) ||
         (paymentGateway?.keyId && paymentGateway.keyId.includes("@") ? paymentGateway.keyId : null) ||
         process.env.RESTAURANT_UPI_VPA ||
-        "ajaydpi2005@ptyes";
+        null;
       const merchantName =
-        paymentGateway?.merchantName || setting?.receiptHeader || order.tenant.name || "WAFFLE PLUM HOUSE";
-      const upiQrString =
-        `upi://pay?pa=${encodeURIComponent(upiVpa)}&pn=${encodeURIComponent(
-          merchantName
-        )}&am=${(order.totalPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Bill for ${invoiceNumber}`)}`;
+        paymentGateway?.merchantName || setting?.receiptHeader || order.tenant.name || "Restaurant";
+      const upiQrString = upiVpa
+        ? `upi://pay?pa=${encodeURIComponent(upiVpa)}&pn=${encodeURIComponent(
+            merchantName
+          )}&am=${(order.totalPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Bill for ${invoiceNumber}`)}`
+        : null;
 
       const qrData =
         (printer ? printer.qrEnabled : true) && setting?.qrFooterEnabled !== false
-          ? (!isPaid
+          ? (!isPaid && upiQrString
               ? upiQrString
               : (order.invoice?.fileUrl ||
                  buildSignedInvoicePdfUrl(order.tenantId, invoiceNumber, options?.baseUrl)))

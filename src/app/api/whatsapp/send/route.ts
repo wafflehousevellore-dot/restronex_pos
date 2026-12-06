@@ -63,27 +63,14 @@ export async function POST(req: NextRequest) {
       const platformToken = process.env.PLATFORM_WHATSAPP_ACCESS_TOKEN?.trim();
 
       if (isPlatform && (!platformPhoneId || !platformToken)) {
-        const pseudoId = `wamid.platform.test.${Date.now()}`;
-        await withRlsTransaction(rlsCtx, (tx) =>
-          tx.whatsAppDeliveryLog.create({
-            data: {
-              tenantId,
-              outletId: outletId || null,
-              recipientPhone,
-              templateName: "platform_test_ping",
-              messageId: pseudoId,
-              status: "SENT",
-              metadataJson: JSON.stringify({ type: "TEST_PING", mode: "PLATFORM_GATEWAY" }),
-            },
-          })
+        return NextResponse.json(
+          {
+            ok: false,
+            status: "NOT_CONFIGURED",
+            error: "Platform WhatsApp gateway credentials are not configured on the server.",
+          },
+          { status: 503 }
         );
-
-        return NextResponse.json({
-          ok: true,
-          status: "SENT",
-          message: "Test message dispatched via RestroNex Cloud Gateway!",
-          messageId: pseudoId,
-        });
       }
 
       const effectivePhoneId = isPlatform ? platformPhoneId! : cfg.phoneNumberId;

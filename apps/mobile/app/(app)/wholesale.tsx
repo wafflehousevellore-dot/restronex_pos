@@ -189,7 +189,7 @@ export default function WholesaleScreen() {
       <Input value={search} onChangeText={setSearch} placeholder="Search products to add..." />
 
       <View style={{ gap: 8 }}>
-        {filteredItems.slice(0, 8).map((item) => (
+        {filteredItems.map((item) => (
           <Pressable key={item.id} onPress={() => addItem(item)}>
             <Card style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <View>
@@ -328,7 +328,12 @@ export default function WholesaleScreen() {
                   restaurantName: "RestroNex Wholesale",
                   invoiceNumber: createdInvoice.invoiceNumber,
                   date: new Date(createdInvoice.createdAt).toLocaleString("en-IN"),
-                  items: [],
+                  items: (((createdInvoice as any).items || []) as any[]).map((it) => ({
+                    name: it.itemName || it.name || "Item",
+                    quantity: it.quantity || 1,
+                    unitPricePaise: it.unitPricePaise || 0,
+                    totalPaise: it.totalPaise || (it.unitPricePaise || 0) * (it.quantity || 1),
+                  })),
                   subtotalPaise: createdInvoice.subtotalPaise,
                   taxPaise: createdInvoice.taxPaise,
                   discountPaise: createdInvoice.discountPaise,
