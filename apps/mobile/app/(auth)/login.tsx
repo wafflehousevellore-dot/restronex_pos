@@ -1,11 +1,13 @@
-import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useSignIn, useAuth, useClerk } from "@clerk/clerk-expo";
+import * as AuthSession from "expo-auth-session";
+import * as WebBrowser from "expo-web-browser";
+import { useSignIn, useSSO, useAuth, useClerk } from "@clerk/clerk-expo";
 import { ShieldCheck } from "lucide-react-native";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Button, Card, Input, Screen } from "@/components/ui";
-import { colors, spacing } from "@/theme/tokens";
+import { colors, MIN_TOUCH_TARGET, radii, spacing } from "@/theme/tokens";
 import { logger } from "@/lib/logger";
 import {
   formatClerkError,
@@ -14,12 +16,28 @@ import {
   type ClerkSignInResultLike,
   type FactorSelection,
 } from "@/lib/clerk-auth-flow";
+import { executeClerkSsoFlow, type SsoProviderStrategy } from "@/lib/clerk-oauth";
+
+WebBrowser.maybeCompleteAuthSession();
 
 export default function LoginScreen() {
   const router = useRouter();
   const { isLoaded, signIn, setActive } = useSignIn();
+  const { startSSOFlow } = useSSO();
   const { isSignedIn } = useAuth();
   const { signOut } = useClerk();
+
+  const [ssoLoading, setSsoLoading] = useState<SsoProviderStrategy | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS === "android") {
+      void WebBrowser.warmUpAsync();
+      return () => {
+        void WebBrowser.coolDownAsync();
+      };
+    }
+    return undefined;
+  }, []);
 
   const [step, setStep] = useState<AuthStep>("credentials");
   const [email, setEmail] = useState("");
@@ -222,6 +240,34 @@ export default function LoginScreen() {
     setInfo(null);
   };
 
+  const handleOAuthSignIn = async (strategy: SsoProviderStrategy) => {
+    if (loading || ssoLoading) return;
+    setError(null);
+    setInfo(null);
+    setSsoLoading(strategy);
+    try {
+      const redirectUrl = AuthSession.makeRedirectUri({
+        scheme: "restronex",
+        path: "sso-callback",
+      });
+      const outcome = await executeClerkSsoFlow(startSSOFlow, strategy, redirectUrl);
+      if (outcome.status === "complete") {
+        logger.info("clerk_oauth_success", { strategy });
+        router.replace("/");
+      } else if (outcome.status === "cancelled") {
+        logger.info("clerk_oauth_cancelled", { strategy });
+      } else if (outcome.status === "incomplete") {
+        logger.warn("clerk_oauth_incomplete", { strategy });
+        setError(outcome.message);
+      } else {
+        logger.warn("clerk_oauth_error", { strategy, code: outcome.code });
+        setError(outcome.message);
+      }
+    } finally {
+      setSsoLoading(null);
+    }
+  };
+
   return (
     <Screen>
       <View style={{ paddingTop: 24, gap: spacing.lg }}>
@@ -286,6 +332,74 @@ export default function LoginScreen() {
               placeholder="Enter password"
             />
             <Button title="Sign In" onPress={() => void handleSignIn()} loading={loading} />
+
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 2 }}>
+              <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+              <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: "600" }}>
+                or continue with
+              </Text>
+              <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+            </View>
+
+            <Pressable
+              onPress={() => void handleOAuthSignIn("oauth_google")}
+              disabled={loading || ssoLoading !== null}
+              accessibilityRole="button"
+              accessibilityLabel="Continue with Google"
+              style={({ pressed }) => ({
+                minHeight: MIN_TOUCH_TARGET,
+                borderRadius: radii.md,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
+                opacity: loading || ssoLoading !== null ? 0.6 : pressed ? 0.85 : 1,
+              })}
+            >
+              {ssoLoading === "oauth_google" ? (
+                <ActivityIndicator color={colors.foreground} size="small" />
+              ) : (
+                <>
+                  <Text style={{ fontSize: 16, fontWeight: "900", color: "#4285F4" }}>G</Text>
+                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "700" }}>
+                    Continue with Google
+                  </Text>
+                </>
+              )}
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handleOAuthSignIn("oauth_apple")}
+              disabled={loading || ssoLoading !== null}
+              accessibilityRole="button"
+              accessibilityLabel="Continue with Apple"
+              style={({ pressed }) => ({
+                minHeight: MIN_TOUCH_TARGET,
+                borderRadius: radii.md,
+                borderWidth: 1,
+                borderColor: colors.foreground,
+                backgroundColor: colors.foreground,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
+                opacity: loading || ssoLoading !== null ? 0.6 : pressed ? 0.85 : 1,
+              })}
+            >
+              {ssoLoading === "oauth_apple" ? (
+                <ActivityIndicator color={colors.white} size="small" />
+              ) : (
+                <>
+                  <Text style={{ fontSize: 16, fontWeight: "700", color: colors.white }}></Text>
+                  <Text style={{ color: colors.white, fontSize: 15, fontWeight: "700" }}>
+                    Continue with Apple
+                  </Text>
+                </>
+              )}
+            </Pressable>
           </Card>
         ) : step === "new_password" ? (
           <Card style={{ gap: 14 }}>

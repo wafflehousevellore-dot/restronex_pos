@@ -12,6 +12,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.restronex.pos",
       "buildNumber": "1",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "NSCameraUsageDescription": "RestroNex POS uses the camera to scan product barcodes and table QR codes.",
         "NSBluetoothAlwaysUsageDescription": "RestroNex POS uses Bluetooth to connect to thermal receipt printers."
