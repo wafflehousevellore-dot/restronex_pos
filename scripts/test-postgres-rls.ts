@@ -171,7 +171,7 @@ async function main() {
     const schemaDdl = execFileSync(
       path.join(ROOT_DIR, "node_modules/.bin/prisma"),
       ["migrate", "diff", "--from-empty", "--to-schema", "prisma/schema.prisma", "--script"],
-      { cwd: ROOT_DIR, maxBuffer: 10 * 1024 * 1024 }
+      { cwd: ROOT_DIR, maxBuffer: 10 * 1024 * 1024, env: { ...process.env, DATABASE_URL: adminUrl } }
     ).toString("utf8");
 
     const adminPool = new pg.Pool({ connectionString: adminUrl, max: 3 });
