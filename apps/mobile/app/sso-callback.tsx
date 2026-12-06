@@ -17,10 +17,14 @@ export default function SsoCallbackScreen() {
 
   useEffect(() => {
     if (!isLoaded) return;
-    const timer = setTimeout(() => {
-      router.replace(isSignedIn ? "/" : "/(auth)/login");
-    }, 350);
-    return () => clearTimeout(timer);
+    if (isSignedIn) {
+      router.replace("/");
+      return;
+    }
+    const fallbackTimer = setTimeout(() => {
+      router.replace("/(auth)/login");
+    }, 4000);
+    return () => clearTimeout(fallbackTimer);
   }, [isLoaded, isSignedIn, router]);
 
   return (
