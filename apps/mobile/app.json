@@ -5,8 +5,8 @@
     "version": "1.0.0",
     "orientation": "default",
     "scheme": "restronex",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#090A0F",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F8FAF9",
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
@@ -22,7 +22,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundColor": "#090A0F"
+        "backgroundColor": "#F8FAF9"
       },
       "permissions": [
         "CAMERA",
