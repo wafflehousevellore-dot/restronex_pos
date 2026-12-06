@@ -262,7 +262,8 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       if (
         err instanceof ApiError &&
         err.status === 401 &&
-        err.code !== "AUTH_CLERK_USER_LOOKUP_FAILED"
+        err.code !== "AUTH_CLERK_USER_LOOKUP_FAILED" &&
+        err.code !== "AUTH_IDENTITY_MISMATCH"
       ) {
         if (sessionId) blocked401SessionRef.current = sessionId;
         setSessionExpired(true);

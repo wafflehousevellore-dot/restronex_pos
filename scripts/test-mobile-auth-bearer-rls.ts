@@ -111,6 +111,7 @@ async function main() {
         if (token === "valid_staff_a1_jwt") return { sub: "clk_staff_a1" };
         if (token === "valid_owner_b_jwt") return { sub: "clk_owner_b" };
         if (token === "valid_new_oauth_jwt") return { sub: "clk_new_oauth" };
+        if (token === "valid_mismatched_owner_jwt") return { sub: "clk_mismatch_owner" };
         if (token === "expired_jwt") throw new Error("JWT is expired");
         if (token === "wrong_issuer_jwt") throw new Error("Invalid JWT issuer");
         throw new Error("Token invalid");
@@ -125,6 +126,14 @@ async function main() {
                 emailAddresses: [{ id: "e1", emailAddress: "new-oauth@restro.test", verification: { status: "verified" } }],
                 primaryEmailAddressId: "e1",
                 fullName: "New OAuth User",
+              };
+            }
+            if (!u && id === "clk_mismatch_owner") {
+              return {
+                id: "clk_mismatch_owner",
+                emailAddresses: [{ id: "e1", emailAddress: "ownera@alpha.test", verification: { status: "verified" } }],
+                primaryEmailAddressId: "e1",
+                fullName: "Mismatched OAuth User",
               };
             }
             return {
@@ -279,8 +288,15 @@ async function main() {
     assert.equal(d10.activeTenantId, null);
     console.log("PASS 10: First-time OAuth user signup_flow + USER_SIGNUP AuditLog RLS verified (200, 0 memberships)");
 
+    // 11. Clerk identity mismatch on email equality MUST fail closed (never grant OWNER or overwrite clerkId)
+    const r11 = await callContext({ authorization: "Bearer valid_mismatched_owner_jwt" });
+    assert.equal(r11.status, 401);
+    const d11 = await r11.json();
+    assert.equal(d11.code, "AUTH_IDENTITY_MISMATCH");
+    console.log("PASS 11: Clerk identity mismatch on email equality fails closed (401 AUTH_IDENTITY_MISMATCH)");
+
     await prisma.$disconnect();
-    console.log("ALL MOBILE BEARER AUTH & RLS TESTS PASSED (10/10)");
+    console.log("ALL MOBILE BEARER AUTH & RLS TESTS PASSED (11/11)");
   } finally {
     if (appPool) await appPool.end().catch(() => {});
     if (adminPool) await adminPool.end().catch(() => {});
