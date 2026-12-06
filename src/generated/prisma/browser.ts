@@ -402,3 +402,13 @@ export type AggregatorSyncJob = Prisma.AggregatorSyncJobModel
  * 
  */
 export type AggregatorExceptionQueue = Prisma.AggregatorExceptionQueueModel
+/**
+ * Model PlatformCoupon
+ * 
+ */
+export type PlatformCoupon = Prisma.PlatformCouponModel
+/**
+ * Model PlatformCouponRedemption
+ * 
+ */
+export type PlatformCouponRedemption = Prisma.PlatformCouponRedemptionModel

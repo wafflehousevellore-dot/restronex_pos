@@ -51,7 +51,7 @@ async function main(){
     const outlet = await prisma.outlet.create({ data:{ tenantId: tenant.id, name:"Koramangala — Main Outlet", slug:"main-demo", address:"8th Block, Koramangala, Bengaluru", city:"Bengaluru", phone:"+91 98765 43210"}});
     for(let i=1;i<=12;i++) await prisma.table.create({ data:{ tenantId: tenant.id, outletId: outlet.id, number:`T${String(i).padStart(2,"0")}`, area: i<=6?"Main Hall": i<=10?"Terrace":"AC", capacity:[2,4,4,6][i%4] }});
     const plan = await prisma.subscriptionPlan.findFirst({ where:{ slug:"growth"}});
-    if(plan) await prisma.subscription.create({ data:{ tenantId: tenant.id, planId: plan.id, status:"TRIALING", currentPeriodEnd: new Date(Date.now()+14*24*60*60*1000), trialEndsAt: new Date(Date.now()+14*24*60*60*1000), billingCycle:"MONTHLY" }});
+    if(plan) await prisma.subscription.create({ data:{ tenantId: tenant.id, planId: plan.id, status:"ACTIVE", currentPeriodEnd: new Date(Date.now()+30*24*60*60*1000), billingCycle:"MONTHLY" }});
     await prisma.inventoryItem.createMany({ data:[
       { tenantId: tenant.id, name:"Tomato", unit:"KG", currentStock: 40, lowStockThreshold:5, costPerUnitPaise:3000 },
       { tenantId: tenant.id, name:"Mozzarella", unit:"KG", currentStock: 12, lowStockThreshold:3, costPerUnitPaise:45000 },

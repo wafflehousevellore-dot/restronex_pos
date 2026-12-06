@@ -1,0 +1,20 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@restronex/shared-types": ["../../packages/shared-types/src/index.ts"],
+      "@restronex/validation": ["../../packages/validation/src/index.ts"],
+      "@restronex/api-contracts": ["../../packages/api-contracts/src/index.ts"]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../../packages/shared-types/src/**/*.ts",
+    "../../packages/validation/src/**/*.ts",
+    "../../packages/api-contracts/src/**/*.ts"
+  ],
+  "exclude": ["scripts"]
+}

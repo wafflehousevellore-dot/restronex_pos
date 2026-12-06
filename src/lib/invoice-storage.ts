@@ -1,5 +1,7 @@
 import crypto from "crypto";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
+import { withOptionalRlsTransaction, type RlsContextParams } from "./rls-context";
 import { generateInvoicePDF, InvoicePDFData } from "./invoice-pdf";
 import { createSupabaseAdminClient } from "./supabase";
 import { STORAGE_BUCKETS } from "./supabase-storage";
@@ -59,25 +61,39 @@ export function buildSignedInvoicePdfUrl(
   return `${origin}/api/invoices/${encodeURIComponent(invoiceNumber)}/pdf?tid=${encodeURIComponent(tenantId)}&exp=${exp}&sig=${encodeURIComponent(sig)}`;
 }
 
-export async function loadInvoicePdfPayload(invoiceNumber: string, tenantId?: string) {
-  const invoice = await prisma.invoiceRecord.findFirst({
-    where: tenantId ? { tenantId, invoiceNumber } : { invoiceNumber },
-    include: {
-      tenant: { include: { settings: true } },
-      order: {
-        include: {
-          items: {
-            include: {
-              addons: true,
+export async function loadInvoicePdfPayload(
+  invoiceNumber: string,
+  tenantId?: string,
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+) {
+  const runQuery = (db: Prisma.TransactionClient | typeof prisma) =>
+    db.invoiceRecord.findFirst({
+      where: tenantId ? { tenantId, invoiceNumber } : { invoiceNumber },
+      include: {
+        tenant: { include: { settings: true } },
+        order: {
+          include: {
+            items: {
+              include: {
+                addons: true,
+              },
             },
+            outlet: true,
+            table: true,
+            payments: { orderBy: { createdAt: "desc" }, take: 1 },
           },
-          outlet: true,
-          table: true,
-          payments: { orderBy: { createdAt: "desc" }, take: 1 },
         },
       },
-    },
-  });
+    });
+
+  const invoice =
+    options?.tx || options?.rlsContext
+      ? await withOptionalRlsTransaction(
+          options.rlsContext || { tenantId: tenantId ?? null, accessMode: "tenant_member" },
+          (tx) => runQuery(tx),
+          { tx: options?.tx }
+        )
+      : await runQuery(prisma);
 
   if (!invoice || !invoice.order) return null;
 
@@ -160,18 +176,37 @@ export async function loadInvoicePdfPayload(invoiceNumber: string, tenantId?: st
  */
 export async function generateAndPersistInvoicePdf(
   orderId: string,
-  baseUrl?: string
+  baseUrl?: string,
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
 ): Promise<{
   invoiceNumber: string;
   pdfBuffer: Buffer;
   pdfStoragePath: string | null;
   signedPdfUrl: string;
 } | null> {
-  const inv = await prisma.invoiceRecord.findUnique({ where: { orderId } });
-  if (!inv) return null;
+  const runScoped = async <T>(fn: (db: Prisma.TransactionClient | typeof prisma) => Promise<T>): Promise<T> => {
+    if (options?.tx || options?.rlsContext) {
+      return withOptionalRlsTransaction(
+        options.rlsContext || { accessMode: "tenant_member" },
+        (dbTx) => fn(dbTx),
+        { tx: options?.tx }
+      );
+    }
+    return fn(prisma);
+  };
 
-  const payload = await loadInvoicePdfPayload(inv.invoiceNumber, inv.tenantId);
-  if (!payload) return null;
+  const loaded = await runScoped(async (db) => {
+    const inv = await db.invoiceRecord.findUnique({ where: { orderId } });
+    if (!inv) return null;
+    const payload = await loadInvoicePdfPayload(inv.invoiceNumber, inv.tenantId, {
+      tx: db === prisma ? undefined : (db as Prisma.TransactionClient),
+    });
+    if (!payload) return null;
+    return { inv, payload };
+  });
+
+  if (!loaded) return null;
+  const { inv, payload } = loaded;
 
   const pdfBuffer = await generateInvoicePDF(payload.pdfData);
   const signedPdfUrl = buildSignedInvoicePdfUrl(inv.tenantId, inv.invoiceNumber, baseUrl);
@@ -195,15 +230,15 @@ export async function generateAndPersistInvoicePdf(
     console.warn("[InvoiceStorage] Private Supabase Storage upload skipped:", err);
   }
 
-  await prisma.invoiceRecord
-    .update({
+  await runScoped((db) =>
+    db.invoiceRecord.update({
       where: { id: inv.id },
       data: {
         pdfStoragePath: storedPath,
         fileUrl: signedPdfUrl,
       },
     })
-    .catch(() => {});
+  ).catch(() => {});
 
   return {
     invoiceNumber: inv.invoiceNumber,

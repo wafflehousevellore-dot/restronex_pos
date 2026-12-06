@@ -1,12 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, resolveTenantId } from "@/lib/auth";
-import { prisma } from "@/lib/db";
 import { appCache } from "@/lib/cache";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { authErrorResponse, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
 
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
   let body: any;
   try {
     body = await req.json();
@@ -17,82 +14,141 @@ export async function POST(req: NextRequest) {
   const { orderId, method = "CASH", amountPaise, reference, notes } = body;
   if (!orderId) return NextResponse.json({ error: "orderId is required" }, { status: 400 });
 
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
-    include: { payments: true },
-  });
-
-  if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
-
-  const tenantId = await resolveTenantId(userId, order.tenantId);
-  if (!tenantId || tenantId !== order.tenantId) {
-    return NextResponse.json({ error: "Forbidden: Cannot record payments for another tenant" }, { status: 403 });
+  let userId: string;
+  let clerkUserId: string | null = null;
+  let membership: Awaited<ReturnType<typeof requireStaffContext>>["membership"];
+  try {
+    const staffCtx = await requireStaffContext({
+      tenantId: typeof body.tenantId === "string" && body.tenantId.trim() ? body.tenantId.trim() : undefined,
+      permission: "pos.process_payment",
+    });
+    userId = staffCtx.user.id;
+    clerkUserId = staffCtx.user.clerkUserId ?? null;
+    membership = staffCtx.membership;
+  } catch (err) {
+    return authErrorResponse(err);
   }
 
-  const mem = await prisma.membership.findFirst({ where: { tenantId, userId } });
-  if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const tenantId = membership.tenantId;
+  const rlsCtx = {
+    userId,
+    clerkUserId,
+    tenantId,
+    outletId: membership.outletId ?? null,
+    accessMode: "tenant_member" as const,
+  };
+
+  const order = await withRlsTransaction(rlsCtx, (tx) =>
+    tx.order.findUnique({
+      where: { id: orderId },
+      include: { payments: true },
+    })
+  );
+
+  if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  if (order.tenantId !== tenantId) {
+    return NextResponse.json({ error: "Forbidden: Cross-tenant order access denied" }, { status: 403 });
+  }
+
+  try {
+    await requireOutletAccess(membership, order.outletId);
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 
   const validMethods = ["CASH", "EXTERNAL_CARD", "MANUAL_UPI"];
   const selectedMethod = validMethods.includes(method) ? method : "CASH";
 
   const paymentAmount = Number(amountPaise) || order.totalPaise;
+  if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
+    return NextResponse.json({ error: "Invalid payment amount" }, { status: 400 });
+  }
   const now = new Date();
 
-  // Check existing paid amount
-  const alreadyPaid = order.payments
-    .filter((p) => p.status === "COMPLETED")
-    .reduce((sum, p) => sum + p.amountPaise, 0);
+  const txResult = await withRlsTransaction(
+    { ...rlsCtx, outletId: order.outletId },
+    async (tx) => {
+      // Serialize concurrent offline payment attempts on the same order
+      await tx.$queryRawUnsafe(`SELECT id FROM "Order" WHERE id = $1 FOR UPDATE`, order.id);
 
-  const newTotalPaid = alreadyPaid + paymentAmount;
-  const isFullyPaid = newTotalPaid >= order.totalPaise;
+      const freshOrder = await tx.order.findUnique({
+        where: { id: order.id },
+        include: { payments: true },
+      });
+      if (!freshOrder) {
+        return { error: "Order not found", status: 404 as const };
+      }
 
-  const result = await prisma.$transaction(async (tx) => {
-    // 1. Create Payment record with explicit flag isGatewayConfirmed: false
-    const payment = await tx.payment.create({
-      data: {
-        orderId: order.id,
-        tenantId,
-        outletId: order.outletId,
-        method: selectedMethod,
-        amountPaise: paymentAmount,
-        status: "COMPLETED",
-        isGatewayConfirmed: false, // Clearly distinguished from online gateway verified
-        reference: reference || (selectedMethod === "CASH" ? "Cash at Counter" : notes || "POS Terminal"),
-      },
-    });
+      const alreadyPaid = freshOrder.payments
+        .filter((p) => p.status === "COMPLETED")
+        .reduce((sum, p) => sum + p.amountPaise, 0);
 
-    // 2. Update Order
-    const updatedOrder = await tx.order.update({
-      where: { id: order.id },
-      data: {
-        isPaid: isFullyPaid,
-        status: isFullyPaid ? "BILLED" : order.status,
-        paidAt: isFullyPaid ? now : order.paidAt,
-        billClosedAt: isFullyPaid ? now : order.billClosedAt,
-      },
-    });
+      if (freshOrder.isPaid || alreadyPaid >= freshOrder.totalPaise) {
+        return {
+          error: "Order is already fully paid",
+          code: "ORDER_ALREADY_PAID",
+          status: 409 as const,
+        };
+      }
 
-    // 3. Audit log
-    await tx.auditLog.create({
-      data: {
-        tenantId,
-        userId,
-        action: `OFFLINE_PAYMENT_RECORDED_${selectedMethod}`,
-        entity: "Payment",
-        entityId: payment.id,
-        metadataJson: JSON.stringify({
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          amountPaise: paymentAmount,
+      const newTotalPaid = alreadyPaid + paymentAmount;
+      const isFullyPaid = newTotalPaid >= freshOrder.totalPaise;
+
+      // 1. Create Payment record with explicit flag isGatewayConfirmed: false
+      const payment = await tx.payment.create({
+        data: {
+          orderId: freshOrder.id,
+          tenantId,
+          outletId: freshOrder.outletId,
           method: selectedMethod,
-          isFullyPaid,
-          reference,
-        }),
-      },
-    });
+          amountPaise: paymentAmount,
+          status: "COMPLETED",
+          isGatewayConfirmed: false, // Clearly distinguished from online gateway verified
+          reference: reference || (selectedMethod === "CASH" ? "Cash at Counter" : notes || "POS Terminal"),
+        },
+      });
 
-    return { payment, order: updatedOrder };
-  });
+      // 2. Update Order
+      const updatedOrder = await tx.order.update({
+        where: { id: freshOrder.id },
+        data: {
+          isPaid: isFullyPaid,
+          status: isFullyPaid ? "BILLED" : freshOrder.status,
+          paidAt: isFullyPaid ? now : freshOrder.paidAt,
+          billClosedAt: isFullyPaid ? now : freshOrder.billClosedAt,
+        },
+      });
+
+      // 3. Audit log
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: `OFFLINE_PAYMENT_RECORDED_${selectedMethod}`,
+          entity: "Payment",
+          entityId: payment.id,
+          metadataJson: JSON.stringify({
+            orderId: freshOrder.id,
+            orderNumber: freshOrder.orderNumber,
+            amountPaise: paymentAmount,
+            method: selectedMethod,
+            isFullyPaid,
+            reference,
+          }),
+        },
+      });
+
+      return { status: 200 as const, payment, order: updatedOrder, isFullyPaid };
+    }
+  );
+
+  if ("error" in txResult) {
+    return NextResponse.json(
+      { error: txResult.error, ...(txResult.code ? { code: txResult.code } : {}) },
+      { status: txResult.status }
+    );
+  }
+  const result = txResult;
 
   appCache.delPrefix(`report_${result.order.tenantId}`);
 

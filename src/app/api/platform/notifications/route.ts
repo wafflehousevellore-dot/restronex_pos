@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { requirePlatformPermissionApi } from "@/lib/platform-auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { getPlatformAdminRlsContext, requirePlatformPermissionApi } from "@/lib/platform-auth";
 
 export async function GET(req: NextRequest) {
   const guard = await requirePlatformPermissionApi("platform.dashboard.view");
@@ -9,24 +9,28 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const status = url.searchParams.get("status");
 
-  const [notifications, totalCount] = await Promise.all([
-    prisma.subscriptionNotification.findMany({
-      where: {
-        ...(status && status !== "ALL" ? { status } : {}),
-      },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: {
-        tenant: {
-          select: { id: true, name: true, email: true },
+  const { notifications, totalCount } = await withRlsTransaction(
+    getPlatformAdminRlsContext(guard.auth.user),
+    async (tx) => {
+      const notifications = await tx.subscriptionNotification.findMany({
+        where: {
+          ...(status && status !== "ALL" ? { status } : {}),
         },
-        subscription: {
-          include: { plan: { select: { name: true, slug: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: {
+          tenant: {
+            select: { id: true, name: true, email: true },
+          },
+          subscription: {
+            include: { plan: { select: { name: true, slug: true } } },
+          },
         },
-      },
-    }),
-    prisma.subscriptionNotification.count(),
-  ]);
+      });
+      const totalCount = await tx.subscriptionNotification.count();
+      return { notifications, totalCount };
+    }
+  );
 
   return NextResponse.json({
     notifications,

@@ -36,9 +36,11 @@ export class ZomatoIntegrationProvider implements IIntegrationProvider {
     const signature = getHeader("x-zomato-signature") || getHeader("authorization");
     if (!signature) return false;
 
-    // Bearer token match or HMAC-SHA256
-    if (signature.startsWith("Bearer ") && signature.replace("Bearer ", "").trim() === secret) {
-      return true;
+    // Bearer token match (timing-safe) or HMAC-SHA256
+    if (signature.startsWith("Bearer ")) {
+      const provided = Buffer.from(signature.replace("Bearer ", "").trim());
+      const expected = Buffer.from(secret);
+      return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
     }
 
     const computed = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");

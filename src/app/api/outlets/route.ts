@@ -1,53 +1,126 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId, getActiveOrgId } from "@/lib/auth";
+import { resolveTenantId, getActiveOrgId } from "@/lib/auth";
+import {
+  getAuthenticatedUser,
+  requireOrganizationAccess,
+  requireStaffContext,
+  getTenantOutletScope,
+  authErrorResponse,
+} from "@/lib/server-auth";
 import { getEntitlements } from "@/lib/entitlements";
 import { appCache } from "@/lib/cache";
+import { withRlsTransaction } from "@/lib/rls-context";
 
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const user = await getAuthenticatedUser();
+    if (!user) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+    const userId = user.id;
 
-  let tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) {
-    tenantId = await getActiveOrgId();
-  }
+    let tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
+    if (!tenantId) {
+      tenantId = await getActiveOrgId();
+    }
 
-  let tenantIds: string[] = [];
-  if (tenantId) {
-    const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-    if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    tenantIds = [tenantId];
-  } else {
-    const memberships = await prisma.membership.findMany({ where: { userId } });
-    tenantIds = memberships.map((m) => m.tenantId);
-    if (tenantIds.length === 0) return NextResponse.json([]);
-  }
+    let outlets: any[] = [];
+    let ordersAgg: any[] = [];
+    let ent: Awaited<ReturnType<typeof getEntitlements>> | null = null;
 
-  const primaryTenantId = tenantIds[0];
+    if (tenantId) {
+      const membership = await requireOrganizationAccess(userId, tenantId);
+      const allowedOutlets = await getTenantOutletScope(membership);
+      const rlsCtx = {
+        userId,
+        clerkUserId: user.clerkUserId ?? null,
+        tenantId,
+        outletId: membership.outletId ?? null,
+        accessMode: "tenant_member" as const,
+      };
+      const res = await withRlsTransaction(rlsCtx, async (tx) => {
+        const oList = await tx.outlet.findMany({
+          where: { tenantId: tenantId!, id: { in: allowedOutlets } },
+          include: {
+            tables: { select: { id: true } },
+            memberships: { select: { id: true } },
+            outletMembers: { select: { id: true } },
+          },
+          orderBy: { createdAt: "desc" },
+        });
+        const agg = await tx.order.groupBy({
+          by: ["outletId"],
+          where: {
+            tenantId: tenantId!,
+            outletId: { in: allowedOutlets },
+            status: { in: ["COMPLETED", "BILLED", "SERVED", "OPEN"] },
+          },
+          _count: { id: true },
+          _sum: { totalPaise: true },
+        });
+        const entRes = await getEntitlements(tenantId!, { tx, userId, clerkUserId: user.clerkUserId ?? null });
+        return { oList, agg, entRes };
+      });
+      outlets = res.oList;
+      ordersAgg = res.agg;
+      ent = res.entRes;
+    } else {
+      const memberships = await withRlsTransaction(
+        { userId, clerkUserId: user.clerkUserId ?? null, accessMode: "tenant_discovery" },
+        (tx) =>
+          tx.membership.findMany({
+            where: { userId, status: "ACTIVE", tenant: { status: "ACTIVE" } },
+            include: { outletMembers: { where: { status: "ACTIVE" }, select: { outletId: true } } },
+          })
+      );
+      if (memberships.length === 0) return NextResponse.json([]);
 
-  // Fetch outlets with counts and recent sales
-  const [outlets, ordersAgg, ent] = await Promise.all([
-    prisma.outlet.findMany({
-      where: { tenantId: { in: tenantIds } },
-      include: {
-        tables: { select: { id: true } },
-        memberships: { select: { id: true } },
-        outletMembers: { select: { id: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.order.groupBy({
-      by: ["outletId"],
-      where: {
-        tenantId: { in: tenantIds },
-        status: { in: ["COMPLETED", "BILLED", "SERVED", "OPEN"] },
-      },
-      _count: { id: true },
-      _sum: { totalPaise: true },
-    }),
-    primaryTenantId ? getEntitlements(primaryTenantId) : null,
-  ]);
+      for (const m of memberships) {
+        const assignedIds = Array.from(
+          new Set([
+            ...(m.outletId ? [m.outletId] : []),
+            ...m.outletMembers.map((om) => om.outletId),
+          ])
+        );
+        const allowed = await getTenantOutletScope({
+          ...m,
+          permissions: [],
+          tenant: { id: m.tenantId, name: "", slug: "", status: "ACTIVE", onboardingComplete: true },
+          authorizedOutlets: assignedIds.map((id) => ({ id, name: "", status: "ACTIVE" })),
+        } as any);
+        const rlsCtx = {
+          userId,
+          clerkUserId: user.clerkUserId ?? null,
+          tenantId: m.tenantId,
+          outletId: m.outletId ?? null,
+          accessMode: "tenant_member" as const,
+        };
+        const part = await withRlsTransaction(rlsCtx, async (tx) => {
+          const oList = await tx.outlet.findMany({
+            where: { tenantId: m.tenantId, id: { in: allowed } },
+            include: {
+              tables: { select: { id: true } },
+              memberships: { select: { id: true } },
+              outletMembers: { select: { id: true } },
+            },
+            orderBy: { createdAt: "desc" },
+          });
+          const agg = await tx.order.groupBy({
+            by: ["outletId"],
+            where: {
+              tenantId: m.tenantId,
+              outletId: { in: allowed },
+              status: { in: ["COMPLETED", "BILLED", "SERVED", "OPEN"] },
+            },
+            _count: { id: true },
+            _sum: { totalPaise: true },
+          });
+          const e = !ent ? await getEntitlements(m.tenantId, { tx, userId, clerkUserId: user.clerkUserId ?? null }) : null;
+          return { oList, agg, e };
+        });
+        outlets.push(...part.oList);
+        ordersAgg.push(...part.agg);
+        if (!ent && part.e) ent = part.e;
+      }
+    }
 
   // Map aggregates
   const aggMap = new Map<string, { orderCount: number; revenuePaise: number }>();
@@ -111,183 +184,246 @@ export async function GET(req: NextRequest) {
       planName: ent?.planName || "Starter",
     },
   });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
-  const body = await req.json();
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId) return NextResponse.json({ error: "tenantId required" }, { status: 400 });
-
-  const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!mem || !["OWNER", "HEAD_OFFICE"].includes(mem.role)) {
-    return NextResponse.json({ error: "Only restaurant owners or head office admins can create outlets" }, { status: 403 });
-  }
-
-  // Strict Plan-based outlet limit enforcement:
-  const ent = await getEntitlements(tenantId);
-  const currentCount = await prisma.outlet.count({ where: { tenantId, status: "ACTIVE" } });
-
-  if (currentCount >= ent.maxOutlets) {
-    return NextResponse.json(
-      {
-        error: `OUTLET_LIMIT_REACHED: Your ${ent.planName || "Starter"} plan permits a maximum of ${ent.maxOutlets} active outlet(s). Upgrade your subscription to add more branches.`,
-        code: "OUTLET_LIMIT_EXCEEDED",
-        maxOutlets: ent.maxOutlets,
-        currentCount,
-        upgradeUrl: "/checkout?change=true&plan=growth",
-      },
-      { status: 403 }
-    );
-  }
-
-  const slug =
-    body.slug ||
-    body.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-") +
-      "-" +
-      Math.random().toString(36).slice(2, 5);
-
-  const outlet = await prisma.outlet.create({
-    data: {
-      tenantId,
-      name: body.name.trim(),
-      slug,
-      address: body.address?.trim() || "",
-      city: body.city?.trim() || "Bengaluru",
-      phone: body.phone?.trim() || "",
-      serviceModes: body.serviceModes || "DINE_IN,TAKEAWAY,DELIVERY",
-      openingHours: body.openingHours?.trim() || "11:00 AM - 11:00 PM",
-      status: "ACTIVE",
-    },
-  });
-
-  appCache.delPrefix(`outlets_${tenantId}`);
-
-  await prisma.auditLog.create({
-    data: {
-      tenantId,
-      userId,
-      action: "OUTLET_CREATED",
-      entity: "Outlet",
-      entityId: outlet.id,
-      metadataJson: JSON.stringify({ name: outlet.name, city: outlet.city }),
-    },
-  });
-
-  return NextResponse.json({ ok: true, outlet });
-}
-
-export async function PATCH(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
-  const body = await req.json();
-  const { outletId, name, address, city, phone, serviceModes, openingHours, status } = body;
-  if (!outletId) return NextResponse.json({ error: "outletId required" }, { status: 400 });
-
-  const outlet = await prisma.outlet.findUnique({ where: { id: outletId } });
-  if (!outlet) return NextResponse.json({ error: "Outlet not found" }, { status: 404 });
-
-  const mem = await prisma.membership.findFirst({ where: { userId, tenantId: outlet.tenantId } });
-  if (!mem || !["OWNER", "HEAD_OFFICE"].includes(mem.role)) {
-    return NextResponse.json({ error: "Forbidden: Owner or Head Office role required" }, { status: 403 });
-  }
-
-  // If activating an inactive outlet, verify plan limit
-  if (status === "ACTIVE" && outlet.status !== "ACTIVE") {
-    const ent = await getEntitlements(outlet.tenantId);
-    const activeCount = await prisma.outlet.count({
-      where: { tenantId: outlet.tenantId, status: "ACTIVE" },
+  try {
+    const body = await req.json();
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      roles: ["OWNER", "HEAD_OFFICE"],
+      requireSubscription: true,
     });
-    if (activeCount >= ent.maxOutlets) {
+    const tenantId = membership.tenantId;
+    const userId = user.id;
+
+    const rlsCtx = {
+      userId,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member" as const,
+    };
+
+    const txOutcome = await withRlsTransaction(rlsCtx, async (tx) => {
+      const ent = await getEntitlements(tenantId, { tx, userId, clerkUserId: user.clerkUserId ?? null });
+      const currentCount = await tx.outlet.count({ where: { tenantId, status: "ACTIVE" } });
+
+      if (currentCount >= ent.maxOutlets) {
+        return {
+          limitReached: true as const,
+          maxOutlets: ent.maxOutlets,
+          planName: ent.planName || "Starter",
+          currentCount,
+          outlet: null,
+        };
+      }
+
+      const slug =
+        body.slug ||
+        body.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-") +
+          "-" +
+          Math.random().toString(36).slice(2, 5);
+
+      const created = await tx.outlet.create({
+        data: {
+          tenantId,
+          name: body.name.trim(),
+          slug,
+          address: body.address?.trim() || "",
+          city: body.city?.trim() || "Bengaluru",
+          phone: body.phone?.trim() || "",
+          serviceModes: body.serviceModes || "DINE_IN,TAKEAWAY,DELIVERY",
+          openingHours: body.openingHours?.trim() || "11:00 AM - 11:00 PM",
+          status: "ACTIVE",
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: "OUTLET_CREATED",
+          entity: "Outlet",
+          entityId: created.id,
+          metadataJson: JSON.stringify({ name: created.name, city: created.city }),
+        },
+      });
+
+      return { limitReached: false as const, outlet: created };
+    });
+
+    if (txOutcome.limitReached || !txOutcome.outlet) {
       return NextResponse.json(
         {
-          error: `Cannot activate branch. Your ${ent.planName} plan limit is ${ent.maxOutlets} active outlets.`,
+          error: `OUTLET_LIMIT_REACHED: Your ${txOutcome.planName} plan permits a maximum of ${txOutcome.maxOutlets} active outlet(s). Upgrade your subscription to add more branches.`,
+          code: "OUTLET_LIMIT_EXCEEDED",
+          maxOutlets: txOutcome.maxOutlets,
+          currentCount: txOutcome.currentCount,
+          upgradeUrl: "/checkout?change=true&plan=growth",
         },
         { status: 403 }
       );
     }
+
+    appCache.delPrefix(`outlets_${tenantId}`);
+    return NextResponse.json({ ok: true, outlet: txOutcome.outlet });
+  } catch (err) {
+    return authErrorResponse(err);
   }
+}
 
-  const updateData: any = {};
-  if (name) updateData.name = name.trim();
-  if (address !== undefined) updateData.address = address.trim();
-  if (city !== undefined) updateData.city = city.trim();
-  if (phone !== undefined) updateData.phone = phone.trim();
-  if (serviceModes !== undefined) updateData.serviceModes = serviceModes;
-  if (openingHours !== undefined) updateData.openingHours = openingHours.trim();
-  if (status !== undefined) updateData.status = status;
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { outletId, name, address, city, phone, serviceModes, openingHours, status } = body;
+    if (!outletId) return NextResponse.json({ error: "outletId required" }, { status: 400 });
 
-  const updated = await prisma.outlet.update({
-    where: { id: outletId },
-    data: updateData,
-  });
+    const { user, membership } = await requireStaffContext({
+      tenantId: typeof body.tenantId === "string" && body.tenantId.trim() ? body.tenantId.trim() : undefined,
+      roles: ["OWNER", "HEAD_OFFICE"],
+    });
+    const userId = user.id;
+    const tenantId = membership.tenantId;
 
-  appCache.delPrefix(`outlets_${outlet.tenantId}`);
-
-  await prisma.auditLog.create({
-    data: {
-      tenantId: outlet.tenantId,
+    const rlsCtx = {
       userId,
-      action: "OUTLET_UPDATED",
-      entity: "Outlet",
-      entityId: outlet.id,
-      metadataJson: JSON.stringify(updateData),
-    },
-  });
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member" as const,
+    };
 
-  return NextResponse.json({ ok: true, outlet: updated });
+    const txOutcome = await withRlsTransaction(rlsCtx, async (tx) => {
+      const outlet = await tx.outlet.findUnique({ where: { id: outletId } });
+      if (!outlet) return { status: 404 as const, error: "Outlet not found", outlet: null };
+      if (outlet.tenantId !== tenantId) {
+        return { status: 403 as const, error: "Forbidden: cross-tenant outlet access denied", outlet: null };
+      }
+
+      if (status === "ACTIVE" && outlet.status !== "ACTIVE") {
+        const ent = await getEntitlements(outlet.tenantId, { tx, userId, clerkUserId: user.clerkUserId ?? null });
+        const activeCount = await tx.outlet.count({
+          where: { tenantId: outlet.tenantId, status: "ACTIVE" },
+        });
+        if (activeCount >= ent.maxOutlets) {
+          return {
+            status: 403 as const,
+            error: `Cannot activate branch. Your ${ent.planName} plan limit is ${ent.maxOutlets} active outlets.`,
+            outlet: null,
+          };
+        }
+      }
+
+      const updateData: any = {};
+      if (name) updateData.name = name.trim();
+      if (address !== undefined) updateData.address = address.trim();
+      if (city !== undefined) updateData.city = city.trim();
+      if (phone !== undefined) updateData.phone = phone.trim();
+      if (serviceModes !== undefined) updateData.serviceModes = serviceModes;
+      if (openingHours !== undefined) updateData.openingHours = openingHours.trim();
+      if (status !== undefined) updateData.status = status;
+
+      const updated = await tx.outlet.update({
+        where: { id: outletId },
+        data: updateData,
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: outlet.tenantId,
+          userId,
+          action: "OUTLET_UPDATED",
+          entity: "Outlet",
+          entityId: outlet.id,
+          metadataJson: JSON.stringify(updateData),
+        },
+      });
+
+      return { status: 200 as const, error: null, outlet: updated };
+    });
+
+    if (txOutcome.error || !txOutcome.outlet) {
+      return NextResponse.json({ error: txOutcome.error }, { status: txOutcome.status });
+    }
+
+    appCache.delPrefix(`outlets_${txOutcome.outlet.tenantId}`);
+    return NextResponse.json({ ok: true, outlet: txOutcome.outlet });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function DELETE(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const outletId = req.nextUrl.searchParams.get("outletId");
+    if (!outletId) return NextResponse.json({ error: "outletId required" }, { status: 400 });
 
-  const outletId = req.nextUrl.searchParams.get("outletId");
-  if (!outletId) return NextResponse.json({ error: "outletId required" }, { status: 400 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      roles: ["OWNER"],
+    });
+    const userId = user.id;
+    const tenantId = membership.tenantId;
 
-  const outlet = await prisma.outlet.findUnique({
-    where: { id: outletId },
-    include: {
-      orders: { where: { status: { in: ["OPEN", "PLACED", "PREPARING", "READY"] } } },
-    },
-  });
-  if (!outlet) return NextResponse.json({ error: "Outlet not found" }, { status: 404 });
-
-  const mem = await prisma.membership.findFirst({ where: { userId, tenantId: outlet.tenantId } });
-  if (!mem || mem.role !== "OWNER") {
-    return NextResponse.json({ error: "Only the business owner can delete or decommission an outlet" }, { status: 403 });
-  }
-
-  if (outlet.orders.length > 0) {
-    return NextResponse.json(
-      { error: "Cannot delete branch with active running orders. Please close or complete open orders first." },
-      { status: 400 }
-    );
-  }
-
-  // Soft archive to preserve all historical financial and audit data
-  const updated = await prisma.outlet.update({
-    where: { id: outletId },
-    data: { status: "INACTIVE" },
-  });
-
-  appCache.delPrefix(`outlets_${outlet.tenantId}`);
-
-  await prisma.auditLog.create({
-    data: {
-      tenantId: outlet.tenantId,
+    const rlsCtx = {
       userId,
-      action: "OUTLET_DEACTIVATED",
-      entity: "Outlet",
-      entityId: outlet.id,
-      metadataJson: JSON.stringify({ name: outlet.name }),
-    },
-  });
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member" as const,
+    };
 
-  return NextResponse.json({ ok: true, outlet: updated, deactivated: true });
+    const txOutcome = await withRlsTransaction(rlsCtx, async (tx) => {
+      const outlet = await tx.outlet.findUnique({
+        where: { id: outletId },
+        include: {
+          orders: { where: { status: { in: ["OPEN", "PLACED", "PREPARING", "READY"] } } },
+        },
+      });
+      if (!outlet) return { status: 404 as const, error: "Outlet not found", outlet: null };
+      if (outlet.tenantId !== tenantId) {
+        return { status: 403 as const, error: "Forbidden: cross-tenant outlet access denied", outlet: null };
+      }
+      if (outlet.orders.length > 0) {
+        return {
+          status: 400 as const,
+          error: "Cannot delete branch with active running orders. Please close or complete open orders first.",
+          outlet: null,
+        };
+      }
+
+      const updated = await tx.outlet.update({
+        where: { id: outletId },
+        data: { status: "INACTIVE" },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: outlet.tenantId,
+          userId,
+          action: "OUTLET_DEACTIVATED",
+          entity: "Outlet",
+          entityId: outlet.id,
+          metadataJson: JSON.stringify({ name: outlet.name }),
+        },
+      });
+
+      return { status: 200 as const, error: null, outlet: updated };
+    });
+
+    if (txOutcome.error || !txOutcome.outlet) {
+      return NextResponse.json({ error: txOutcome.error }, { status: txOutcome.status });
+    }
+
+    appCache.delPrefix(`outlets_${txOutcome.outlet.tenantId}`);
+    return NextResponse.json({ ok: true, outlet: txOutcome.outlet, deactivated: true });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

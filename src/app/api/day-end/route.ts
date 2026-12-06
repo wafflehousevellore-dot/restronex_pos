@@ -1,38 +1,44 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { closeOutletDayEnd } from "@/lib/day-end-service";
+import { authErrorResponse, getTenantOutletScope, requireStaffContext } from "@/lib/server-auth";
 
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      permission: "reports.view",
+    });
+    const allowedOutlets = await getTenantOutletScope(membership, req.nextUrl.searchParams.get("outletId"));
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
+    const list = await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        userEmail: user.email,
+        tenantId: membership.tenantId,
+        outletId: membership.outletId ?? null,
+        accessMode: "tenant_member",
+      },
+      (tx) =>
+        tx.dayEndSummary.findMany({
+          where: {
+            tenantId: membership.tenantId,
+            outletId: { in: allowedOutlets },
+          },
+          include: { outlet: { select: { id: true, name: true } } },
+          orderBy: { date: "desc" },
+          take: 30,
+        })
+    );
 
-  const memChk = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!memChk) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const rawOutletId = req.nextUrl.searchParams.get("outletId")?.trim() || null;
-  const outletId = rawOutletId && rawOutletId !== "ALL" ? rawOutletId : null;
-
-  const list = await prisma.dayEndSummary.findMany({
-    where: {
-      tenantId,
-      ...(outletId ? { outletId } : {}),
-    },
-    include: { outlet: { select: { id: true, name: true } } },
-    orderBy: { date: "desc" },
-    take: 30,
-  });
-
-  return NextResponse.json(list);
+    return NextResponse.json(list);
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
   let body: {
     tenantId?: string;
     outletId?: string;
@@ -52,13 +58,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId || !body.outletId) {
+  if (!body.outletId) {
     return NextResponse.json({ error: "outletId required" }, { status: 400 });
   }
 
-  const memChk = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!memChk) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  try {
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      outletId: body.outletId,
+      permission: "shifts.manage",
+    });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
 
   const openingFloatPaise =
     body.openingFloatPaise !== undefined && body.openingFloatPaise !== ""
@@ -93,11 +104,22 @@ export async function POST(req: NextRequest) {
     cashWithdrawalsReason: body.cashWithdrawalsReason || null,
     managerNotes: body.managerNotes || null,
     forceCloseWithOpenOrders: !!body.forceCloseWithOpenOrders,
+    rlsContext: {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email,
+      tenantId,
+      outletId: membership.outletId ?? body.outletId,
+      accessMode: "tenant_member",
+    },
   });
 
-  if ("error" in result) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
-  }
+    if ("error" in result) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
 
-  return NextResponse.json({ summary: result.summary, zReport: result.zReport });
+    return NextResponse.json({ summary: result.summary, zReport: result.zReport });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

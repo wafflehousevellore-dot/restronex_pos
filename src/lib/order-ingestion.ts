@@ -1,5 +1,21 @@
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { broadcastKdsEvent } from "./kds-events";
+import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
+
+type KdsBroadcast = Parameters<typeof broadcastKdsEvent>[0];
+type AtomicRunner = <T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) => Promise<T>;
+
+export interface IngestionOptions {
+  /**
+   * When set, every read and write runs inside one transaction bound to this RLS context and
+   * KDS broadcasts are emitted only after COMMIT.
+   */
+  rlsContext?: RlsContextParams;
+  /**
+   * Reuse an active transaction client already bound to a verified RLS context.
+   */
+  tx?: Prisma.TransactionClient;
+}
 
 export type OrderSource = "POS" | "SWIGGY" | "ZOMATO" | "WEBSITE" | "TABLE_QR";
 
@@ -63,7 +79,66 @@ export interface IngestionResult {
  * Ingests orders from POS, Swiggy, Zomato, Online Website, or Table QR into RestroNex.
  * Guarantees idempotency: never creates two kitchen tickets for the same incoming order.
  */
-export async function ingestOrder(payload: NormalizedOrderPayload): Promise<IngestionResult> {
+export async function ingestOrder(
+  payload: NormalizedOrderPayload,
+  options?: IngestionOptions
+): Promise<IngestionResult> {
+  if (options?.tx) {
+    const deferred: KdsBroadcast[] = [];
+    const res = await ingestOrderWithClient(
+      payload,
+      options.tx,
+      (fn) => fn(options.tx!),
+      (e) => deferred.push(e)
+    );
+    if (res.ok && !res.isDuplicate) {
+      for (const event of deferred) broadcastKdsEvent(event);
+    }
+    return res;
+  }
+
+  if (!options?.rlsContext) {
+    throw new Error(
+      "RLS_CONTEXT_REQUIRED: ingestOrder requires an explicit rlsContext or active transaction client"
+    );
+  }
+
+  const deferred: KdsBroadcast[] = [];
+  let result: IngestionResult;
+  try {
+    result = await withRlsTransaction(
+      options.rlsContext,
+      async (tx) => {
+        const res = await ingestOrderWithClient(payload, tx, (fn) => fn(tx), (e) => deferred.push(e));
+        if (!res.ok && !res.isDuplicate) {
+          const err: any = new Error(res.error || "Failed to ingest order into kitchen system");
+          err.ingestionResult = res;
+          throw err;
+        }
+        return res;
+      },
+      { maxWait: 15000, timeout: 20000 }
+    );
+  } catch (err: any) {
+    return (
+      err?.ingestionResult ?? {
+        ok: false,
+        status: "FAILED",
+        source: payload.source,
+        error: err?.message || "Failed to ingest order into kitchen system",
+      }
+    );
+  }
+  for (const event of deferred) broadcastKdsEvent(event);
+  return result;
+}
+
+async function ingestOrderWithClient(
+  payload: NormalizedOrderPayload,
+  db: Prisma.TransactionClient,
+  atomic: AtomicRunner,
+  emit: (event: KdsBroadcast) => void
+): Promise<IngestionResult> {
   try {
     const {
       tenantId,
@@ -97,7 +172,7 @@ export async function ingestOrder(payload: NormalizedOrderPayload): Promise<Inge
     }
 
     // 1. Idempotency Check: check if order already exists in this tenant
-    const existingOrder = await prisma.order.findFirst({
+    const existingOrder = await db.order.findFirst({
       where: {
         tenantId,
         OR: [
@@ -126,16 +201,16 @@ export async function ingestOrder(payload: NormalizedOrderPayload): Promise<Inge
     }
 
     // 2. Resolve or create fallback MenuItem for foreign key requirements
-    let fallbackMenuItem = await prisma.menuItem.findFirst({
+    let fallbackMenuItem = await db.menuItem.findFirst({
       where: { tenantId },
     });
 
     if (!fallbackMenuItem) {
-      let defaultCat = await prisma.menuCategory.findFirst({
+      let defaultCat = await db.menuCategory.findFirst({
         where: { tenantId },
       });
       if (!defaultCat) {
-        defaultCat = await prisma.menuCategory.create({
+        defaultCat = await db.menuCategory.create({
           data: {
             tenantId,
             name: "Menu",
@@ -143,7 +218,7 @@ export async function ingestOrder(payload: NormalizedOrderPayload): Promise<Inge
           },
         });
       }
-      fallbackMenuItem = await prisma.menuItem.create({
+      fallbackMenuItem = await db.menuItem.create({
         data: {
           tenantId,
           categoryId: defaultCat.id,
@@ -155,7 +230,7 @@ export async function ingestOrder(payload: NormalizedOrderPayload): Promise<Inge
     }
 
     // 2b. Map items against tenant menu items
-    const tenantMenuItems = await prisma.menuItem.findMany({
+    const tenantMenuItems = await db.menuItem.findMany({
       where: { tenantId },
       select: { id: true, name: true, pricePaise: true },
     });
@@ -220,7 +295,7 @@ export async function ingestOrder(payload: NormalizedOrderPayload): Promise<Inge
     const primaryStation = items.find((i) => i.station && i.station !== "MAIN")?.station || "MAIN";
 
     // 5. Atomic transaction to create Order, OrderItems, Payment, KitchenTicket, and PrintJob
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await atomic(async (tx) => {
       const safeTotalPaise = totalPaise ?? (items.reduce((acc, i) => acc + (i.totalPaise || (i.unitPricePaise * i.quantity)), 0) + (taxPaise || 0) - (discountPaise || 0));
       const safeSubtotalPaise = (subtotalPaise !== undefined && !isNaN(subtotalPaise)) ? subtotalPaise : items.reduce((acc, i) => acc + (i.totalPaise || (i.unitPricePaise * i.quantity)), 0);
       const safeTaxPaise = taxPaise ?? 0;
@@ -353,7 +428,7 @@ export async function ingestOrder(payload: NormalizedOrderPayload): Promise<Inge
 
     // 6. Broadcast Realtime KDS Event
     const itemsSummary = items.map((i) => `${i.quantity}x ${i.name}`).join(", ");
-    broadcastKdsEvent({
+    emit({
       type: "NEW_ORDER",
       tenantId,
       outletId,
@@ -407,7 +482,36 @@ export async function cancelOrder(params: {
   externalOrderId?: string;
   reason?: string;
   source: string;
-}): Promise<{ ok: boolean; orderId?: string; orderNumber?: string; error?: string }> {
+}, options?: IngestionOptions): Promise<{ ok: boolean; orderId?: string; orderNumber?: string; error?: string }> {
+  if (options?.tx) {
+    const deferred: KdsBroadcast[] = [];
+    const result = await cancelOrderWithClient(params, options.tx, (e) => deferred.push(e), true);
+    if (result.ok) for (const event of deferred) broadcastKdsEvent(event);
+    return result;
+  }
+  if (!options?.rlsContext) {
+    throw new Error(
+      "RLS_CONTEXT_REQUIRED: cancelOrder requires an explicit rlsContext or active transaction client"
+    );
+  }
+  const deferred: KdsBroadcast[] = [];
+  try {
+    const result = await withRlsTransaction(options.rlsContext, (tx) =>
+      cancelOrderWithClient(params, tx, (e) => deferred.push(e), true)
+    );
+    if (result.ok) for (const event of deferred) broadcastKdsEvent(event);
+    return result;
+  } catch (err: any) {
+    return { ok: false, error: err?.message || "Failed to cancel order" };
+  }
+}
+
+async function cancelOrderWithClient(
+  params: Parameters<typeof cancelOrder>[0],
+  db: Prisma.TransactionClient,
+  emit: (event: KdsBroadcast) => void,
+  enforceOutlet: boolean
+): Promise<{ ok: boolean; orderId?: string; orderNumber?: string; error?: string }> {
   try {
     const { tenantId, orderNumber, externalOrderId, reason = "Cancelled by aggregator", source } = params;
 
@@ -424,9 +528,10 @@ export async function cancelOrder(params: {
       )
     );
 
-    const targetOrder = await prisma.order.findFirst({
+    const targetOrder = await db.order.findFirst({
       where: {
         tenantId,
+        ...(enforceOutlet && params.outletId ? { outletId: params.outletId } : {}),
         OR: [
           ...searchTerms.map((t) => ({ orderNumber: t })),
           ...searchTerms.map((t) => ({ aggregatorOrderId: t })),
@@ -442,8 +547,8 @@ export async function cancelOrder(params: {
     }
 
     // Update order status
-    await prisma.order.update({
-      where: { id: targetOrder.id },
+    await db.order.updateMany({
+      where: { id: targetOrder.id, tenantId, outletId: targetOrder.outletId },
       data: {
         status: "CANCELLED",
         cancelReason: reason,
@@ -453,8 +558,10 @@ export async function cancelOrder(params: {
     });
 
     // Update ONLY this specific order's kitchen tickets
-    await prisma.kitchenTicket.updateMany({
+    await db.kitchenTicket.updateMany({
       where: {
+        tenantId,
+        outletId: targetOrder.outletId,
         id: { in: targetOrder.kotTickets.map((t) => t.id) },
       },
       data: {
@@ -463,7 +570,7 @@ export async function cancelOrder(params: {
     });
 
     // Broadcast cancellation event to trigger cancellation audio alarm on kitchen displays
-    broadcastKdsEvent({
+    emit({
       type: "ORDER_CANCELLED",
       tenantId,
       outletId: targetOrder.outletId,
@@ -486,129 +593,146 @@ export async function cancelOrder(params: {
   }
 }
 
+export type KitchenTicketStatus = "RECEIVED" | "ACCEPTED" | "PREPARING" | "READY" | "COMPLETED";
+
 /**
- * Acknowledges a kitchen ticket, stopping the repeating sound alert on all kitchen displays.
+ * Permitted KDS ticket transitions. READY/COMPLETED -> PREPARING is the KDS "recall" flow.
+ * CANCELLED is terminal and only reachable through order cancellation.
  */
-export async function acknowledgeKitchenTicket(params: {
-  ticketId: string;
-  tenantId: string;
-  userId?: string;
-  userName?: string;
-}): Promise<{ ok: boolean; ticket?: any; error?: string }> {
-  try {
-    const { ticketId, tenantId, userName = "Kitchen Staff" } = params;
+export const KITCHEN_TICKET_TRANSITIONS: Record<string, KitchenTicketStatus[]> = {
+  RECEIVED: ["ACCEPTED", "PREPARING"],
+  ACCEPTED: ["PREPARING", "READY"],
+  PREPARING: ["READY"],
+  READY: ["COMPLETED", "PREPARING"],
+  COMPLETED: ["PREPARING"],
+  CANCELLED: [],
+};
 
-    const existing = await prisma.kitchenTicket.findFirst({
-      where: { id: ticketId, tenantId },
-      include: { order: true },
-    });
-
-    if (!existing) {
-      return { ok: false, error: "Kitchen ticket not found" };
-    }
-
-    const now = new Date();
-    const updated = await prisma.kitchenTicket.update({
-      where: { id: ticketId },
-      data: {
-        acknowledgedAt: now,
-        acknowledgedBy: userName,
-        status: existing.status === "RECEIVED" ? "ACCEPTED" : existing.status,
-      },
-    });
-
-    broadcastKdsEvent({
-      type: "TICKET_ACKNOWLEDGED",
-      tenantId,
-      outletId: existing.outletId,
-      ticketId,
-      orderId: existing.orderId,
-      orderNumber: existing.order?.orderNumber,
-      status: updated.status,
-    });
-
-    return { ok: true, ticket: updated };
-  } catch (err: any) {
-    console.error("[OrderIngestion] Acknowledge error:", err);
-    return { ok: false, error: err?.message || "Failed to acknowledge ticket" };
-  }
+export interface KitchenTicketMutationResult {
+  ok: boolean;
+  ticket?: any;
+  error?: string;
+  httpStatus?: number;
+  event?: KdsBroadcast;
 }
 
 /**
- * Updates a kitchen ticket status (ACCEPTED -> PREPARING -> READY -> COMPLETED).
+ * Acknowledges a kitchen ticket inside the caller's RLS transaction.
+ * The caller must broadcast `event` after COMMIT.
  */
-export async function updateKitchenTicketStatus(params: {
-  ticketId: string;
-  tenantId: string;
-  status: "RECEIVED" | "ACCEPTED" | "PREPARING" | "READY" | "COMPLETED";
-  userName?: string;
-}): Promise<{ ok: boolean; ticket?: any; error?: string }> {
-  try {
-    const { ticketId, tenantId, status, userName } = params;
+export async function acknowledgeKitchenTicket(
+  tx: Prisma.TransactionClient,
+  params: { ticketId: string; tenantId: string; outletId: string; userName?: string }
+): Promise<KitchenTicketMutationResult> {
+  const { ticketId, tenantId, outletId, userName = "Kitchen Staff" } = params;
 
-    const existing = await prisma.kitchenTicket.findFirst({
-      where: { id: ticketId, tenantId },
-      include: { order: true },
-    });
+  const existing = await tx.kitchenTicket.findFirst({
+    where: { id: ticketId, tenantId, outletId },
+    include: { order: { select: { orderNumber: true } } },
+  });
+  if (!existing) return { ok: false, httpStatus: 404, error: "Kitchen ticket not found" };
+  if (existing.status === "CANCELLED") {
+    return { ok: false, httpStatus: 409, error: "Cancelled tickets cannot be acknowledged" };
+  }
 
-    if (!existing) {
-      return { ok: false, error: "Kitchen ticket not found" };
-    }
+  const nextStatus = existing.status === "RECEIVED" ? "ACCEPTED" : existing.status;
+  const updated = await tx.kitchenTicket.updateMany({
+    where: { id: ticketId, tenantId, outletId, status: existing.status },
+    data: { acknowledgedAt: new Date(), acknowledgedBy: userName, status: nextStatus },
+  });
+  if (updated.count !== 1) return { ok: false, httpStatus: 409, error: "Kitchen ticket changed concurrently" };
 
-    const updateData: any = { status };
-    if (!existing.acknowledgedAt) {
-      updateData.acknowledgedAt = new Date();
-      updateData.acknowledgedBy = userName || "Kitchen Staff";
-    }
+  const ticket = await tx.kitchenTicket.findFirst({ where: { id: ticketId, tenantId, outletId } });
+  return {
+    ok: true,
+    ticket,
+    event: {
+      type: "TICKET_ACKNOWLEDGED",
+      tenantId,
+      outletId,
+      ticketId,
+      orderId: existing.orderId,
+      orderNumber: existing.order?.orderNumber,
+      status: nextStatus,
+    },
+  };
+}
 
-    const updated = await prisma.kitchenTicket.update({
-      where: { id: ticketId },
-      data: updateData,
-    });
+/**
+ * Applies a validated KDS status transition and synchronises the parent order inside the
+ * caller's RLS transaction. The caller must broadcast `event` after COMMIT.
+ */
+export async function updateKitchenTicketStatus(
+  tx: Prisma.TransactionClient,
+  params: { ticketId: string; tenantId: string; outletId: string; status: string; userName?: string }
+): Promise<KitchenTicketMutationResult> {
+  const { ticketId, tenantId, outletId, status, userName } = params;
 
-    // Synchronize Order status
-    let orderStatus = existing.order.status;
-    let kotStatus = existing.order.kotStatus;
-    let aggregatorStatus = existing.order.aggregatorStatus;
+  const existing = await tx.kitchenTicket.findFirst({
+    where: { id: ticketId, tenantId, outletId },
+    include: { order: true },
+  });
+  if (!existing) return { ok: false, httpStatus: 404, error: "Kitchen ticket not found" };
+  if (existing.order.tenantId !== tenantId || existing.order.outletId !== outletId) {
+    return { ok: false, httpStatus: 403, error: "Kitchen ticket order does not belong to this outlet" };
+  }
+  const allowed = KITCHEN_TICKET_TRANSITIONS[existing.status] ?? [];
+  if (!allowed.includes(status as KitchenTicketStatus)) {
+    return { ok: false, httpStatus: 409, error: `Invalid kitchen ticket transition ${existing.status} -> ${status}` };
+  }
 
-    if (status === "ACCEPTED") {
-      kotStatus = "ACCEPTED";
-      aggregatorStatus = "CONFIRMED";
-    } else if (status === "PREPARING") {
-      kotStatus = "PREPARING";
-      orderStatus = "IN_PROGRESS";
-      aggregatorStatus = "PREPARING";
-    } else if (status === "READY") {
-      kotStatus = "READY";
-      aggregatorStatus = "READY_FOR_PICKUP";
-    } else if (status === "COMPLETED") {
-      kotStatus = "SERVED";
-      orderStatus = "BILLED";
-      aggregatorStatus = "DELIVERED";
-    }
+  const updateData: Prisma.KitchenTicketUpdateManyMutationInput = { status };
+  if (!existing.acknowledgedAt) {
+    updateData.acknowledgedAt = new Date();
+    updateData.acknowledgedBy = userName || "Kitchen Staff";
+  }
+  const updated = await tx.kitchenTicket.updateMany({
+    where: { id: ticketId, tenantId, outletId, status: existing.status },
+    data: updateData,
+  });
+  if (updated.count !== 1) return { ok: false, httpStatus: 409, error: "Kitchen ticket changed concurrently" };
 
-    await prisma.order.update({
-      where: { id: existing.orderId },
-      data: {
-        kotStatus,
-        status: orderStatus,
-        ...(aggregatorStatus ? { aggregatorStatus } : {}),
-      },
-    });
+  let orderStatus = existing.order.status;
+  let kotStatus = existing.order.kotStatus;
+  let aggregatorStatus = existing.order.aggregatorStatus;
 
-    broadcastKdsEvent({
+  if (status === "ACCEPTED") {
+    kotStatus = "ACCEPTED";
+    aggregatorStatus = "CONFIRMED";
+  } else if (status === "PREPARING") {
+    kotStatus = "PREPARING";
+    orderStatus = "IN_PROGRESS";
+    aggregatorStatus = "PREPARING";
+  } else if (status === "READY") {
+    kotStatus = "READY";
+    aggregatorStatus = "READY_FOR_PICKUP";
+  } else if (status === "COMPLETED") {
+    kotStatus = "SERVED";
+    orderStatus = "BILLED";
+    aggregatorStatus = "DELIVERED";
+  }
+
+  await tx.order.updateMany({
+    where: { id: existing.orderId, tenantId, outletId },
+    data: {
+      kotStatus,
+      status: orderStatus,
+      ...(aggregatorStatus ? { aggregatorStatus } : {}),
+    },
+  });
+
+  const ticket = await tx.kitchenTicket.findFirst({ where: { id: ticketId, tenantId, outletId } });
+  return {
+    ok: true,
+    ticket,
+    event: {
       type: "TICKET_STATUS_UPDATED",
       tenantId,
-      outletId: existing.outletId,
+      outletId,
       ticketId,
       orderId: existing.orderId,
       orderNumber: existing.order.orderNumber,
       status,
-    });
-
-    return { ok: true, ticket: updated };
-  } catch (err: any) {
-    console.error("[OrderIngestion] Status update error:", err);
-    return { ok: false, error: err?.message || "Failed to update ticket status" };
-  }
+    },
+  };
 }

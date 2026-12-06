@@ -473,7 +473,9 @@ export const ModelName = {
   AggregatorOrderReference: 'AggregatorOrderReference',
   AggregatorWebhookEvent: 'AggregatorWebhookEvent',
   AggregatorSyncJob: 'AggregatorSyncJob',
-  AggregatorExceptionQueue: 'AggregatorExceptionQueue'
+  AggregatorExceptionQueue: 'AggregatorExceptionQueue',
+  PlatformCoupon: 'PlatformCoupon',
+  PlatformCouponRedemption: 'PlatformCouponRedemption'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -489,7 +491,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "platformMfaCredential" | "tenant" | "membership" | "outlet" | "staffProfile" | "outletMember" | "staffInvitation" | "restaurantSetting" | "outletWhatsAppConfig" | "taxConfig" | "menuCategory" | "menuItem" | "menuVariant" | "menuModifier" | "addonGroup" | "addonOption" | "productAddonGroup" | "orderItemAddon" | "table" | "order" | "orderItem" | "kitchenTicket" | "payment" | "paymentRefund" | "cashierShift" | "inventoryItem" | "recipe" | "recipeIngredient" | "supplier" | "purchaseOrder" | "purchaseOrderItem" | "stockMovement" | "bulkSale" | "bulkSaleItem" | "stockTransfer" | "stockTransferItem" | "customer" | "loyaltyTxn" | "subscriptionPlan" | "subscription" | "subscriptionNotification" | "subscriptionPayment" | "webhookEvent" | "tenantPaymentGatewayConfig" | "paymentAttempt" | "paymentReconciliationLog" | "integrationConfig" | "token" | "reservation" | "feedback" | "expense" | "supplierPrice" | "dayEndSummary" | "auditLog" | "demoRequest" | "pendingRegistration" | "qrOrderingSession" | "printerDevice" | "printerRoutingRule" | "printJob" | "customerConsent" | "whatsAppDeliveryLog" | "invoiceRecord" | "customerMessageLog" | "featureUsage" | "whatsAppMessageQueue" | "marketplaceService" | "organizationServiceActivation" | "serviceActivationEvent" | "aggregatorConnection" | "aggregatorOutletMapping" | "aggregatorMenuMapping" | "aggregatorOrderReference" | "aggregatorWebhookEvent" | "aggregatorSyncJob" | "aggregatorExceptionQueue"
+    modelProps: "user" | "platformMfaCredential" | "tenant" | "membership" | "outlet" | "staffProfile" | "outletMember" | "staffInvitation" | "restaurantSetting" | "outletWhatsAppConfig" | "taxConfig" | "menuCategory" | "menuItem" | "menuVariant" | "menuModifier" | "addonGroup" | "addonOption" | "productAddonGroup" | "orderItemAddon" | "table" | "order" | "orderItem" | "kitchenTicket" | "payment" | "paymentRefund" | "cashierShift" | "inventoryItem" | "recipe" | "recipeIngredient" | "supplier" | "purchaseOrder" | "purchaseOrderItem" | "stockMovement" | "bulkSale" | "bulkSaleItem" | "stockTransfer" | "stockTransferItem" | "customer" | "loyaltyTxn" | "subscriptionPlan" | "subscription" | "subscriptionNotification" | "subscriptionPayment" | "webhookEvent" | "tenantPaymentGatewayConfig" | "paymentAttempt" | "paymentReconciliationLog" | "integrationConfig" | "token" | "reservation" | "feedback" | "expense" | "supplierPrice" | "dayEndSummary" | "auditLog" | "demoRequest" | "pendingRegistration" | "qrOrderingSession" | "printerDevice" | "printerRoutingRule" | "printJob" | "customerConsent" | "whatsAppDeliveryLog" | "invoiceRecord" | "customerMessageLog" | "featureUsage" | "whatsAppMessageQueue" | "marketplaceService" | "organizationServiceActivation" | "serviceActivationEvent" | "aggregatorConnection" | "aggregatorOutletMapping" | "aggregatorMenuMapping" | "aggregatorOrderReference" | "aggregatorWebhookEvent" | "aggregatorSyncJob" | "aggregatorExceptionQueue" | "platformCoupon" | "platformCouponRedemption"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -6191,6 +6193,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    PlatformCoupon: {
+      payload: Prisma.$PlatformCouponPayload<ExtArgs>
+      fields: Prisma.PlatformCouponFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PlatformCouponFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PlatformCouponFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload>
+        }
+        findFirst: {
+          args: Prisma.PlatformCouponFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PlatformCouponFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload>
+        }
+        findMany: {
+          args: Prisma.PlatformCouponFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload>[]
+        }
+        create: {
+          args: Prisma.PlatformCouponCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload>
+        }
+        createMany: {
+          args: Prisma.PlatformCouponCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PlatformCouponCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload>[]
+        }
+        delete: {
+          args: Prisma.PlatformCouponDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload>
+        }
+        update: {
+          args: Prisma.PlatformCouponUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload>
+        }
+        deleteMany: {
+          args: Prisma.PlatformCouponDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PlatformCouponUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PlatformCouponUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload>[]
+        }
+        upsert: {
+          args: Prisma.PlatformCouponUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponPayload>
+        }
+        aggregate: {
+          args: Prisma.PlatformCouponAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePlatformCoupon>
+        }
+        groupBy: {
+          args: Prisma.PlatformCouponGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformCouponGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PlatformCouponCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformCouponCountAggregateOutputType> | number
+        }
+      }
+    }
+    PlatformCouponRedemption: {
+      payload: Prisma.$PlatformCouponRedemptionPayload<ExtArgs>
+      fields: Prisma.PlatformCouponRedemptionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PlatformCouponRedemptionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PlatformCouponRedemptionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload>
+        }
+        findFirst: {
+          args: Prisma.PlatformCouponRedemptionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PlatformCouponRedemptionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload>
+        }
+        findMany: {
+          args: Prisma.PlatformCouponRedemptionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload>[]
+        }
+        create: {
+          args: Prisma.PlatformCouponRedemptionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload>
+        }
+        createMany: {
+          args: Prisma.PlatformCouponRedemptionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PlatformCouponRedemptionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload>[]
+        }
+        delete: {
+          args: Prisma.PlatformCouponRedemptionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload>
+        }
+        update: {
+          args: Prisma.PlatformCouponRedemptionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload>
+        }
+        deleteMany: {
+          args: Prisma.PlatformCouponRedemptionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PlatformCouponRedemptionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PlatformCouponRedemptionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload>[]
+        }
+        upsert: {
+          args: Prisma.PlatformCouponRedemptionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PlatformCouponRedemptionPayload>
+        }
+        aggregate: {
+          args: Prisma.PlatformCouponRedemptionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePlatformCouponRedemption>
+        }
+        groupBy: {
+          args: Prisma.PlatformCouponRedemptionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformCouponRedemptionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PlatformCouponRedemptionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PlatformCouponRedemptionCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -7633,6 +7783,42 @@ export const AggregatorExceptionQueueScalarFieldEnum = {
 export type AggregatorExceptionQueueScalarFieldEnum = (typeof AggregatorExceptionQueueScalarFieldEnum)[keyof typeof AggregatorExceptionQueueScalarFieldEnum]
 
 
+export const PlatformCouponScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  description: 'description',
+  discountType: 'discountType',
+  discountValue: 'discountValue',
+  maxDiscountPaise: 'maxDiscountPaise',
+  minSubtotalPaise: 'minSubtotalPaise',
+  allowedPlans: 'allowedPlans',
+  allowedCycles: 'allowedCycles',
+  maxRedemptions: 'maxRedemptions',
+  perTenantLimit: 'perTenantLimit',
+  redeemedCount: 'redeemedCount',
+  startsAt: 'startsAt',
+  expiresAt: 'expiresAt',
+  isActive: 'isActive',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PlatformCouponScalarFieldEnum = (typeof PlatformCouponScalarFieldEnum)[keyof typeof PlatformCouponScalarFieldEnum]
+
+
+export const PlatformCouponRedemptionScalarFieldEnum = {
+  id: 'id',
+  couponId: 'couponId',
+  tenantId: 'tenantId',
+  razorpayOrderId: 'razorpayOrderId',
+  discountPaise: 'discountPaise',
+  createdAt: 'createdAt'
+} as const
+
+export type PlatformCouponRedemptionScalarFieldEnum = (typeof PlatformCouponRedemptionScalarFieldEnum)[keyof typeof PlatformCouponRedemptionScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -7953,6 +8139,8 @@ export type GlobalOmitConfig = {
   aggregatorWebhookEvent?: Prisma.AggregatorWebhookEventOmit
   aggregatorSyncJob?: Prisma.AggregatorSyncJobOmit
   aggregatorExceptionQueue?: Prisma.AggregatorExceptionQueueOmit
+  platformCoupon?: Prisma.PlatformCouponOmit
+  platformCouponRedemption?: Prisma.PlatformCouponRedemptionOmit
 }
 
 /* Types for Logging */

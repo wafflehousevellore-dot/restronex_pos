@@ -4,11 +4,14 @@
  * granular permission keys, and subscription entitlements on the server.
  */
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { NextResponse } from "next/server";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, type AuthDiagnosticCode } from "@/lib/auth";
 import { hasPermission as checkHasPermission, PermissionKey } from "@/lib/permissions";
 import { getEntitlements, Entitlements } from "@/lib/entitlements";
+import { withOptionalRlsTransaction, withRlsTransaction } from "@/lib/rls-context";
 
 export interface AuthenticatedUser {
   id: string;
@@ -58,18 +61,26 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     return null;
   }
 
-  const dbUser = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      avatarUrl: true,
-      clerkId: true,
-      isPlatformAdmin: true,
-      role: true,
+  const dbUser = await withRlsTransaction(
+    {
+      userId: session.userId,
+      clerkUserId: session.clerkUserId ?? null,
+      accessMode: "tenant_discovery",
     },
-  });
+    (tx) =>
+      tx.user.findUnique({
+        where: { id: session.userId! },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          avatarUrl: true,
+          clerkId: true,
+          isPlatformAdmin: true,
+          role: true,
+        },
+      })
+  );
 
   if (!dbUser) return null;
 
@@ -79,21 +90,31 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     name: dbUser.name,
     avatarUrl: dbUser.avatarUrl,
     clerkUserId: dbUser.clerkId || session.clerkUserId,
-    isPlatformAdmin: Boolean(dbUser.isPlatformAdmin),
+    isPlatformAdmin: Boolean(session.user.isPlatformAdmin && dbUser.isPlatformAdmin),
   };
 }
 
 /**
  * 2. Retrieves active organization membership for user and tenant context.
+ * Resolves Clerk org IDs cleanly inside transaction-scoped `tenant_discovery` RLS,
+ * never trusts unverified tenant selectors, and validates tenant ownership for every outlet.
  */
 export async function getOrganizationMembership(
   userId: string,
-  tenantId?: string | null
+  tenantId?: string | null,
+  clerkUserId?: string | null
 ): Promise<OrganizationMembership | null> {
   if (!userId) return null;
 
-  // Determine active tenantId: explicit parameter -> cookie -> user's first active membership
-  let targetTenantId = tenantId;
+  let targetTenantId = tenantId?.trim() || null;
+  if (!targetTenantId) {
+    try {
+      const h = await headers();
+      targetTenantId = h.get("x-tenant-id")?.trim() || null;
+    } catch {
+      targetTenantId = null;
+    }
+  }
   if (!targetTenantId) {
     try {
       const c = await cookies();
@@ -103,94 +124,142 @@ export async function getOrganizationMembership(
     }
   }
 
-  const membershipWhere = targetTenantId
-    ? { userId, tenantId: targetTenantId }
-    : { userId };
-
-  const membership = await prisma.membership.findFirst({
-    where: {
-      ...membershipWhere,
-      status: "ACTIVE", // Only active memberships are considered
+  return withRlsTransaction(
+    {
+      userId,
+      clerkUserId: clerkUserId ?? null,
+      accessMode: "tenant_discovery",
     },
-    include: {
-      tenant: {
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          status: true,
-          onboardingComplete: true,
-          clerkOrgId: true,
+    async (tx) => {
+      let mappedTenantId: string | null = null;
+      if (targetTenantId) {
+        const tById = await tx.tenant.findUnique({
+          where: { id: targetTenantId },
+          select: { id: true, status: true },
+        }).catch(() => null);
+        if (tById) {
+          if (tById.status !== "ACTIVE") return null;
+          mappedTenantId = tById.id;
+        } else {
+          const tByClerk = await tx.tenant.findUnique({
+            where: { clerkOrgId: targetTenantId },
+            select: { id: true, status: true },
+          }).catch(() => null);
+          if (!tByClerk || tByClerk.status !== "ACTIVE") return null;
+          mappedTenantId = tByClerk.id;
+        }
+      }
+
+      const membershipWhere = mappedTenantId
+        ? { userId, tenantId: mappedTenantId }
+        : { userId };
+
+      const membership = await tx.membership.findFirst({
+        where: {
+          ...membershipWhere,
+          status: "ACTIVE",
         },
-      },
-      staffProfile: true,
-      outletMembers: {
-        where: { status: "ACTIVE" },
         include: {
-          outlet: {
-            select: { id: true, name: true, slug: true, status: true },
+          tenant: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              status: true,
+              onboardingComplete: true,
+              clerkOrgId: true,
+            },
+          },
+          staffProfile: true,
+          outletMembers: {
+            where: { status: "ACTIVE" },
+            include: {
+              outlet: {
+                select: { id: true, tenantId: true, name: true, slug: true, status: true },
+              },
+            },
           },
         },
-      },
-    },
-    orderBy: { createdAt: "asc" },
-  });
-
-  if (!membership || membership.tenant.status !== "ACTIVE") {
-    return null;
-  }
-
-  // Parse permissions
-  let permissions: string[] = [];
-  if (membership.permissionsJson) {
-    try {
-      permissions = JSON.parse(membership.permissionsJson);
-    } catch {
-      permissions = [];
-    }
-  }
-
-  // Collect authorized outlets: primary assigned outlet + any multi-outlet assignments
-  const outletMap = new Map<string, { id: string; name: string; slug: string }>();
-
-  // If role is OWNER or MANAGER without specific outlet restrictions, they have access to all tenant outlets
-  if (membership.role === "OWNER" || (membership.role === "MANAGER" && !membership.outletId && membership.outletMembers.length === 0)) {
-    const allOutlets = await prisma.outlet.findMany({
-      where: { tenantId: membership.tenantId, status: "ACTIVE" },
-      select: { id: true, name: true, slug: true },
-    });
-    for (const o of allOutlets) {
-      outletMap.set(o.id, o);
-    }
-  } else {
-    if (membership.outletId) {
-      const primaryOutlet = await prisma.outlet.findUnique({
-        where: { id: membership.outletId },
-        select: { id: true, name: true, slug: true, status: true },
+        orderBy: { createdAt: "asc" },
       });
-      if (primaryOutlet && primaryOutlet.status === "ACTIVE") {
-        outletMap.set(primaryOutlet.id, primaryOutlet);
-      }
-    }
-    for (const om of membership.outletMembers) {
-      if (om.outlet && om.outlet.status === "ACTIVE") {
-        outletMap.set(om.outlet.id, om.outlet);
-      }
-    }
-  }
 
-  return {
-    id: membership.id,
-    userId: membership.userId,
-    tenantId: membership.tenantId,
-    role: membership.role,
-    status: membership.status,
-    outletId: membership.outletId,
-    permissions,
-    tenant: membership.tenant,
-    staffProfile: membership.staffProfile,
-    authorizedOutlets: Array.from(outletMap.values()),
-  };
+      if (!membership || membership.status !== "ACTIVE" || !membership.tenant || membership.tenant.status !== "ACTIVE") {
+        return null;
+      }
+
+      // Parse permissions
+      let permissions: string[] = [];
+      if (membership.permissionsJson) {
+        try {
+          permissions = JSON.parse(membership.permissionsJson);
+        } catch {
+          permissions = [];
+        }
+      }
+
+      // Collect authorized outlets strictly owned by this tenant
+      const outletMap = new Map<string, { id: string; name: string; slug: string }>();
+
+      if (
+        membership.role === "OWNER" ||
+        (["MANAGER", "HEAD_OFFICE"].includes(membership.role) &&
+          !membership.outletId &&
+          membership.outletMembers.length === 0)
+      ) {
+        const allOutlets = await tx.outlet.findMany({
+          where: { tenantId: membership.tenantId, status: "ACTIVE" },
+          select: { id: true, name: true, slug: true },
+        });
+        for (const o of allOutlets) {
+          outletMap.set(o.id, o);
+        }
+      } else {
+        if (membership.outletId) {
+          const primaryOutlet = await tx.outlet.findUnique({
+            where: { id: membership.outletId },
+            select: { id: true, tenantId: true, name: true, slug: true, status: true },
+          });
+          if (
+            primaryOutlet &&
+            primaryOutlet.status === "ACTIVE" &&
+            primaryOutlet.tenantId === membership.tenantId
+          ) {
+            outletMap.set(primaryOutlet.id, {
+              id: primaryOutlet.id,
+              name: primaryOutlet.name,
+              slug: primaryOutlet.slug,
+            });
+          }
+        }
+        for (const om of membership.outletMembers) {
+          if (
+            om.outlet &&
+            om.outlet.status === "ACTIVE" &&
+            (!om.outlet.tenantId || om.outlet.tenantId === membership.tenantId)
+          ) {
+            outletMap.set(om.outlet.id, {
+              id: om.outlet.id,
+              name: om.outlet.name,
+              slug: om.outlet.slug,
+            });
+          }
+        }
+      }
+
+      return {
+        id: membership.id,
+        userId: membership.userId,
+        tenantId: membership.tenantId,
+        role: membership.role,
+        status: membership.status,
+        outletId: membership.outletId,
+        permissions,
+        tenant: membership.tenant,
+        staffProfile: membership.staffProfile,
+        authorizedOutlets: Array.from(outletMap.values()),
+      };
+    }
+  );
 }
 
 /**
@@ -230,10 +299,21 @@ export function requirePermission(
  */
 export async function requireOrganizationAccess(
   userId: string,
-  tenantId: string
+  tenantId: string,
+  clerkUserId?: string | null
 ): Promise<OrganizationMembership> {
-  const membership = await getOrganizationMembership(userId, tenantId);
-  if (!membership || membership.tenantId !== tenantId) {
+  if (!tenantId || !tenantId.trim()) {
+    const err: any = new Error("Forbidden: organization identifier is required");
+    err.status = 403;
+    throw err;
+  }
+  const membership = await getOrganizationMembership(userId, tenantId.trim(), clerkUserId);
+  if (
+    !membership ||
+    membership.status !== "ACTIVE" ||
+    membership.tenant.status !== "ACTIVE" ||
+    (membership.tenantId !== tenantId.trim() && membership.tenant.clerkOrgId !== tenantId.trim())
+  ) {
     const err: any = new Error("Forbidden: unauthorized organization access");
     err.status = 403;
     throw err;
@@ -242,13 +322,15 @@ export async function requireOrganizationAccess(
 }
 
 /**
- * 7. Validates that the user has authorized access to the requested outlet.
+ * 7. Validates that the user has authorized access to the requested outlet,
+ * and that the outlet belongs to the membership's tenant.
  */
 export async function requireOutletAccess(
   membership: OrganizationMembership,
-  outletId: string
+  outletId: string,
+  tx?: Prisma.TransactionClient
 ): Promise<void> {
-  if (!outletId) {
+  if (!outletId || !outletId.trim()) {
     const err: any = new Error("Bad Request: outletId is required");
     err.status = 400;
     throw err;
@@ -260,24 +342,120 @@ export async function requireOutletAccess(
     err.status = 403;
     throw err;
   }
+
+  const outlet = await withOptionalRlsTransaction(
+    {
+      userId: membership.userId,
+      tenantId: membership.tenantId,
+      outletId,
+      accessMode: "tenant_member",
+    },
+    (db) =>
+      db.outlet.findFirst({
+        where: { id: outletId, tenantId: membership.tenantId, status: "ACTIVE" },
+        select: { id: true },
+      }),
+    { tx }
+  );
+  if (!outlet) {
+    const err: any = new Error("Forbidden: outlet does not belong to authorized organization");
+    err.status = 403;
+    throw err;
+  }
+}
+
+/**
+ * Verifies an outlet belongs to the given tenant and is active.
+ */
+export async function assertOutletOwnedByTenant(
+  outletId: string,
+  tenantId: string,
+  options?: { tx?: Prisma.TransactionClient; userId?: string | null; clerkUserId?: string | null }
+) {
+  if (!outletId || !outletId.trim()) {
+    const err: any = new Error("Bad Request: outletId is required");
+    err.status = 400;
+    throw err;
+  }
+  const cleanOutletId = outletId.trim();
+  const outlet =
+    options?.tx || options?.userId
+      ? await withOptionalRlsTransaction(
+          {
+            userId: options?.userId ?? null,
+            clerkUserId: options?.clerkUserId ?? null,
+            tenantId,
+            outletId: cleanOutletId,
+            accessMode: "tenant_member",
+          },
+          (db) =>
+            db.outlet.findFirst({
+              where: { id: cleanOutletId, tenantId, status: "ACTIVE" },
+            }),
+          { tx: options?.tx }
+        )
+      : await prisma.outlet.findFirst({
+          where: { id: cleanOutletId, tenantId, status: "ACTIVE" },
+        });
+  if (!outlet) {
+    const err: any = new Error("Forbidden: outlet does not belong to organization");
+    err.status = 403;
+    throw err;
+  }
+  return outlet;
+}
+
+/**
+ * Resolves the safe list of outlet IDs a caller may query or act upon.
+ * Enforces requireOutletAccess when an explicit outletId is requested,
+ * and scopes omitted/"ALL" queries strictly to authorizedOutlets.
+ */
+export async function getTenantOutletScope(
+  membership: OrganizationMembership,
+  requestedOutletId?: string | null,
+  tx?: Prisma.TransactionClient
+): Promise<string[]> {
+  const cleaned = requestedOutletId?.trim();
+  if (cleaned && cleaned !== "ALL") {
+    await requireOutletAccess(membership, cleaned, tx);
+    return [cleaned];
+  }
+  return membership.authorizedOutlets.map((o) => o.id);
+}
+
+/**
+ * Maps thrown authorization/validation errors into clean HTTP JSON responses.
+ */
+export function authErrorResponse(err: unknown): NextResponse {
+  const status = typeof (err as any)?.status === "number" ? (err as any).status : 500;
+  if (status >= 400 && status < 500) {
+    return NextResponse.json(
+      { error: (err as any)?.message || "Authorization error" },
+      { status }
+    );
+  }
+  console.error("[Auth/API Error]:", err);
+  return NextResponse.json({ error: "Internal server error" }, { status: 500 });
 }
 
 /**
  * 8. Checks subscription entitlements for the organization.
  */
 export async function checkSubscriptionEntitlement(
-  tenantId: string
+  tenantId: string,
+  options?: { tx?: Prisma.TransactionClient; userId?: string | null; clerkUserId?: string | null }
 ): Promise<Entitlements> {
-  return getEntitlements(tenantId);
+  return getEntitlements(tenantId, options);
 }
 
 /**
- * Combined high-level server-side guard for Staff Route Handlers & Server Actions.
+ * Combined high-level server-side guard for Staff & Owner Route Handlers.
  */
 export async function requireStaffContext(options?: {
   tenantId?: string | null;
   outletId?: string | null;
   permission?: PermissionKey;
+  roles?: string[];
   requireSubscription?: boolean;
 }): Promise<{
   user: AuthenticatedUser;
@@ -291,15 +469,24 @@ export async function requireStaffContext(options?: {
     throw err;
   }
 
-  const membership = await getOrganizationMembership(user.id, options?.tenantId);
+  const membership = options?.tenantId
+    ? await requireOrganizationAccess(user.id, options.tenantId, user.clerkUserId)
+    : await getOrganizationMembership(user.id, null, user.clerkUserId);
+
   if (!membership) {
     const err: any = new Error("Forbidden: no active organization membership found");
     err.status = 403;
     throw err;
   }
 
-  if (membership.status !== "ACTIVE") {
+  if (membership.status !== "ACTIVE" || membership.tenant.status !== "ACTIVE") {
     const err: any = new Error(`Forbidden: your account is ${membership.status.toLowerCase()}`);
+    err.status = 403;
+    throw err;
+  }
+
+  if (options?.roles?.length && !options.roles.includes(membership.role)) {
+    const err: any = new Error("Forbidden: insufficient role privileges");
     err.status = 403;
     throw err;
   }
@@ -312,7 +499,10 @@ export async function requireStaffContext(options?: {
     await requireOutletAccess(membership, options.outletId);
   }
 
-  const entitlements = await checkSubscriptionEntitlement(membership.tenantId);
+  const entitlements = await checkSubscriptionEntitlement(membership.tenantId, {
+    userId: user.id,
+    clerkUserId: user.clerkUserId,
+  });
   if (options?.requireSubscription && !entitlements.hasActiveSubscription) {
     const err: any = new Error("Payment Required: organization subscription is inactive or expired");
     err.status = 402;

@@ -4,7 +4,8 @@
  * strictly from persistent PostgreSQL / Prisma subscription and payment records.
  */
 
-import { prisma } from "./db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "./rls-context";
 import { calculateSubscriptionMrrPaise, calculateSubscriptionArrPaise } from "./subscription-plans-config";
 
 export interface PlatformFinancialMetrics {
@@ -35,11 +36,14 @@ export interface PlatformFinancialMetrics {
   planDistribution: Record<string, { name: string; count: number; mrrPaise: number }>;
 }
 
-export async function calculatePlatformFinancialMetrics(): Promise<PlatformFinancialMetrics> {
+export async function calculatePlatformFinancialMetrics(options?: {
+  tx?: Prisma.TransactionClient;
+  rlsContext?: RlsContextParams;
+}): Promise<PlatformFinancialMetrics> {
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-  const [
+  const {
     totalRegisteredBusinesses,
     activeBusinesses,
     suspendedBusinesses,
@@ -51,36 +55,53 @@ export async function calculatePlatformFinancialMetrics(): Promise<PlatformFinan
     refundsAgg,
     newTenantsCount,
     churnedSubscriptionsCount,
-  ] = await Promise.all([
-    prisma.tenant.count(),
-    prisma.tenant.count({ where: { status: "ACTIVE" } }),
-    prisma.tenant.count({ where: { status: "SUSPENDED" } }),
-    prisma.subscription.findMany({
-      include: { plan: true },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.outlet.count(),
-    prisma.outlet.count({ where: { status: "ACTIVE" } }),
-    prisma.subscriptionPayment.aggregate({
-      where: { status: "COMPLETED" },
-      _sum: { amountPaise: true },
-      _count: true,
-    }),
-    prisma.subscriptionPayment.count({ where: { status: "FAILED" } }),
-    prisma.paymentRefund.aggregate({
-      where: { status: "PROCESSED" },
-      _sum: { amountPaise: true },
-    }),
-    prisma.tenant.count({
-      where: { createdAt: { gte: thirtyDaysAgo } },
-    }),
-    prisma.subscription.count({
-      where: {
-        status: { in: ["CANCELLED", "EXPIRED"] },
-        updatedAt: { gte: thirtyDaysAgo },
-      },
-    }),
-  ]);
+  } = await withOptionalRlsTransaction(
+    options?.rlsContext ?? { accessMode: "platform_admin" },
+    async (tx) => {
+      const totalRegisteredBusinesses = await tx.tenant.count();
+      const activeBusinesses = await tx.tenant.count({ where: { status: "ACTIVE" } });
+      const suspendedBusinesses = await tx.tenant.count({ where: { status: "SUSPENDED" } });
+      const subscriptions = await tx.subscription.findMany({
+        include: { plan: true },
+        orderBy: { createdAt: "desc" },
+      });
+      const totalOutlets = await tx.outlet.count();
+      const activeOutlets = await tx.outlet.count({ where: { status: "ACTIVE" } });
+      const completedPayments = await tx.subscriptionPayment.aggregate({
+        where: { status: "COMPLETED" },
+        _sum: { amountPaise: true },
+        _count: true,
+      });
+      const failedPaymentsCount = await tx.subscriptionPayment.count({ where: { status: "FAILED" } });
+      const refundsAgg = await tx.paymentRefund.aggregate({
+        where: { status: "PROCESSED" },
+        _sum: { amountPaise: true },
+      });
+      const newTenantsCount = await tx.tenant.count({
+        where: { createdAt: { gte: thirtyDaysAgo } },
+      });
+      const churnedSubscriptionsCount = await tx.subscription.count({
+        where: {
+          status: { in: ["CANCELLED", "EXPIRED"] },
+          updatedAt: { gte: thirtyDaysAgo },
+        },
+      });
+      return {
+        totalRegisteredBusinesses,
+        activeBusinesses,
+        suspendedBusinesses,
+        subscriptions,
+        totalOutlets,
+        activeOutlets,
+        completedPayments,
+        failedPaymentsCount,
+        refundsAgg,
+        newTenantsCount,
+        churnedSubscriptionsCount,
+      };
+    },
+    { tx: options?.tx }
+  );
 
   let activeSubscriptions = 0;
   let pastDueSubscriptions = 0;

@@ -4,7 +4,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev-jwt-secret-change-in-production-32chars!!";
+function resolveCallbackJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (secret && secret.trim().length > 0) return secret;
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build"
+  ) {
+    throw new Error("JWT_SECRET environment variable must be configured in production");
+  }
+  return "dev-jwt-secret-change-in-production-32chars!!";
+}
+const JWT_SECRET = resolveCallbackJwtSecret();
 const COOKIE_NAME = "restronex_session";
 const ORG_COOKIE = "restronex_org";
 

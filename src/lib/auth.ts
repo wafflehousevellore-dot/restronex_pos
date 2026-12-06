@@ -2,9 +2,21 @@
 // Prisma User has clerkId, Tenant has clerkOrgId for mapping
 import { cookies, headers } from "next/headers";
 import jwt from "jsonwebtoken";
-import { prisma } from "./db";
+import type { Prisma } from "@/generated/prisma/client";
+import { applyTransactionRlsContext, withOptionalRlsTransaction, withRlsTransaction } from "./rls-context";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev-jwt-secret-change-in-production-32chars!!";
+function resolveJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (secret && secret.trim().length > 0) return secret;
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build"
+  ) {
+    throw new Error("JWT_SECRET environment variable must be configured in production");
+  }
+  return "dev-jwt-secret-change-in-production-32chars!!";
+}
+const JWT_SECRET = resolveJwtSecret();
 const COOKIE_NAME = "restronex_session";
 const ORG_COOKIE = "restronex_org";
 
@@ -40,101 +52,325 @@ export async function createSession(user: SessionUser, opts?: { secure?: boolean
   return token;
 }
 
+export const AUTH_HTTPONLY_COOKIES = [
+  COOKIE_NAME,
+  ORG_COOKIE,
+  "restronex_platform_mfa",
+] as const;
+
+export const AUTH_CLIENT_COOKIES = [
+  "restronex_outlet",
+  "restronex_session_js",
+] as const;
+
+const EPOCH_EXPIRY = "Thu, 01 Jan 1970 00:00:00 GMT";
+
+/**
+ * Builds Set-Cookie deletion headers across unpartitioned Lax, unpartitioned
+ * SameSite=None, and HTTPS CHIPS Partitioned scopes so cookies minted in either
+ * local HTTP or HTTPS iframe/Preview contexts are deterministically evicted.
+ */
+export function buildClearCookieHeaders(isHttps: boolean): string[] {
+  const headers: string[] = [];
+
+  for (const name of AUTH_HTTPONLY_COOKIES) {
+    headers.push(
+      `${name}=; Path=/; Max-Age=0; Expires=${EPOCH_EXPIRY}; SameSite=Lax; HttpOnly${isHttps ? "; Secure" : ""}`
+    );
+    if (isHttps) {
+      headers.push(
+        `${name}=; Path=/; Max-Age=0; Expires=${EPOCH_EXPIRY}; SameSite=None; Secure; HttpOnly`
+      );
+      headers.push(
+        `${name}=; Path=/; Max-Age=0; Expires=${EPOCH_EXPIRY}; SameSite=None; Secure; Partitioned; HttpOnly`
+      );
+    }
+  }
+
+  for (const name of AUTH_CLIENT_COOKIES) {
+    headers.push(
+      `${name}=; Path=/; Max-Age=0; Expires=${EPOCH_EXPIRY}; SameSite=Lax`
+    );
+    if (isHttps) {
+      headers.push(
+        `${name}=; Path=/; Max-Age=0; Expires=${EPOCH_EXPIRY}; SameSite=Lax; Secure`
+      );
+    }
+  }
+
+  return headers;
+}
+
 export async function clearSession() {
   const c = await cookies();
-  c.delete(COOKIE_NAME);
-  c.delete(ORG_COOKIE);
-  c.delete("restronex_platform_mfa");
+  let isHttps = false;
+  try {
+    isHttps = await isHttpsFromHeaders();
+  } catch {}
+
+  const epoch = new Date(0);
+  for (const name of AUTH_HTTPONLY_COOKIES) {
+    const isPartitionedCandidate = name === COOKIE_NAME || name === ORG_COOKIE;
+    if (isHttps && isPartitionedCandidate) {
+      c.set(name, "", {
+        httpOnly: true,
+        secure: true,
+        sameSite: "none",
+        partitioned: true,
+        path: "/",
+        maxAge: 0,
+        expires: epoch,
+      } as unknown as Record<string, unknown>);
+    } else {
+      c.set(name, "", {
+        httpOnly: true,
+        secure: isHttps,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+        expires: epoch,
+      });
+    }
+  }
+
+  for (const name of AUTH_CLIENT_COOKIES) {
+    c.set(name, "", {
+      httpOnly: false,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+      expires: epoch,
+    });
+  }
 }
 
 // ---------- Clerk-first getSession ----------
-export async function getSession(): Promise<{ user: SessionUser | null, userId: string | null, clerkUserId?: string | null, orgId?: string | null }> {
-  // 1) Try Clerk (if configured with real keys)
+export type AuthDiagnosticCode =
+  | "AUTH_MISSING_HEADER"
+  | "AUTH_EMPTY_TOKEN"
+  | "AUTH_JWT_EXPIRED"
+  | "AUTH_JWT_INVALID"
+  | "AUTH_WRONG_INSTANCE"
+  | "AUTH_CLERK_USER_LOOKUP_FAILED"
+  | "AUTH_NO_MEMBERSHIP";
+
+export async function getSession(): Promise<{
+  user: SessionUser | null;
+  userId: string | null;
+  clerkUserId?: string | null;
+  orgId?: string | null;
+  authErrorCode?: AuthDiagnosticCode;
+}> {
+  let authErrorCode: AuthDiagnosticCode | undefined;
+
+  // 1) Try Clerk (cookie session via auth() OR mobile Authorization: Bearer <jwt>)
   try {
     // dynamic import so build doesn't fail if Clerk env missing in some contexts
-    const { auth, currentUser } = await import("@clerk/nextjs/server");
-    const { userId: clerkUserId, orgId } = await auth();
+    const { auth, currentUser, verifyToken, clerkClient } = await import("@clerk/nextjs/server");
+    const authResult = await auth().catch(() => ({ userId: null, orgId: null }));
+    let clerkUserId: string | null = authResult?.userId ?? null;
+    let orgId: string | null = (authResult as any)?.orgId ?? null;
+    let clerkUser: Awaited<ReturnType<typeof currentUser>> = null;
+
     if (clerkUserId) {
-      const clerkUser = await currentUser();
+      clerkUser = await currentUser();
+    } else {
+      const h = await headers();
+      const authHeader = h.get("authorization") || h.get("Authorization") || "";
+      if (!authHeader) {
+        authErrorCode = "AUTH_MISSING_HEADER";
+      } else {
+        const bearerMatch = authHeader.match(/^Bearer\s*(.*)$/i);
+        const bearerToken = bearerMatch?.[1]?.trim() || "";
+        if (!bearerToken) {
+          authErrorCode = "AUTH_EMPTY_TOKEN";
+        } else if (!process.env.CLERK_SECRET_KEY) {
+          authErrorCode = "AUTH_WRONG_INSTANCE";
+        } else {
+          try {
+            const verified = await verifyToken(bearerToken, {
+              secretKey: process.env.CLERK_SECRET_KEY,
+            });
+            if (verified?.sub) {
+              clerkUserId = verified.sub;
+              orgId = (verified as any)?.org_id ?? null;
+              try {
+                const client = await clerkClient();
+                clerkUser = await client.users.getUser(clerkUserId);
+              } catch {
+                // Non-fatal if user already exists in Postgres; fallback handled below
+                clerkUser = null;
+              }
+            } else {
+              authErrorCode = "AUTH_JWT_INVALID";
+            }
+          } catch (verifyErr: any) {
+            const reason = String(verifyErr?.reason || verifyErr?.message || "").toLowerCase();
+            if (reason.includes("expired")) {
+              authErrorCode = "AUTH_JWT_EXPIRED";
+            } else if (
+              reason.includes("key") ||
+              reason.includes("signature") ||
+              reason.includes("issuer") ||
+              reason.includes("jwk")
+            ) {
+              authErrorCode = "AUTH_WRONG_INSTANCE";
+            } else {
+              authErrorCode = "AUTH_JWT_INVALID";
+            }
+            console.warn("[Auth Bearer Verify Failed]:", { code: authErrorCode, reason });
+          }
+        }
+      }
+    }
+
+    if (clerkUserId) {
       const email = clerkUser?.emailAddresses?.[0]?.emailAddress || clerkUser?.primaryEmailAddress?.emailAddress || "";
       const name = clerkUser?.fullName || [clerkUser?.firstName, clerkUser?.lastName].filter(Boolean).join(" ") || clerkUser?.username || email.split("@")[0] || "User";
       const avatarUrl = clerkUser?.imageUrl || null;
 
-      // Upsert Prisma User by clerkId
-      let dbUser = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
-      if (!dbUser && email) {
-        // fallback: find by email to link existing demo user
-        dbUser = await prisma.user.findUnique({ where: { email } });
-        if (dbUser && !dbUser.clerkId) {
-          dbUser = await prisma.user.update({ where: { id: dbUser.id }, data: { clerkId: clerkUserId, avatarUrl, name } });
-        }
-      }
-      if (!dbUser) {
-        dbUser = await prisma.user.create({
-          data: {
-            clerkId: clerkUserId,
-            email: email || `${clerkUserId}@clerk.local`,
-            name,
-            avatarUrl,
-            role: "OWNER",
-            isPlatformAdmin: false,
-          },
-        });
-        await prisma.auditLog.create({ data: { userId: dbUser.id, action: "USER_CREATED_VIA_CLERK", entity: "User", entityId: dbUser.id, metadataJson: JSON.stringify({ clerkUserId, email }) } });
-      }
-      // If orgId present but no Tenant mapping, try to find tenant by clerkOrgId or create shadow mapping on demand (lazy)
-      if (orgId) {
-        let tenantByClerk = await prisma.tenant.findUnique({ where: { clerkOrgId: orgId } }).catch(() => null);
-        if (!tenantByClerk) {
-          // Check if this owner already has an existing tenant (prevent duplicate organization creation)
-          const existingOwnedTenant = await prisma.tenant.findFirst({
-            where: { memberships: { some: { userId: dbUser.id, role: "OWNER" } } },
-            orderBy: { createdAt: "asc" },
-          });
-
-          if (existingOwnedTenant && !existingOwnedTenant.clerkOrgId) {
-            // Securely associate existing organization with this Clerk Org ID
-            tenantByClerk = await prisma.tenant.update({
-              where: { id: existingOwnedTenant.id },
-              data: { clerkOrgId: orgId },
+      // Resolve or provision User record under transaction-scoped signup_flow RLS
+      const dbUser = await withRlsTransaction(
+        {
+          clerkUserId,
+          userEmail: email ? email.toLowerCase() : null,
+          accessMode: "signup_flow",
+        },
+        async (tx) => {
+          let u = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
+          if (!u && email) {
+            u = await tx.user.findUnique({ where: { email } });
+            if (u && !u.clerkId) {
+              // Temporarily authorize linkage via verified userId before clerkId is persisted
+              await applyTransactionRlsContext(tx, {
+                userId: u.id,
+                clerkUserId: null,
+                userEmail: email.toLowerCase(),
+                accessMode: "signup_flow",
+              });
+              u = await tx.user.update({ where: { id: u.id }, data: { clerkId: clerkUserId, avatarUrl, name } });
+            }
+          }
+          if (!u) {
+            u = await tx.user.create({
+              data: {
+                clerkId: clerkUserId,
+                email: email || `${clerkUserId}@clerk.local`,
+                name,
+                avatarUrl,
+                role: "OWNER",
+                isPlatformAdmin: false,
+              },
             });
-          } else if (!existingOwnedTenant) {
-            // User genuinely has no organization yet: create their single primary organization
+            await tx.auditLog.create({
+              data: {
+                userId: u.id,
+                action: "USER_CREATED_VIA_CLERK",
+                entity: "User",
+                entityId: u.id,
+                metadataJson: JSON.stringify({ clerkUserId, email }),
+              },
+            });
+          }
+          return u;
+        }
+      );
+
+      // If orgId present, discover/map tenant under transaction-scoped RLS without holding DB locks across Clerk HTTP calls
+      if (orgId) {
+        const discovery = await withRlsTransaction(
+          {
+            userId: dbUser.id,
+            clerkUserId,
+            userEmail: dbUser.email.toLowerCase(),
+            accessMode: "tenant_discovery",
+          },
+          async (tx) => {
+            const tenant = await tx.tenant.findUnique({ where: { clerkOrgId: orgId } }).catch(() => null);
+            if (tenant) {
+              const existingMem = await tx.membership.findFirst({
+                where: { userId: dbUser.id, tenantId: tenant.id },
+              });
+              return { tenant, existingOwnedTenant: null, existingMem };
+            }
+            const existingOwnedTenant = await tx.tenant.findFirst({
+              where: { memberships: { some: { userId: dbUser.id, role: "OWNER" } } },
+              orderBy: { createdAt: "asc" },
+            });
+            return { tenant: null, existingOwnedTenant, existingMem: null };
+          }
+        );
+
+        let tenantByClerk = discovery.tenant;
+
+        if (!tenantByClerk) {
+          if (discovery.existingOwnedTenant && !discovery.existingOwnedTenant.clerkOrgId) {
+            tenantByClerk = await withRlsTransaction(
+              {
+                userId: dbUser.id,
+                clerkUserId,
+                tenantId: discovery.existingOwnedTenant.id,
+                accessMode: "tenant_member",
+              },
+              (tx) =>
+                tx.tenant.update({
+                  where: { id: discovery.existingOwnedTenant!.id },
+                  data: { clerkOrgId: orgId },
+                })
+            );
+          } else if (!discovery.existingOwnedTenant) {
             try {
               const { clerkClient } = await import("@clerk/nextjs/server");
               const client = await clerkClient();
               const org = await client.organizations.getOrganization({ organizationId: orgId });
               const slugBase = org.slug || org.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30);
               const slug = slugBase + "-" + Math.random().toString(36).slice(2, 6);
-              const tenant = await prisma.tenant.create({
-                data: {
-                  clerkOrgId: orgId,
-                  name: org.name || "My Restaurant",
-                  slug,
-                  businessType: "Restaurant",
-                  email: email || "owner@restronex.local",
-                  phone: "+91 90000 00000",
-                },
-              });
-              await prisma.membership.create({ data: { userId: dbUser.id, tenantId: tenant.id, role: "OWNER" } });
-              await prisma.restaurantSetting.create({ data: { tenantId: tenant.id, receiptHeader: tenant.name } });
-              await prisma.taxConfig.createMany({
-                data: [
-                  { tenantId: tenant.id, name: "CGST", rateBps: 900 },
-                  { tenantId: tenant.id, name: "SGST", rateBps: 900 },
-                ],
-              });
-              await prisma.auditLog.create({
-                data: {
-                  tenantId: tenant.id,
+
+              tenantByClerk = await withRlsTransaction(
+                {
                   userId: dbUser.id,
-                  action: "TENANT_CREATED_FROM_CLERK_ORG",
-                  entity: "Tenant",
-                  entityId: tenant.id,
-                  metadataJson: JSON.stringify({ orgId, orgName: org.name }),
+                  clerkUserId,
+                  userEmail: dbUser.email.toLowerCase(),
+                  accessMode: "signup_flow",
                 },
-              });
-              tenantByClerk = tenant;
+                async (tx) => {
+                  const tenant = await tx.tenant.create({
+                    data: {
+                      clerkOrgId: orgId,
+                      name: org.name || "My Restaurant",
+                      slug,
+                      businessType: "Restaurant",
+                      email: email || "owner@restronex.local",
+                      phone: "+91 90000 00000",
+                    },
+                  });
+                  await tx.membership.create({ data: { userId: dbUser.id, tenantId: tenant.id, role: "OWNER" } });
+                  await applyTransactionRlsContext(tx, {
+                    userId: dbUser.id,
+                    clerkUserId,
+                    tenantId: tenant.id,
+                    accessMode: "tenant_member",
+                  });
+                  await tx.restaurantSetting.create({ data: { tenantId: tenant.id, receiptHeader: tenant.name } });
+                  await tx.taxConfig.createMany({
+                    data: [
+                      { tenantId: tenant.id, name: "CGST", rateBps: 900 },
+                      { tenantId: tenant.id, name: "SGST", rateBps: 900 },
+                    ],
+                  });
+                  await tx.auditLog.create({
+                    data: {
+                      tenantId: tenant.id,
+                      userId: dbUser.id,
+                      action: "TENANT_CREATED_FROM_CLERK_ORG",
+                      entity: "Tenant",
+                      entityId: tenant.id,
+                      metadataJson: JSON.stringify({ orgId, orgName: org.name }),
+                    },
+                  });
+                  return tenant;
+                }
+              );
             } catch (e) {
               console.warn("[getSession] Clerk org lazy create failed", orgId, e);
             }
@@ -142,35 +378,56 @@ export async function getSession(): Promise<{ user: SessionUser | null, userId: 
         }
 
         if (tenantByClerk) {
-          // ensure membership
-          const mem = await prisma.membership
-            .findUnique({ where: { userId_tenantId: { userId: dbUser.id, tenantId: tenantByClerk.id } } })
-            .catch(() => null) as any;
-          if (!mem) {
-            const existing = await prisma.membership.findFirst({
-              where: { userId: dbUser.id, tenantId: tenantByClerk.id },
-            });
-            if (!existing) {
-              await prisma.membership.create({
-                data: { userId: dbUser.id, tenantId: tenantByClerk.id, role: "OWNER" },
-              });
-            }
+          if (!discovery.existingMem) {
+            await withRlsTransaction(
+              {
+                userId: dbUser.id,
+                clerkUserId,
+                userEmail: dbUser.email.toLowerCase(),
+                accessMode: "signup_flow",
+              },
+              async (tx) => {
+                const existing = await tx.membership.findFirst({
+                  where: { userId: dbUser.id, tenantId: tenantByClerk!.id },
+                });
+                if (!existing) {
+                  const memberCount = await tx.membership.count({
+                    where: { tenantId: tenantByClerk!.id },
+                  });
+                  if (memberCount === 0) {
+                    await tx.membership.create({
+                      data: { userId: dbUser.id, tenantId: tenantByClerk!.id, role: "OWNER" },
+                    });
+                  }
+                }
+              }
+            );
           }
 
-          // Auto-sync organization name from Clerk if it differs
+          // Auto-sync organization name from Clerk outside/before DB transaction
           try {
             const { clerkClient } = await import("@clerk/nextjs/server");
             const client = await clerkClient();
             const org = await client.organizations.getOrganization({ organizationId: orgId });
             if (org?.name && org.name !== tenantByClerk.name) {
-              await prisma.tenant.update({
-                where: { id: tenantByClerk.id },
-                data: { name: org.name },
-              });
-              await prisma.restaurantSetting.updateMany({
-                where: { tenantId: tenantByClerk.id },
-                data: { receiptHeader: org.name },
-              });
+              await withRlsTransaction(
+                {
+                  userId: dbUser.id,
+                  clerkUserId,
+                  tenantId: tenantByClerk.id,
+                  accessMode: "tenant_member",
+                },
+                async (tx) => {
+                  await tx.tenant.update({
+                    where: { id: tenantByClerk!.id },
+                    data: { name: org.name },
+                  });
+                  await tx.restaurantSetting.updateMany({
+                    where: { tenantId: tenantByClerk!.id },
+                    data: { receiptHeader: org.name },
+                  });
+                }
+              );
               tenantByClerk.name = org.name;
             }
           } catch {
@@ -204,16 +461,18 @@ export async function getSession(): Promise<{ user: SessionUser | null, userId: 
     }
   } catch {
     // Clerk not configured or not authenticated - fall through to JWT
-    // console.debug("[getSession] Clerk miss, falling to JWT", e)
   }
 
   // 2) Fallback: JWT cookie (never grants Platform Admin privileges)
   try {
     const c = await cookies();
     const token = c.get(COOKIE_NAME)?.value;
-    if (!token) return { user: null, userId: null };
+    if (!token) return { user: null, userId: null, authErrorCode: authErrorCode || "AUTH_MISSING_HEADER" };
     const decoded = jwt.verify(token, JWT_SECRET) as unknown as { sub: string };
-    const dbUser = await prisma.user.findUnique({ where: { id: decoded.sub } });
+    const dbUser = await withRlsTransaction(
+      { userId: decoded.sub, accessMode: "tenant_discovery" },
+      (tx) => tx.user.findUnique({ where: { id: decoded.sub } })
+    );
     if (!dbUser) return { user: null, userId: null };
     return {
       user: {
@@ -232,11 +491,15 @@ export async function getActiveOrgId(): Promise<string | null> {
   // Clerk org takes precedence
   try {
     const { auth } = await import("@clerk/nextjs/server");
-    const { orgId } = await auth();
+    const { userId: clerkUserId, orgId } = await auth();
     if (orgId) {
-      // map clerkOrgId -> tenantId if we have it
-      const t = await prisma.tenant.findUnique({ where: { clerkOrgId: orgId } });
-      if (t) return t.id;
+      if (clerkUserId) {
+        const t = await withRlsTransaction(
+          { clerkUserId, accessMode: "tenant_discovery" },
+          (tx) => tx.tenant.findUnique({ where: { clerkOrgId: orgId } })
+        ).catch(() => null);
+        if (t) return t.id;
+      }
       return orgId; // fallback raw clerk id (resolveTenantId will handle)
     }
   } catch { }
@@ -256,46 +519,147 @@ export async function setActiveOrgId(orgId: string) {
   c.set(ORG_COOKIE, orgId, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
 }
 
-export async function resolveTenantId(userId: string, explicit?: string | null): Promise<string | null> {
-  if (explicit) return explicit;
-  // Clerk org first
+async function mapToActiveTenant(
+  candidateId: string,
+  tx: Prisma.TransactionClient
+): Promise<{ id: string; status: string } | null> {
+  if (!candidateId) return null;
+  const byId = await tx.tenant.findUnique({
+    where: { id: candidateId },
+    select: { id: true, status: true },
+  }).catch(() => null);
+  if (byId) return byId;
+  const byClerk = await tx.tenant.findUnique({
+    where: { clerkOrgId: candidateId },
+    select: { id: true, status: true },
+  }).catch(() => null);
+  return byClerk || null;
+}
+
+function forbiddenAuthError(message: string): Error & { status: number } {
+  const err = new Error(message) as Error & { status: number };
+  err.status = 403;
+  return err;
+}
+
+export interface ResolveTenantOptions {
+  roles?: string[];
+  allowPlatformAdmin?: boolean;
+  verifiedPlatformAdmin?: boolean;
+}
+
+/**
+ * Resolves the authorized active tenant ID for an authenticated user.
+ * - Never trusts an arbitrary explicit or cookie-provided tenant ID without active membership verification.
+ * - Rejects unauthorized explicit overrides with HTTP 403 (never silently falls back to another tenant).
+ */
+export async function resolveTenantId(
+  userId: string,
+  explicit?: string | null,
+  options?: ResolveTenantOptions
+): Promise<string | null> {
+  if (!userId) return null;
+
+  // Read Clerk org / cookie BEFORE opening a DB transaction
+  let clerkOrgId: string | null = null;
   try {
     const { auth } = await import("@clerk/nextjs/server");
     const { orgId } = await auth();
-    if (orgId) {
-      const t = await prisma.tenant.findUnique({ where: { clerkOrgId: orgId } });
-      if (t) return t.id;
-      // if orgId itself is a tenantId (legacy), use it
-      const t2 = await prisma.tenant.findUnique({ where: { id: orgId } });
-      if (t2) return t2.id;
-    }
-  } catch { }
-  const active = await getActiveOrgId();
-  if (active) {
-    // active may be clerkOrgId - map
-    const t = await prisma.tenant.findUnique({ where: { id: active } });
-    if (t) return active;
-    const t2 = await prisma.tenant.findUnique({ where: { clerkOrgId: active } });
-    if (t2) return t2.id;
-    return active;
+    clerkOrgId = orgId || null;
+  } catch {
+    // Clerk absent in non-Clerk test/JWT contexts
   }
 
-  // Prioritize active paid tenant for returning customers so they go straight to their paid restaurant
-  const paidMem = await prisma.membership.findFirst({
-    where: {
-      userId,
-      tenant: {
-        subscriptions: {
-          some: { status: "ACTIVE", currentPeriodEnd: { gte: new Date() } },
+  let cookieActiveOrg: string | null = null;
+  if (!explicit?.trim() && !clerkOrgId) {
+    cookieActiveOrg = await getActiveOrgId();
+  }
+
+  const accessMode =
+    options?.allowPlatformAdmin && options?.verifiedPlatformAdmin
+      ? "platform_admin"
+      : "tenant_discovery";
+
+  return withRlsTransaction({ userId, accessMode }, async (tx) => {
+    const verifyActiveMembership = async (tenantId: string): Promise<boolean> => {
+      const tenant = await mapToActiveTenant(tenantId, tx);
+      if (!tenant || tenant.status !== "ACTIVE") return false;
+
+      if (options?.allowPlatformAdmin && options?.verifiedPlatformAdmin) {
+        return true;
+      }
+
+      const mem = await tx.membership.findFirst({
+        where: {
+          userId,
+          tenantId: tenant.id,
+          status: "ACTIVE",
+          ...(options?.roles?.length ? { role: { in: options.roles } } : {}),
+        },
+      });
+      return Boolean(mem);
+    };
+
+    // 1. Explicit override: MUST validate active membership and reject with 403 if unauthorized
+    if (explicit && explicit.trim()) {
+      const mapped = await mapToActiveTenant(explicit.trim(), tx);
+      if (!mapped || mapped.status !== "ACTIVE") {
+        throw forbiddenAuthError("Forbidden: requested organization does not exist or is inactive");
+      }
+      const allowed = await verifyActiveMembership(mapped.id);
+      if (!allowed) {
+        throw forbiddenAuthError("Forbidden: unauthorized tenant access");
+      }
+      return mapped.id;
+    }
+
+    // 2. Clerk active orgId: validate active membership; do NOT trust unverified orgId or silently fall back
+    if (clerkOrgId) {
+      const mapped = await mapToActiveTenant(clerkOrgId, tx);
+      if (mapped && (await verifyActiveMembership(mapped.id))) {
+        return mapped.id;
+      }
+      return null;
+    }
+
+    // 3. Active org cookie: validate active membership; do NOT silently fall back if forged/unauthorized
+    if (cookieActiveOrg) {
+      const mapped = await mapToActiveTenant(cookieActiveOrg, tx);
+      if (mapped && (await verifyActiveMembership(mapped.id))) {
+        return mapped.id;
+      }
+      return null;
+    }
+
+    // 4. Default organization resolution strictly across ACTIVE memberships and ACTIVE tenants
+    const roleFilter = options?.roles?.length ? { role: { in: options.roles } } : {};
+    const paidMem = await tx.membership.findFirst({
+      where: {
+        userId,
+        status: "ACTIVE",
+        ...roleFilter,
+        tenant: {
+          status: "ACTIVE",
+          subscriptions: {
+            some: { status: "ACTIVE", currentPeriodEnd: { gte: new Date() } },
+          },
         },
       },
-    },
-    orderBy: { createdAt: "asc" },
-  });
-  if (paidMem) return paidMem.tenantId;
+      orderBy: { createdAt: "asc" },
+    }).catch(() => null);
+    if (paidMem) return paidMem.tenantId;
 
-  const mem = await prisma.membership.findFirst({ where: { userId }, orderBy: { createdAt: "asc" } });
-  return mem?.tenantId || null;
+    const mem = await tx.membership.findFirst({
+      where: {
+        userId,
+        status: "ACTIVE",
+        ...roleFilter,
+        tenant: { status: "ACTIVE" },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    return mem?.tenantId || null;
+  });
 }
 
 export async function requireAuth(): Promise<SessionUser> {
@@ -304,24 +668,49 @@ export async function requireAuth(): Promise<SessionUser> {
   return user;
 }
 
-export async function getTenantContext(tenantId: string, userId: string) {
-  // tenantId may be clerkOrgId - resolve
-  let tid = tenantId;
-  const tByClerk = await prisma.tenant.findUnique({ where: { clerkOrgId: tenantId } }).catch(() => null);
-  if (tByClerk) tid = tByClerk.id;
-  const membership = await prisma.membership.findFirst({ where: { tenantId: tid, userId }, include: { tenant: true } });
-  if (!membership) throw new Error("FORBIDDEN: Not a member of this organization");
-  return { membership, tenant: membership.tenant };
+export async function getTenantContext(tenantId: string, userId: string, tx?: Prisma.TransactionClient) {
+  return withOptionalRlsTransaction(
+    { userId, accessMode: "tenant_discovery" },
+    async (db) => {
+      const mapped = await mapToActiveTenant(tenantId, db);
+      if (!mapped || mapped.status !== "ACTIVE") {
+        throw forbiddenAuthError("FORBIDDEN: Organization not found or inactive");
+      }
+      const membership = await db.membership.findFirst({
+        where: { tenantId: mapped.id, userId, status: "ACTIVE" },
+        include: { tenant: true },
+      });
+      if (!membership || membership.tenant.status !== "ACTIVE") {
+        throw forbiddenAuthError("FORBIDDEN: Not an active member of this organization");
+      }
+      return { membership, tenant: membership.tenant };
+    },
+    { tx }
+  );
 }
 
-export async function assertCan(userId: string, tenantId: string, allowedRoles: string[]) {
-  let tid = tenantId;
-  const tByClerk = await prisma.tenant.findUnique({ where: { clerkOrgId: tenantId } }).catch(() => null);
-  if (tByClerk) tid = tByClerk.id;
-  const m = await prisma.membership.findFirst({ where: { tenantId: tid, userId } });
-  if (!m) throw new Error("FORBIDDEN");
-  if (allowedRoles.length && !allowedRoles.includes(m.role) && !allowedRoles.includes("*")) {
-    if (m.role !== "OWNER") throw new Error("FORBIDDEN: insufficient role");
-  }
-  return m;
+export async function assertCan(
+  userId: string,
+  tenantId: string,
+  allowedRoles: string[],
+  tx?: Prisma.TransactionClient
+) {
+  return withOptionalRlsTransaction(
+    { userId, accessMode: "tenant_discovery" },
+    async (db) => {
+      const mapped = await mapToActiveTenant(tenantId, db);
+      if (!mapped || mapped.status !== "ACTIVE") {
+        throw forbiddenAuthError("FORBIDDEN");
+      }
+      const m = await db.membership.findFirst({
+        where: { tenantId: mapped.id, userId, status: "ACTIVE" },
+      });
+      if (!m) throw forbiddenAuthError("FORBIDDEN");
+      if (allowedRoles.length && !allowedRoles.includes(m.role) && !allowedRoles.includes("*")) {
+        if (m.role !== "OWNER") throw forbiddenAuthError("FORBIDDEN: insufficient role");
+      }
+      return m;
+    },
+    { tx }
+  );
 }

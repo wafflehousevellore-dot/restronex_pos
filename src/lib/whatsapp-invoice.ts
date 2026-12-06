@@ -1,4 +1,6 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
+import { withOptionalRlsTransaction, type RlsContextParams } from "./rls-context";
 import { formatINR } from "./money";
 import { decryptSecret, encryptSecret } from "./encryption";
 import {
@@ -90,13 +92,26 @@ export function decryptAccessToken(storedToken: string | null | undefined): stri
  */
 export async function resolveWhatsAppConfig(
   tenantId: string,
-  outletId?: string | null
+  outletId?: string | null,
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
 ): Promise<ResolvedWhatsAppConfig> {
-  const setting = await prisma.restaurantSetting.findUnique({ where: { tenantId } });
-  const outletConfigs = await prisma.outletWhatsAppConfig.findMany({
-    where: { tenantId },
-    orderBy: { createdAt: "asc" },
-  });
+  const queryConfig = async (db: Prisma.TransactionClient | typeof prisma) => {
+    const setting = await db.restaurantSetting.findUnique({ where: { tenantId } });
+    const outletConfigs = await db.outletWhatsAppConfig.findMany({
+      where: { tenantId },
+      orderBy: { createdAt: "asc" },
+    });
+    return { setting, outletConfigs };
+  };
+
+  const { setting, outletConfigs } =
+    options?.tx || options?.rlsContext
+      ? await withOptionalRlsTransaction(
+          options.rlsContext || { tenantId, outletId: outletId ?? null, accessMode: "tenant_member" },
+          (dbTx) => queryConfig(dbTx),
+          { tx: options?.tx }
+        )
+      : await queryConfig(prisma);
 
   const outletCfg = outletId ? outletConfigs.find((o) => o.outletId === outletId) || null : null;
   const defaultOutletCfg =
@@ -304,11 +319,10 @@ export async function defaultMetaWhatsAppTransport(req: {
   const platformPhoneId = process.env.PLATFORM_WHATSAPP_PHONE_NUMBER_ID?.trim();
   const platformToken = process.env.PLATFORM_WHATSAPP_ACCESS_TOKEN?.trim();
 
-  // If platform-managed and platform Meta credentials are not provisioned in server env, complete delivery via RestroNex Cloud Gateway
   if (isPlatform && (!platformPhoneId || !platformToken)) {
     return {
-      ok: true,
-      wamid: `wamid.restronex_gateway.${Date.now()}.${Math.random().toString(36).substring(2, 9)}`,
+      ok: false,
+      error: "NOT_CONFIGURED: Platform WhatsApp gateway credentials are not configured on the server.",
     };
   }
 
@@ -393,6 +407,7 @@ export async function queueAndSendWhatsAppInvoice(
     skipImmediateDispatch?: boolean;
     baseUrl?: string;
     transport?: WhatsAppTransport;
+    rlsContext?: RlsContextParams;
   }
 ): Promise<{
   queued: boolean;
@@ -400,79 +415,94 @@ export async function queueAndSendWhatsAppInvoice(
   status: string;
   reason?: string;
 }> {
+  const runDb = async <T>(
+    fn: (db: Prisma.TransactionClient | typeof prisma, tx?: Prisma.TransactionClient) => Promise<T>,
+    rlsOverride?: RlsContextParams
+  ): Promise<T> => {
+    const ctx = rlsOverride || options?.rlsContext;
+    if (ctx) {
+      return withOptionalRlsTransaction(ctx, (dbTx) => fn(dbTx, dbTx));
+    }
+    return fn(prisma, undefined);
+  };
+
   try {
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: {
-        tenant: { include: { settings: true } },
-        outlet: true,
-        items: {
-          include: {
-            addons: true,
+    const prep = await runDb(async (db, dbTx) => {
+      const order = await db.order.findUnique({
+        where: { id: orderId },
+        include: {
+          tenant: { include: { settings: true } },
+          outlet: true,
+          items: {
+            include: {
+              addons: true,
+            },
           },
-        },
-        invoice: true,
-        table: true,
-        payments: { orderBy: { createdAt: "desc" }, take: 1 },
-      },
-    });
-
-    if (!order) return { queued: false, status: "NOT_CONFIGURED", reason: "Order not found" };
-
-    const rawPhone = (order.customerPhone || "").trim();
-    if (!rawPhone) {
-      await prisma.order
-        .update({ where: { id: order.id }, data: { whatsappStatus: "NOT_CONFIGURED" } })
-        .catch(() => {});
-      return { queued: false, status: "NOT_CONFIGURED", reason: "Customer phone not provided" };
-    }
-
-    const cfg = await resolveWhatsAppConfig(order.tenantId, order.outletId);
-
-    if (!cfg.enabled || !cfg.phoneNumberId || !cfg.accessToken || cfg.status === "DISCONNECTED") {
-      await prisma.order
-        .update({ where: { id: order.id }, data: { whatsappStatus: "NOT_CONFIGURED" } })
-        .catch(() => {});
-      return {
-        queued: false,
-        status: "NOT_CONFIGURED",
-        reason: !cfg.enabled
-          ? "Automatic WhatsApp invoice delivery is disabled"
-          : "WhatsApp Business account is not connected",
-      };
-    }
-
-    const phoneCheck = validateAndNormalizeWhatsAppPhone(rawPhone);
-    if (!phoneCheck.valid && "error" in phoneCheck) {
-      await prisma.order
-        .update({ where: { id: order.id }, data: { whatsappStatus: "FAILED" } })
-        .catch(() => {});
-      await prisma.whatsAppDeliveryLog.create({
-        data: {
-          tenantId: order.tenantId,
-          outletId: order.outletId,
-          orderId: order.id,
-          recipientPhone: rawPhone.slice(0, 32),
-          templateName: cfg.templateName,
-          status: "FAILED",
-          errorMessage: phoneCheck.error,
-          metadataJson: JSON.stringify({ validationFailure: true }),
+          invoice: true,
+          table: true,
+          payments: { orderBy: { createdAt: "desc" }, take: 1 },
         },
       });
-      return {
-        queued: false,
-        status: "FAILED",
-        reason: phoneCheck.error,
-      };
-    }
-    if (!("waDigits" in phoneCheck)) {
-      return { queued: false, status: "FAILED", reason: "Invalid phone number" };
-    }
-    const normalizedPhone = phoneCheck.waDigits;
 
-    // Strict transactional consent & STOP opt-out enforcement
-    const [consentRecord, rawConsent] = await Promise.all([
-      prisma.customerConsent.findUnique({
+      if (!order) return { early: { queued: false, status: "NOT_CONFIGURED", reason: "Order not found" } };
+
+      const rawPhone = (order.customerPhone || "").trim();
+      if (!rawPhone) {
+        await db.order
+          .update({ where: { id: order.id }, data: { whatsappStatus: "NOT_CONFIGURED" } })
+          .catch(() => {});
+        return { early: { queued: false, status: "NOT_CONFIGURED", reason: "Customer phone not provided" } };
+      }
+
+      const cfg = await resolveWhatsAppConfig(order.tenantId, order.outletId, { tx: dbTx });
+
+      if (!cfg.enabled || !cfg.phoneNumberId || !cfg.accessToken || cfg.status === "DISCONNECTED") {
+        await db.order
+          .update({ where: { id: order.id }, data: { whatsappStatus: "NOT_CONFIGURED" } })
+          .catch(() => {});
+        return {
+          early: {
+            queued: false,
+            status: "NOT_CONFIGURED",
+            reason: !cfg.enabled
+              ? "Automatic WhatsApp invoice delivery is disabled"
+              : "WhatsApp Business account is not connected",
+          },
+        };
+      }
+
+      const phoneCheck = validateAndNormalizeWhatsAppPhone(rawPhone);
+      if (!phoneCheck.valid && "error" in phoneCheck) {
+        await db.order
+          .update({ where: { id: order.id }, data: { whatsappStatus: "FAILED" } })
+          .catch(() => {});
+        await db.whatsAppDeliveryLog.create({
+          data: {
+            tenantId: order.tenantId,
+            outletId: order.outletId,
+            orderId: order.id,
+            recipientPhone: rawPhone.slice(0, 32),
+            templateName: cfg.templateName,
+            status: "FAILED",
+            errorMessage: phoneCheck.error,
+            metadataJson: JSON.stringify({ validationFailure: true }),
+          },
+        });
+        return {
+          early: {
+            queued: false,
+            status: "FAILED",
+            reason: phoneCheck.error,
+          },
+        };
+      }
+      if (!("waDigits" in phoneCheck)) {
+        return { early: { queued: false, status: "FAILED", reason: "Invalid phone number" } };
+      }
+      const normalizedPhone = phoneCheck.waDigits;
+
+      // Strict transactional consent & STOP opt-out enforcement (sequential inside single tx client)
+      const consentRecord = await db.customerConsent.findUnique({
         where: {
           tenantId_phone_channel: {
             tenantId: order.tenantId,
@@ -480,8 +510,8 @@ export async function queueAndSendWhatsAppInvoice(
             channel: "WHATSAPP",
           },
         },
-      }),
-      prisma.customerConsent.findUnique({
+      });
+      const rawConsent = await db.customerConsent.findUnique({
         where: {
           tenantId_phone_channel: {
             tenantId: order.tenantId,
@@ -489,67 +519,78 @@ export async function queueAndSendWhatsAppInvoice(
             channel: "WHATSAPP",
           },
         },
-      }),
-    ]);
+      });
 
-    const explicitlyOptedOut = consentRecord?.optIn === false || rawConsent?.optIn === false;
-    const hasConsent =
-      !explicitlyOptedOut &&
-      (order.whatsappConsent === true || consentRecord?.optIn === true || rawConsent?.optIn === true);
+      const explicitlyOptedOut = consentRecord?.optIn === false || rawConsent?.optIn === false;
+      const hasConsent =
+        !explicitlyOptedOut &&
+        (order.whatsappConsent === true || consentRecord?.optIn === true || rawConsent?.optIn === true);
 
-    if (!hasConsent) {
-      const reasonMsg = explicitlyOptedOut
-        ? "Customer opted out of WhatsApp invoice delivery"
-        : "Customer WhatsApp consent required at checkout";
-      await prisma.order
-        .update({ where: { id: order.id }, data: { whatsappStatus: "OPTED_OUT" } })
-        .catch(() => {});
-      return {
-        queued: false,
-        status: "OPTED_OUT",
-        reason: reasonMsg,
-      };
-    }
+      if (!hasConsent) {
+        const reasonMsg = explicitlyOptedOut
+          ? "Customer opted out of WhatsApp invoice delivery"
+          : "Customer WhatsApp consent required at checkout";
+        await db.order
+          .update({ where: { id: order.id }, data: { whatsappStatus: "OPTED_OUT" } })
+          .catch(() => {});
+        return {
+          early: {
+            queued: false,
+            status: "OPTED_OUT",
+            reason: reasonMsg,
+          },
+        };
+      }
 
-    if (!cfg.sendPdfTaxInvoice && !cfg.sendPaymentConfirmation) {
-      await prisma.order
-        .update({ where: { id: order.id }, data: { whatsappStatus: "NOT_CONFIGURED" } })
-        .catch(() => {});
-      return {
-        queued: false,
-        status: "NOT_CONFIGURED",
-        reason: "PDF invoice and payment confirmation messages are turned off in settings",
-      };
-    }
+      if (!cfg.sendPdfTaxInvoice && !cfg.sendPaymentConfirmation) {
+        await db.order
+          .update({ where: { id: order.id }, data: { whatsappStatus: "NOT_CONFIGURED" } })
+          .catch(() => {});
+        return {
+          early: {
+            queued: false,
+            status: "NOT_CONFIGURED",
+            reason: "PDF invoice and payment confirmation messages are turned off in settings",
+          },
+        };
+      }
 
-    const idempotencyKey = `inv_bill_${order.id}`;
-
-    // Idempotency guard: return existing job without creating duplicate delivery
-    const existingQueue = await prisma.whatsAppMessageQueue.findUnique({
-      where: {
-        tenantId_idempotencyKey: {
-          tenantId: order.tenantId,
-          idempotencyKey,
+      const idempotencyKey = `inv_bill_${order.id}`;
+      const existingQueue = await db.whatsAppMessageQueue.findUnique({
+        where: {
+          tenantId_idempotencyKey: {
+            tenantId: order.tenantId,
+            idempotencyKey,
+          },
         },
-      },
+      });
+
+      if (existingQueue) {
+        return {
+          early: {
+            queued: true,
+            queueId: existingQueue.id,
+            status: existingQueue.status,
+            reason: "Already queued/processed idempotently",
+          },
+        };
+      }
+
+      return { early: null, order, cfg, normalizedPhone, idempotencyKey };
     });
 
-    if (existingQueue) {
-      return {
-        queued: true,
-        queueId: existingQueue.id,
-        status: existingQueue.status,
-        reason: "Already queued/processed idempotently",
-      };
-    }
+    if (prep.early) return prep.early;
+    const { order, cfg, normalizedPhone, idempotencyKey } = prep;
 
-    // Generate & save invoice PDF in Supabase private bucket when PDF attachment is enabled
+    // Generate & save invoice PDF OUTSIDE open DB transaction (external Storage upload)
     let pdfUrl: string | null = null;
     const invoiceNumber = order.invoice?.invoiceNumber || `INV-${order.orderNumber.replace("ORD-", "")}`;
     if (cfg.sendPdfTaxInvoice) {
       pdfUrl = order.invoice?.fileUrl || null;
       try {
-        const persisted = await generateAndPersistInvoicePdf(order.id, options?.baseUrl);
+        const persisted = await generateAndPersistInvoicePdf(order.id, options?.baseUrl, {
+          rlsContext: options?.rlsContext,
+        });
         if (persisted?.signedPdfUrl) {
           pdfUrl = persisted.signedPdfUrl;
         }
@@ -620,32 +661,43 @@ export async function queueAndSendWhatsAppInvoice(
 
     let queueRecord;
     try {
-      queueRecord = await prisma.whatsAppMessageQueue.create({
-        data: {
-          tenantId: order.tenantId,
-          outletId: order.outletId,
-          orderId: order.id,
-          invoiceId: order.invoice?.id || null,
-          invoiceNumber,
-          recipientPhone: normalizedPhone,
-          customerName: order.customerName || "Valued Guest",
-          messageType: "INVOICE_BILL",
-          idempotencyKey,
-          status: "QUEUED",
-          pdfUrl,
-          messageText,
-        },
+      queueRecord = await runDb(async (db) => {
+        const created = await db.whatsAppMessageQueue.create({
+          data: {
+            tenantId: order.tenantId,
+            outletId: order.outletId,
+            orderId: order.id,
+            invoiceId: order.invoice?.id || null,
+            invoiceNumber,
+            recipientPhone: normalizedPhone,
+            customerName: order.customerName || "Valued Guest",
+            messageType: "INVOICE_BILL",
+            idempotencyKey,
+            status: "QUEUED",
+            pdfUrl,
+            messageText,
+          },
+        });
+        await db.order
+          .update({
+            where: { id: order.id },
+            data: { whatsappStatus: "QUEUED" },
+          })
+          .catch(() => {});
+        return created;
       });
     } catch (createErr: any) {
       if (createErr?.code === "P2002") {
-        const raceExisting = await prisma.whatsAppMessageQueue.findUnique({
-          where: {
-            tenantId_idempotencyKey: {
-              tenantId: order.tenantId,
-              idempotencyKey,
+        const raceExisting = await runDb((db) =>
+          db.whatsAppMessageQueue.findUnique({
+            where: {
+              tenantId_idempotencyKey: {
+                tenantId: order.tenantId,
+                idempotencyKey,
+              },
             },
-          },
-        });
+          })
+        );
         if (raceExisting) {
           return {
             queued: true,
@@ -658,18 +710,13 @@ export async function queueAndSendWhatsAppInvoice(
       throw createErr;
     }
 
-    await prisma.order
-      .update({
-        where: { id: order.id },
-        data: { whatsappStatus: "QUEUED" },
-      })
-      .catch(() => {});
-
     if (options?.skipImmediateDispatch) {
       return { queued: true, queueId: queueRecord.id, status: "QUEUED" };
     }
 
-    const dispatchResult = await dispatchWhatsAppQueueItem(queueRecord.id, options?.transport);
+    const dispatchResult = await dispatchWhatsAppQueueItem(queueRecord.id, options?.transport, {
+      rlsContext: options?.rlsContext,
+    });
     return {
       queued: true,
       queueId: queueRecord.id,
@@ -691,54 +738,86 @@ export async function queueAndSendWhatsAppInvoice(
  */
 export async function dispatchWhatsAppQueueItem(
   queueId: string,
-  transport: WhatsAppTransport = defaultMetaWhatsAppTransport
+  transport: WhatsAppTransport = defaultMetaWhatsAppTransport,
+  options?: { rlsContext?: RlsContextParams }
 ): Promise<{
   success: boolean;
   status: string;
   error?: string;
   wamid?: string | null;
 }> {
-  const item = await prisma.whatsAppMessageQueue.findUnique({
-    where: { id: queueId },
-    include: {
-      tenant: { include: { settings: true } },
-      order: { include: { outlet: true, invoice: true, payments: { take: 1, orderBy: { createdAt: "desc" } } } },
-    },
-  });
+  const runDb = async <T>(
+    fn: (db: Prisma.TransactionClient | typeof prisma, tx?: Prisma.TransactionClient) => Promise<T>
+  ): Promise<T> => {
+    if (options?.rlsContext) {
+      return withOptionalRlsTransaction(options.rlsContext, (dbTx) => fn(dbTx, dbTx));
+    }
+    return fn(prisma, undefined);
+  };
 
-  if (!item) return { success: false, status: "NOT_FOUND", error: "Queue item not found" };
-
-  // Avoid duplicating already-delivered/sent jobs during retry worker passes unless explicitly reset to QUEUED
-  if (item.status === "SENT" || item.status === "DELIVERED" || item.status === "READ") {
-    return { success: true, status: item.status, wamid: item.wamid };
-  }
-
-  const cfg = await resolveWhatsAppConfig(item.tenantId, item.outletId);
-
-  if (!cfg.phoneNumberId || !cfg.accessToken) {
-    await prisma.whatsAppMessageQueue.update({
+  const preflight = await runDb(async (db, dbTx) => {
+    const item = await db.whatsAppMessageQueue.findUnique({
       where: { id: queueId },
-      data: {
-        status: "NOT_CONFIGURED",
-        lastError: "WhatsApp Business Phone Number ID or Access Token missing",
-        updatedAt: new Date(),
+      include: {
+        tenant: { include: { settings: true } },
+        order: { include: { outlet: true, invoice: true, payments: { take: 1, orderBy: { createdAt: "desc" } } } },
       },
     });
-    await prisma.order
-      .update({ where: { id: item.orderId }, data: { whatsappStatus: "NOT_CONFIGURED" } })
-      .catch(() => {});
-    return {
-      success: false,
-      status: "NOT_CONFIGURED",
-      error: "WhatsApp Business credentials not configured",
-    };
-  }
 
-  // Transition to SENDING
-  await prisma.whatsAppMessageQueue.update({
-    where: { id: queueId },
-    data: { status: "SENDING", updatedAt: new Date() },
+    if (!item) return { early: { success: false, status: "NOT_FOUND", error: "Queue item not found" } };
+
+    // Avoid duplicating already-delivered/sent jobs during retry worker passes unless explicitly reset to QUEUED
+    if (item.status === "SENT" || item.status === "DELIVERED" || item.status === "READ") {
+      return { early: { success: true, status: item.status, wamid: item.wamid } };
+    }
+
+    const cfg = await resolveWhatsAppConfig(item.tenantId, item.outletId, { tx: dbTx });
+
+    if (!cfg.phoneNumberId || !cfg.accessToken) {
+      await db.whatsAppMessageQueue.update({
+        where: { id: queueId },
+        data: {
+          status: "NOT_CONFIGURED",
+          lastError: "WhatsApp Business Phone Number ID or Access Token missing",
+          updatedAt: new Date(),
+        },
+      });
+      await db.order
+        .update({ where: { id: item.orderId }, data: { whatsappStatus: "NOT_CONFIGURED" } })
+        .catch(() => {});
+      return {
+        early: {
+          success: false,
+          status: "NOT_CONFIGURED",
+          error: "WhatsApp Business credentials not configured",
+        },
+      };
+    }
+
+    // Atomic conditional claim so concurrent cron workers cannot dispatch the same job twice
+    const claimed = await db.whatsAppMessageQueue.updateMany({
+      where: {
+        id: queueId,
+        tenantId: item.tenantId,
+        status: { in: ["QUEUED", "FAILED", "NOT_CONFIGURED"] },
+      },
+      data: { status: "SENDING", updatedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      return {
+        early: {
+          success: item.status === "SENT" || item.status === "DELIVERED" || item.status === "READ",
+          status: item.status === "SENDING" ? "IN_PROGRESS" : item.status,
+          wamid: item.wamid,
+        },
+      };
+    }
+
+    return { early: null, item, cfg };
   });
+
+  if (preflight.early) return preflight.early;
+  const { item, cfg } = preflight;
 
   const order = item.order;
   const restaurantName = item.tenant.settings?.receiptHeader || item.tenant.name;
@@ -748,9 +827,10 @@ export async function dispatchWhatsAppQueueItem(
   const isPaid = order?.isPaid || payment?.status === "COMPLETED";
   const paymentSummary = `${isPaid ? "PAID" : "UNPAID"}${payment?.method ? ` (${payment.method})` : ""}`;
 
+  // External Meta HTTP call executes OUTSIDE open DB transaction
   const transportRes = await transport({
-    phoneNumberId: cfg.phoneNumberId,
-    accessToken: cfg.accessToken,
+    phoneNumberId: cfg.phoneNumberId!,
+    accessToken: cfg.accessToken!,
     to: item.recipientPhone,
     templateName: cfg.templateName,
     pdfUrl: item.pdfUrl,
@@ -776,46 +856,48 @@ export async function dispatchWhatsAppQueueItem(
       ? new Date(Date.now() + 60_000 * Math.pow(2, item.retryCount))
       : null;
 
-  await prisma.whatsAppMessageQueue.update({
-    where: { id: queueId },
-    data: {
-      status: nextStatus,
-      wamid,
-      lastError: errorMsg,
-      sentAt: nextStatus === "SENT" ? now : undefined,
-      retryCount: nextRetryCount,
-      nextRetryAt,
-      updatedAt: now,
-    },
-  });
-
-  if (item.orderId) {
-    await prisma.order
-      .update({
-        where: { id: item.orderId },
-        data: { whatsappStatus: nextStatus },
-      })
-      .catch(() => {});
-  }
-
-  await prisma.whatsAppDeliveryLog.create({
-    data: {
-      tenantId: item.tenantId,
-      outletId: item.outletId,
-      orderId: item.orderId,
-      recipientPhone: item.recipientPhone,
-      templateName: cfg.templateName,
-      messageId: wamid,
-      status: nextStatus,
-      errorMessage: errorMsg,
-      invoiceUrl: item.pdfUrl,
-      metadataJson: JSON.stringify({
-        invoiceNumber,
-        queueId: item.id,
+  await runDb(async (db) => {
+    await db.whatsAppMessageQueue.update({
+      where: { id: queueId },
+      data: {
+        status: nextStatus,
+        wamid,
+        lastError: errorMsg,
+        sentAt: nextStatus === "SENT" ? now : undefined,
         retryCount: nextRetryCount,
-        configSource: cfg.source,
-      }),
-    },
+        nextRetryAt,
+        updatedAt: now,
+      },
+    });
+
+    if (item.orderId) {
+      await db.order
+        .update({
+          where: { id: item.orderId },
+          data: { whatsappStatus: nextStatus },
+        })
+        .catch(() => {});
+    }
+
+    await db.whatsAppDeliveryLog.create({
+      data: {
+        tenantId: item.tenantId,
+        outletId: item.outletId,
+        orderId: item.orderId,
+        recipientPhone: item.recipientPhone,
+        templateName: cfg.templateName,
+        messageId: wamid,
+        status: nextStatus,
+        errorMessage: errorMsg,
+        invoiceUrl: item.pdfUrl,
+        metadataJson: JSON.stringify({
+          invoiceNumber,
+          queueId: item.id,
+          retryCount: nextRetryCount,
+          configSource: cfg.source,
+        }),
+      },
+    });
   });
 
   return {

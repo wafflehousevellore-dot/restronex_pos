@@ -4,6 +4,7 @@
  */
 
 import { prisma } from "../src/lib/db";
+import { withRlsTransaction } from "../src/lib/rls-context";
 import crypto from "crypto";
 
 interface TestReport {
@@ -90,38 +91,63 @@ async function runSecurityTests() {
       "HMAC signature correctly validates authentic payments and rejects tampered payloads"
     );
 
-    // 4. Webhook Idempotency Verification
+    // 4. RLS Enforcement & Webhook Idempotency Verification
     const testEventId = `evt_audit_${Date.now()}`;
-    await prisma.webhookEvent.create({
-      data: {
-        provider: "RAZORPAY",
-        eventId: testEventId,
-        payloadJson: JSON.stringify({ event: "payment.captured" }),
-        processed: true,
-      },
-    });
-
-    let duplicateRejected = false;
+    let unscopedWriteBlocked = false;
     try {
       await prisma.webhookEvent.create({
         data: {
           provider: "RAZORPAY",
+          eventId: `${testEventId}_unscoped`,
+          payloadJson: JSON.stringify({ event: "payment.captured" }),
+          processed: true,
+        },
+      });
+    } catch {
+      unscopedWriteBlocked = true;
+    }
+    recordTest(
+      "Security Check 4a: Unscoped WebhookEvent Write Blocked by FORCE RLS",
+      unscopedWriteBlocked,
+      "Direct write without RLS transaction context rejected by PostgreSQL FORCE RLS"
+    );
+
+    await withRlsTransaction({ accessMode: "webhook_system" }, async (tx) => {
+      await tx.webhookEvent.create({
+        data: {
+          provider: "RAZORPAY",
           eventId: testEventId,
           payloadJson: JSON.stringify({ event: "payment.captured" }),
+          processed: true,
         },
+      });
+    });
+
+    let duplicateRejected = false;
+    try {
+      await withRlsTransaction({ accessMode: "webhook_system" }, async (tx) => {
+        await tx.webhookEvent.create({
+          data: {
+            provider: "RAZORPAY",
+            eventId: testEventId,
+            payloadJson: JSON.stringify({ event: "payment.captured" }),
+          },
+        });
       });
     } catch {
       duplicateRejected = true;
     }
 
     recordTest(
-      "Security Check 4: Webhook Event Deduplication & Idempotency",
+      "Security Check 4b: Webhook Event Deduplication & Idempotency (webhook_system RLS)",
       duplicateRejected,
-      "Duplicate webhook event IDs blocked by unique database constraint"
+      "Duplicate webhook event IDs blocked by unique database constraint under webhook_system RLS"
     );
 
-    // Clean up test event
-    await prisma.webhookEvent.delete({ where: { eventId: testEventId } }).catch(() => {});
+    // Clean up test event under webhook_system RLS
+    await withRlsTransaction({ accessMode: "webhook_system" }, async (tx) => {
+      await tx.webhookEvent.delete({ where: { eventId: testEventId } });
+    }).catch(() => {});
 
     // 5. Subscription Entitlements Gating Verification
     const plans = await prisma.subscriptionPlan.findMany();

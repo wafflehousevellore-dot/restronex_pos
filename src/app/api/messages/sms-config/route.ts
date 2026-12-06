@@ -1,27 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 import { getSmsProvider } from "@/lib/messaging/sms-providers";
+import { encryptSecret } from "@/lib/encryption";
 
 export async function GET(req: NextRequest) {
   try {
-    const { userId } = await getSession();
-    if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
-    const membership = await prisma.membership.findFirst({
-      where: { userId },
-      select: { tenantId: true },
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
+      permission: "settings.view",
     });
-    if (!membership) return NextResponse.json({ error: "No active membership" }, { status: 403 });
 
-    const configRow = await prisma.integrationConfig.findUnique({
-      where: {
-        tenantId_provider: {
-          tenantId: membership.tenantId,
-          provider: "SMS",
-        },
+    const configRow = await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        userEmail: user.email,
+        tenantId: membership.tenantId,
+        outletId: membership.outletId ?? null,
+        accessMode: "tenant_member",
       },
-    });
+      (tx) =>
+        tx.integrationConfig.findUnique({
+          where: {
+            tenantId_provider: {
+              tenantId: membership.tenantId,
+              provider: "SMS",
+            },
+          },
+        })
+    );
 
     let config = {
       provider: "MOCK",
@@ -52,27 +61,24 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ config });
   } catch (err: any) {
+    if (typeof err?.status === "number") {
+      return authErrorResponse(err);
+    }
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = await getSession();
-    if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
-    const membership = await prisma.membership.findFirst({
-      where: { userId },
-      select: { tenantId: true, role: true },
-    });
-    if (!membership || !["OWNER", "ADMIN"].includes(membership.role)) {
-      return NextResponse.json({ error: "Forbidden: Owner or Admin required" }, { status: 403 });
-    }
-
     const body = await req.json();
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      roles: ["OWNER", "ADMIN", "MANAGER", "HEAD_OFFICE"],
+    });
+
     const { provider, apiKey, senderId, templateId, accountSid, authToken, fromNumber, testPhone } = body;
 
-    // Test send if requested
+    // Test send if requested (external SMS I/O outside DB transaction)
     if (testPhone) {
       const cleanPhone = testPhone.trim();
       const testProvider = getSmsProvider(provider || "MOCK");
@@ -107,56 +113,79 @@ export async function POST(req: NextRequest) {
     // Persist SMS config
     const configPayload = {
       provider: provider || "FAST2SMS",
-      apiKey: apiKey?.startsWith("****") ? undefined : apiKey,
+      apiKey:
+        apiKey && !apiKey.startsWith("****")
+          ? encryptSecret(apiKey)
+          : undefined,
       senderId: senderId || "RSTRNX",
       templateId,
-      accountSid: accountSid?.startsWith("****") ? undefined : accountSid,
-      authToken: authToken === "********" ? undefined : authToken,
+      accountSid:
+        accountSid && !accountSid.startsWith("****")
+          ? encryptSecret(accountSid)
+          : undefined,
+      authToken:
+        authToken && authToken !== "********"
+          ? encryptSecret(authToken)
+          : undefined,
       fromNumber,
     };
 
-    // If key not changed, preserve existing
-    const existing = await prisma.integrationConfig.findUnique({
-      where: {
-        tenantId_provider: {
-          tenantId: membership.tenantId,
-          provider: "SMS",
-        },
-      },
-    });
-
-    if (existing?.configJson) {
-      try {
-        const old = JSON.parse(existing.configJson);
-        if (!configPayload.apiKey) configPayload.apiKey = old.apiKey;
-        if (!configPayload.accountSid) configPayload.accountSid = old.accountSid;
-        if (!configPayload.authToken) configPayload.authToken = old.authToken;
-      } catch {}
-    }
-
-    await prisma.integrationConfig.upsert({
-      where: {
-        tenantId_provider: {
-          tenantId: membership.tenantId,
-          provider: "SMS",
-        },
-      },
-      update: {
-        status: "CONNECTED",
-        configJson: JSON.stringify(configPayload),
-        lastSyncAt: new Date(),
-      },
-      create: {
+    await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        userEmail: user.email,
         tenantId: membership.tenantId,
-        provider: "SMS",
-        status: "CONNECTED",
-        configJson: JSON.stringify(configPayload),
-        lastSyncAt: new Date(),
+        outletId: membership.outletId ?? null,
+        accessMode: "tenant_member",
       },
-    });
+      async (tx) => {
+        const existing = await tx.integrationConfig.findUnique({
+          where: {
+            tenantId_provider: {
+              tenantId: membership.tenantId,
+              provider: "SMS",
+            },
+          },
+        });
+
+        if (existing?.configJson) {
+          try {
+            const old = JSON.parse(existing.configJson);
+            if (!configPayload.apiKey) configPayload.apiKey = old.apiKey;
+            if (!configPayload.accountSid) configPayload.accountSid = old.accountSid;
+            if (!configPayload.authToken) configPayload.authToken = old.authToken;
+          } catch {}
+        }
+
+        await tx.integrationConfig.upsert({
+          where: {
+            tenantId_provider: {
+              tenantId: membership.tenantId,
+              provider: "SMS",
+            },
+          },
+          update: {
+            status: "CONNECTED",
+            configJson: JSON.stringify(configPayload),
+            lastSyncAt: new Date(),
+          },
+          create: {
+            tenantId: membership.tenantId,
+            provider: "SMS",
+            status: "CONNECTED",
+            configJson: JSON.stringify(configPayload),
+            lastSyncAt: new Date(),
+          },
+        });
+      }
+    );
 
     return NextResponse.json({ ok: true, message: "SMS configuration saved successfully." });
   } catch (err: any) {
+    if (typeof err?.status === "number") {
+      return authErrorResponse(err);
+    }
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

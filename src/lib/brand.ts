@@ -40,8 +40,6 @@ export const brand = {
 } as const;
 
 export const navLinks = [
-  { label: "POS", href: "/poss" },
-  { label: "GST Invoice", href: "/invoice" },
   {
     label: "Features", href: "/features", children: [
       { label: "POS & Billing", href: "/features/pos" },

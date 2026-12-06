@@ -1,89 +1,124 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
+import {
+  authErrorResponse,
+  assertOutletOwnedByTenant,
+  requireOutletAccess,
+  requireStaffContext,
+} from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
+function httpError(status: number, message: string): Error & { status: number } {
+  return Object.assign(new Error(message), { status });
+}
+
 export async function GET(req: NextRequest) {
   try {
-    const { userId } = await getSession();
-    if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
     const { searchParams } = new URL(req.url);
-    const tenantId = await resolveTenantId(userId, searchParams.get("tenantId"));
-    if (!tenantId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
-
-    const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-    if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
+    const { user, membership } = await requireStaffContext({
+      tenantId: searchParams.get("tenantId") || undefined,
+      permission: "orders.view",
+    });
+    const tenantId = membership.tenantId;
     const menuItemId = searchParams.get("menuItemId");
     const outletId = searchParams.get("outletId");
 
-    const groups = await prisma.addonGroup.findMany({
-      where: { tenantId, isActive: true },
-      include: {
-        options: {
-          orderBy: { sortOrder: "asc" },
-        },
-      },
-      orderBy: { sortOrder: "asc" },
-    });
+    const rlsCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: outletId || null,
+      accessMode: "tenant_member",
+    };
 
-    let assignedGroupIds: string[] = [];
-    let productLinks: any[] = [];
+    const data = await withRlsTransaction(rlsCtx, async (tx) => {
+      if (outletId) {
+        await assertOutletOwnedByTenant(outletId, tenantId, { tx });
+        await requireOutletAccess(membership, outletId, tx);
+      }
 
-    if (menuItemId) {
-      productLinks = await prisma.productAddonGroup.findMany({
-        where: {
-          tenantId,
-          menuItemId,
-          isActive: true,
-          OR: [{ outletId: null }, ...(outletId ? [{ outletId }] : [])],
-        },
+      const groups = await tx.addonGroup.findMany({
+        where: { tenantId, isActive: true },
         include: {
-          addonGroup: {
-            include: {
-              options: {
-                where: { isActive: true },
-                orderBy: { sortOrder: "asc" },
-              },
-            },
+          options: {
+            orderBy: { sortOrder: "asc" },
           },
         },
         orderBy: { sortOrder: "asc" },
       });
-      assignedGroupIds = productLinks.map((l) => l.addonGroupId);
-    }
+
+      let assignedGroupIds: string[] = [];
+      let productLinks: any[] = [];
+
+      if (menuItemId) {
+        productLinks = await tx.productAddonGroup.findMany({
+          where: {
+            tenantId,
+            menuItemId,
+            isActive: true,
+            OR: [{ outletId: null }, ...(outletId ? [{ outletId }] : [])],
+          },
+          include: {
+            addonGroup: {
+              include: {
+                options: {
+                  where: { isActive: true },
+                  orderBy: { sortOrder: "asc" },
+                },
+              },
+            },
+          },
+          orderBy: { sortOrder: "asc" },
+        });
+        assignedGroupIds = productLinks.map((l) => l.addonGroupId);
+      }
+
+      return { groups, assignedGroupIds, productLinks };
+    });
 
     return NextResponse.json({
       ok: true,
-      groups,
-      assignedGroupIds,
-      productLinks,
+      ...data,
     });
   } catch (err: any) {
+    if (typeof err?.status === "number") return authErrorResponse(err);
     return NextResponse.json({ error: err?.message || "Failed to fetch addons" }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = await getSession();
-    if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
     const body = await req.json();
-    const tenantId = await resolveTenantId(userId, body.tenantId);
-    if (!tenantId) return NextResponse.json({ error: "tenantId required" }, { status: 400 });
-
-    const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-    if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
+    });
+    const tenantId = membership.tenantId;
     const action = body.action || "create_group";
+    const rlsCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: body.outletId ? String(body.outletId) : null,
+      accessMode: "tenant_member",
+    };
 
-    // Invalidate caches
-    appCache.del(`menu_api_${tenantId}`);
-    appCache.del(`qr_menu_${tenantId}`);
+    const verifyMenuItem = async (tx: any, mid: string) => {
+      const mi = await tx.menuItem.findFirst({ where: { id: mid, tenantId }, select: { id: true } });
+      if (!mi) throw httpError(403, "Forbidden: menuItem does not belong to organization");
+    };
+    const verifyGroups = async (tx: any, gids: string[]) => {
+      if (gids.length === 0) return;
+      const owned = await tx.addonGroup.findMany({
+        where: { id: { in: gids }, tenantId },
+        select: { id: true },
+      });
+      if (owned.length !== new Set(gids).size) {
+        throw httpError(403, "Forbidden: addonGroup does not belong to organization");
+      }
+    };
 
     // 1. Sync all assigned groups for a product
     if (action === "set_product_groups") {
@@ -92,24 +127,29 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "menuItemId and addonGroupIds array required" }, { status: 400 });
       }
 
-      await prisma.$transaction(async (tx) => {
-        // Remove existing links for this product
+      await withRlsTransaction(rlsCtx, async (tx) => {
+        await verifyMenuItem(tx, String(menuItemId));
+        await verifyGroups(tx, addonGroupIds.map(String));
+        if (outletId) {
+          await assertOutletOwnedByTenant(String(outletId), tenantId, { tx });
+          await requireOutletAccess(membership, String(outletId), tx);
+        }
+
         await tx.productAddonGroup.deleteMany({
           where: {
             tenantId,
-            menuItemId,
-            outletId: outletId || null,
+            menuItemId: String(menuItemId),
+            outletId: outletId ? String(outletId) : null,
           },
         });
 
-        // Add new links
         if (addonGroupIds.length > 0) {
           await tx.productAddonGroup.createMany({
             data: addonGroupIds.map((groupId: string, idx: number) => ({
               tenantId,
-              menuItemId,
-              addonGroupId: groupId,
-              outletId: outletId || null,
+              menuItemId: String(menuItemId),
+              addonGroupId: String(groupId),
+              outletId: outletId ? String(outletId) : null,
               sortOrder: idx,
               isActive: true,
             })),
@@ -118,6 +158,8 @@ export async function POST(req: NextRequest) {
         }
       });
 
+      appCache.delPrefix(`menu_api_${tenantId}`);
+      appCache.delPrefix(`qr_menu_${tenantId}`);
       return NextResponse.json({ ok: true, message: "Product add-on groups updated successfully" });
     }
 
@@ -128,40 +170,67 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "menuItemId and addonGroupId required" }, { status: 400 });
       }
 
-      const link = await prisma.productAddonGroup.upsert({
-        where: {
-          menuItemId_addonGroupId_outletId: {
-            menuItemId,
-            addonGroupId,
-            outletId: outletId || null,
+      const link = await withRlsTransaction(rlsCtx, async (tx) => {
+        await verifyMenuItem(tx, String(menuItemId));
+        await verifyGroups(tx, [String(addonGroupId)]);
+        if (outletId) {
+          await assertOutletOwnedByTenant(String(outletId), tenantId, { tx });
+          await requireOutletAccess(membership, String(outletId), tx);
+        }
+
+        const existingLink = await tx.productAddonGroup.findFirst({
+          where: {
+            tenantId,
+            menuItemId: String(menuItemId),
+            addonGroupId: String(addonGroupId),
+            outletId: outletId ? String(outletId) : null,
           },
-        },
-        create: {
-          tenantId,
-          menuItemId,
-          addonGroupId,
-          outletId: outletId || null,
-          isActive: true,
-        },
-        update: {
-          isActive: true,
-        },
+        });
+        return existingLink
+          ? await tx.productAddonGroup.update({
+              where: { id: existingLink.id },
+              data: { isActive: true },
+            })
+          : await tx.productAddonGroup.create({
+              data: {
+                tenantId,
+                menuItemId: String(menuItemId),
+                addonGroupId: String(addonGroupId),
+                outletId: outletId ? String(outletId) : null,
+                isActive: true,
+              },
+            });
       });
 
+      appCache.delPrefix(`menu_api_${tenantId}`);
+      appCache.delPrefix(`qr_menu_${tenantId}`);
       return NextResponse.json({ ok: true, link });
     }
 
     // 3. Unlink a group from a product
     if (action === "unlink_product") {
       const { menuItemId, addonGroupId, outletId } = body;
-      await prisma.productAddonGroup.deleteMany({
-        where: {
-          tenantId,
-          menuItemId,
-          addonGroupId,
-          outletId: outletId || null,
-        },
+      if (!menuItemId || !addonGroupId) {
+        return NextResponse.json({ error: "menuItemId and addonGroupId required" }, { status: 400 });
+      }
+
+      await withRlsTransaction(rlsCtx, async (tx) => {
+        if (outletId) {
+          await assertOutletOwnedByTenant(String(outletId), tenantId, { tx });
+          await requireOutletAccess(membership, String(outletId), tx);
+        }
+        await tx.productAddonGroup.deleteMany({
+          where: {
+            tenantId,
+            menuItemId: String(menuItemId),
+            addonGroupId: String(addonGroupId),
+            outletId: outletId ? String(outletId) : null,
+          },
+        });
       });
+
+      appCache.delPrefix(`menu_api_${tenantId}`);
+      appCache.delPrefix(`qr_menu_${tenantId}`);
       return NextResponse.json({ ok: true });
     }
 
@@ -183,7 +252,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Add-on group name is required" }, { status: 400 });
       }
 
-      const group = await prisma.$transaction(async (tx) => {
+      const group = await withRlsTransaction(rlsCtx, async (tx) => {
+        if (menuItemId) await verifyMenuItem(tx, String(menuItemId));
+        if (outletId) {
+          await assertOutletOwnedByTenant(String(outletId), tenantId, { tx });
+          await requireOutletAccess(membership, String(outletId), tx);
+        }
+
         const createdGroup = await tx.addonGroup.create({
           data: {
             tenantId,
@@ -210,14 +285,13 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        // If menuItemId provided, immediately associate
         if (menuItemId) {
           await tx.productAddonGroup.create({
             data: {
               tenantId,
-              menuItemId,
+              menuItemId: String(menuItemId),
               addonGroupId: createdGroup.id,
-              outletId: outletId || null,
+              outletId: outletId ? String(outletId) : null,
               isActive: true,
             },
           });
@@ -226,44 +300,45 @@ export async function POST(req: NextRequest) {
         return createdGroup;
       });
 
+      appCache.delPrefix(`menu_api_${tenantId}`);
+      appCache.delPrefix(`qr_menu_${tenantId}`);
       return NextResponse.json({ ok: true, group });
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (err: any) {
+    if (typeof err?.status === "number") return authErrorResponse(err);
     return NextResponse.json({ error: err?.message || "Operation failed" }, { status: 500 });
   }
 }
 
 export async function PUT(req: NextRequest) {
   try {
-    const { userId } = await getSession();
-    if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
     const body = await req.json();
-    const tenantId = await resolveTenantId(userId, body.tenantId);
-    if (!tenantId) return NextResponse.json({ error: "tenantId required" }, { status: 400 });
-
-    const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-    if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
+    });
+    const tenantId = membership.tenantId;
+    const rlsCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
     const { id, name, description, selectionType, minSelections, maxSelections, isRequired, isActive, options } = body;
     if (!id) return NextResponse.json({ error: "Group ID required" }, { status: 400 });
 
-    const existingGroup = await prisma.addonGroup.findFirst({
-      where: { id, tenantId },
-      include: { options: true },
-    });
-    if (!existingGroup) return NextResponse.json({ error: "Add-on group not found" }, { status: 404 });
+    const updated = await withRlsTransaction(rlsCtx, async (tx) => {
+      const existingGroup = await tx.addonGroup.findFirst({
+        where: { id: String(id), tenantId },
+        include: { options: true },
+      });
+      if (!existingGroup) return null;
 
-    // Invalidate caches
-    appCache.del(`menu_api_${tenantId}`);
-    appCache.del(`qr_menu_${tenantId}`);
-
-    const updated = await prisma.$transaction(async (tx) => {
-      // 1. Update Group details
-      const g = await tx.addonGroup.update({
-        where: { id },
+      await tx.addonGroup.updateMany({
+        where: { id: existingGroup.id, tenantId },
         data: {
           name: name !== undefined ? name.trim() : existingGroup.name,
           description: description !== undefined ? description?.trim() || null : existingGroup.description,
@@ -275,22 +350,24 @@ export async function PUT(req: NextRequest) {
         },
       });
 
-      // 2. Update / create / delete options if provided
       if (Array.isArray(options)) {
         for (let idx = 0; idx < options.length; idx++) {
           const opt = options[idx];
           if (opt.delete && opt.id) {
-            await tx.addonOption.delete({ where: { id: opt.id } });
+            await tx.addonOption.deleteMany({
+              where: { id: opt.id, addonGroupId: existingGroup.id, tenantId },
+            });
           } else if (opt.id) {
-            await tx.addonOption.update({
-              where: { id: opt.id },
+            await tx.addonOption.updateMany({
+              where: { id: opt.id, addonGroupId: existingGroup.id, tenantId },
               data: {
                 name: opt.name?.trim() || undefined,
-                pricePaise: opt.pricePaise !== undefined
-                  ? Math.max(0, Math.round(Number(opt.pricePaise)))
-                  : opt.price !== undefined
-                  ? Math.max(0, Math.round(Number(opt.price * 100)))
-                  : undefined,
+                pricePaise:
+                  opt.pricePaise !== undefined
+                    ? Math.max(0, Math.round(Number(opt.pricePaise)))
+                    : opt.price !== undefined
+                    ? Math.max(0, Math.round(Number(opt.price * 100)))
+                    : undefined,
                 isDefault: opt.isDefault !== undefined ? Boolean(opt.isDefault) : undefined,
                 isActive: opt.isActive !== undefined ? Boolean(opt.isActive) : undefined,
                 sortOrder: idx,
@@ -300,7 +377,7 @@ export async function PUT(req: NextRequest) {
             await tx.addonOption.create({
               data: {
                 tenantId,
-                addonGroupId: id,
+                addonGroupId: existingGroup.id,
                 name: opt.name.trim(),
                 pricePaise: Math.max(0, Math.round(Number(opt.pricePaise ?? opt.price * 100) || 0)),
                 isDefault: Boolean(opt.isDefault),
@@ -312,43 +389,59 @@ export async function PUT(req: NextRequest) {
         }
       }
 
-      return tx.addonGroup.findUnique({
-        where: { id },
+      return tx.addonGroup.findFirst({
+        where: { id: existingGroup.id, tenantId },
         include: { options: { orderBy: { sortOrder: "asc" } } },
       });
     });
 
+    if (!updated) return NextResponse.json({ error: "Add-on group not found" }, { status: 404 });
+
+    appCache.delPrefix(`menu_api_${tenantId}`);
+    appCache.delPrefix(`qr_menu_${tenantId}`);
+
     return NextResponse.json({ ok: true, group: updated });
   } catch (err: any) {
+    if (typeof err?.status === "number") return authErrorResponse(err);
     return NextResponse.json({ error: err?.message || "Update failed" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
-    const { userId } = await getSession();
-    if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
-    const tenantId = await resolveTenantId(userId, searchParams.get("tenantId"));
-    if (!tenantId || !id) return NextResponse.json({ error: "id and tenantId required" }, { status: 400 });
+    if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
 
-    const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-    if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: searchParams.get("tenantId") || undefined,
+      roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
+    });
+    const tenantId = membership.tenantId;
+    const rlsCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
-    // Safe soft delete to preserve historical receipts and orders
-    await prisma.addonGroup.update({
-      where: { id },
-      data: { isActive: false },
+    const archived = await withRlsTransaction(rlsCtx, async (tx) => {
+      return await tx.addonGroup.updateMany({
+        where: { id, tenantId },
+        data: { isActive: false },
+      });
     });
 
-    // Invalidate caches
-    appCache.del(`menu_api_${tenantId}`);
-    appCache.del(`qr_menu_${tenantId}`);
+    if (archived.count === 0) {
+      return NextResponse.json({ error: "Add-on group not found" }, { status: 404 });
+    }
+
+    appCache.delPrefix(`menu_api_${tenantId}`);
+    appCache.delPrefix(`qr_menu_${tenantId}`);
 
     return NextResponse.json({ ok: true, message: "Add-on group archived safely" });
   } catch (err: any) {
+    if (typeof err?.status === "number") return authErrorResponse(err);
     return NextResponse.json({ error: err?.message || "Delete failed" }, { status: 500 });
   }
 }

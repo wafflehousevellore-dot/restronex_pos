@@ -1,0 +1,266 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import NetInfo from "@react-native-community/netinfo";
+import { useAuth, useSession } from "@clerk/clerk-expo";
+import { logger } from "@/lib/logger";
+import { API_ENDPOINTS } from "@restronex/api-contracts";
+import type { MobileContextResponse, OutletSummary } from "@restronex/shared-types";
+import { ApiError, RestroNexApiClient, resolveApiBaseUrl } from "@/lib/api-client";
+import { getOfflineQueue, syncOfflineQueue } from "@/lib/offline-queue";
+import {
+  getStoredOutletId,
+  getStoredTenantId,
+  setStoredOutletId,
+  setStoredTenantId,
+} from "@/lib/storage";
+import { ToastBanner, NetworkBanner } from "@/components/ui";
+
+interface AppSessionValue {
+  api: RestroNexApiClient;
+  context: MobileContextResponse | null;
+  activeTenantId: string | null;
+  activeOutletId: string | null;
+  activeOutlet: OutletSummary | null;
+  loadingContext: boolean;
+  contextError: string | null;
+  contextErrorCode: string | null;
+  sessionExpired: boolean;
+  isOnline: boolean;
+  pendingSyncCount: number;
+  refreshContext: () => Promise<void>;
+  selectTenant: (tenantId: string) => Promise<void>;
+  selectOutlet: (outletId: string) => Promise<void>;
+  syncNow: () => Promise<void>;
+  showToast: (message: string, tone?: "success" | "error") => void;
+}
+
+const AppSessionContext = createContext<AppSessionValue | null>(null);
+
+export function AppSessionProvider({ children }: { children: React.ReactNode }) {
+  const { isLoaded, isSignedIn, sessionId, getToken } = useAuth();
+  const { session } = useSession();
+  const [activeTenantId, setActiveTenantId] = useState<string | null>(null);
+  const [activeOutletId, setActiveOutletId] = useState<string | null>(null);
+  const [context, setContext] = useState<MobileContextResponse | null>(null);
+  const [loadingContext, setLoadingContext] = useState(false);
+  const [contextError, setContextError] = useState<string | null>(null);
+  const [contextErrorCode, setContextErrorCode] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
+
+  const [api] = useState(
+    () =>
+      new RestroNexApiClient({
+        baseUrl: resolveApiBaseUrl(),
+        getAuthToken: async () => null,
+        getTenantId: () => null,
+      })
+  );
+
+  useEffect(() => {
+    api.setAuthProvider(
+      async () => {
+        if (!isSignedIn) return null;
+        const delays = [0, 200, 400, 600, 800, 1000];
+        for (const delay of delays) {
+          if (delay > 0) {
+            await new Promise((r) => setTimeout(r, delay));
+          }
+          const tok =
+            (await session?.getToken().catch(() => null)) ||
+            (await getToken().catch(() => null)) ||
+            null;
+          if (tok) {
+            logger.info("clerk_token_acquired", { hasSession: Boolean(session), delay });
+            return tok;
+          }
+        }
+        logger.warn("clerk_token_missing_after_retries", {
+          isSignedIn: Boolean(isSignedIn),
+          hasSession: Boolean(session),
+        });
+        throw new ApiError(
+          "Session token could not be minted. Check network or sign in again.",
+          401,
+          "AUTH_CLIENT_TOKEN_NULL"
+        );
+      },
+      () => activeTenantId
+    );
+  }, [api, isSignedIn, getToken, session, activeTenantId]);
+
+  const blocked401SessionRef = useRef<string | null>(null);
+
+  const showToast = useCallback((message: string, tone: "success" | "error" = "success") => {
+    setToast({ message, tone });
+    setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const refreshQueueCount = useCallback(async () => {
+    const q = await getOfflineQueue();
+    setPendingSyncCount(q.length);
+  }, []);
+
+  const syncNow = useCallback(async () => {
+    if (blocked401SessionRef.current) return;
+    const res = await syncOfflineQueue(api);
+    setPendingSyncCount(res.remaining.length);
+    if (res.synced > 0) {
+      showToast(`Synced ${res.synced} offline action(s)`);
+    } else if (res.failed > 0) {
+      showToast(`${res.failed} offline action(s) failed to sync`, "error");
+    }
+  }, [api, showToast]);
+
+  useEffect(() => {
+    void refreshQueueCount();
+    const unsub = NetInfo.addEventListener((state) => {
+      const online = Boolean(state.isConnected && state.isInternetReachable !== false);
+      setIsOnline(online);
+      if (online && isSignedIn && !blocked401SessionRef.current) {
+        void syncNow();
+      }
+    });
+    return () => unsub();
+  }, [isSignedIn, refreshQueueCount, syncNow]);
+
+  const refreshContext = useCallback(async () => {
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      blocked401SessionRef.current = null;
+      setSessionExpired(false);
+      setContext(null);
+      setContextError(null);
+      setContextErrorCode(null);
+      setActiveTenantId(null);
+      setActiveOutletId(null);
+      return;
+    }
+    if (!session) return;
+
+    // Prevent infinite 401 retry loop for the same Clerk session
+    if (sessionId && blocked401SessionRef.current === sessionId) {
+      return;
+    }
+
+    setLoadingContext(true);
+    setContextError(null);
+    setContextErrorCode(null);
+    setSessionExpired(false);
+    try {
+      const savedTenant = await getStoredTenantId();
+      const data = await api.get<MobileContextResponse>(
+        API_ENDPOINTS.mobileContext,
+        savedTenant ? { "x-tenant-id": savedTenant } : undefined
+      );
+      blocked401SessionRef.current = null;
+      setContext(data);
+
+      const resolvedTenantId =
+        data.activeTenantId ||
+        data.memberships[0]?.tenantId ||
+        null;
+      setActiveTenantId(resolvedTenantId);
+      await setStoredTenantId(resolvedTenantId);
+
+      const savedOutlet = await getStoredOutletId();
+      const validOutlet =
+        data.outlets.find((o) => o.id === savedOutlet)?.id ||
+        data.outlets[0]?.id ||
+        null;
+      setActiveOutletId(validOutlet);
+      await setStoredOutletId(validOutlet);
+    } catch (err: any) {
+      if (err instanceof ApiError && err.status === 401) {
+        if (sessionId) blocked401SessionRef.current = sessionId;
+        setSessionExpired(true);
+        setContextErrorCode(err.code || "AUTH_401");
+        setContextError("Your session expired or could not be verified. Please sign in again.");
+      } else {
+        setContextErrorCode(err?.code || null);
+        setContextError(err?.message || "Failed to load organization context");
+      }
+    } finally {
+      setLoadingContext(false);
+    }
+  }, [api, isLoaded, isSignedIn, session, sessionId]);
+
+  useEffect(() => {
+    void refreshContext();
+  }, [refreshContext]);
+
+  const selectTenant = useCallback(
+    async (tenantId: string) => {
+      // Server validates membership; never trust client ID alone
+      await api.post(API_ENDPOINTS.selectTenant, { tenantId });
+      setActiveTenantId(tenantId);
+      await setStoredTenantId(tenantId);
+      await setStoredOutletId(null);
+      await refreshContext();
+    },
+    [api, refreshContext]
+  );
+
+  const selectOutlet = useCallback(
+    async (outletId: string) => {
+      if (!context?.outlets.some((o) => o.id === outletId)) {
+        showToast("Unauthorized outlet selection", "error");
+        return;
+      }
+      setActiveOutletId(outletId);
+      await setStoredOutletId(outletId);
+    },
+    [context, showToast]
+  );
+
+  const activeOutlet = useMemo(
+    () => context?.outlets.find((o) => o.id === activeOutletId) || null,
+    [context, activeOutletId]
+  );
+
+  return (
+    <AppSessionContext.Provider
+      value={{
+        api,
+        context,
+        activeTenantId,
+        activeOutletId,
+        activeOutlet,
+        loadingContext,
+        contextError,
+        contextErrorCode,
+        sessionExpired,
+        isOnline,
+        pendingSyncCount,
+        refreshContext,
+        selectTenant,
+        selectOutlet,
+        syncNow,
+        showToast,
+      }}
+    >
+      <NetworkBanner isOnline={isOnline} pendingCount={pendingSyncCount} />
+      {children}
+      <ToastBanner
+        message={toast?.message ?? null}
+        tone={toast?.tone}
+        onDismiss={() => setToast(null)}
+      />
+    </AppSessionContext.Provider>
+  );
+}
+
+export function useAppSession() {
+  const ctx = useContext(AppSessionContext);
+  if (!ctx) throw new Error("useAppSession must be used inside AppSessionProvider");
+  return ctx;
+}

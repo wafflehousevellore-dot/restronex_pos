@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import {
   getTimeZoneDateString,
   getTimeZoneHour,
@@ -140,239 +141,228 @@ function formatHourLabel(hour: number): string {
   return `${String(h).padStart(2, "0")}:00`;
 }
 
-export async function computeTenantInsightsReport(params: {
-  tenantId: string;
-  outletId?: string | null;
-  days?: number;
-  now?: Date;
-}): Promise<TenantInsightsReport> {
+export async function computeTenantInsightsReport(
+  params: {
+    tenantId: string;
+    outletId?: string | null;
+    days?: number;
+    now?: Date;
+  },
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+): Promise<TenantInsightsReport> {
   const now = params.now ?? new Date();
   const days = Math.max(1, Math.min(90, Math.floor(params.days ?? 30)));
 
-  const [tenant, outlets] = await Promise.all([
-    prisma.tenant.findUnique({
-      where: { id: params.tenantId },
-      select: { id: true, name: true, timeZone: true },
-    }),
-    prisma.outlet.findMany({
-      where: { tenantId: params.tenantId },
-      select: { id: true, name: true, status: true },
-      orderBy: { createdAt: "asc" },
-    }),
-  ]);
-
-  const timeZone = normalizeTimeZone(tenant?.timeZone);
-  const validOutlet =
-    params.outletId && outlets.some((o) => o.id === params.outletId)
-      ? params.outletId
-      : null;
-
-  const currentRange = getTimeZoneRangeBoundsUtc(days, timeZone, now);
-  const prevRefDate = new Date(currentRange.startDate.getTime() - 1000);
-  const prevRange = getTimeZoneRangeBoundsUtc(days, timeZone, prevRefDate);
-
-  const baseOrderWhere: {
-    tenantId: string;
-    outletId?: string;
-    createdAt: { gte: Date; lte: Date };
-  } = {
+  const rlsCtx: RlsContextParams = options?.rlsContext ?? {
     tenantId: params.tenantId,
-    createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
-    ...(validOutlet ? { outletId: validOutlet } : {}),
+    outletId: params.outletId ?? null,
+    accessMode: "tenant_member",
   };
 
-  const activeOrderWhere = {
-    ...baseOrderWhere,
-    status: { not: "CANCELLED" as const },
-  };
+  return withOptionalRlsTransaction(
+    rlsCtx,
+    async (tx) => {
+      const tenant = await tx.tenant.findUnique({
+        where: { id: params.tenantId },
+        select: { id: true, name: true, timeZone: true },
+      });
+      const outlets = await tx.outlet.findMany({
+        where: { tenantId: params.tenantId },
+        select: { id: true, name: true, status: true },
+        orderBy: { createdAt: "asc" },
+      });
 
-  const prevActiveOrderWhere = {
-    tenantId: params.tenantId,
-    ...(validOutlet ? { outletId: validOutlet } : {}),
-    status: { not: "CANCELLED" as const },
-    createdAt: { gte: prevRange.startDate, lte: prevRange.endDate },
-  };
+      const timeZone = normalizeTimeZone(tenant?.timeZone);
+      const validOutlet =
+        params.outletId && outlets.some((o) => o.id === params.outletId)
+          ? params.outletId
+          : null;
 
-  const urgentCutoff = new Date(now.getTime() - 15 * 60 * 1000);
+      const currentRange = getTimeZoneRangeBoundsUtc(days, timeZone, now);
+      const prevRefDate = new Date(currentRange.startDate.getTime() - 1000);
+      const prevRange = getTimeZoneRangeBoundsUtc(days, timeZone, prevRefDate);
 
-  const [
-    activeAgg,
-    cancelledAgg,
-    prevAgg,
-    refundsRaw,
-    ordersForSeries,
-    payments,
-    groupedOrderItems,
-    expenseGrouped,
-    customersCount,
-    repeatCustomersCount,
-    inventoryItems,
-    waQueueGrouped,
-    waOutletsConnected,
-    printGrouped,
-    printersConfigured,
-    activeKdsTickets,
-    urgentKdsTickets,
-    recentDayEnds,
-  ] = await Promise.all([
-    prisma.order.aggregate({
-      where: activeOrderWhere,
-      _sum: {
-        subtotalPaise: true,
-        taxPaise: true,
-        discountPaise: true,
-        serviceChargePaise: true,
-        totalPaise: true,
-      },
-      _count: true,
-    }),
-    prisma.order.aggregate({
-      where: { ...baseOrderWhere, status: "CANCELLED" },
-      _sum: { totalPaise: true },
-      _count: true,
-    }),
-    prisma.order.aggregate({
-      where: prevActiveOrderWhere,
-      _sum: { totalPaise: true },
-      _count: true,
-    }),
-    prisma.paymentRefund.findMany({
-      where: {
+      const baseOrderWhere: {
+        tenantId: string;
+        outletId?: string;
+        createdAt: { gte: Date; lte: Date };
+      } = {
         tenantId: params.tenantId,
-        status: "PROCESSED",
         createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
-      },
-      select: { amountPaise: true, orderId: true },
-    }),
-    prisma.order.findMany({
-      where: activeOrderWhere,
-      select: {
-        id: true,
-        outletId: true,
-        type: true,
-        serviceMode: true,
-        totalPaise: true,
-        taxPaise: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: "asc" },
-    }),
-    prisma.payment.findMany({
-      where: {
-        tenantId: params.tenantId,
         ...(validOutlet ? { outletId: validOutlet } : {}),
-        status: { in: ["COMPLETED", "PARTIALLY_REFUNDED"] },
-        order: { status: { not: "CANCELLED" } },
-        createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
-      },
-      select: { method: true, amountPaise: true, refundedPaise: true },
-    }),
-    prisma.orderItem.groupBy({
-      by: ["menuItemId", "name"],
-      where: { order: activeOrderWhere },
-      _sum: { quantity: true, totalPaise: true },
-    }),
-    prisma.expense.groupBy({
-      by: ["category"],
-      where: {
-        tenantId: params.tenantId,
-        ...(validOutlet ? { outletId: validOutlet } : {}),
-        createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
-      },
-      _sum: { amountPaise: true },
-      _count: true,
-    }),
-    prisma.customer.count({ where: { tenantId: params.tenantId } }),
-    prisma.customer.count({
-      where: { tenantId: params.tenantId, visitCount: { gte: 2 } },
-    }),
-    prisma.inventoryItem.findMany({
-      where: { tenantId: params.tenantId },
-      select: {
-        id: true,
-        name: true,
-        unit: true,
-        currentStock: true,
-        lowStockThreshold: true,
-        costPerUnitPaise: true,
-      },
-    }),
-    prisma.whatsAppMessageQueue.groupBy({
-      by: ["status"],
-      where: {
-        tenantId: params.tenantId,
-        ...(validOutlet ? { outletId: validOutlet } : {}),
-        createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
-      },
-      _count: true,
-    }),
-    prisma.outletWhatsAppConfig.count({
-      where: {
-        tenantId: params.tenantId,
-        ...(validOutlet ? { outletId: validOutlet } : {}),
-        status: "CONNECTED",
-      },
-    }),
-    prisma.printJob.groupBy({
-      by: ["status"],
-      where: {
-        tenantId: params.tenantId,
-        ...(validOutlet ? { outletId: validOutlet } : {}),
-        createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
-      },
-      _count: true,
-    }),
-    prisma.printerDevice.count({
-      where: {
-        tenantId: params.tenantId,
-        ...(validOutlet ? { outletId: validOutlet } : {}),
-      },
-    }),
-    prisma.kitchenTicket.count({
-      where: {
-        tenantId: params.tenantId,
-        ...(validOutlet ? { outletId: validOutlet } : {}),
-        status: { in: ["NEW", "PREPARING"] },
-      },
-    }),
-    prisma.kitchenTicket.count({
-      where: {
-        tenantId: params.tenantId,
-        ...(validOutlet ? { outletId: validOutlet } : {}),
-        status: { in: ["NEW", "PREPARING"] },
-        createdAt: { lte: urgentCutoff },
-      },
-    }),
-    prisma.dayEndSummary.findMany({
-      where: {
-        tenantId: params.tenantId,
-        ...(validOutlet ? { outletId: validOutlet } : {}),
-      },
-      orderBy: { date: "desc" },
-      take: 7,
-    }),
-  ]);
+      };
 
-  const grossSalesPaise = activeAgg._sum.totalPaise || 0;
-  const subtotalPaise = activeAgg._sum.subtotalPaise || 0;
-  const discountPaise = activeAgg._sum.discountPaise || 0;
-  const serviceChargePaise = activeAgg._sum.serviceChargePaise || 0;
-  const taxPaise = activeAgg._sum.taxPaise || 0;
-  let refundedPaise = 0;
-  if (refundsRaw.length > 0) {
-    if (validOutlet) {
-      const refundOrderIds = Array.from(new Set(refundsRaw.map((r) => r.orderId)));
-      const outletOrders = await prisma.order.findMany({
+      const activeOrderWhere = {
+        ...baseOrderWhere,
+        status: { not: "CANCELLED" as const },
+      };
+
+      const prevActiveOrderWhere = {
+        tenantId: params.tenantId,
+        ...(validOutlet ? { outletId: validOutlet } : {}),
+        status: { not: "CANCELLED" as const },
+        createdAt: { gte: prevRange.startDate, lte: prevRange.endDate },
+      };
+
+      const urgentCutoff = new Date(now.getTime() - 15 * 60 * 1000);
+
+      const activeAgg = await tx.order.aggregate({
+        where: activeOrderWhere,
+        _sum: {
+          subtotalPaise: true,
+          taxPaise: true,
+          discountPaise: true,
+          serviceChargePaise: true,
+          totalPaise: true,
+        },
+        _count: true,
+      });
+      const cancelledAgg = await tx.order.aggregate({
+        where: { ...baseOrderWhere, status: "CANCELLED" },
+        _sum: { totalPaise: true },
+        _count: true,
+      });
+      const prevAgg = await tx.order.aggregate({
+        where: prevActiveOrderWhere,
+        _sum: { totalPaise: true },
+        _count: true,
+      });
+      const refundsRaw = await tx.paymentRefund.findMany({
         where: {
           tenantId: params.tenantId,
-          outletId: validOutlet,
-          id: { in: refundOrderIds },
+          status: "PROCESSED",
+          createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
         },
-        select: { id: true },
+        select: { amountPaise: true, orderId: true },
       });
-      const outletOrderSet = new Set(outletOrders.map((o) => o.id));
-      refundedPaise = refundsRaw
-        .filter((r) => outletOrderSet.has(r.orderId))
+      const ordersForSeries = await tx.order.findMany({
+        where: activeOrderWhere,
+        select: {
+          id: true,
+          outletId: true,
+          type: true,
+          serviceMode: true,
+          totalPaise: true,
+          taxPaise: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: "asc" },
+      });
+      const payments = await tx.payment.findMany({
+        where: {
+          tenantId: params.tenantId,
+          ...(validOutlet ? { outletId: validOutlet } : {}),
+          status: { in: ["COMPLETED", "PARTIALLY_REFUNDED"] },
+          order: { status: { not: "CANCELLED" } },
+          createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
+        },
+        select: { method: true, amountPaise: true, refundedPaise: true },
+      });
+      const groupedOrderItems = await tx.orderItem.groupBy({
+        by: ["menuItemId", "name"],
+        where: { order: activeOrderWhere },
+        _sum: { quantity: true, totalPaise: true },
+      });
+      const expenseGrouped = await tx.expense.groupBy({
+        by: ["category"],
+        where: {
+          tenantId: params.tenantId,
+          ...(validOutlet ? { outletId: validOutlet } : {}),
+          createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
+        },
+        _sum: { amountPaise: true },
+        _count: true,
+      });
+      const customersCount = await tx.customer.count({ where: { tenantId: params.tenantId } });
+      const repeatCustomersCount = await tx.customer.count({
+        where: { tenantId: params.tenantId, visitCount: { gte: 2 } },
+      });
+      const inventoryItems = await tx.inventoryItem.findMany({
+        where: { tenantId: params.tenantId },
+        select: {
+          id: true,
+          name: true,
+          unit: true,
+          currentStock: true,
+          lowStockThreshold: true,
+          costPerUnitPaise: true,
+        },
+      });
+      const waQueueGrouped = await tx.whatsAppMessageQueue.groupBy({
+        by: ["status"],
+        where: {
+          tenantId: params.tenantId,
+          ...(validOutlet ? { outletId: validOutlet } : {}),
+          createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
+        },
+        _count: true,
+      });
+      const waOutletsConnected = await tx.outletWhatsAppConfig.count({
+        where: {
+          tenantId: params.tenantId,
+          ...(validOutlet ? { outletId: validOutlet } : {}),
+          status: "CONNECTED",
+        },
+      });
+      const printGrouped = await tx.printJob.groupBy({
+        by: ["status"],
+        where: {
+          tenantId: params.tenantId,
+          ...(validOutlet ? { outletId: validOutlet } : {}),
+          createdAt: { gte: currentRange.startDate, lte: currentRange.endDate },
+        },
+        _count: true,
+      });
+      const printersConfigured = await tx.printerDevice.count({
+        where: {
+          tenantId: params.tenantId,
+          ...(validOutlet ? { outletId: validOutlet } : {}),
+        },
+      });
+      const activeKdsTickets = await tx.kitchenTicket.count({
+        where: {
+          tenantId: params.tenantId,
+          ...(validOutlet ? { outletId: validOutlet } : {}),
+          status: { in: ["NEW", "PREPARING"] },
+        },
+      });
+      const urgentKdsTickets = await tx.kitchenTicket.count({
+        where: {
+          tenantId: params.tenantId,
+          ...(validOutlet ? { outletId: validOutlet } : {}),
+          status: { in: ["NEW", "PREPARING"] },
+          createdAt: { lte: urgentCutoff },
+        },
+      });
+      const recentDayEnds = await tx.dayEndSummary.findMany({
+        where: {
+          tenantId: params.tenantId,
+          ...(validOutlet ? { outletId: validOutlet } : {}),
+        },
+        orderBy: { date: "desc" },
+        take: 7,
+      });
+
+      const grossSalesPaise = activeAgg._sum.totalPaise || 0;
+      const subtotalPaise = activeAgg._sum.subtotalPaise || 0;
+      const discountPaise = activeAgg._sum.discountPaise || 0;
+      const serviceChargePaise = activeAgg._sum.serviceChargePaise || 0;
+      const taxPaise = activeAgg._sum.taxPaise || 0;
+      let refundedPaise = 0;
+      if (refundsRaw.length > 0) {
+        if (validOutlet) {
+          const refundOrderIds = Array.from(new Set(refundsRaw.map((r) => r.orderId)));
+          const outletOrders = await tx.order.findMany({
+            where: {
+              tenantId: params.tenantId,
+              outletId: validOutlet,
+              id: { in: refundOrderIds },
+            },
+            select: { id: true },
+          });
+          const outletOrderSet = new Set(outletOrders.map((o) => o.id));
+          refundedPaise = refundsRaw
+            .filter((r) => outletOrderSet.has(r.orderId))
         .reduce((sum, r) => sum + r.amountPaise, 0);
     } else {
       refundedPaise = refundsRaw.reduce((sum, r) => sum + r.amountPaise, 0);
@@ -496,7 +486,7 @@ export async function computeTenantInsightsReport(params: {
 
   const menuItemMetadata =
     soldMenuItemIds.length > 0
-      ? await prisma.menuItem.findMany({
+      ? await tx.menuItem.findMany({
           where: { id: { in: soldMenuItemIds } },
           select: {
             id: true,
@@ -800,4 +790,7 @@ export async function computeTenantInsightsReport(params: {
     })),
     insights,
   };
+    },
+    { tx: options?.tx }
+  );
 }

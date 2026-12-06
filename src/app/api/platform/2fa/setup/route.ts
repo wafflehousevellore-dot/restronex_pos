@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { logPlatformAdminAction, requirePlatformOwnerApi } from "@/lib/platform-auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import {
+  getPlatformAdminRlsContext,
+  logPlatformAdminAction,
+  requirePlatformOwnerApi,
+} from "@/lib/platform-auth";
 import {
   buildOtpAuthUri,
   encryptTotpSecret,
@@ -16,26 +20,30 @@ export async function POST() {
   const user = guard.auth.user;
   const plainSecret = generateBase32Secret(20);
   const pendingSecretEnc = encryptTotpSecret(plainSecret);
+  const rlsContext = getPlatformAdminRlsContext(user);
 
-  await prisma.platformMfaCredential.upsert({
-    where: { userId: user.id },
-    create: {
+  await withRlsTransaction(rlsContext, async (tx) => {
+    await tx.platformMfaCredential.upsert({
+      where: { userId: user.id },
+      create: {
+        userId: user.id,
+        enabled: false,
+        pendingSecretEnc,
+        pendingCreatedAt: new Date(),
+      },
+      update: {
+        pendingSecretEnc,
+        pendingCreatedAt: new Date(),
+      },
+    });
+
+    await logPlatformAdminAction({
       userId: user.id,
-      enabled: false,
-      pendingSecretEnc,
-      pendingCreatedAt: new Date(),
-    },
-    update: {
-      pendingSecretEnc,
-      pendingCreatedAt: new Date(),
-    },
-  });
-
-  await logPlatformAdminAction({
-    userId: user.id,
-    action: "PLATFORM_MFA_SETUP_INITIATED",
-    entity: "PlatformMfaCredential",
-    entityId: user.id,
+      action: "PLATFORM_MFA_SETUP_INITIATED",
+      entity: "PlatformMfaCredential",
+      entityId: user.id,
+      tx,
+    });
   });
 
   return NextResponse.json({

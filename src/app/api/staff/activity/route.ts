@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
+import { withRlsTransaction } from "@/lib/rls-context";
 
 /**
  * Strips any sensitive credentials, tokens, or payment secrets from audit log metadata.
@@ -42,37 +42,43 @@ function sanitizeMetadata(metadataJson: string | null): any {
  * Returns immutable, sanitized staff activity and audit logs scoped to tenant.
  */
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
+      permission: "audit.view",
+    });
+    const tenantId = membership.tenantId;
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
+    const search = req.nextUrl.searchParams.get("search");
+    const actionParam = req.nextUrl.searchParams.get("action");
+    const entityParam = req.nextUrl.searchParams.get("entity");
+    const limitParam = parseInt(req.nextUrl.searchParams.get("limit") || "60", 10);
 
-  const search = req.nextUrl.searchParams.get("search");
-  const actionParam = req.nextUrl.searchParams.get("action");
-  const entityParam = req.nextUrl.searchParams.get("entity");
-  const limitParam = parseInt(req.nextUrl.searchParams.get("limit") || "60", 10);
-
-  const rawLogs = await prisma.auditLog.findMany({
-    where: {
-      tenantId,
-      ...(actionParam ? { action: actionParam } : {}),
-      ...(entityParam ? { entity: entityParam } : {}),
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          avatarUrl: true,
-          role: true,
+  const rawLogs = await withRlsTransaction(
+    { userId: user.id, clerkUserId: user.clerkUserId ?? null, tenantId, accessMode: "tenant_member" },
+    (tx) =>
+      tx.auditLog.findMany({
+        where: {
+          tenantId,
+          ...(actionParam ? { action: actionParam } : {}),
+          ...(entityParam ? { entity: entityParam } : {}),
         },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-    take: Math.min(100, Math.max(10, limitParam)),
-  });
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              avatarUrl: true,
+              role: true,
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: Math.min(100, Math.max(10, limitParam)),
+      })
+  );
 
   const logs = rawLogs.map((l) => ({
     id: l.id,
@@ -109,4 +115,7 @@ export async function GET(req: NextRequest) {
     logs: filtered,
     total: filtered.length,
   });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

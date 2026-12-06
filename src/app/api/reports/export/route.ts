@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import {
+  requireStaffContext,
+  getTenantOutletScope,
+  authErrorResponse,
+} from "@/lib/server-auth";
 import { computeEnterpriseReport, DateRangePreset } from "@/lib/enterprise-reporting";
 
 export const dynamic = "force-dynamic";
@@ -56,33 +60,52 @@ function buildCsvResponse(filename: string, headers: string[], rows: (string | n
 }
 
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
+    const requestedOutletId = req.nextUrl.searchParams.get("outletId")?.trim() || null;
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Missing organization context" }, { status: 400 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
+      permission: "reports.export",
+    });
+    const tenantId = membership.tenantId;
+    const allowedOutlets = await getTenantOutletScope(membership, requestedOutletId);
+    const outletId =
+      requestedOutletId ||
+      (membership.outletId ? allowedOutlets[0] : allowedOutlets.length === 1 ? allowedOutlets[0] : null);
 
-  const memCheck = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!memCheck) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const rlsContext = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email,
+      tenantId,
+      outletId: membership.outletId ?? outletId ?? null,
+      accessMode: "tenant_member" as const,
+    };
 
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId },
-    select: { name: true },
-  });
+    const reportType = req.nextUrl.searchParams.get("type") || "sales_daily";
+    const rangePreset = (req.nextUrl.searchParams.get("rangePreset") || "LAST_30_DAYS") as DateRangePreset;
+    const startDate = req.nextUrl.searchParams.get("startDate") || undefined;
+    const endDate = req.nextUrl.searchParams.get("endDate") || undefined;
 
-  const reportType = req.nextUrl.searchParams.get("type") || "sales_daily";
-  const outletId = req.nextUrl.searchParams.get("outletId")?.trim() || null;
-  const rangePreset = (req.nextUrl.searchParams.get("rangePreset") || "LAST_30_DAYS") as DateRangePreset;
-  const startDate = req.nextUrl.searchParams.get("startDate") || undefined;
-  const endDate = req.nextUrl.searchParams.get("endDate") || undefined;
-
-  const report = await computeEnterpriseReport({
-    tenantId,
-    outletId,
-    rangePreset,
-    startDate,
-    endDate,
-  });
+    const { tenant, report } = await withRlsTransaction(rlsContext, async (tx) => {
+      const tenant = await tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { name: true },
+      });
+      const report = await computeEnterpriseReport(
+        {
+          tenantId,
+          outletId,
+          allowedOutletIds: allowedOutlets,
+          rangePreset,
+          startDate,
+          endDate,
+        },
+        { tx, rlsContext }
+      );
+      return { tenant, report };
+    });
 
   const outletObj = outletId ? report.outlets.find((o) => o.id === outletId) : null;
   const outletName = outletObj ? outletObj.name : "All Outlets (Consolidated)";
@@ -258,4 +281,7 @@ export async function GET(req: NextRequest) {
     (d.netPaise / 100).toFixed(2),
   ]);
   return buildCsvResponse(`report-${fileDate}.csv`, headers, rows, meta);
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

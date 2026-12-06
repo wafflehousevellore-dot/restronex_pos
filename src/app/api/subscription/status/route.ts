@@ -1,61 +1,95 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, resolveTenantId } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { resolveTenantId } from "@/lib/auth";
+import {
+  getAuthenticatedUser,
+  requireOrganizationAccess,
+  requirePermission,
+  authErrorResponse,
+} from "@/lib/server-auth";
 import { getTenantSubscriptionEntitlements } from "@/lib/subscription";
 
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const user = await getAuthenticatedUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+    }
+    const userId = user.id;
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) {
-    return NextResponse.json({
-      hasActiveSubscription: false,
-      tenantId: null,
-      message: "No active restaurant organization context selected.",
-    });
-  }
+    const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
+    if (!tenantId) {
+      return NextResponse.json({
+        hasActiveSubscription: false,
+        tenantId: null,
+        message: "No active restaurant organization context selected.",
+      });
+    }
 
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
-  if (!tenant) return NextResponse.json({ error: "Tenant not found" }, { status: 404 });
+    const membership = await requireOrganizationAccess(userId, tenantId);
+    requirePermission(membership, "subscription.view");
 
-  const mem = await prisma.membership.findFirst({ where: { tenantId, userId } });
-  if (!mem) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const rlsCtx = {
+      userId,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email,
+      tenantId,
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member" as const,
+    };
 
-  const entitlements = await getTenantSubscriptionEntitlements(tenantId);
+    const result = await withRlsTransaction(rlsCtx, async (tx) => {
+      const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
+      if (!tenant) return null;
 
-  const sub = await prisma.subscription.findFirst({
-    where: { tenantId },
-    orderBy: { createdAt: "desc" },
-    include: {
-      plan: true,
-      payments: {
+      const entitlements = await getTenantSubscriptionEntitlements(tenantId, {
+        tx,
+        rlsContext: rlsCtx,
+      });
+
+      const sub = await tx.subscription.findFirst({
+        where: { tenantId },
         orderBy: { createdAt: "desc" },
-        take: 20,
-      },
-    },
-  });
+        include: {
+          plan: true,
+          payments: {
+            orderBy: { createdAt: "desc" },
+            take: 20,
+          },
+        },
+      });
 
-  return NextResponse.json({
-    tenantId,
-    tenantName: tenant.name,
-    onboardingStep: tenant.onboardingStep,
-    onboardingComplete: tenant.onboardingComplete,
-    entitlements,
-    subscription: sub
-      ? {
-          id: sub.id,
-          status: sub.status,
-          plan: sub.plan,
-          billingCycle: sub.billingCycle,
-          currentPeriodStart: sub.currentPeriodStart,
-          currentPeriodEnd: sub.currentPeriodEnd,
-          trialEndsAt: sub.trialEndsAt,
-          gracePeriodEndsAt: sub.gracePeriodEndsAt,
-          cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-          cancelledAt: sub.cancelledAt,
-          payments: sub.payments,
-        }
-      : null,
-  });
+      return { tenant, entitlements, sub };
+    });
+
+    if (!result) return NextResponse.json({ error: "Tenant not found" }, { status: 404 });
+    const { tenant, entitlements, sub } = result;
+
+    return NextResponse.json({
+      tenantId,
+      tenantName: tenant.name,
+      hasActiveSubscription: entitlements.hasAccess,
+      isTrial: entitlements.isTrial,
+      onboardingStep: tenant.onboardingStep,
+      onboardingComplete: tenant.onboardingComplete,
+      entitlements,
+      subscription: sub
+        ? {
+            id: sub.id,
+            status: sub.status,
+            plan: sub.plan,
+            billingCycle: sub.billingCycle,
+            currentPeriodStart: sub.currentPeriodStart,
+            currentPeriodEnd: sub.currentPeriodEnd,
+            trialEndsAt: sub.trialEndsAt,
+            gracePeriodEndsAt: sub.gracePeriodEndsAt,
+            cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+            cancelledAt: sub.cancelledAt,
+            payments: sub.payments,
+          }
+        : null,
+    });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

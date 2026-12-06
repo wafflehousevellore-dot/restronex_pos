@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { signInSchema } from "@/lib/validators";
 import bcrypt from "bcryptjs";
-import { createSession } from "@/lib/auth";
-import { isHttpsFromRequest } from "@/lib/auth";
+import { createSession, isHttpsFromRequest } from "@/lib/auth";
+import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
+import { sanitizeInternalRedirectPath } from "@/lib/redirect-safety";
 
 export async function GET(){
   return NextResponse.json({ error: "Method Not Allowed. Use official authentication." }, { status: 405 });
@@ -28,14 +28,35 @@ export async function POST(req: NextRequest){
       }
       return NextResponse.json({error: parsed.error.issues[0].message},{status:400});
     }
-    const user = await prisma.user.findUnique({ where:{ email: parsed.data.email }});
+    const authLookup = await withRlsTransaction(
+      { userEmail: parsed.data.email.toLowerCase(), accessMode: "signup_flow" },
+      async (tx) => {
+        const user = await tx.user.findUnique({ where: { email: parsed.data.email } });
+        if (!user) return { user: null, logs: [], mem: null };
+        await applyTransactionRlsContext(tx, {
+          userId: user.id,
+          userEmail: user.email.toLowerCase(),
+          accessMode: "tenant_discovery",
+        });
+        const logs = await tx.auditLog.findMany({
+          where: { entity: "User", entityId: user.id, action: "USER_SIGNUP" },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        });
+        const mem = await tx.membership.findFirst({
+          where: { userId: user.id, status: "ACTIVE", tenant: { status: "ACTIVE" } },
+        });
+        return { user, logs, mem };
+      }
+    );
+    const user = authLookup.user;
     if(!user) {
       if (ct.includes("form-urlencoded") || req.headers.get("accept")?.includes("text/html")) {
         return NextResponse.redirect(new URL(`/sign-in?error=${encodeURIComponent("Invalid credentials")}`, req.url));
       }
       return NextResponse.json({error:"Invalid credentials"},{status:401});
     }
-    const logs = await prisma.auditLog.findMany({ where:{ entity:"User", entityId:user.id, action:"USER_SIGNUP"}, orderBy:{createdAt:"desc"}, take:1 });
+    const logs = authLookup.logs;
     let hash: string | null = null;
     if(logs.length && logs[0].metadataJson){
       try{ const m=JSON.parse(logs[0].metadataJson); hash=m.pwHash; }catch{}
@@ -51,18 +72,22 @@ export async function POST(req: NextRequest){
     }
     const isHttps = isHttpsFromRequest(req);
     const token = await createSession({ id:user.id, email:user.email, name:user.name, isPlatformAdmin: false }, { secure: isHttps });
-    const mem = await prisma.membership.findFirst({ where: { userId: user.id } });
+    const mem = authLookup.mem;
 
-    const nextUrl = (data.next as string) || req.nextUrl.searchParams.get("next") || "/app/dashboard";
+    const rawNextUrl = (data.next as string) || req.nextUrl.searchParams.get("next");
+    const nextUrl = sanitizeInternalRedirectPath(rawNextUrl, {
+      allowedPrefixes: ["/app", "/checkout", "/organization", "/staff"],
+      excludedPrefixes: ["/staff/login", "/staff/auth-callback"],
+      fallback: "/app/dashboard",
+    });
     const plan = (data.plan as string) || req.nextUrl.searchParams.get("plan");
     const cycle = (data.cycle as string) || req.nextUrl.searchParams.get("cycle");
     const accept = req.headers.get("accept") || "";
     if (ct.includes("form-urlencoded") || accept.includes("text/html")) {
-      const html = `<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=${nextUrl}"><script>window.location.href="${nextUrl}"</script></head><body>Redirecting to dashboard... <a href="${nextUrl}">click here</a></body></html>`;
-      const res = new NextResponse(html, { status: 200, headers: { "Content-Type": "text/html" } });
+      const res = NextResponse.redirect(new URL(nextUrl, req.url), 303);
       res.cookies.set("restronex_session", token, { httpOnly: true, secure: isHttps, sameSite: isHttps ? "none" : "lax", path: "/", maxAge: 60*60*24*7 });
       if (mem?.tenantId) {
-        res.cookies.set("restronex_org", mem.tenantId, { path: "/", maxAge: 60*60*24*30, sameSite: "lax" });
+        res.cookies.set("restronex_org", mem.tenantId, { httpOnly: true, secure: isHttps, path: "/", maxAge: 60*60*24*30, sameSite: "lax" });
       }
       if (plan) res.cookies.set("restronex_plan", plan, { path:"/", maxAge:60*60*24*30 });
       if (cycle) res.cookies.set("restronex_cycle", cycle, { path:"/", maxAge:60*60*24*30 });
@@ -77,7 +102,7 @@ export async function POST(req: NextRequest){
     });
     jsonRes.cookies.set("restronex_session", token, { httpOnly: true, secure: isHttps, sameSite: isHttps ? "none" : "lax", path: "/", maxAge: 60*60*24*7 });
     if (mem?.tenantId) {
-      jsonRes.cookies.set("restronex_org", mem.tenantId, { path: "/", maxAge: 60*60*24*30, sameSite: "lax" });
+      jsonRes.cookies.set("restronex_org", mem.tenantId, { httpOnly: true, secure: isHttps, path: "/", maxAge: 60*60*24*30, sameSite: "lax" });
     }
     if (plan) jsonRes.cookies.set("restronex_plan", plan, { path:"/", maxAge:60*60*24*30 });
     if (cycle) jsonRes.cookies.set("restronex_cycle", cycle, { path:"/", maxAge:60*60*24*30 });

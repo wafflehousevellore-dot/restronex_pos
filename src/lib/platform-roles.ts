@@ -104,7 +104,7 @@ export const PLATFORM_ROLE_DESCRIPTIONS: Record<
   PLATFORM_OWNER: {
     label: "Platform Owner",
     description: "Ultimate system authority. Primary account: wafflehousevellore@gmail.com. Manages all plans, financials, credentials, and admin accounts.",
-    badgeColor: "bg-[#16845B] text-white",
+    badgeColor: "bg-[#F97316] text-white",
   },
   PLATFORM_SUPER_ADMIN: {
     label: "Super Admin",
