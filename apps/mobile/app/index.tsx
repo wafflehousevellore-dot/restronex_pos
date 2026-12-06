@@ -60,8 +60,21 @@ export default function IndexGate() {
   if (contextError) {
     return (
       <Screen>
-        <View style={{ paddingTop: 48 }}>
+        <View style={{ paddingTop: 48, gap: 12 }}>
           <ErrorState message={contextError} onRetry={() => void refreshContext()} />
+          {contextErrorCode ? (
+            <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: "center" }}>
+              Diagnostic code: {contextErrorCode}
+            </Text>
+          ) : null}
+          <Button
+            title="Sign Out"
+            variant="ghost"
+            onPress={async () => {
+              await signOut().catch(() => {});
+              router.replace("/(auth)/login");
+            }}
+          />
         </View>
       </Screen>
     );

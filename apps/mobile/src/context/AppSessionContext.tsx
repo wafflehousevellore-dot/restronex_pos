@@ -57,6 +57,8 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
 
+  const [authReady, setAuthReady] = useState(false);
+
   const [api] = useState(
     () =>
       new RestroNexApiClient({
@@ -96,9 +98,16 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       },
       () => activeTenantId
     );
+    setAuthReady(true);
   }, [api, isSignedIn, getToken, session, activeTenantId]);
 
   const blocked401SessionRef = useRef<string | null>(null);
+  const inFlightContextRef = useRef(false);
+  const isOnlineRef = useRef(true);
+
+  useEffect(() => {
+    isOnlineRef.current = isOnline;
+  }, [isOnline]);
 
   const showToast = useCallback((message: string, tone: "success" | "error" = "success") => {
     setToast({ message, tone });
@@ -134,7 +143,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   }, [isSignedIn, refreshQueueCount, syncNow]);
 
   const refreshContext = useCallback(async () => {
-    if (!isLoaded) return;
+    if (!isLoaded || !authReady) return;
     if (!isSignedIn) {
       blocked401SessionRef.current = null;
       setSessionExpired(false);
@@ -151,7 +160,21 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     if (sessionId && blocked401SessionRef.current === sessionId) {
       return;
     }
+    if (inFlightContextRef.current) {
+      return;
+    }
 
+    // Check live connectivity so offline devices fail fast instead of hanging until timeout
+    const net = await NetInfo.fetch().catch(() => null);
+    const reachable = net ? Boolean(net.isConnected && net.isInternetReachable !== false) : isOnlineRef.current;
+    if (!reachable) {
+      setIsOnline(false);
+      setContextErrorCode("OFFLINE");
+      setContextError("Device appears offline. Connect to Wi-Fi or mobile data and tap Retry.");
+      return;
+    }
+
+    inFlightContextRef.current = true;
     setLoadingContext(true);
     setContextError(null);
     setContextErrorCode(null);
@@ -190,9 +213,10 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         setContextError(err?.message || "Failed to load organization context");
       }
     } finally {
+      inFlightContextRef.current = false;
       setLoadingContext(false);
     }
-  }, [api, isLoaded, isSignedIn, session, sessionId]);
+  }, [api, authReady, isLoaded, isSignedIn, session, sessionId]);
 
   useEffect(() => {
     void refreshContext();

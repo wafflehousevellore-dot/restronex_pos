@@ -63,7 +63,11 @@ export class RestroNexApiClient {
     };
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.timeoutMs);
 
     try {
       const url = `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
@@ -91,10 +95,27 @@ export class RestroNexApiClient {
       return data as T;
     } catch (err: any) {
       if (err instanceof ApiError) throw err;
-      if (err?.name === "AbortError") {
-        throw new ApiError("Request timed out. Check your connection.", 408, "TIMEOUT");
+      const errMsg = String(err?.message || "");
+      const isAbortOrCancel =
+        err?.name === "AbortError" ||
+        /fetch request has been canceled|aborted/i.test(errMsg);
+      if (timedOut) {
+        logger.warn("api_timeout", { path, method, timeoutMs: this.timeoutMs });
+        throw new ApiError(
+          "Request timed out while reaching the server. Check your connection and try again.",
+          408,
+          "TIMEOUT"
+        );
       }
-      throw new ApiError(err?.message || "Network request failed", 0, "NETWORK_ERROR");
+      if (isAbortOrCancel) {
+        logger.warn("api_canceled", { path, method, msg: errMsg });
+        throw new ApiError(
+          "Request was canceled before completion. Please retry.",
+          0,
+          "REQUEST_CANCELED"
+        );
+      }
+      throw new ApiError(errMsg || "Network request failed", 0, "NETWORK_ERROR");
     } finally {
       clearTimeout(timer);
     }
@@ -137,14 +158,24 @@ export function resolveApiBaseUrl(): string {
     return configured.replace(/\/+$/, "");
   }
 
-  // On physical Android/iOS devices running via Metro LAN, 127.0.0.1 points to the phone itself.
-  // If Metro hostUri is a LAN IP (not localhost/127.0.0.1), rewrite 127.0.0.1 -> Metro host IP.
+  // On physical Android/iOS devices, 10.0.2.2 (emulator-only) is unreachable and 127.0.0.1
+  // requires adb reverse or Metro LAN IP rewriting.
   try {
     if (typeof navigator !== "undefined" && navigator.product === "ReactNative") {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const Constants = require("expo-constants").default;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const Device = require("expo-device");
       const hostUri = Constants?.expoConfig?.hostUri as string | undefined;
       const metroHost = hostUri ? hostUri.split(":")[0] : null;
+      const isPhysicalDevice = Boolean(Device?.isDevice);
+
+      if (isPhysicalDevice && configured.includes("10.0.2.2")) {
+        const replacement =
+          metroHost && metroHost !== "10.0.2.2" ? metroHost : "127.0.0.1";
+        return configured.replace("10.0.2.2", replacement);
+      }
+
       if (
         metroHost &&
         metroHost !== "localhost" &&
