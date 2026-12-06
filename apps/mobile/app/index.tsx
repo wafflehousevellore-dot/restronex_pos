@@ -28,6 +28,25 @@ export default function IndexGate() {
     }
   }, [isLoaded, isSignedIn, loadingContext, context, router]);
 
+  if (!isLoaded || loadingContext) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.background,
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 12,
+        }}
+      >
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
+          Loading RestroNex Workspace...
+        </Text>
+      </View>
+    );
+  }
+
   if (sessionExpired) {
     return (
       <Screen>
