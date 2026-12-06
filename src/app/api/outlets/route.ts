@@ -40,9 +40,9 @@ export async function GET(req: NextRequest) {
         const oList = await tx.outlet.findMany({
           where: { tenantId: tenantId!, id: { in: allowedOutlets } },
           include: {
-            tables: { select: { id: true } },
-            memberships: { select: { id: true } },
-            outletMembers: { select: { id: true } },
+            _count: {
+              select: { tables: true, memberships: true, outletMembers: true },
+            },
           },
           orderBy: { createdAt: "desc" },
         });
@@ -97,9 +97,9 @@ export async function GET(req: NextRequest) {
           const oList = await tx.outlet.findMany({
             where: { tenantId: m.tenantId, id: { in: allowed } },
             include: {
-              tables: { select: { id: true } },
-              memberships: { select: { id: true } },
-              outletMembers: { select: { id: true } },
+              _count: {
+                select: { tables: true, memberships: true, outletMembers: true },
+              },
             },
             orderBy: { createdAt: "desc" },
           });
@@ -133,7 +133,8 @@ export async function GET(req: NextRequest) {
 
   const enrichedOutlets = outlets.map((o) => {
     const stats = aggMap.get(o.id) || { orderCount: 0, revenuePaise: 0 };
-    const staffCount = o.memberships.length + o.outletMembers.length;
+    const counts = (o as any)._count || {};
+    const staffCount = (counts.memberships || 0) + (counts.outletMembers || 0);
     const aovPaise = stats.orderCount > 0 ? Math.round(stats.revenuePaise / stats.orderCount) : 0;
 
     return {
@@ -149,7 +150,7 @@ export async function GET(req: NextRequest) {
       openingHours: o.openingHours,
       createdAt: o.createdAt,
       updatedAt: o.updatedAt,
-      tableCount: o.tables.length,
+      tableCount: counts.tables || 0,
       staffCount,
       orderCount: stats.orderCount,
       revenuePaise: stats.revenuePaise,
