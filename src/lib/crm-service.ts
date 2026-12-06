@@ -1,5 +1,10 @@
-import { prisma } from "@/lib/db";
-import { resolveWhatsAppConfig, normalizeWhatsAppPhone } from "@/lib/whatsapp-invoice";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
+
+export interface CrmRlsOptions {
+  tx?: Prisma.TransactionClient;
+  rlsContext?: RlsContextParams;
+}
 
 export interface CrmCustomerMeta {
   birthday?: string; // YYYY-MM-DD
@@ -96,7 +101,7 @@ const DEFAULT_LOYALTY_CONFIG: LoyaltyConfig = {
 
 const DEFAULT_TIERS: MembershipTier[] = [
   { id: "tier-bronze", name: "Bronze Member", minSpendPaise: 0, pointsMultiplier: 1.0, discountPercent: 0, color: "text-amber-800 bg-amber-50 border-amber-200", badge: "BRONZE" },
-  { id: "tier-silver", name: "Silver Gourmet", minSpendPaise: 500000, pointsMultiplier: 1.25, discountPercent: 5, color: "text-slate-700 bg-slate-100 border-slate-300", badge: "SILVER" },
+  { id: "tier-silver", name: "Silver Gourmet", minSpendPaise: 500000, pointsMultiplier: 1.25, discountPercent: 5, color: "text-[#D1D5DB] bg-[#191D27] border-[#292E3A]", badge: "SILVER" },
   { id: "tier-gold", name: "Gold Connoisseur", minSpendPaise: 1500000, pointsMultiplier: 1.5, discountPercent: 10, color: "text-amber-900 bg-amber-100 border-amber-400", badge: "GOLD" },
   { id: "tier-platinum", name: "Platinum Royal", minSpendPaise: 3500000, pointsMultiplier: 2.0, discountPercent: 15, color: "text-emerald-900 bg-emerald-100 border-emerald-400", badge: "PLATINUM" },
 ];
@@ -208,62 +213,107 @@ const DEFAULT_CAMPAIGNS: MarketingCampaign[] = [
   },
 ];
 
-// Helper to retrieve IntegrationConfig JSON safely
-async function getIntegrationData<T>(tenantId: string, provider: string, fallback: T): Promise<T> {
+// Helper to retrieve IntegrationConfig JSON safely within a transaction-scoped RLS context
+async function getIntegrationData<T>(
+  tenantId: string,
+  provider: string,
+  fallback: T,
+  options?: CrmRlsOptions
+): Promise<T> {
   try {
-    const record = await prisma.integrationConfig.findUnique({
-      where: { tenantId_provider: { tenantId, provider } },
-    });
-    if (!record || !record.configJson) return fallback;
-    return JSON.parse(record.configJson) as T;
+    return await withOptionalRlsTransaction(
+      options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+      async (tx) => {
+        const record = await tx.integrationConfig.findUnique({
+          where: { tenantId_provider: { tenantId, provider } },
+        });
+        if (!record || !record.configJson) return fallback;
+        return JSON.parse(record.configJson) as T;
+      },
+      { tx: options?.tx }
+    );
   } catch {
     return fallback;
   }
 }
 
-// Helper to save IntegrationConfig JSON safely
-async function saveIntegrationData<T>(tenantId: string, provider: string, data: T): Promise<void> {
+// Helper to save IntegrationConfig JSON safely within a transaction-scoped RLS context
+async function saveIntegrationData<T>(
+  tenantId: string,
+  provider: string,
+  data: T,
+  options?: CrmRlsOptions
+): Promise<void> {
   const configJson = JSON.stringify(data);
-  await prisma.integrationConfig.upsert({
-    where: { tenantId_provider: { tenantId, provider } },
-    create: {
-      tenantId,
-      provider,
-      status: "CONNECTED",
-      configJson,
-      lastSyncAt: new Date(),
+  await withOptionalRlsTransaction(
+    options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+    async (tx) => {
+      await tx.integrationConfig.upsert({
+        where: { tenantId_provider: { tenantId, provider } },
+        create: {
+          tenantId,
+          provider,
+          status: "CONNECTED",
+          configJson,
+          lastSyncAt: new Date(),
+        },
+        update: {
+          status: "CONNECTED",
+          configJson,
+          lastSyncAt: new Date(),
+        },
+      });
     },
-    update: {
-      status: "CONNECTED",
-      configJson,
-      lastSyncAt: new Date(),
-    },
-  });
+    { tx: options?.tx }
+  );
 }
 
 /**
  * 1. Loyalty Configuration & Engine
  */
-export async function getLoyaltyConfig(tenantId: string): Promise<LoyaltyConfig> {
-  const config = await getIntegrationData<LoyaltyConfig>(tenantId, "crm_loyalty_config", DEFAULT_LOYALTY_CONFIG);
+export async function getLoyaltyConfig(
+  tenantId: string,
+  options?: CrmRlsOptions
+): Promise<LoyaltyConfig> {
+  const config = await getIntegrationData<LoyaltyConfig>(
+    tenantId,
+    "crm_loyalty_config",
+    DEFAULT_LOYALTY_CONFIG,
+    options
+  );
   return { ...DEFAULT_LOYALTY_CONFIG, ...config };
 }
 
-export async function saveLoyaltyConfig(tenantId: string, updates: Partial<LoyaltyConfig>): Promise<LoyaltyConfig> {
-  const current = await getLoyaltyConfig(tenantId);
-  const updated: LoyaltyConfig = { ...current, ...updates };
-  await saveIntegrationData(tenantId, "crm_loyalty_config", updated);
-  return updated;
+export async function saveLoyaltyConfig(
+  tenantId: string,
+  updates: Partial<LoyaltyConfig>,
+  options?: CrmRlsOptions
+): Promise<LoyaltyConfig> {
+  return await withOptionalRlsTransaction(
+    options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+    async (tx) => {
+      const scoped = { tx };
+      const current = await getLoyaltyConfig(tenantId, scoped);
+      const updated: LoyaltyConfig = { ...current, ...updates };
+      await saveIntegrationData(tenantId, "crm_loyalty_config", updated, scoped);
+      return updated;
+    },
+    { tx: options?.tx }
+  );
 }
 
 /**
  * 2. Membership Tiers & Promotional Offers
  */
-export async function getOffersConfig(tenantId: string): Promise<{ membershipTiers: MembershipTier[]; coupons: Coupon[] }> {
+export async function getOffersConfig(
+  tenantId: string,
+  options?: CrmRlsOptions
+): Promise<{ membershipTiers: MembershipTier[]; coupons: Coupon[] }> {
   const data = await getIntegrationData<{ membershipTiers: MembershipTier[]; coupons: Coupon[] }>(
     tenantId,
     "crm_offers_coupons",
-    { membershipTiers: DEFAULT_TIERS, coupons: DEFAULT_COUPONS }
+    { membershipTiers: DEFAULT_TIERS, coupons: DEFAULT_COUPONS },
+    options
   );
   return {
     membershipTiers: data.membershipTiers?.length ? data.membershipTiers : DEFAULT_TIERS,
@@ -273,15 +323,23 @@ export async function getOffersConfig(tenantId: string): Promise<{ membershipTie
 
 export async function saveOffersConfig(
   tenantId: string,
-  payload: { membershipTiers?: MembershipTier[]; coupons?: Coupon[] }
+  payload: { membershipTiers?: MembershipTier[]; coupons?: Coupon[] },
+  options?: CrmRlsOptions
 ): Promise<{ membershipTiers: MembershipTier[]; coupons: Coupon[] }> {
-  const current = await getOffersConfig(tenantId);
-  const updated = {
-    membershipTiers: payload.membershipTiers || current.membershipTiers,
-    coupons: payload.coupons || current.coupons,
-  };
-  await saveIntegrationData(tenantId, "crm_offers_coupons", updated);
-  return updated;
+  return await withOptionalRlsTransaction(
+    options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+    async (tx) => {
+      const scoped = { tx };
+      const current = await getOffersConfig(tenantId, scoped);
+      const updated = {
+        membershipTiers: payload.membershipTiers || current.membershipTiers,
+        coupons: payload.coupons || current.coupons,
+      };
+      await saveIntegrationData(tenantId, "crm_offers_coupons", updated, scoped);
+      return updated;
+    },
+    { tx: options?.tx }
+  );
 }
 
 /**
@@ -292,7 +350,8 @@ export async function validateCouponEligibility(
   code: string,
   orderSubtotalPaise: number,
   customerPhone?: string,
-  outletId?: string
+  outletId?: string,
+  options?: CrmRlsOptions
 ): Promise<{
   valid: boolean;
   discountPaise: number;
@@ -300,7 +359,7 @@ export async function validateCouponEligibility(
   error?: string;
 }> {
   const cleanCode = code.trim().toUpperCase();
-  const { coupons } = await getOffersConfig(tenantId);
+  const { coupons } = await getOffersConfig(tenantId, options);
   const coupon = coupons.find((c) => c.code.toUpperCase() === cleanCode);
 
   if (!coupon) {
@@ -358,19 +417,35 @@ export async function validateCouponEligibility(
 /**
  * 4. Customer Metadata (Birthday, Anniversary, Tags, Notes, Preferred Outlet)
  */
-export async function getCustomerMetaMap(tenantId: string): Promise<Record<string, CrmCustomerMeta>> {
-  return await getIntegrationData<Record<string, CrmCustomerMeta>>(tenantId, "crm_customer_meta", {});
+export async function getCustomerMetaMap(
+  tenantId: string,
+  options?: CrmRlsOptions
+): Promise<Record<string, CrmCustomerMeta>> {
+  return await getIntegrationData<Record<string, CrmCustomerMeta>>(
+    tenantId,
+    "crm_customer_meta",
+    {},
+    options
+  );
 }
 
 export async function saveCustomerMeta(
   tenantId: string,
   key: string, // customerId or phone
-  meta: Partial<CrmCustomerMeta>
+  meta: Partial<CrmCustomerMeta>,
+  options?: CrmRlsOptions
 ): Promise<void> {
-  const map = await getCustomerMetaMap(tenantId);
-  const current = map[key] || {};
-  map[key] = { ...current, ...meta };
-  await saveIntegrationData(tenantId, "crm_customer_meta", map);
+  await withOptionalRlsTransaction(
+    options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+    async (tx) => {
+      const scoped = { tx };
+      const map = await getCustomerMetaMap(tenantId, scoped);
+      const current = map[key] || {};
+      map[key] = { ...current, ...meta };
+      await saveIntegrationData(tenantId, "crm_customer_meta", map, scoped);
+    },
+    { tx: options?.tx }
+  );
 }
 
 /**
@@ -407,43 +482,77 @@ export function determineMembershipTier(totalSpentPaise: number, tiers: Membersh
 /**
  * 6. Feedback & Detractor Complaints Management
  */
-export async function getComplaints(tenantId: string): Promise<CrmComplaint[]> {
-  const config = await getIntegrationData<{ complaints: CrmComplaint[] }>(tenantId, "crm_feedback_config", {
-    complaints: [],
-  });
+export async function getComplaints(
+  tenantId: string,
+  options?: CrmRlsOptions
+): Promise<CrmComplaint[]> {
+  const config = await getIntegrationData<{ complaints: CrmComplaint[] }>(
+    tenantId,
+    "crm_feedback_config",
+    { complaints: [] },
+    options
+  );
   return config.complaints || [];
 }
 
-export async function saveComplaint(tenantId: string, complaint: CrmComplaint): Promise<CrmComplaint> {
-  const complaints = await getComplaints(tenantId);
-  const existingIdx = complaints.findIndex((c) => c.id === complaint.id);
-  if (existingIdx >= 0) {
-    complaints[existingIdx] = complaint;
-  } else {
-    complaints.unshift(complaint);
-  }
-  await saveIntegrationData(tenantId, "crm_feedback_config", { complaints });
-  return complaint;
+export async function saveComplaint(
+  tenantId: string,
+  complaint: CrmComplaint,
+  options?: CrmRlsOptions
+): Promise<CrmComplaint> {
+  return await withOptionalRlsTransaction(
+    options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+    async (tx) => {
+      const scoped = { tx };
+      const complaints = await getComplaints(tenantId, scoped);
+      const existingIdx = complaints.findIndex((c) => c.id === complaint.id);
+      if (existingIdx >= 0) {
+        complaints[existingIdx] = complaint;
+      } else {
+        complaints.unshift(complaint);
+      }
+      await saveIntegrationData(tenantId, "crm_feedback_config", { complaints }, scoped);
+      return complaint;
+    },
+    { tx: options?.tx }
+  );
 }
 
 /**
  * 7. Marketing Campaigns
  */
-export async function getCampaigns(tenantId: string): Promise<MarketingCampaign[]> {
-  const data = await getIntegrationData<{ campaigns: MarketingCampaign[] }>(tenantId, "crm_campaigns_roster", {
-    campaigns: DEFAULT_CAMPAIGNS,
-  });
+export async function getCampaigns(
+  tenantId: string,
+  options?: CrmRlsOptions
+): Promise<MarketingCampaign[]> {
+  const data = await getIntegrationData<{ campaigns: MarketingCampaign[] }>(
+    tenantId,
+    "crm_campaigns_roster",
+    { campaigns: DEFAULT_CAMPAIGNS },
+    options
+  );
   return data.campaigns || DEFAULT_CAMPAIGNS;
 }
 
-export async function saveCampaign(tenantId: string, campaign: MarketingCampaign): Promise<MarketingCampaign> {
-  const campaigns = await getCampaigns(tenantId);
-  const existingIdx = campaigns.findIndex((c) => c.id === campaign.id);
-  if (existingIdx >= 0) {
-    campaigns[existingIdx] = campaign;
-  } else {
-    campaigns.unshift(campaign);
-  }
-  await saveIntegrationData(tenantId, "crm_campaigns_roster", { campaigns });
-  return campaign;
+export async function saveCampaign(
+  tenantId: string,
+  campaign: MarketingCampaign,
+  options?: CrmRlsOptions
+): Promise<MarketingCampaign> {
+  return await withOptionalRlsTransaction(
+    options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+    async (tx) => {
+      const scoped = { tx };
+      const campaigns = await getCampaigns(tenantId, scoped);
+      const existingIdx = campaigns.findIndex((c) => c.id === campaign.id);
+      if (existingIdx >= 0) {
+        campaigns[existingIdx] = campaign;
+      } else {
+        campaigns.unshift(campaign);
+      }
+      await saveIntegrationData(tenantId, "crm_campaigns_roster", { campaigns }, scoped);
+      return campaign;
+    },
+    { tx: options?.tx }
+  );
 }

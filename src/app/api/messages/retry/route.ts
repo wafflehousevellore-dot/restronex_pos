@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { requireStaffContext, requireOutletAccess, authErrorResponse } from "@/lib/server-auth";
 import { retryCustomerInvoiceMessage } from "@/lib/messaging/customer-messaging-service";
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = await getSession();
-    if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
     const body = await req.json();
     const { orderId, channel } = body;
     if (!orderId || !channel) {
@@ -18,19 +15,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "channel must be WHATSAPP or SMS" }, { status: 400 });
     }
 
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      permission: "orders.update",
     });
+    const tenantId = membership.tenantId;
+
+    const order = await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        userEmail: user.email,
+        tenantId,
+        outletId: membership.outletId ?? null,
+        accessMode: "tenant_member",
+      },
+      (tx) =>
+        tx.order.findFirst({
+          where: { id: String(orderId), tenantId },
+        })
+    );
     if (!order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
-    const membership = await prisma.membership.findFirst({
-      where: { userId, tenantId: order.tenantId },
-    });
-    if (!membership) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    await requireOutletAccess(membership, order.outletId);
 
     const origin = req.nextUrl.origin;
     const result = await retryCustomerInvoiceMessage({
@@ -42,6 +51,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(result);
   } catch (err: any) {
+    if (typeof err?.status === "number") {
+      return authErrorResponse(err);
+    }
     console.error("[CustomerMessages] Retry error:", err);
     return NextResponse.json({ error: err.message || "Failed to retry message" }, { status: 500 });
   }

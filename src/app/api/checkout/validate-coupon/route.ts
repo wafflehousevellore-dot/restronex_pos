@@ -1,0 +1,68 @@
+import { NextRequest, NextResponse } from "next/server";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { calcCheckoutTotals, type BillingCycle } from "@/lib/checkout";
+import { resolveDbCouponDiscount } from "@/lib/coupon-service";
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const code = typeof body.code === "string" ? body.code : "";
+    const planSlug = typeof body.planSlug === "string" ? body.planSlug : "growth";
+    const billingCycle: BillingCycle =
+      body.billingCycle === "annual" || body.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY";
+    const outletCount = Math.max(1, Math.min(500, Math.round(Number(body.outletCount) || 1)));
+
+    const result = await withRlsTransaction({ accessMode: "signup_flow" }, async (tx) => {
+      const plan = await tx.subscriptionPlan.findUnique({
+        where: { slug: planSlug },
+      });
+
+      const baseTotals = calcCheckoutTotals({
+        planSlug,
+        billingCycle,
+        outletCount,
+        planPricingOverride: plan || undefined,
+      });
+
+      const couponRes = await resolveDbCouponDiscount(tx, {
+        code,
+        subtotalPaise: baseTotals.subtotal,
+        planSlug,
+        billingCycle,
+      });
+
+      const discountedTotals = calcCheckoutTotals({
+        planSlug,
+        billingCycle,
+        outletCount,
+        couponDiscountPaise: couponRes.valid ? couponRes.discountPaise : 0,
+        planPricingOverride: plan || undefined,
+      });
+
+      return { couponRes, totals: discountedTotals };
+    });
+
+    if (!result.couponRes.valid) {
+      return NextResponse.json(
+        {
+          valid: false,
+          error: result.couponRes.error || "Invalid or expired promo code",
+        },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({
+      valid: true,
+      code: result.couponRes.code,
+      discountPaise: result.couponRes.discountPaise,
+      label: result.couponRes.label,
+      totals: result.totals,
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { valid: false, error: error?.message || "Failed to validate promo code" },
+      { status: 400 }
+    );
+  }
+}

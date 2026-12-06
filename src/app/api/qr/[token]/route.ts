@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { calcOrderTotals } from "@/lib/money";
 import { appCache, getOrSetCache } from "@/lib/cache";
 import { validateAndPriceCartItems } from "@/lib/addon-pricing";
@@ -7,6 +6,9 @@ import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
 import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
 import { generateAndPersistInvoicePdf } from "@/lib/invoice-storage";
 import { resolveTenantGateway } from "@/lib/tenant-gateway";
+import { verifyOrderPaymentViaRazorpayApi, verifyPaymentSignature } from "@/lib/razorpay";
+import { checkPhonePeStatus } from "@/lib/phonepe";
+import { withRlsTransaction } from "@/lib/rls-context";
 
 export async function GET(
   _req: NextRequest,
@@ -15,89 +17,99 @@ export async function GET(
   const { token } = await params;
   if (!token) return NextResponse.json({ error: "Missing QR token" }, { status: 400 });
 
-  // 1. Cached Table Lookup with active order state (15s TTL, invalidated immediately on order placement/payment)
+  // 1. Cached Table Lookup with active order state (never exposes guest PII or gateway secrets)
   const cachedTableData = await getOrSetCache(
     `qr_table_${token}`,
     async () => {
-      const table = await prisma.table.findFirst({
-        where: { qrToken: token },
-        include: {
-          outlet: { select: { id: true, name: true, city: true, address: true, phone: true } },
-          tenant: { select: { id: true, name: true, currency: true, logoUrl: true } },
-        },
-      });
-      if (!table) return null;
+      return withRlsTransaction(
+        { qrToken: token, accessMode: "public_qr" },
+        async (tx) => {
+          const table = await tx.table.findFirst({
+            where: { qrToken: token },
+            include: {
+              outlet: { select: { id: true, name: true, city: true, address: true, phone: true } },
+              tenant: { select: { id: true, name: true, currency: true, logoUrl: true } },
+            },
+          });
+          if (!table) return null;
 
-      let activeOrder = null;
-      if (table.currentOrderId) {
-        activeOrder = await prisma.order.findUnique({
-          where: { id: table.currentOrderId },
-          select: {
-            id: true,
-            orderNumber: true,
-            status: true,
-            totalPaise: true,
-            isPaid: true,
-            paidAt: true,
-            createdAt: true,
-            customerName: true,
-            customerPhone: true,
-            items: {
+          let activeOrder = null;
+          if (table.currentOrderId) {
+            activeOrder = await tx.order.findUnique({
+              where: { id: table.currentOrderId },
               select: {
                 id: true,
-                name: true,
-                quantity: true,
-                unitPricePaise: true,
+                orderNumber: true,
+                status: true,
                 totalPaise: true,
-                notes: true,
+                isPaid: true,
+                paidAt: true,
+                createdAt: true,
+                items: {
+                  select: {
+                    id: true,
+                    name: true,
+                    quantity: true,
+                    unitPricePaise: true,
+                    totalPaise: true,
+                    notes: true,
+                  },
+                },
               },
+            });
+          }
+
+          const summaryRows = await tx.$queryRaw<
+            Array<{
+              provider: string;
+              isEnabled: boolean;
+              keyId: string | null;
+              merchantName: string | null;
+              cashEnabled: boolean;
+              cardTerminalEnabled: boolean;
+              upiManualEnabled: boolean;
+            }>
+          >`SELECT * FROM public.get_public_qr_gateway_summary(${table.tenantId})`;
+          const gatewayConfig = summaryRows[0] ?? null;
+
+          const enabledKeyId = gatewayConfig?.isEnabled ? gatewayConfig.keyId : null;
+          const upiId =
+            (gatewayConfig?.provider === "DIRECT_UPI" ? enabledKeyId : null) ||
+            (enabledKeyId && enabledKeyId.includes("@") ? enabledKeyId : null) ||
+            null;
+          const merchantName = gatewayConfig?.merchantName || table.tenant.name;
+          const provider = gatewayConfig?.provider || (enabledKeyId ? "RAZORPAY" : "PHONEPE");
+
+          return {
+            table: {
+              id: table.id,
+              number: table.number,
+              area: table.area,
+              status: table.status,
+              qrOrderingEnabled: table.qrOrderingEnabled,
+              tenantId: table.tenantId,
+              outletId: table.outletId,
             },
-          },
-        });
-      }
-
-      // Fetch tenant payment configuration (PhonePe / Direct UPI / Automated Razorpay Gateway)
-      const gatewayConfig = await prisma.tenantPaymentGatewayConfig.findUnique({
-        where: { tenantId: table.tenantId },
-      });
-      const gateway = await resolveTenantGateway(table.tenantId);
-
-      const fallbackUpi = "ajaydpi2005@ptyes";
-      const upiId =
-        (gatewayConfig?.provider === "DIRECT_UPI" ? gatewayConfig.keyId : null) ||
-        (gatewayConfig?.keyId && gatewayConfig.keyId.includes("@") ? gatewayConfig.keyId : null) ||
-        fallbackUpi;
-      const merchantName = gateway.merchantName || gatewayConfig?.merchantName || table.tenant.name || "WAFFLE PLUM HOUSE";
-      const provider = gatewayConfig?.provider || (gateway.keyId ? "RAZORPAY" : "PHONEPE");
-
-      return {
-        table: {
-          id: table.id,
-          number: table.number,
-          area: table.area,
-          status: table.status,
-          qrOrderingEnabled: table.qrOrderingEnabled,
-          tenantId: table.tenantId,
-          outletId: table.outletId,
-        },
-        outlet: table.outlet,
-        restaurant: {
-          id: table.tenant.id,
-          name: table.tenant.name,
-          currency: table.tenant.currency,
-          logoUrl: table.tenant.logoUrl,
-        },
-        paymentConfig: {
-          isOnlinePaymentEnabled: true,
-          provider,
-          upiId,
-          merchantName,
-          phonepeEnabled: provider === "PHONEPE" || true,
-          razorpayKeyId: gateway.keyId || null,
-          cashEnabled: gatewayConfig?.cashEnabled ?? gateway.cashEnabled ?? true,
-        },
-        activeOrder,
-      };
+            outlet: table.outlet,
+            restaurant: {
+              id: table.tenant.id,
+              name: table.tenant.name,
+              currency: table.tenant.currency,
+              logoUrl: table.tenant.logoUrl,
+            },
+            paymentConfig: {
+              isOnlinePaymentEnabled: Boolean(enabledKeyId || provider === "PHONEPE"),
+              provider,
+              upiId,
+              merchantName,
+              phonepeEnabled: provider === "PHONEPE",
+              razorpayKeyId: enabledKeyId || null,
+              cashEnabled: gatewayConfig?.cashEnabled ?? true,
+            },
+            activeOrder,
+          };
+        }
+      );
     },
     15
   );
@@ -113,41 +125,49 @@ export async function GET(
     );
   }
 
-  // 2. Cached Menu Categories & Items (30s TTL per tenant)
   const categories = await getOrSetCache(
     `qr_menu_${cachedTableData.table.tenantId}`,
     async () => {
-      return prisma.menuCategory.findMany({
-        where: { tenantId: cachedTableData.table.tenantId, isActive: true },
-        orderBy: { sortOrder: "asc" },
-        include: {
-          items: {
-            where: { isActive: true, isSoldOut: false },
-            orderBy: { name: "asc" },
+      return withRlsTransaction(
+        {
+          tenantId: cachedTableData.table.tenantId,
+          outletId: cachedTableData.table.outletId,
+          qrToken: token,
+          accessMode: "public_qr",
+        },
+        (tx) =>
+          tx.menuCategory.findMany({
+            where: { tenantId: cachedTableData.table.tenantId, isActive: true },
+            orderBy: { sortOrder: "asc" },
             include: {
-              variants: { where: { isActive: true } },
-              modifiers: { where: { isActive: true } },
-              addonLinks: {
-                where: {
-                  isActive: true,
-                  OR: [{ outletId: null }, { outletId: cachedTableData.table.outletId }],
-                },
+              items: {
+                where: { isActive: true, isSoldOut: false },
+                orderBy: { name: "asc" },
                 include: {
-                  addonGroup: {
+                  variants: { where: { isActive: true } },
+                  modifiers: { where: { isActive: true } },
+                  addonLinks: {
+                    where: {
+                      isActive: true,
+                      OR: [{ outletId: null }, { outletId: cachedTableData.table.outletId }],
+                    },
                     include: {
-                      options: {
-                        where: { isActive: true },
-                        orderBy: { sortOrder: "asc" },
+                      addonGroup: {
+                        include: {
+                          options: {
+                            where: { isActive: true },
+                            orderBy: { sortOrder: "asc" },
+                          },
+                        },
                       },
                     },
+                    orderBy: { sortOrder: "asc" },
                   },
                 },
-                orderBy: { sortOrder: "asc" },
               },
             },
-          },
-        },
-      });
+          })
+      );
     },
     30
   );
@@ -161,18 +181,22 @@ export async function GET(
     activeOrder: cachedTableData.activeOrder,
   });
 
-  // Edge and browser caching headers for high concurrency
-  response.headers.set("Cache-Control", "public, s-maxage=5, stale-while-revalidate=15");
+  response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
 
-// Guest places contactless QR order with Idempotency & Batching + Optional Direct Online Payment
+// Guest places contactless QR order with tenant-scoped idempotency; online payment settled ONLY via verified gateway flows
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ token: string }> }
 ) {
   const { token } = await params;
-  const body = await req.json();
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
   const {
     items,
     customerName,
@@ -180,32 +204,11 @@ export async function POST(
     notes,
     whatsappConsent,
     idempotencyKey,
-    payOnline = false,
-    paymentMethod = "UPI",
-    paymentRef,
-    upiVpa,
-  } = body;
+  } = body || {};
 
   if (!token) return NextResponse.json({ error: "Missing token" }, { status: 400 });
   if (!Array.isArray(items) || items.length === 0) {
     return NextResponse.json({ error: "Cart is empty" }, { status: 400 });
-  }
-
-  // Idempotency check: prevent duplicate order submissions
-  if (idempotencyKey) {
-    const existing = await prisma.order.findFirst({
-      where: { idempotencyKey: String(idempotencyKey).trim() },
-    });
-    if (existing) {
-      return NextResponse.json({
-        ok: true,
-        orderId: existing.id,
-        orderNumber: existing.orderNumber,
-        status: existing.status,
-        isPaid: existing.isPaid,
-        message: "Order already received (idempotent replay)",
-      });
-    }
   }
 
   let tenantId = "";
@@ -222,10 +225,14 @@ export async function POST(
     tableStatus = cachedData.table.status;
     qrOrderingEnabled = cachedData.table.qrOrderingEnabled;
   } else {
-    const table = await prisma.table.findFirst({
-      where: { qrToken: token },
-      select: { id: true, tenantId: true, outletId: true, qrOrderingEnabled: true, status: true },
-    });
+    const table = await withRlsTransaction(
+      { qrToken: token, accessMode: "public_qr" },
+      (tx) =>
+        tx.table.findFirst({
+          where: { qrToken: token },
+          select: { id: true, tenantId: true, outletId: true, qrOrderingEnabled: true, status: true },
+        })
+    );
     if (!table) return NextResponse.json({ error: "Invalid Table QR Code" }, { status: 404 });
     tenantId = table.tenantId;
     outletId = table.outletId;
@@ -236,24 +243,32 @@ export async function POST(
 
   if (!qrOrderingEnabled) return NextResponse.json({ error: "QR Ordering disabled" }, { status: 403 });
 
-  // Menu lookup from cache with fallback to DB
-  const itemIds = items.map((it: any) => it.menuItemId).filter(Boolean);
-  const menuMap = new Map<string, any>();
+  const qrRlsCtx = {
+    tenantId,
+    outletId,
+    qrToken: token,
+    accessMode: "public_qr" as const,
+  };
 
-  const cachedCategories = appCache.get(`qr_menu_${tenantId}`) as any[];
-  if (Array.isArray(cachedCategories)) {
-    for (const cat of cachedCategories) {
-      if (Array.isArray(cat.items)) {
-        for (const item of cat.items) {
-          if (itemIds.includes(item.id)) {
-            menuMap.set(item.id, item);
-          }
-        }
-      }
+  // Tenant-scoped idempotency check
+  if (idempotencyKey) {
+    const existing = await withRlsTransaction(qrRlsCtx, (tx) =>
+      tx.order.findFirst({
+        where: { tenantId, idempotencyKey: String(idempotencyKey).trim() },
+      })
+    );
+    if (existing) {
+      return NextResponse.json({
+        ok: true,
+        orderId: existing.id,
+        orderNumber: existing.orderNumber,
+        status: existing.status,
+        isPaid: existing.isPaid,
+        message: "Order already received (idempotent replay)",
+      });
     }
   }
 
-  // Authoritative server-side pricing and add-on validation
   const pricingResult = await validateAndPriceCartItems({
     tenantId,
     outletId,
@@ -265,16 +280,22 @@ export async function POST(
       selectedAddons: it.selectedAddons || it.modifiers,
       modifiers: it.modifiers,
     })),
+    rlsContext: qrRlsCtx,
   });
 
   if (!pricingResult.ok) {
     return NextResponse.json({ error: pricingResult.error || "Order validation failed" }, { status: 400 });
   }
 
+  const taxConfigs = await withRlsTransaction(qrRlsCtx, (tx) =>
+    tx.taxConfig.findMany({ where: { tenantId } })
+  );
+  const taxRateBps = taxConfigs.length > 0 ? taxConfigs.reduce((s, t) => s + t.rateBps, 0) : 1800;
+
   const totals = calcOrderTotals({
     lineTotalsPaise: pricingResult.items.map((it) => it.lineTotalPaise),
     discountPaise: 0,
-    taxRateBps: 1800,
+    taxRateBps,
     serviceChargeBps: 0,
   });
 
@@ -283,11 +304,12 @@ export async function POST(
   const randCode = Math.random().toString(36).slice(2, 6).toUpperCase();
   const orderNumber = `QR-${dateStr}-${randCode}`;
 
-  const isPaid = Boolean(payOnline);
+  // Security: never mark an order paid from unverified client POST fields (such as payOnline: true).
+  const isPaid = false;
 
-  const order = await prisma.$transaction(
+  const order = await withRlsTransaction(
+    qrRlsCtx,
     async (tx) => {
-      // 1. Create QR order
       const o = await tx.order.create({
         data: {
           tenantId,
@@ -295,7 +317,7 @@ export async function POST(
           orderNumber,
           type: "QR",
           serviceMode: "DINE_IN",
-          status: isPaid ? "BILLED" : "PLACED",
+          status: "PLACED",
           tableId,
           customerName: customerName?.trim() || "Table Guest",
           customerPhone: customerPhone?.trim() || null,
@@ -307,14 +329,13 @@ export async function POST(
           totalPaise: totals.total,
           kotStatus: "PENDING",
           isPaid,
-          paidAt: isPaid ? now : null,
-          billClosedAt: isPaid ? now : null,
-          whatsappConsent: whatsappConsent || false,
+          paidAt: null,
+          billClosedAt: null,
+          whatsappConsent: Boolean(whatsappConsent),
           idempotencyKey: idempotencyKey ? String(idempotencyKey).trim() : null,
         },
       });
 
-      // 2. High-performance create of order items with immutable add-on snapshots
       for (const it of pricingResult.items) {
         const orderItem = await tx.orderItem.create({
           data: {
@@ -346,25 +367,6 @@ export async function POST(
         }
       }
 
-      // 3. Record Payment record if paid online
-      if (isPaid) {
-        await tx.payment.create({
-          data: {
-            orderId: o.id,
-            tenantId,
-            outletId,
-            method: paymentMethod || "UPI",
-            amountPaise: totals.total,
-            status: "COMPLETED",
-            reference:
-              paymentRef?.trim() || `UPI-TXN-${Date.now().toString(36).toUpperCase()}`,
-            isGatewayConfirmed: true,
-            upiVpa: upiVpa?.trim() || null,
-          },
-        });
-      }
-
-      // 4. Create Kitchen Ticket (KDS)
       await tx.kitchenTicket.create({
         data: {
           orderId: o.id,
@@ -375,27 +377,15 @@ export async function POST(
         },
       });
 
-      // 5. Mark Table Occupied
-      if (tableStatus !== "OCCUPIED") {
-        await tx.table.update({
-          where: { id: tableId },
-          data: {
-            status: "OCCUPIED",
-            currentOrderId: o.id,
-            orderTotalPaise: totals.total,
-          },
-        });
-      } else {
-        await tx.table.update({
-          where: { id: tableId },
-          data: {
-            currentOrderId: o.id,
-            orderTotalPaise: totals.total,
-          },
-        });
-      }
+      await tx.table.update({
+        where: { id: tableId },
+        data: {
+          ...(tableStatus !== "OCCUPIED" ? { status: "OCCUPIED" } : {}),
+          currentOrderId: o.id,
+          orderTotalPaise: totals.total,
+        },
+      });
 
-      // 6. Queue KOT Print Job
       await tx.printJob.create({
         data: {
           tenantId,
@@ -406,8 +396,8 @@ export async function POST(
             source: "QR_GUEST_ORDER",
             orderNumber,
             table: tableId,
-            isPaid,
-            paymentMethod: isPaid ? paymentMethod || "UPI" : "UNPAID",
+            isPaid: false,
+            paymentMethod: "UNPAID",
             items: pricingResult.items.map((i) => ({
               name: i.name,
               quantity: i.quantity,
@@ -427,26 +417,9 @@ export async function POST(
     }
   );
 
-  // Invalidate cache immediately so new state is reflected
   appCache.del(`qr_table_${token}`);
   appCache.delPrefix(`kds_${order.tenantId}`);
   appCache.delPrefix(`report_${order.tenantId}`);
-
-  // Non-blocking async jobs if paid online
-  const origin = req.nextUrl.origin;
-  if (isPaid) {
-    generateAndPersistInvoicePdf(order.id, origin).catch((e) =>
-      console.error("[QR Online Pay] PDF generation error:", e)
-    );
-    if (order.customerPhone) {
-      queueAndSendWhatsAppInvoice(order.id, { baseUrl: origin }).catch((e) =>
-        console.error("[QR Online Pay] WhatsApp invoice dispatch error:", e)
-      );
-    }
-    queueAndDispatchBillPrintJob(order.id, { baseUrl: origin }).catch((e) =>
-      console.error("[QR Online Pay] Thermal print dispatch error:", e)
-    );
-  }
 
   return NextResponse.json({
     ok: true,
@@ -454,15 +427,13 @@ export async function POST(
     orderNumber: order.orderNumber,
     totals,
     status: order.status,
-    isPaid,
-    paymentMethod: isPaid ? paymentMethod || "UPI" : null,
-    message: isPaid
-      ? "Order placed and paid online via UPI! Kitchen has received your ticket."
-      : "Order placed successfully! Kitchen has received your ticket.",
+    isPaid: false,
+    paymentMethod: null,
+    message: "Order placed successfully! Kitchen has received your ticket.",
   });
 }
 
-// Settle active table bill online while dining
+// Settle active table bill online ONLY with verified gateway proof (Razorpay signature + API OR PhonePe status API)
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ token: string }> }
@@ -479,51 +450,183 @@ export async function PATCH(
 
   const {
     orderId,
-    paymentMethod = "UPI",
-    paymentRef,
+    merchantTransactionId,
+    razorpay_order_id,
+    razorpay_payment_id,
+    razorpay_signature,
     customerPhone,
     customerName,
     whatsappConsent,
-    upiVpa,
-  } = body;
+  } = body || {};
 
-  const table = await prisma.table.findFirst({
-    where: { qrToken: token },
-    select: { id: true, number: true, tenantId: true, outletId: true, currentOrderId: true },
-  });
+  const qrLookupCtx = { qrToken: token, accessMode: "public_qr" as const };
+  const table = await withRlsTransaction(qrLookupCtx, (tx) =>
+    tx.table.findFirst({
+      where: { qrToken: token },
+      select: {
+        id: true,
+        number: true,
+        tenantId: true,
+        outletId: true,
+        currentOrderId: true,
+        tenant: { select: { currency: true } },
+      },
+    })
+  );
 
   if (!table) return NextResponse.json({ error: "Table not found" }, { status: 404 });
+
+  const qrRlsCtx = {
+    tenantId: table.tenantId,
+    outletId: table.outletId,
+    qrToken: token,
+    accessMode: "public_qr" as const,
+  };
 
   const targetOrderId = orderId || table.currentOrderId;
   if (!targetOrderId) {
     return NextResponse.json({ error: "No active order on this table to settle" }, { status: 400 });
   }
 
-  const order = await prisma.order.findUnique({
-    where: { id: targetOrderId },
-    include: { payments: true },
-  });
+  const order = await withRlsTransaction(qrRlsCtx, (tx) =>
+    tx.order.findUnique({
+      where: { id: targetOrderId },
+      include: { payments: true },
+    })
+  );
 
-  if (!order || order.tenantId !== table.tenantId) {
-    return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  if (
+    !order ||
+    order.tenantId !== table.tenantId ||
+    order.outletId !== table.outletId ||
+    (order.tableId !== table.id && order.id !== table.currentOrderId)
+  ) {
+    return NextResponse.json({ error: "Order not found for this table" }, { status: 404 });
   }
 
   if (order.isPaid) {
-    return NextResponse.json({
-      ok: true,
-      isPaid: true,
-      orderNumber: order.orderNumber,
-      message: "Order is already paid and settled.",
+    return NextResponse.json(
+      {
+        ok: false,
+        deduped: true,
+        error: "Order is already paid and settled",
+        orderNumber: order.orderNumber,
+      },
+      { status: 409 }
+    );
+  }
+
+  const expectedCurrency = (table.tenant?.currency || "INR").toUpperCase();
+  let verifiedMethod: "RAZORPAY_ONLINE" | "PHONEPE_UPI";
+  let verifiedAmountPaise = 0;
+  let verifiedRef = "";
+  let verifiedRazorpayPaymentId: string | null = null;
+  let verifiedUpiVpa: string | null = null;
+
+  if (razorpay_order_id && razorpay_payment_id && razorpay_signature) {
+    const attempt = await withRlsTransaction(qrRlsCtx, (tx) =>
+      tx.paymentAttempt.findFirst({
+        where: {
+          orderId: order.id,
+          tenantId: table.tenantId,
+          outletId: table.outletId,
+          razorpayOrderId: String(razorpay_order_id),
+          gatewayType: { in: ["DIRECT_RAZORPAY", "PLATFORM_ROUTE"] },
+        },
+      })
+    );
+    if (!attempt) {
+      return NextResponse.json(
+        { error: "No matching Razorpay payment attempt for this order" },
+        { status: 400 }
+      );
+    }
+
+    const gateway = await resolveTenantGateway(table.tenantId);
+    if (!gateway.keyId || !gateway.keySecret) {
+      return NextResponse.json({ error: "Tenant Razorpay gateway is not configured" }, { status: 500 });
+    }
+
+    const validSig = verifyPaymentSignature({
+      razorpay_order_id: String(razorpay_order_id),
+      razorpay_payment_id: String(razorpay_payment_id),
+      razorpay_signature: String(razorpay_signature),
+      keySecret: gateway.keySecret,
     });
+    if (!validSig) {
+      return NextResponse.json({ error: "Invalid Razorpay signature" }, { status: 401 });
+    }
+
+    const gwCheck = await verifyOrderPaymentViaRazorpayApi({
+      keyId: gateway.keyId,
+      keySecret: gateway.keySecret,
+      razorpayOrderId: String(razorpay_order_id),
+      razorpayPaymentId: String(razorpay_payment_id),
+      expectedAmountPaise: order.totalPaise,
+      expectedCurrency,
+    });
+    if (!gwCheck.ok) {
+      return NextResponse.json({ error: gwCheck.error }, { status: gwCheck.status });
+    }
+
+    verifiedMethod = "RAZORPAY_ONLINE";
+    verifiedAmountPaise = gwCheck.payment.amountPaise;
+    verifiedRef = gwCheck.payment.id;
+    verifiedRazorpayPaymentId = gwCheck.payment.id;
+  } else if (merchantTransactionId) {
+    const attempt = await withRlsTransaction(qrRlsCtx, (tx) =>
+      tx.paymentAttempt.findFirst({
+        where: {
+          orderId: order.id,
+          tenantId: table.tenantId,
+          outletId: table.outletId,
+          razorpayOrderId: String(merchantTransactionId),
+          gatewayType: "PHONEPE",
+        },
+      })
+    );
+    if (!attempt) {
+      return NextResponse.json(
+        { error: "No matching PhonePe payment attempt for this order" },
+        { status: 400 }
+      );
+    }
+
+    let statusResult;
+    try {
+      statusResult = await checkPhonePeStatus({
+        tenantId: table.tenantId,
+        merchantTransactionId: String(merchantTransactionId),
+      });
+    } catch {
+      return NextResponse.json({ error: "PhonePe gateway is not configured" }, { status: 500 });
+    }
+
+    if (!statusResult.isPaid || Number(statusResult.amountPaise) !== order.totalPaise) {
+      return NextResponse.json(
+        { error: "PhonePe transaction is not paid or amount mismatch" },
+        { status: 400 }
+      );
+    }
+
+    verifiedMethod = "PHONEPE_UPI";
+    verifiedAmountPaise = statusResult.amountPaise;
+    verifiedRef = statusResult.transactionId || String(merchantTransactionId);
+    verifiedUpiVpa = statusResult.utr || null;
+  } else {
+    return NextResponse.json(
+      { error: "Verified online payment proof (Razorpay or PhonePe) is required to settle a QR bill" },
+      { status: 401 }
+    );
   }
 
   const now = new Date();
   const phone = customerPhone?.trim() || order.customerPhone || null;
   const name = customerName?.trim() || order.customerName || "Table Guest";
 
-  const updatedOrder = await prisma.$transaction(async (tx) => {
-    const o = await tx.order.update({
-      where: { id: order.id },
+  const updatedOrder = await withRlsTransaction(qrRlsCtx, async (tx) => {
+    const claimed = await tx.order.updateMany({
+      where: { id: order.id, tenantId: table.tenantId, isPaid: false },
       data: {
         isPaid: true,
         paidAt: now,
@@ -535,32 +638,47 @@ export async function PATCH(
           typeof whatsappConsent === "boolean" ? whatsappConsent : order.whatsappConsent,
       },
     });
+    if (claimed.count === 0) return null;
 
     await tx.payment.create({
       data: {
-        orderId: o.id,
+        orderId: order.id,
         tenantId: table.tenantId,
         outletId: table.outletId,
-        method: paymentMethod || "UPI",
-        amountPaise: o.totalPaise,
+        method: verifiedMethod,
+        amountPaise: verifiedAmountPaise,
         status: "COMPLETED",
-        reference: paymentRef?.trim() || `UPI-BILL-${Date.now().toString(36).toUpperCase()}`,
+        reference: verifiedRef,
+        razorpayPaymentId: verifiedRazorpayPaymentId,
         isGatewayConfirmed: true,
-        upiVpa: upiVpa?.trim() || null,
+        upiVpa: verifiedUpiVpa,
+      },
+    });
+
+    await tx.paymentAttempt.updateMany({
+      where: { orderId: order.id, tenantId: table.tenantId },
+      data: {
+        status: "CAPTURED",
+        ...(verifiedRazorpayPaymentId ? { razorpayPaymentId: verifiedRazorpayPaymentId } : {}),
+        verifiedAt: now,
       },
     });
 
     await tx.table.update({
       where: { id: table.id },
-      data: {
-        orderTotalPaise: 0,
-      },
+      data: { orderTotalPaise: 0 },
     });
 
-    return o;
+    return tx.order.findUniqueOrThrow({ where: { id: order.id } });
   });
 
-  // Bust cache so table status immediately updates
+  if (!updatedOrder) {
+    return NextResponse.json(
+      { ok: false, deduped: true, error: "Order already settled" },
+      { status: 409 }
+    );
+  }
+
   appCache.del(`qr_table_${token}`);
   appCache.delPrefix(`report_${table.tenantId}`);
 
@@ -584,6 +702,6 @@ export async function PATCH(
     totalPaise: updatedOrder.totalPaise,
     message: `Table ${table.number} bill of ₹${(updatedOrder.totalPaise / 100).toFixed(
       2
-    )} paid successfully via ${paymentMethod}!`,
+    )} paid successfully via ${verifiedMethod}!`,
   });
 }

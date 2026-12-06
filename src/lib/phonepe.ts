@@ -1,6 +1,7 @@
 import crypto from "crypto";
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { decryptSecret } from "@/lib/encryption";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
 export interface PhonePeConfig {
   merchantId: string;
@@ -10,31 +11,42 @@ export interface PhonePeConfig {
   isUat: boolean;
 }
 
-// Default standard PhonePe credentials (Sandbox / Production)
-const DEFAULT_UAT_MID = "PGTESTPAYUAT86";
-const DEFAULT_UAT_SALT_KEY = "96434309-7796-489d-8924-ab56988a6076";
-const DEFAULT_UAT_SALT_INDEX = "1";
 const UAT_HOST = "https://api-preprod.phonepe.com/apis/pg-sandbox";
 const PROD_HOST = "https://api.phonepe.com/apis/hermes";
 
 /**
- * Resolves PhonePe credentials for a given restaurant tenant.
- * Uses custom merchant credentials if configured, otherwise falls back to active gateway.
+ * Resolves explicit PhonePe credentials for a restaurant tenant or environment.
+ * Rejects unconfigured setups instead of silently falling back to UAT credentials.
  */
-export async function getPhonePeConfig(tenantId: string): Promise<PhonePeConfig> {
-  const config = await prisma.tenantPaymentGatewayConfig.findUnique({
-    where: { tenantId },
-  });
+export async function getPhonePeConfig(
+  tenantId: string,
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+): Promise<PhonePeConfig> {
+  const ctx: RlsContextParams = options?.rlsContext ?? {
+    tenantId,
+    accessMode: "webhook_system",
+  };
 
-  const envMid = process.env.PHONEPE_MERCHANT_ID;
-  const envSaltKey = process.env.PHONEPE_SALT_KEY;
-  const envSaltIndex = process.env.PHONEPE_SALT_INDEX || "1";
+  const config = await withOptionalRlsTransaction(
+    ctx,
+    (tx) =>
+      tx.tenantPaymentGatewayConfig.findUnique({
+        where: { tenantId },
+      }),
+    { tx: options?.tx }
+  );
 
   // Case 1: Custom PhonePe credentials configured in DB
   if (config && config.provider === "PHONEPE" && config.isEnabled && config.keyId) {
-    const saltKey = decryptSecret(config.keySecretEncrypted) || DEFAULT_UAT_SALT_KEY;
+    const saltKey = decryptSecret(config.keySecretEncrypted);
+    if (!saltKey) {
+      throw new Error("Tenant PhonePe salt key cannot be decrypted or is missing");
+    }
     const saltIndex = decryptSecret(config.webhookSecretEncrypted) || "1";
     const isUat = config.keyId.startsWith("PGTEST");
+    if (isUat && process.env.NODE_ENV === "production" && process.env.PHONEPE_ALLOW_UAT !== "true") {
+      throw new Error("PhonePe UAT credentials cannot be used in production");
+    }
     return {
       merchantId: config.keyId,
       saltKey,
@@ -44,9 +56,15 @@ export async function getPhonePeConfig(tenantId: string): Promise<PhonePeConfig>
     };
   }
 
-  // Case 2: Environment variables
+  // Case 2: Explicitly configured environment variables
+  const envMid = process.env.PHONEPE_MERCHANT_ID || "";
+  const envSaltKey = process.env.PHONEPE_SALT_KEY || "";
+  const envSaltIndex = process.env.PHONEPE_SALT_INDEX || "1";
   if (envMid && envSaltKey) {
     const isUat = envMid.startsWith("PGTEST");
+    if (isUat && process.env.NODE_ENV === "production" && process.env.PHONEPE_ALLOW_UAT !== "true") {
+      throw new Error("PhonePe UAT credentials cannot be used in production");
+    }
     return {
       merchantId: envMid,
       saltKey: envSaltKey,
@@ -56,14 +74,7 @@ export async function getPhonePeConfig(tenantId: string): Promise<PhonePeConfig>
     };
   }
 
-  // Case 3: Standard PhonePe UAT Gateway
-  return {
-    merchantId: DEFAULT_UAT_MID,
-    saltKey: DEFAULT_UAT_SALT_KEY,
-    saltIndex: DEFAULT_UAT_SALT_INDEX,
-    hostUrl: UAT_HOST,
-    isUat: true,
-  };
+  throw new Error("PhonePe credentials are not configured");
 }
 
 /**
@@ -78,8 +89,13 @@ export async function initiatePhonePePayment(opts: {
   customerName?: string | null;
   redirectUrl: string;
   callbackUrl: string;
+  tx?: Prisma.TransactionClient;
+  rlsContext?: RlsContextParams;
 }) {
-  const config = await getPhonePeConfig(opts.tenantId);
+  const config = await getPhonePeConfig(opts.tenantId, {
+    tx: opts.tx,
+    rlsContext: opts.rlsContext,
+  });
 
   const cleanOrderNum = opts.orderNumber.replace(/[^a-zA-Z0-9]/g, "").slice(-12);
   const merchantTransactionId = `MT${cleanOrderNum}${Date.now().toString(36).slice(-6)}`;
@@ -138,8 +154,13 @@ export async function initiatePhonePePayment(opts: {
 export async function checkPhonePeStatus(opts: {
   tenantId: string;
   merchantTransactionId: string;
+  tx?: Prisma.TransactionClient;
+  rlsContext?: RlsContextParams;
 }) {
-  const config = await getPhonePeConfig(opts.tenantId);
+  const config = await getPhonePeConfig(opts.tenantId, {
+    tx: opts.tx,
+    rlsContext: opts.rlsContext,
+  });
 
   const endpoint = `/pg/v1/status/${config.merchantId}/${opts.merchantTransactionId}`;
   const stringToHash = `${endpoint}${config.saltKey}`;
@@ -174,7 +195,8 @@ export async function checkPhonePeStatus(opts: {
 }
 
 /**
- * Verifies PhonePe Server Webhook Signature
+ * Verifies official PhonePe PG v1 S2S callback X-VERIFY header:
+ * X-VERIFY = sha256(base64Response + saltKey) + "###" + saltIndex
  */
 export function verifyPhonePeWebhook(opts: {
   base64Response: string;
@@ -182,13 +204,24 @@ export function verifyPhonePeWebhook(opts: {
   saltKey: string;
   saltIndex: string;
 }): boolean {
+  if (!opts.base64Response || !opts.xVerifyHeader || !opts.saltKey || !opts.saltIndex) {
+    return false;
+  }
+
+  const parts = opts.xVerifyHeader.trim().split("###");
+  if (parts.length !== 2 || !parts[0] || parts[1] !== String(opts.saltIndex)) {
+    return false;
+  }
+
   try {
     const stringToHash = `${opts.base64Response}${opts.saltKey}`;
-    const sha256 = crypto.createHash("sha256").update(stringToHash).digest("hex");
-    const expectedChecksum = `${sha256}###${opts.saltIndex}`;
+    const expectedSha256 = crypto.createHash("sha256").update(stringToHash).digest("hex");
+    if (parts[0].length !== expectedSha256.length) {
+      return false;
+    }
     return crypto.timingSafeEqual(
-      Buffer.from(opts.xVerifyHeader),
-      Buffer.from(expectedChecksum)
+      Buffer.from(expectedSha256, "utf8"),
+      Buffer.from(parts[0], "utf8")
     );
   } catch {
     return false;

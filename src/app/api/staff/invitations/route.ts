@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { prisma } from "@/lib/db";
-import { requireStaffContext } from "@/lib/server-auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { assertOutletOwnedByTenant, getAuthenticatedUser, requireStaffContext } from "@/lib/server-auth";
 import { clerkClient } from "@clerk/nextjs/server";
 
 /**
@@ -12,8 +12,8 @@ function hashToken(token: string): string {
 }
 
 /**
- * GET /api/staff/invitations?token=... or ?email=...
- * Validates an invitation token or retrieves active pending invitation for an authenticated email.
+ * GET /api/staff/invitations?token=... or (authenticated) ?email=...
+ * Validates an invitation token or retrieves active pending invitation for the authenticated user's own email.
  */
 export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("token");
@@ -23,124 +23,243 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Invitation token or email required" }, { status: 400 });
   }
 
-  let invitation = null;
   if (token) {
     const tokenHash = hashToken(token.trim());
-    invitation = await prisma.staffInvitation.findUnique({
-      where: { tokenHash },
-      include: {
-        tenant: { select: { id: true, name: true, slug: true, logoUrl: true } },
-        outlet: { select: { id: true, name: true } },
+    const caller = await getAuthenticatedUser().catch(() => null);
+
+    const lookupResult = await withRlsTransaction(
+      {
+        userId: caller?.id ?? null,
+        clerkUserId: caller?.clerkUserId ?? null,
+        userEmail: caller?.email ? caller.email.toLowerCase().trim() : null,
+        inviteTokenHash: tokenHash,
+        accessMode: "invitation_flow",
       },
-    });
-  } else if (email) {
-    invitation = await prisma.staffInvitation.findFirst({
-      where: {
-        email: email.trim().toLowerCase(),
-        acceptedAt: null,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { createdAt: "desc" },
-      include: {
-        tenant: { select: { id: true, name: true, slug: true, logoUrl: true } },
-        outlet: { select: { id: true, name: true } },
-      },
+      async (tx) => {
+        const invitation = await tx.staffInvitation.findUnique({
+          where: { tokenHash },
+          include: {
+            tenant: { select: { id: true, name: true, slug: true, logoUrl: true, status: true } },
+            outlet: { select: { id: true, name: true, tenantId: true } },
+          },
+        });
+
+        if (!invitation || invitation.tenant.status !== "ACTIVE") {
+          return { kind: "not_found" as const };
+        }
+        if (invitation.revokedAt) {
+          return { kind: "revoked" as const };
+        }
+        if (invitation.acceptedAt) {
+          if (
+            caller &&
+            caller.email.toLowerCase().trim() === invitation.email.toLowerCase().trim()
+          ) {
+            const activeMembership = await tx.membership.findFirst({
+              where: {
+                tenantId: invitation.tenantId,
+                userId: caller.id,
+                status: "ACTIVE",
+              },
+            });
+            if (activeMembership) {
+              return {
+                kind: "already_member" as const,
+                tenantName: invitation.tenant.name,
+                role: activeMembership.role,
+              };
+            }
+          }
+          return { kind: "already_accepted" as const };
+        }
+        if (new Date() > invitation.expiresAt) {
+          return { kind: "expired" as const };
+        }
+
+        const outletNames: string[] = [];
+        if (invitation.outlet && invitation.outlet.tenantId === invitation.tenantId) {
+          outletNames.push(invitation.outlet.name);
+        }
+        if (invitation.outletIdsJson) {
+          try {
+            const ids: string[] = JSON.parse(invitation.outletIdsJson);
+            if (Array.isArray(ids) && ids.length > 0) {
+              const extraOutlets = await tx.outlet.findMany({
+                where: { id: { in: ids }, tenantId: invitation.tenantId },
+                select: { name: true },
+              });
+              for (const o of extraOutlets) {
+                if (!outletNames.includes(o.name)) outletNames.push(o.name);
+              }
+            }
+          } catch {
+            // ignore parse err
+          }
+        }
+
+        return { kind: "valid" as const, invitation, outletNames };
+      }
+    );
+
+    if (lookupResult.kind === "not_found") {
+      return NextResponse.json(
+        { error: "Invalid invitation token or link not found" },
+        { status: 404 }
+      );
+    }
+    if (lookupResult.kind === "revoked") {
+      return NextResponse.json(
+        { error: "This invitation has been revoked by the restaurant owner" },
+        { status: 410 }
+      );
+    }
+    if (lookupResult.kind === "already_member") {
+      return NextResponse.json({
+        valid: true,
+        alreadyMember: true,
+        tenantName: lookupResult.tenantName,
+        role: lookupResult.role,
+        redirectTo: "/staff/auth-callback",
+      });
+    }
+    if (lookupResult.kind === "already_accepted") {
+      return NextResponse.json(
+        { error: "This invitation has already been accepted" },
+        { status: 409 }
+      );
+    }
+    if (lookupResult.kind === "expired") {
+      return NextResponse.json(
+        { error: "This invitation has expired. Please ask your manager for a new invite." },
+        { status: 410 }
+      );
+    }
+
+    const { invitation, outletNames } = lookupResult;
+    return NextResponse.json({
+      valid: true,
+      email: invitation.email,
+      fullName: invitation.fullName,
+      role: invitation.role,
+      tenantName: invitation.tenant.name,
+      tenantSlug: invitation.tenant.slug,
+      tenantLogoUrl: invitation.tenant.logoUrl,
+      outlets: outletNames,
+      expiresAt: invitation.expiresAt,
     });
   }
 
-  if (!invitation) {
-    if (email) {
-      const normalizedEmail = email.trim().toLowerCase();
-      const existingUser = await prisma.user.findFirst({
-        where: { email: normalizedEmail },
+  // Email-based lookup strictly requires authenticated session matching the requested email
+  const caller = await getAuthenticatedUser();
+  const requestedEmail = email!.trim().toLowerCase();
+  if (!caller || caller.email.toLowerCase().trim() !== requestedEmail) {
+    return NextResponse.json(
+      { error: "Authentication required to query invitations by email" },
+      { status: caller ? 403 : 401 }
+    );
+  }
+
+  const emailLookup = await withRlsTransaction(
+    {
+      userId: caller.id,
+      clerkUserId: caller.clerkUserId ?? null,
+      userEmail: requestedEmail,
+      accessMode: "invitation_flow",
+    },
+    async (tx) => {
+      const invitation = await tx.staffInvitation.findFirst({
+        where: {
+          email: requestedEmail,
+          acceptedAt: null,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        orderBy: { createdAt: "desc" },
         include: {
-          memberships: {
-            where: { status: "ACTIVE" },
-            include: { tenant: { select: { id: true, name: true, slug: true, logoUrl: true } } },
-          },
+          tenant: { select: { id: true, name: true, slug: true, logoUrl: true, status: true } },
+          outlet: { select: { id: true, name: true, tenantId: true } },
         },
       });
 
-      if (existingUser && existingUser.memberships.length > 0) {
-        const m = existingUser.memberships[0];
-        return NextResponse.json({
-          valid: true,
-          alreadyMember: true,
-          tenantName: m.tenant.name,
-          role: m.role,
-          redirectTo: "/staff/auth-callback",
+      if (!invitation || invitation.tenant.status !== "ACTIVE") {
+        const activeMemberships = await tx.membership.findMany({
+          where: { userId: caller.id, status: "ACTIVE" },
+          include: { tenant: { select: { id: true, name: true, slug: true, logoUrl: true, status: true } } },
         });
+        const activeMem = activeMemberships.find((m: any) => m.tenant?.status === "ACTIVE");
+        if (activeMem) {
+          return {
+            kind: "already_member" as const,
+            tenantName: activeMem.tenant.name,
+            role: activeMem.role,
+          };
+        }
+        return { kind: "not_found" as const };
       }
-    }
 
+      if (invitation.revokedAt) {
+        return { kind: "revoked" as const };
+      }
+      if (new Date() > invitation.expiresAt) {
+        return { kind: "expired" as const };
+      }
+
+      const outletNames: string[] = [];
+      if (invitation.outlet && invitation.outlet.tenantId === invitation.tenantId) {
+        outletNames.push(invitation.outlet.name);
+      }
+      if (invitation.outletIdsJson) {
+        try {
+          const ids: string[] = JSON.parse(invitation.outletIdsJson);
+          if (Array.isArray(ids) && ids.length > 0) {
+            const extraOutlets = await tx.outlet.findMany({
+              where: { id: { in: ids }, tenantId: invitation.tenantId },
+              select: { name: true },
+            });
+            for (const o of extraOutlets) {
+              if (!outletNames.includes(o.name)) outletNames.push(o.name);
+            }
+          }
+        } catch {
+          // ignore parse err
+        }
+      }
+
+      return { kind: "valid" as const, invitation, outletNames };
+    }
+  );
+
+  if (emailLookup.kind === "already_member") {
+    return NextResponse.json({
+      valid: true,
+      alreadyMember: true,
+      tenantName: emailLookup.tenantName,
+      role: emailLookup.role,
+      redirectTo: "/staff/auth-callback",
+    });
+  }
+  if (emailLookup.kind === "not_found") {
     return NextResponse.json(
       { error: "Invalid invitation token or link not found" },
       { status: 404 }
     );
   }
-
-  if (invitation.revokedAt) {
+  if (emailLookup.kind === "revoked") {
     return NextResponse.json(
       { error: "This invitation has been revoked by the restaurant owner" },
       { status: 410 }
     );
   }
-
-  if (invitation.acceptedAt) {
-    const activeMembership = await prisma.membership.findFirst({
-      where: {
-        tenantId: invitation.tenantId,
-        user: { email: invitation.email.toLowerCase().trim() },
-        status: "ACTIVE",
-      },
-    });
-
-    if (activeMembership) {
-      return NextResponse.json({
-        valid: true,
-        alreadyMember: true,
-        tenantName: invitation.tenant.name,
-        role: activeMembership.role,
-        redirectTo: "/staff/auth-callback",
-      });
-    }
-
-    return NextResponse.json(
-      { error: "This invitation has already been accepted" },
-      { status: 409 }
-    );
-  }
-
-  if (new Date() > invitation.expiresAt) {
+  if (emailLookup.kind === "expired") {
     return NextResponse.json(
       { error: "This invitation has expired. Please ask your manager for a new invite." },
       { status: 410 }
     );
   }
 
-  const outletNames: string[] = [];
-  if (invitation.outlet) {
-    outletNames.push(invitation.outlet.name);
-  }
-  if (invitation.outletIdsJson) {
-    try {
-      const ids: string[] = JSON.parse(invitation.outletIdsJson);
-      const extraOutlets = await prisma.outlet.findMany({
-        where: { id: { in: ids } },
-        select: { name: true },
-      });
-      for (const o of extraOutlets) {
-        if (!outletNames.includes(o.name)) outletNames.push(o.name);
-      }
-    } catch {
-      // ignore parse err
-    }
-  }
-
+  const { invitation, outletNames } = emailLookup;
   return NextResponse.json({
     valid: true,
-    token: invitation.rawToken || token || null,
     email: invitation.email,
     fullName: invitation.fullName,
     role: invitation.role,
@@ -161,11 +280,22 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const action = req.nextUrl.searchParams.get("action") || body.action;
+    const requestedTenantId =
+      typeof body?.tenantId === "string"
+        ? body.tenantId
+        : req.nextUrl.searchParams.get("tenantId") || undefined;
 
     // Require staff.invite permission
     const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
       permission: "staff.invite",
     });
+    const rlsContext = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId: membership.tenantId,
+      accessMode: "tenant_member" as const,
+    };
 
     const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "www.restronexpos.com";
     const proto = req.headers.get("x-forwarded-proto") || "https";
@@ -177,32 +307,40 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Invitation ID required to resend" }, { status: 400 });
       }
 
-      const inv = await prisma.staffInvitation.findFirst({
-        where: { id: invitationId, tenantId: membership.tenantId, acceptedAt: null, revokedAt: null },
+      const resendData = await withRlsTransaction(rlsContext, async (tx) => {
+        const inv = await tx.staffInvitation.findFirst({
+          where: { id: invitationId, tenantId: membership.tenantId, acceptedAt: null, revokedAt: null },
+        });
+
+        if (!inv) {
+          return null;
+        }
+
+        // Generate a fresh raw token if none exists
+        let tokenToUse = inv.rawToken;
+        if (!tokenToUse) {
+          tokenToUse = crypto.randomBytes(32).toString("hex");
+          const tokenHash = hashToken(tokenToUse);
+          await tx.staffInvitation.update({
+            where: { id: inv.id },
+            data: { rawToken: tokenToUse, tokenHash, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
+          });
+        }
+
+        return { email: inv.email, tokenToUse };
       });
 
-      if (!inv) {
+      if (!resendData) {
         return NextResponse.json({ error: "Active invitation not found" }, { status: 404 });
       }
 
-      // Generate a fresh raw token if none exists
-      let tokenToUse = inv.rawToken;
-      if (!tokenToUse) {
-        tokenToUse = crypto.randomBytes(32).toString("hex");
-        const tokenHash = hashToken(tokenToUse);
-        await prisma.staffInvitation.update({
-          where: { id: inv.id },
-          data: { rawToken: tokenToUse, tokenHash, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
-        });
-      }
-
-      const inviteUrl = `${proto}://${host}/staff/accept-invitation/${tokenToUse}`;
+      const inviteUrl = `${proto}://${host}/staff/accept-invitation/${resendData.tokenToUse}`;
 
       let emailSent = false;
       try {
         const client = await clerkClient();
         await client.invitations.createInvitation({
-          emailAddress: inv.email,
+          emailAddress: resendData.email,
           redirectUrl: inviteUrl,
           ignoreExisting: true,
         });
@@ -216,7 +354,7 @@ export async function POST(req: NextRequest) {
           const client = await clerkClient();
           await client.organizations.createOrganizationInvitation({
             organizationId: membership.tenant.clerkOrgId,
-            emailAddress: inv.email,
+            emailAddress: resendData.email,
             role: "org:member",
             redirectUrl: inviteUrl,
           });
@@ -230,8 +368,8 @@ export async function POST(req: NextRequest) {
         emailSent,
         inviteUrl,
         message: emailSent
-          ? `Invitation email successfully resent to ${inv.email}`
-          : `Invitation link regenerated for ${inv.email}`,
+          ? `Invitation email successfully resent to ${resendData.email}`
+          : `Invitation link regenerated for ${resendData.email}`,
       });
     }
 
@@ -244,15 +382,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Managers cannot grant OWNER role
-    if (role.toUpperCase() === "OWNER" && membership.role !== "OWNER") {
+    const normalizedRole = String(role).toUpperCase();
+    // Only OWNER can grant OWNER or HEAD_OFFICE privileges
+    if ((normalizedRole === "OWNER" || normalizedRole === "HEAD_OFFICE") && membership.role !== "OWNER") {
       return NextResponse.json(
-        { error: "Only the primary owner can assign the Owner role" },
+        { error: "Only the primary owner can assign the Owner or Head Office role" },
         { status: 403 }
       );
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = String(email).trim().toLowerCase();
 
     // Generate single-use unguessable cryptographically random token (32 bytes = 64 hex chars)
     const rawToken = crypto.randomBytes(32).toString("hex");
@@ -261,41 +400,54 @@ export async function POST(req: NextRequest) {
     // 7-day expiration
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-    const invitation = await prisma.staffInvitation.create({
-      data: {
-        tenantId: membership.tenantId,
-        email: normalizedEmail,
-        fullName: fullName?.trim() || null,
-        phone: phone?.trim() || null,
-        role: role.toUpperCase(),
-        outletId: outletId || null,
-        outletIdsJson: Array.isArray(outletIds) ? JSON.stringify(outletIds) : null,
-        permissionsJson: Array.isArray(permissions) ? JSON.stringify(permissions) : null,
-        tokenHash,
-        rawToken,
-        invitedBy: user.id,
-        expiresAt,
-      },
-    });
+    const invitation = await withRlsTransaction(rlsContext, async (tx) => {
+      if (outletId) {
+        await assertOutletOwnedByTenant(String(outletId), membership.tenantId, { tx });
+      }
+      if (Array.isArray(outletIds)) {
+        for (const oid of outletIds) {
+          await assertOutletOwnedByTenant(String(oid), membership.tenantId, { tx });
+        }
+      }
 
-    await prisma.auditLog.create({
-      data: {
-        tenantId: membership.tenantId,
-        userId: user.id,
-        action: "STAFF_INVITATION_SENT",
-        entity: "StaffInvitation",
-        entityId: invitation.id,
-        metadataJson: JSON.stringify({
-          recipientEmail: normalizedEmail,
-          role,
-          invitedBy: user.email,
-        }),
-      },
+      const created = await tx.staffInvitation.create({
+        data: {
+          tenantId: membership.tenantId,
+          email: normalizedEmail,
+          fullName: fullName?.trim() || null,
+          phone: phone?.trim() || null,
+          role: normalizedRole,
+          outletId: outletId || null,
+          outletIdsJson: Array.isArray(outletIds) ? JSON.stringify(outletIds) : null,
+          permissionsJson: Array.isArray(permissions) ? JSON.stringify(permissions) : null,
+          tokenHash,
+          rawToken,
+          invitedBy: user.id,
+          expiresAt,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: membership.tenantId,
+          userId: user.id,
+          action: "STAFF_INVITATION_SENT",
+          entity: "StaffInvitation",
+          entityId: created.id,
+          metadataJson: JSON.stringify({
+            recipientEmail: normalizedEmail,
+            role: normalizedRole,
+            invitedBy: user.email,
+          }),
+        },
+      });
+
+      return created;
     });
 
     const inviteUrl = `${proto}://${host}/staff/accept-invitation/${rawToken}`;
 
-    // Dispatch official email invitation via Clerk
+    // Dispatch official email invitation via Clerk outside DB transaction
     let emailSent = false;
     try {
       const client = await clerkClient();
@@ -327,7 +479,6 @@ export async function POST(req: NextRequest) {
       ok: true,
       invitationId: invitation.id,
       inviteUrl,
-      rawToken,
       emailSent,
       expiresAt,
       message: emailSent
@@ -354,33 +505,49 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Invitation ID required" }, { status: 400 });
     }
 
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
     const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
       permission: "staff.manage",
     });
+    const rlsContext = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId: membership.tenantId,
+      accessMode: "tenant_member" as const,
+    };
 
-    const invitation = await prisma.staffInvitation.findFirst({
-      where: { id, tenantId: membership.tenantId },
+    const revoked = await withRlsTransaction(rlsContext, async (tx) => {
+      const invitation = await tx.staffInvitation.findFirst({
+        where: { id, tenantId: membership.tenantId },
+      });
+
+      if (!invitation) {
+        return false;
+      }
+
+      await tx.staffInvitation.update({
+        where: { id },
+        data: { revokedAt: new Date() },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: membership.tenantId,
+          userId: user.id,
+          action: "STAFF_INVITATION_REVOKED",
+          entity: "StaffInvitation",
+          entityId: id,
+          metadataJson: JSON.stringify({ email: invitation.email, role: invitation.role }),
+        },
+      });
+
+      return true;
     });
 
-    if (!invitation) {
+    if (!revoked) {
       return NextResponse.json({ error: "Invitation not found" }, { status: 404 });
     }
-
-    await prisma.staffInvitation.update({
-      where: { id },
-      data: { revokedAt: new Date() },
-    });
-
-    await prisma.auditLog.create({
-      data: {
-        tenantId: membership.tenantId,
-        userId: user.id,
-        action: "STAFF_INVITATION_REVOKED",
-        entity: "StaffInvitation",
-        entityId: id,
-        metadataJson: JSON.stringify({ email: invitation.email, role: invitation.role }),
-      },
-    });
 
     return NextResponse.json({ ok: true, message: "Invitation revoked successfully" });
   } catch (err: any) {

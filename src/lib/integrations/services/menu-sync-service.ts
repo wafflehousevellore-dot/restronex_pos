@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import {
   AggregatorProvider,
   MenuItemSyncPayload,
@@ -18,42 +19,48 @@ export class AggregatorMenuSyncService {
     provider: AggregatorProvider;
     pricingStrategy?: PricingStrategy;
     priceHikeValue?: number;
+    tx?: Prisma.TransactionClient;
+    rlsContext?: RlsContextParams;
   }) {
     const { tenantId, provider } = params;
 
-    // Fetch existing connection for default strategy
-    const conn = await prisma.aggregatorConnection.findUnique({
-      where: { tenantId_provider: { tenantId, provider } },
-    });
-
-    const strategy = params.pricingStrategy || (conn?.pricingStrategy as PricingStrategy) || "MASTER_EQUAL";
-    const hikeValue = params.priceHikeValue ?? (conn?.priceHikeValue || 0);
-
-    // Fetch master menu categories and items
-    const categories = await prisma.menuCategory.findMany({
-      where: { tenantId, isActive: true },
-      include: {
-        items: {
-          where: { isActive: true },
+    const { conn, categories } = await withOptionalRlsTransaction(
+      params.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+      async (tx) => {
+        const conn = await tx.aggregatorConnection.findUnique({
+          where: { tenantId_provider: { tenantId, provider } },
+        });
+        const categories = await tx.menuCategory.findMany({
+          where: { tenantId, isActive: true },
           include: {
-            variants: { where: { isActive: true } },
-            addonLinks: {
+            items: {
+              where: { isActive: true },
               include: {
-                addonGroup: {
+                variants: { where: { isActive: true } },
+                addonLinks: {
                   include: {
-                    options: { where: { isActive: true } },
+                    addonGroup: {
+                      include: {
+                        options: { where: { isActive: true } },
+                      },
+                    },
                   },
+                },
+                aggregatorMenuMappings: {
+                  where: { provider },
                 },
               },
             },
-            aggregatorMenuMappings: {
-              where: { provider },
-            },
           },
-        },
+          orderBy: { sortOrder: "asc" },
+        });
+        return { conn, categories };
       },
-      orderBy: { sortOrder: "asc" },
-    });
+      { tx: params.tx }
+    );
+
+    const strategy = params.pricingStrategy || (conn?.pricingStrategy as PricingStrategy) || "MASTER_EQUAL";
+    const hikeValue = params.priceHikeValue ?? (conn?.priceHikeValue || 0);
 
     // Helper to calculate price based on strategy
     const computePrice = (basePaise: number, customPaise?: number) => {
@@ -127,104 +134,111 @@ export class AggregatorMenuSyncService {
     tenantId: string;
     provider: AggregatorProvider;
     outletId?: string;
+    rlsContext?: RlsContextParams;
   }): Promise<MasterMenuSyncResult[]> {
     const { tenantId, provider, outletId } = params;
+    const rlsCtx: RlsContextParams = params.rlsContext ?? {
+      tenantId,
+      outletId: outletId ?? null,
+      accessMode: "tenant_member",
+    };
 
-    // Get mapped outlets
-    const mappings = await prisma.aggregatorOutletMapping.findMany({
-      where: {
-        tenantId,
-        provider,
-        ...(outletId ? { outletId } : {}),
-      },
+    const { mappings, items, creds } = await withOptionalRlsTransaction(rlsCtx, async (tx) => {
+      const mappings = await tx.aggregatorOutletMapping.findMany({
+        where: {
+          tenantId,
+          provider,
+          ...(outletId ? { outletId } : {}),
+        },
+      });
+      if (mappings.length === 0) {
+        throw new Error(`No mapped outlets found for ${provider}`);
+      }
+      const preview = await this.previewMenuSync({ tenantId, provider, tx, rlsContext: rlsCtx });
+      const conn = await tx.aggregatorConnection.findUnique({
+        where: { tenantId_provider: { tenantId, provider } },
+      });
+      const creds = AggregatorConnectionService.decryptCredentials(conn?.credentialsEncrypted);
+      return { mappings, items: preview.items, creds };
     });
-
-    if (mappings.length === 0) {
-      throw new Error(`No mapped outlets found for ${provider}`);
-    }
-
-    // Get transformed menu items
-    const preview = await this.previewMenuSync({ tenantId, provider });
-    const items = preview.items;
-
-    // Get credentials
-    const conn = await prisma.aggregatorConnection.findUnique({
-      where: { tenantId_provider: { tenantId, provider } },
-    });
-    const creds = AggregatorConnectionService.decryptCredentials(conn?.credentialsEncrypted);
 
     const adapter = provider === "SWIGGY" ? new SwiggyIntegrationProvider() : new ZomatoIntegrationProvider();
     const results: MasterMenuSyncResult[] = [];
 
     for (const mapping of mappings) {
-      // Create AggregatorSyncJob
-      const job = await prisma.aggregatorSyncJob.create({
-        data: {
-          tenantId,
-          outletId: mapping.outletId,
-          provider,
-          jobType: "MENU_PUSH",
-          status: "IN_PROGRESS",
-          payloadJson: JSON.stringify({ itemsCount: items.length }),
-        },
-      });
+      const job = await withOptionalRlsTransaction(rlsCtx, (tx) =>
+        tx.aggregatorSyncJob.create({
+          data: {
+            tenantId,
+            outletId: mapping.outletId,
+            provider,
+            jobType: "MENU_PUSH",
+            status: "IN_PROGRESS",
+            payloadJson: JSON.stringify({ itemsCount: items.length }),
+          },
+        })
+      );
 
       try {
+        // External provider HTTP call strictly outside DB transaction
         const result = await adapter.pushMenu(creds, mapping.providerStoreId, items);
 
-        // Upsert AggregatorMenuMapping for each item
-        for (const item of items) {
-          const menuItemId = item.providerItemId.startsWith("item_") ? item.providerItemId.replace("item_", "") : null;
-          await prisma.aggregatorMenuMapping.upsert({
-            where: {
-              tenantId_provider_providerItemId: {
+        await withOptionalRlsTransaction(rlsCtx, async (tx) => {
+          for (const item of items) {
+            const menuItemId = item.providerItemId.startsWith("item_") ? item.providerItemId.replace("item_", "") : null;
+            await tx.aggregatorMenuMapping.upsert({
+              where: {
+                tenantId_provider_providerItemId: {
+                  tenantId,
+                  provider,
+                  providerItemId: item.providerItemId,
+                },
+              },
+              create: {
                 tenantId,
                 provider,
                 providerItemId: item.providerItemId,
+                providerItemName: item.name,
+                categoryName: item.categoryName,
+                pricePaise: item.pricePaise,
+                isAvailable: item.isAvailable,
+                foodType: item.foodType,
+                syncStatus: result.status === "SUCCESS" ? "SYNCED" : "FAILED",
+                lastSyncedAt: new Date(),
+                menuItemId: menuItemId || undefined,
               },
-            },
-            create: {
-              tenantId,
-              provider,
-              providerItemId: item.providerItemId,
-              providerItemName: item.name,
-              categoryName: item.categoryName,
-              pricePaise: item.pricePaise,
-              isAvailable: item.isAvailable,
-              foodType: item.foodType,
-              syncStatus: result.status === "SUCCESS" ? "SYNCED" : "FAILED",
-              lastSyncedAt: new Date(),
-              menuItemId: menuItemId || undefined,
-            },
-            update: {
-              providerItemName: item.name,
-              categoryName: item.categoryName,
-              pricePaise: item.pricePaise,
-              isAvailable: item.isAvailable,
-              foodType: item.foodType,
-              syncStatus: result.status === "SUCCESS" ? "SYNCED" : "FAILED",
-              lastSyncedAt: new Date(),
+              update: {
+                providerItemName: item.name,
+                categoryName: item.categoryName,
+                pricePaise: item.pricePaise,
+                isAvailable: item.isAvailable,
+                foodType: item.foodType,
+                syncStatus: result.status === "SUCCESS" ? "SYNCED" : "FAILED",
+                lastSyncedAt: new Date(),
+              },
+            });
+          }
+
+          await tx.aggregatorSyncJob.update({
+            where: { id: job.id },
+            data: {
+              status: result.status,
+              responseJson: JSON.stringify(result),
             },
           });
-        }
-
-        await prisma.aggregatorSyncJob.update({
-          where: { id: job.id },
-          data: {
-            status: result.status,
-            responseJson: JSON.stringify(result),
-          },
         });
 
         results.push(result);
       } catch (err) {
-        await prisma.aggregatorSyncJob.update({
-          where: { id: job.id },
-          data: {
-            status: "FAILED",
-            errorLog: (err as Error).message,
-          },
-        });
+        await withOptionalRlsTransaction(rlsCtx, (tx) =>
+          tx.aggregatorSyncJob.update({
+            where: { id: job.id },
+            data: {
+              status: "FAILED",
+              errorLog: (err as Error).message,
+            },
+          })
+        );
 
         results.push({
           provider,
@@ -238,11 +252,12 @@ export class AggregatorMenuSyncService {
       }
     }
 
-    // Update connection lastSyncAt
-    await prisma.aggregatorConnection.updateMany({
-      where: { tenantId, provider },
-      data: { lastSyncAt: new Date() },
-    });
+    await withOptionalRlsTransaction(rlsCtx, (tx) =>
+      tx.aggregatorConnection.updateMany({
+        where: { tenantId, provider },
+        data: { lastSyncAt: new Date() },
+      })
+    );
 
     return results;
   }
@@ -255,43 +270,54 @@ export class AggregatorMenuSyncService {
     providerItemId: string;
     isAvailable: boolean;
     provider?: AggregatorProvider;
+    rlsContext?: RlsContextParams;
   }) {
     const { tenantId, providerItemId, isAvailable, provider } = params;
+    const rlsCtx: RlsContextParams = params.rlsContext ?? {
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
     const providersToUpdate: AggregatorProvider[] = provider ? [provider] : ["SWIGGY", "ZOMATO"];
 
     for (const prov of providersToUpdate) {
-      // Find mappings
-      const mapping = await prisma.aggregatorMenuMapping.findFirst({
-        where: {
-          tenantId,
-          provider: prov,
-          OR: [
-            { providerItemId },
-            { menuItemId: providerItemId.replace("item_", "") },
-          ],
-        },
-      });
+      const prep = await withOptionalRlsTransaction(rlsCtx, async (tx) => {
+        const mapping = await tx.aggregatorMenuMapping.findFirst({
+          where: {
+            tenantId,
+            provider: prov,
+            OR: [
+              { providerItemId },
+              { menuItemId: providerItemId.replace("item_", "") },
+            ],
+          },
+        });
+        if (!mapping) return null;
 
-      if (mapping) {
-        await prisma.aggregatorMenuMapping.update({
+        await tx.aggregatorMenuMapping.update({
           where: { id: mapping.id },
           data: { isAvailable },
         });
 
-        // Push availability to external stores
-        const outlets = await prisma.aggregatorOutletMapping.findMany({
+        const outlets = await tx.aggregatorOutletMapping.findMany({
           where: { tenantId, provider: prov },
         });
-
-        const conn = await prisma.aggregatorConnection.findUnique({
+        const conn = await tx.aggregatorConnection.findUnique({
           where: { tenantId_provider: { tenantId, provider: prov } },
         });
         const creds = AggregatorConnectionService.decryptCredentials(conn?.credentialsEncrypted);
+        return { mapping, outlets, creds };
+      });
 
+      if (prep) {
         const adapter = prov === "SWIGGY" ? new SwiggyIntegrationProvider() : new ZomatoIntegrationProvider();
-        for (const out of outlets) {
-          await adapter.updateItemAvailability(creds, out.providerStoreId, [mapping.providerItemId], isAvailable);
+        for (const out of prep.outlets) {
+          await adapter.updateItemAvailability(
+            prep.creds,
+            out.providerStoreId,
+            [prep.mapping.providerItemId],
+            isAvailable
+          );
         }
       }
     }

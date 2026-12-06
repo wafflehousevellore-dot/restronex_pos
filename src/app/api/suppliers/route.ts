@@ -1,126 +1,185 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
+import { authErrorResponse, requireStaffContext } from "@/lib/server-auth";
+
+function httpError(status: number, message: string): Error & { status: number } {
+  return Object.assign(new Error(message), { status });
+}
 
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
+  try {
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      permission: "inventory.view",
+    });
+    const tenantId = membership.tenantId;
+    const rlsCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
-  const memChk = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!memChk) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const list = await prisma.supplier.findMany({
-    where: { tenantId },
-    include: {
-      purchaseOrders: {
-        select: { id: true, status: true, totalPaise: true, poNumber: true, createdAt: true },
-      },
-      supplierPrices: {
+    const list = await withRlsTransaction(rlsCtx, async (tx) => {
+      return await tx.supplier.findMany({
+        where: { tenantId },
         include: {
-          inventoryItem: { select: { id: true, name: true, unit: true } },
+          purchaseOrders: {
+            select: { id: true, status: true, totalPaise: true, poNumber: true, createdAt: true },
+          },
+          supplierPrices: {
+            include: {
+              inventoryItem: { select: { id: true, name: true, unit: true } },
+            },
+          },
         },
-      },
-    },
-    orderBy: { name: "asc" },
-  });
+        orderBy: { name: "asc" },
+      });
+    });
 
-  return NextResponse.json(list);
+    return NextResponse.json(list);
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const body = await req.json();
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
+  try {
+    const body = await req.json();
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      permission: "inventory.manage",
+    });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
 
-  const memChk = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!memChk) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!body.name || !body.name.trim()) {
+      return NextResponse.json({ error: "Supplier name is required" }, { status: 400 });
+    }
 
-  if (!body.name || !body.name.trim()) {
-    return NextResponse.json({ error: "Supplier name is required" }, { status: 400 });
-  }
-
-  const s = await prisma.supplier.create({
-    data: {
-      tenantId,
-      name: body.name.trim(),
-      phone: body.phone?.trim() || null,
-      email: body.email?.trim() || null,
-      address: body.address?.trim() || null,
-    },
-  });
-
-  await prisma.auditLog.create({
-    data: {
-      tenantId,
+    const rlsCtx: RlsContextParams = {
       userId,
-      action: "SUPPLIER_CREATED",
-      entity: "Supplier",
-      entityId: s.id,
-      metadataJson: JSON.stringify({ name: s.name, phone: s.phone, email: s.email }),
-    },
-  });
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
-  return NextResponse.json({ ok: true, supplier: s });
+    const s = await withRlsTransaction(rlsCtx, async (tx) => {
+      const created = await tx.supplier.create({
+        data: {
+          tenantId,
+          name: body.name.trim(),
+          phone: body.phone?.trim() || null,
+          email: body.email?.trim() || null,
+          address: body.address?.trim() || null,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: "SUPPLIER_CREATED",
+          entity: "Supplier",
+          entityId: created.id,
+          metadataJson: JSON.stringify({ name: created.name, phone: created.phone, email: created.email }),
+        },
+      });
+
+      return created;
+    });
+
+    return NextResponse.json({ ok: true, supplier: s });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function PATCH(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const body = await req.json();
-  const { supplierId, name, phone, email, address } = body;
+  try {
+    const body = await req.json();
+    const { supplierId, name, phone, email, address } = body;
 
-  if (!supplierId) return NextResponse.json({ error: "supplierId required" }, { status: 400 });
+    if (!supplierId) return NextResponse.json({ error: "supplierId required" }, { status: 400 });
 
-  const supplier = await prisma.supplier.findUnique({ where: { id: supplierId } });
-  if (!supplier) return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      permission: "inventory.manage",
+    });
+    const tenantId = membership.tenantId;
+    const rlsCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
-  const memChk = await prisma.membership.findFirst({ where: { userId, tenantId: supplier.tenantId } });
-  if (!memChk) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const refreshed = await withRlsTransaction(rlsCtx, async (tx) => {
+      const supplier = await tx.supplier.findFirst({
+        where: { id: String(supplierId), tenantId },
+      });
+      if (!supplier) return null;
 
-  const data: any = {};
-  if (name) data.name = name.trim();
-  if (phone !== undefined) data.phone = phone?.trim() || null;
-  if (email !== undefined) data.email = email?.trim() || null;
-  if (address !== undefined) data.address = address?.trim() || null;
+      const data: any = {};
+      if (name) data.name = name.trim();
+      if (phone !== undefined) data.phone = phone?.trim() || null;
+      if (email !== undefined) data.email = email?.trim() || null;
+      if (address !== undefined) data.address = address?.trim() || null;
 
-  const updated = await prisma.supplier.update({
-    where: { id: supplierId },
-    data,
-  });
+      if (Object.keys(data).length > 0) {
+        await tx.supplier.updateMany({
+          where: { id: supplier.id, tenantId },
+          data,
+        });
+      }
 
-  return NextResponse.json({ ok: true, supplier: updated });
+      return await tx.supplier.findFirst({ where: { id: supplier.id, tenantId } });
+    });
+
+    if (!refreshed) return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
+    return NextResponse.json({ ok: true, supplier: refreshed });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function DELETE(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const supplierId = req.nextUrl.searchParams.get("supplierId");
-  if (!supplierId) return NextResponse.json({ error: "supplierId required" }, { status: 400 });
+  try {
+    const supplierId = req.nextUrl.searchParams.get("supplierId");
+    if (!supplierId) return NextResponse.json({ error: "supplierId required" }, { status: 400 });
 
-  const supplier = await prisma.supplier.findUnique({
-    where: { id: supplierId },
-    include: {
-      purchaseOrders: {
-        where: { status: { in: ["DRAFT", "SUBMITTED"] } },
-      },
-    },
-  });
-  if (!supplier) return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      roles: ["OWNER"],
+    });
+    const tenantId = membership.tenantId;
+    const rlsCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
-  const memChk = await prisma.membership.findFirst({ where: { userId, tenantId: supplier.tenantId } });
-  if (!memChk || memChk.role !== "OWNER") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    await withRlsTransaction(rlsCtx, async (tx) => {
+      const supplier = await tx.supplier.findFirst({
+        where: { id: supplierId, tenantId },
+        include: {
+          purchaseOrders: {
+            where: { status: { in: ["DRAFT", "SUBMITTED"] } },
+          },
+        },
+      });
+      if (!supplier) throw httpError(404, "Supplier not found");
 
-  if (supplier.purchaseOrders.length > 0) {
-    return NextResponse.json(
-      { error: "Cannot delete supplier with pending purchase orders." },
-      { status: 400 }
-    );
+      if (supplier.purchaseOrders.length > 0) {
+        throw httpError(400, "Cannot delete supplier with pending purchase orders.");
+      }
+
+      await tx.supplier.deleteMany({ where: { id: supplier.id, tenantId } });
+    });
+
+    return NextResponse.json({ ok: true, deleted: true });
+  } catch (err) {
+    return authErrorResponse(err);
   }
-
-  await prisma.supplier.delete({ where: { id: supplierId } });
-  return NextResponse.json({ ok: true, deleted: true });
 }

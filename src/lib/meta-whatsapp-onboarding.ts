@@ -1,4 +1,5 @@
-import { prisma } from "./db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "./rls-context";
 import { encryptAccessToken, decryptAccessToken } from "./whatsapp-invoice";
 
 export interface MetaAppCapabilityStatus {
@@ -375,12 +376,21 @@ export async function completeMetaEmbeddedSignup(
     };
   }
 
+  const rlsCtx: RlsContextParams = {
+    userId: params.userId ?? null,
+    tenantId: params.tenantId,
+    outletId: params.outletId ?? null,
+    accessMode: "tenant_member",
+  };
+
   // Verify outlet belongs to tenant if specified
   if (params.outletId) {
-    const outlet = await prisma.outlet.findFirst({
-      where: { id: params.outletId, tenantId: params.tenantId },
-      select: { id: true },
-    });
+    const outlet = await withOptionalRlsTransaction(rlsCtx, (tx) =>
+      tx.outlet.findFirst({
+        where: { id: params.outletId!, tenantId: params.tenantId },
+        select: { id: true },
+      })
+    );
     if (!outlet) {
       return {
         ok: false,
@@ -529,8 +539,8 @@ export async function completeMetaEmbeddedSignup(
   const finalCoexistence = finalMode === "COEXISTENCE";
   const displayPhone = matchedPhone.display_phone_number;
 
-  if (params.outletId) {
-    await prisma.$transaction(async (tx) => {
+  await withOptionalRlsTransaction(rlsCtx, async (tx) => {
+    if (params.outletId) {
       if (params.deliverySettings?.isDefaultSender) {
         await tx.outletWhatsAppConfig.updateMany({
           where: { tenantId: params.tenantId, isDefaultSender: true },
@@ -574,103 +584,103 @@ export async function completeMetaEmbeddedSignup(
           lastVerifiedAt: now,
         },
       });
-    });
-  } else {
-    const existing = await prisma.restaurantSetting.findUnique({ where: { tenantId: params.tenantId } });
-    if (existing) {
-      await prisma.restaurantSetting.update({
-        where: { id: existing.id },
-        data: {
-          autoSendWhatsAppInvoice: params.deliverySettings?.enabled ?? true,
-          ...(params.deliverySettings?.sendPdfTaxInvoice !== undefined
-            ? { whatsappSendPdfTaxInvoice: Boolean(params.deliverySettings.sendPdfTaxInvoice) }
-            : {}),
-          ...(params.deliverySettings?.sendPaymentConfirmation !== undefined
-            ? { whatsappSendPaymentConfirm: Boolean(params.deliverySettings.sendPaymentConfirmation) }
-            : {}),
-          ...(params.deliverySettings?.sendOrderConfirmation !== undefined
-            ? { whatsappSendOrderConfirm: Boolean(params.deliverySettings.sendOrderConfirmation) }
-            : {}),
-          whatsappPhoneNumberId: matchedPhone.id,
-          whatsappWabaId: resolvedWabaId!,
-          whatsappDisplayPhone: displayPhone,
-          whatsappAccessToken: encryptedToken,
-          whatsappTemplateName: defaultTemplate,
-          whatsappConnectionMode: finalMode,
-          whatsappCoexistence: finalCoexistence,
-          whatsappConnectionStatus: "CONNECTED",
-          whatsappVerificationError: null,
-          whatsappConnectedAt: existing.whatsappConnectedAt || now,
-          whatsappLastVerifiedAt: now,
-          whatsappOnboardingSkipped: false,
-        },
-      });
     } else {
-      await prisma.restaurantSetting.create({
-        data: {
-          tenantId: params.tenantId,
-          autoSendWhatsAppInvoice: params.deliverySettings?.enabled ?? true,
-          whatsappSendPdfTaxInvoice: params.deliverySettings?.sendPdfTaxInvoice ?? true,
-          whatsappSendPaymentConfirm: params.deliverySettings?.sendPaymentConfirmation ?? true,
-          whatsappSendOrderConfirm: params.deliverySettings?.sendOrderConfirmation ?? false,
-          whatsappPhoneNumberId: matchedPhone.id,
-          whatsappWabaId: resolvedWabaId!,
-          whatsappDisplayPhone: displayPhone,
-          whatsappAccessToken: encryptedToken,
-          whatsappTemplateName: defaultTemplate,
-          whatsappConnectionMode: finalMode,
-          whatsappCoexistence: finalCoexistence,
-          whatsappConnectionStatus: "CONNECTED",
-          whatsappVerificationError: null,
-          whatsappConnectedAt: now,
-          whatsappLastVerifiedAt: now,
-          whatsappOnboardingSkipped: false,
-        },
-      });
-    }
+      const existing = await tx.restaurantSetting.findUnique({ where: { tenantId: params.tenantId } });
+      if (existing) {
+        await tx.restaurantSetting.update({
+          where: { id: existing.id },
+          data: {
+            autoSendWhatsAppInvoice: params.deliverySettings?.enabled ?? true,
+            ...(params.deliverySettings?.sendPdfTaxInvoice !== undefined
+              ? { whatsappSendPdfTaxInvoice: Boolean(params.deliverySettings.sendPdfTaxInvoice) }
+              : {}),
+            ...(params.deliverySettings?.sendPaymentConfirmation !== undefined
+              ? { whatsappSendPaymentConfirm: Boolean(params.deliverySettings.sendPaymentConfirmation) }
+              : {}),
+            ...(params.deliverySettings?.sendOrderConfirmation !== undefined
+              ? { whatsappSendOrderConfirm: Boolean(params.deliverySettings.sendOrderConfirmation) }
+              : {}),
+            whatsappPhoneNumberId: matchedPhone.id,
+            whatsappWabaId: resolvedWabaId!,
+            whatsappDisplayPhone: displayPhone,
+            whatsappAccessToken: encryptedToken,
+            whatsappTemplateName: defaultTemplate,
+            whatsappConnectionMode: finalMode,
+            whatsappCoexistence: finalCoexistence,
+            whatsappConnectionStatus: "CONNECTED",
+            whatsappVerificationError: null,
+            whatsappConnectedAt: existing.whatsappConnectedAt || now,
+            whatsappLastVerifiedAt: now,
+            whatsappOnboardingSkipped: false,
+          },
+        });
+      } else {
+        await tx.restaurantSetting.create({
+          data: {
+            tenantId: params.tenantId,
+            autoSendWhatsAppInvoice: params.deliverySettings?.enabled ?? true,
+            whatsappSendPdfTaxInvoice: params.deliverySettings?.sendPdfTaxInvoice ?? true,
+            whatsappSendPaymentConfirm: params.deliverySettings?.sendPaymentConfirmation ?? true,
+            whatsappSendOrderConfirm: params.deliverySettings?.sendOrderConfirmation ?? false,
+            whatsappPhoneNumberId: matchedPhone.id,
+            whatsappWabaId: resolvedWabaId!,
+            whatsappDisplayPhone: displayPhone,
+            whatsappAccessToken: encryptedToken,
+            whatsappTemplateName: defaultTemplate,
+            whatsappConnectionMode: finalMode,
+            whatsappCoexistence: finalCoexistence,
+            whatsappConnectionStatus: "CONNECTED",
+            whatsappVerificationError: null,
+            whatsappConnectedAt: now,
+            whatsappLastVerifiedAt: now,
+            whatsappOnboardingSkipped: false,
+          },
+        });
+      }
 
-    const intPayload = JSON.stringify({
-      connectionMode: finalMode,
-      isCoexistence: finalCoexistence,
-      displayPhone,
-      verifiedAt: now.toISOString(),
-    });
-    const existingInt = await prisma.integrationConfig.findUnique({
-      where: { tenantId_provider: { tenantId: params.tenantId, provider: "whatsapp_cloud" } },
-    });
-    if (existingInt) {
-      await prisma.integrationConfig.update({
-        where: { id: existingInt.id },
-        data: { status: "CONNECTED", configJson: intPayload, lastSyncAt: now },
-      });
-    } else {
-      await prisma.integrationConfig.create({
-        data: {
-          tenantId: params.tenantId,
-          provider: "whatsapp_cloud",
-          status: "CONNECTED",
-          configJson: intPayload,
-          lastSyncAt: now,
-        },
-      });
-    }
-  }
-
-  await prisma.auditLog.create({
-    data: {
-      tenantId: params.tenantId,
-      userId: params.userId || null,
-      action: "WHATSAPP_EMBEDDED_SIGNUP_CONNECTED",
-      entity: params.outletId ? "OutletWhatsAppConfig" : "RestaurantSetting",
-      entityId: params.outletId || params.tenantId,
-      metadataJson: JSON.stringify({
-        outletId: params.outletId || null,
-        displayPhone,
+      const intPayload = JSON.stringify({
         connectionMode: finalMode,
         isCoexistence: finalCoexistence,
-        connectedAt: now.toISOString(),
-      }),
-    },
+        displayPhone,
+        verifiedAt: now.toISOString(),
+      });
+      const existingInt = await tx.integrationConfig.findUnique({
+        where: { tenantId_provider: { tenantId: params.tenantId, provider: "whatsapp_cloud" } },
+      });
+      if (existingInt) {
+        await tx.integrationConfig.update({
+          where: { id: existingInt.id },
+          data: { status: "CONNECTED", configJson: intPayload, lastSyncAt: now },
+        });
+      } else {
+        await tx.integrationConfig.create({
+          data: {
+            tenantId: params.tenantId,
+            provider: "whatsapp_cloud",
+            status: "CONNECTED",
+            configJson: intPayload,
+            lastSyncAt: now,
+          },
+        });
+      }
+    }
+
+    await tx.auditLog.create({
+      data: {
+        tenantId: params.tenantId,
+        userId: params.userId || null,
+        action: "WHATSAPP_EMBEDDED_SIGNUP_CONNECTED",
+        entity: params.outletId ? "OutletWhatsAppConfig" : "RestaurantSetting",
+        entityId: params.outletId || params.tenantId,
+        metadataJson: JSON.stringify({
+          outletId: params.outletId || null,
+          displayPhone,
+          connectionMode: finalMode,
+          isCoexistence: finalCoexistence,
+          connectedAt: now.toISOString(),
+        }),
+      },
+    });
   });
 
   return {
@@ -686,34 +696,44 @@ export async function completeMetaEmbeddedSignup(
   };
 }
 
-async function recordVerificationFailure(tenantId: string, outletId: string | null, reason: string) {
-  if (outletId) {
-    await prisma.outletWhatsAppConfig
-      .updateMany({
-        where: { tenantId, outletId },
-        data: { status: "VERIFICATION_FAILED", verificationError: reason },
-      })
-      .catch(() => {});
-  } else {
-    await prisma.restaurantSetting
-      .upsert({
-        where: { tenantId },
-        create: {
-          tenantId,
-          whatsappConnectionStatus: "VERIFICATION_FAILED",
-          whatsappVerificationError: reason,
-        },
-        update: {
-          whatsappConnectionStatus: "VERIFICATION_FAILED",
-          whatsappVerificationError: reason,
-        },
-      })
-      .catch(() => {});
-  }
+async function recordVerificationFailure(
+  tenantId: string,
+  outletId: string | null,
+  reason: string,
+  rlsContext?: RlsContextParams
+) {
+  await withOptionalRlsTransaction(
+    rlsContext ?? { tenantId, outletId, accessMode: "tenant_member" },
+    async (tx) => {
+      if (outletId) {
+        await tx.outletWhatsAppConfig
+          .updateMany({
+            where: { tenantId, outletId },
+            data: { status: "VERIFICATION_FAILED", verificationError: reason },
+          })
+          .catch(() => {});
+      } else {
+        await tx.restaurantSetting
+          .upsert({
+            where: { tenantId },
+            create: {
+              tenantId,
+              whatsappConnectionStatus: "VERIFICATION_FAILED",
+              whatsappVerificationError: reason,
+            },
+            update: {
+              whatsappConnectionStatus: "VERIFICATION_FAILED",
+              whatsappVerificationError: reason,
+            },
+          })
+          .catch(() => {});
+      }
+    }
+  );
 }
 
 export async function verifyConnectedWhatsAppNumber(
-  params: { tenantId: string; outletId?: string | null },
+  params: { tenantId: string; outletId?: string | null; rlsContext?: RlsContextParams },
   transport: MetaGraphTransport = defaultMetaGraphTransport
 ): Promise<{
   ok: boolean;
@@ -722,12 +742,21 @@ export async function verifyConnectedWhatsAppNumber(
   lastVerifiedAt?: Date | null;
   error?: string;
 }> {
-  const outletCfg = params.outletId
-    ? await prisma.outletWhatsAppConfig.findFirst({
-        where: { tenantId: params.tenantId, outletId: params.outletId },
-      })
-    : null;
-  const setting = await prisma.restaurantSetting.findUnique({ where: { tenantId: params.tenantId } });
+  const rlsCtx: RlsContextParams = params.rlsContext ?? {
+    tenantId: params.tenantId,
+    outletId: params.outletId ?? null,
+    accessMode: "tenant_member",
+  };
+
+  const { outletCfg, setting } = await withOptionalRlsTransaction(rlsCtx, async (tx) => {
+    const outletCfg = params.outletId
+      ? await tx.outletWhatsAppConfig.findFirst({
+          where: { tenantId: params.tenantId, outletId: params.outletId },
+        })
+      : null;
+    const setting = await tx.restaurantSetting.findUnique({ where: { tenantId: params.tenantId } });
+    return { outletCfg, setting };
+  });
 
   const phoneNumberId = outletCfg?.phoneNumberId || setting?.whatsappPhoneNumberId;
   const accessToken = decryptAccessToken(outletCfg?.accessTokenEnc || setting?.whatsappAccessToken);
@@ -739,27 +768,29 @@ export async function verifyConnectedWhatsAppNumber(
   if (isPlatform) {
     const now = new Date();
     const verifiedPhone = outletCfg?.displayPhone || setting?.whatsappDisplayPhone || "+91 9513008467";
-    if (outletCfg) {
-      await prisma.outletWhatsAppConfig.update({
-        where: { id: outletCfg.id },
-        data: {
-          status: "CONNECTED",
-          displayPhone: verifiedPhone,
-          lastVerifiedAt: now,
-          verificationError: null,
-        },
-      });
-    } else if (setting) {
-      await prisma.restaurantSetting.update({
-        where: { id: setting.id },
-        data: {
-          whatsappConnectionStatus: "CONNECTED",
-          whatsappDisplayPhone: verifiedPhone,
-          whatsappLastVerifiedAt: now,
-          whatsappVerificationError: null,
-        },
-      });
-    }
+    await withOptionalRlsTransaction(rlsCtx, async (tx) => {
+      if (outletCfg) {
+        await tx.outletWhatsAppConfig.update({
+          where: { id: outletCfg.id },
+          data: {
+            status: "CONNECTED",
+            displayPhone: verifiedPhone,
+            lastVerifiedAt: now,
+            verificationError: null,
+          },
+        });
+      } else if (setting) {
+        await tx.restaurantSetting.update({
+          where: { id: setting.id },
+          data: {
+            whatsappConnectionStatus: "CONNECTED",
+            whatsappDisplayPhone: verifiedPhone,
+            whatsappLastVerifiedAt: now,
+            whatsappVerificationError: null,
+          },
+        });
+      }
+    });
     return {
       ok: true,
       status: "CONNECTED",
@@ -782,7 +813,7 @@ export async function verifyConnectedWhatsAppNumber(
   if (!check.ok || !check.phone || (check.phone.status !== "CONNECTED" && check.phone.code_verification_status !== "VERIFIED")) {
     const errText =
       check.error || `Meta reports phone number status as ${check.phone?.status || "UNVERIFIED"}`;
-    await recordVerificationFailure(params.tenantId, params.outletId || null, errText);
+    await recordVerificationFailure(params.tenantId, params.outletId || null, errText, rlsCtx);
     return {
       ok: false,
       status: "VERIFICATION_FAILED",
@@ -791,27 +822,29 @@ export async function verifyConnectedWhatsAppNumber(
   }
 
   const verifiedPhone = check.phone.display_phone_number;
-  if (outletCfg) {
-    await prisma.outletWhatsAppConfig.update({
-      where: { id: outletCfg.id },
-      data: {
-        status: "CONNECTED",
-        displayPhone: verifiedPhone,
-        lastVerifiedAt: now,
-        verificationError: null,
-      },
-    });
-  } else if (setting) {
-    await prisma.restaurantSetting.update({
-      where: { id: setting.id },
-      data: {
-        whatsappConnectionStatus: "CONNECTED",
-        whatsappDisplayPhone: verifiedPhone,
-        whatsappLastVerifiedAt: now,
-        whatsappVerificationError: null,
-      },
-    });
-  }
+  await withOptionalRlsTransaction(rlsCtx, async (tx) => {
+    if (outletCfg) {
+      await tx.outletWhatsAppConfig.update({
+        where: { id: outletCfg.id },
+        data: {
+          status: "CONNECTED",
+          displayPhone: verifiedPhone,
+          lastVerifiedAt: now,
+          verificationError: null,
+        },
+      });
+    } else if (setting) {
+      await tx.restaurantSetting.update({
+        where: { id: setting.id },
+        data: {
+          whatsappConnectionStatus: "CONNECTED",
+          whatsappDisplayPhone: verifiedPhone,
+          whatsappLastVerifiedAt: now,
+          whatsappVerificationError: null,
+        },
+      });
+    }
+  });
 
   return {
     ok: true,

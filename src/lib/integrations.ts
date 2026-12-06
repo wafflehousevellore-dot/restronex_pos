@@ -329,7 +329,7 @@ export function statusLabel(s: IntegrationStatus | string): {
       return {
         text: "Connected ✓",
         color: "#16845B",
-        badgeClass: "bg-[#E8F5EE] text-[#16845B] border-[#16845B]/30",
+        badgeClass: "bg-[#F97316]/15 text-[#F97316] border-[#F97316]/30",
         description: "Official integration active and verified. Live synchronization running.",
       };
     case "SETUP_IN_PROGRESS":
@@ -385,14 +385,14 @@ export function statusLabel(s: IntegrationStatus | string): {
       return {
         text: "Disabled",
         color: "#718078",
-        badgeClass: "bg-gray-100 text-gray-700 border-gray-200",
+        badgeClass: "bg-[#191D27] text-[#D1D5DB] border-[#292E3A]",
         description: "Integration temporarily disabled by restaurant administrator.",
       };
     case "NOT_CONNECTED":
       return {
         text: "Not Connected",
         color: "#718078",
-        badgeClass: "bg-[#F8FAF9] text-[#718078] border-[#E5EBE7]",
+        badgeClass: "bg-[#090A0F] text-[#9CA3AF] border-[#292E3A]",
         description: "No connection established. Click connect to link your restaurant.",
       };
     case "CONFIGURED":
@@ -413,14 +413,14 @@ export function statusLabel(s: IntegrationStatus | string): {
       return {
         text: "Disconnected",
         color: "#718078",
-        badgeClass: "bg-[#F8FAF9] text-[#718078] border-[#E5EBE7]",
+        badgeClass: "bg-[#090A0F] text-[#9CA3AF] border-[#292E3A]",
         description: "Integration disconnected by restaurant owner.",
       };
     default:
       return {
         text: "Not connected",
         color: "#718078",
-        badgeClass: "bg-[#F8FAF9] text-[#718078] border-[#E5EBE7]",
+        badgeClass: "bg-[#090A0F] text-[#9CA3AF] border-[#292E3A]",
         description: "No connection established. Click connect to link your restaurant.",
       };
   }

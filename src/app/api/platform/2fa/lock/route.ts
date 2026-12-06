@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { logPlatformAdminAction, requirePlatformOwnerApi } from "@/lib/platform-auth";
+import {
+  getPlatformAdminRlsContext,
+  logPlatformAdminAction,
+  requirePlatformOwnerApi,
+} from "@/lib/platform-auth";
 import { clearPlatformMfaCookie } from "@/lib/platform-totp";
 
 export async function POST() {
@@ -12,6 +16,7 @@ export async function POST() {
     action: "PLATFORM_MFA_SESSION_LOCKED",
     entity: "PlatformMfaCredential",
     entityId: guard.auth.user.id,
+    rlsContext: getPlatformAdminRlsContext(guard.auth.user),
   });
 
   return NextResponse.json({ ok: true });

@@ -523,6 +523,8 @@ model Order {
   @@index([tenantId, createdAt])
   @@index([outletId, createdAt])
   @@index([tenantId, status, createdAt])
+  @@index([tenantId, outletId, status, createdAt])
+  @@index([tenantId, customerPhone])
   @@index([tableId])
   @@index([tenantId, aggregatorOrderId])
 }
@@ -562,6 +564,7 @@ model KitchenTicket {
   order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
   @@index([outletId, status])
   @@index([tenantId, outletId, status])
+  @@index([tenantId, outletId, status, createdAt])
 }
 
 model Payment {
@@ -584,6 +587,8 @@ model Payment {
   refunds            PaymentRefund[]
   @@index([orderId])
   @@index([tenantId, createdAt])
+  @@index([tenantId, outletId, createdAt])
+  @@index([tenantId, status, createdAt])
   @@index([razorpayPaymentId])
 }
 
@@ -658,6 +663,7 @@ model InventoryItem {
   stockTransferItems StockTransferItem[]
   @@index([tenantId])
   @@index([tenantId, outletId])
+  @@index([tenantId, outletId, isActive])
   @@index([tenantId, barcode])
   @@index([tenantId, sku])
 }
@@ -1622,6 +1628,46 @@ model AggregatorExceptionQueue {
   tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, provider, isResolved])
+}
+
+model PlatformCoupon {
+  id                String    @id @default(cuid())
+  code              String    @unique
+  description       String?
+  discountType      String    // "PERCENT" | "FLAT_PAISE"
+  discountValue     Int       // basis points for PERCENT? Wait: percentage 1-100 or bps? Let's store percentage (1-100) or paise for FLAT_PAISE
+  maxDiscountPaise  Int?      // optional cap for PERCENT coupons
+  minSubtotalPaise  Int       @default(0)
+  allowedPlans      String[]  @default([]) // empty = all plans
+  allowedCycles     String[]  @default([]) // empty = all cycles ("monthly", "annual")
+  maxRedemptions    Int?      // null = unlimited
+  perTenantLimit    Int       @default(1)
+  redeemedCount     Int       @default(0)
+  startsAt          DateTime?
+  expiresAt         DateTime?
+  isActive          Boolean   @default(true)
+  createdBy         String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  redemptions       PlatformCouponRedemption[]
+
+  @@index([isActive, expiresAt])
+}
+
+model PlatformCouponRedemption {
+  id              String         @id @default(cuid())
+  couponId        String
+  tenantId        String
+  razorpayOrderId String
+  discountPaise   Int
+  createdAt       DateTime       @default(now())
+
+  coupon          PlatformCoupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, razorpayOrderId])
+  @@index([couponId, tenantId])
+  @@index([tenantId])
 }
 
 

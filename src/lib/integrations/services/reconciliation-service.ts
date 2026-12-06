@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { AggregatorProvider } from "../core/integration-types";
 
 export class AggregatorReconciliationService {
@@ -11,6 +12,8 @@ export class AggregatorReconciliationService {
     startDate?: Date;
     endDate?: Date;
     outletId?: string;
+    tx?: Prisma.TransactionClient;
+    rlsContext?: RlsContextParams;
   }) {
     const { tenantId, provider, startDate, endDate, outletId } = params;
 
@@ -28,14 +31,23 @@ export class AggregatorReconciliationService {
         : {}),
     };
 
-    const orders = await prisma.aggregatorOrderReference.findMany({
-      where: whereClause,
-      include: {
-        outlet: { select: { name: true } },
-        order: { select: { orderNumber: true, createdAt: true, status: true } },
+    const orders = await withOptionalRlsTransaction(
+      params.rlsContext ?? {
+        tenantId,
+        outletId: outletId ?? null,
+        accessMode: "tenant_member",
       },
-      orderBy: { createdAt: "desc" },
-    });
+      (tx) =>
+        tx.aggregatorOrderReference.findMany({
+          where: whereClause,
+          include: {
+            outlet: { select: { name: true } },
+            order: { select: { orderNumber: true, createdAt: true, status: true } },
+          },
+          orderBy: { createdAt: "desc" },
+        }),
+      { tx: params.tx }
+    );
 
     const summary = orders.reduce(
       (acc, o) => {

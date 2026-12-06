@@ -72,13 +72,12 @@ export default function CheckoutClient({
         return;
       }
       const base = calcCheckoutTotals({ planSlug: plan, billingCycle: cycle, outletCount: boundedOutlets, planPricingOverride: override });
-      const cRes = coupon ? resolveCouponDiscount(coupon, base.subtotal) : { discountPaise: 0, fixedTotalPaise: undefined, label: "" };
+      const cRes = coupon ? resolveCouponDiscount(coupon, base.subtotal) : { discountPaise: 0, label: "" };
       const t = calcCheckoutTotals({
         planSlug: plan,
         billingCycle: cycle,
         outletCount: boundedOutlets,
         couponDiscountPaise: cRes.discountPaise,
-        fixedTotalPaise: cRes.fixedTotalPaise,
         planPricingOverride: override,
       });
       setTotals(t);
@@ -139,7 +138,7 @@ export default function CheckoutClient({
     const raw = couponInput.trim();
     if (!raw) return;
     const res = resolveCouponDiscount(raw, totals.subtotal);
-    if (res.discountPaise > 0 || res.fixedTotalPaise !== undefined) {
+    if (res.discountPaise > 0) {
       setCoupon(raw);
       setCouponStatus(`✓ Code applied: ${res.label}`);
     } else {
@@ -474,7 +473,7 @@ export default function CheckoutClient({
                     <Input
                       value={couponInput}
                       onChange={e => { setCouponInput(e.target.value); setCouponStatus(null); }}
-                      placeholder="Enter promo code (e.g. PAY1, WELCOME10)"
+                      placeholder="Enter promo code (e.g. WELCOME10)"
                       className="flex-1 bg-white border-[#E5EBE7] text-[#172B25] text-xs h-9"
                     />
                     <Button

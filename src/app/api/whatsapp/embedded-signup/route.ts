@@ -1,29 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import {
+  requireStaffContext,
+  assertOutletOwnedByTenant,
+  authErrorResponse,
+} from "@/lib/server-auth";
 import { completeMetaEmbeddedSignup } from "@/lib/meta-whatsapp-onboarding";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  }
+  try {
+    const body = await req.json().catch(() => ({}));
+    const { user, membership } = await requireStaffContext({
+      tenantId: body?.tenantId || undefined,
+      roles: ["OWNER", "HEAD_OFFICE"],
+    });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
 
-  const body = await req.json().catch(() => ({}));
-  const tenantId = await resolveTenantId(userId, body?.tenantId);
-  if (!tenantId) {
-    return NextResponse.json({ error: "Tenant context required" }, { status: 400 });
-  }
-
-  const mem = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!mem || !["OWNER", "HEAD_OFFICE"].includes(mem.role)) {
-    return NextResponse.json(
-      { error: "Only organization owners or head-office admins can connect WhatsApp Business." },
-      { status: 403 }
-    );
-  }
+    if (body?.outletId) {
+      await assertOutletOwnedByTenant(String(body.outletId), tenantId);
+    }
 
   const res = await completeMetaEmbeddedSignup({
     tenantId,
@@ -66,5 +63,8 @@ export async function POST(req: NextRequest) {
     lastVerifiedAt: res.lastVerifiedAt,
     message: `WhatsApp Business ${res.displayPhone} verified and connected via Meta.`,
   });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 

@@ -1,23 +1,94 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
-export async function GET(req: NextRequest){
-  const {userId}=await getSession(); if(!userId) return NextResponse.json({error:"Unauth"},{status:401});
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if(!tenantId) return NextResponse.json({error:"tenant"},{status:400});
-  const mem=await prisma.membership.findFirst({where:{ userId, tenantId }}); if(!mem) return NextResponse.json({error:"Forbidden"},{status:403});
-  const list=await prisma.expense.findMany({ where:{ tenantId }, include:{ outlet:true }, orderBy:{ createdAt:"desc" }, take:50 });
-  return NextResponse.json(list);
+import { authErrorResponse, getTenantOutletScope, requireStaffContext } from "@/lib/server-auth";
+
+export async function GET(req: NextRequest) {
+  try {
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      permission: "reports.view",
+    });
+    const allowedOutlets = await getTenantOutletScope(membership, req.nextUrl.searchParams.get("outletId"));
+    const list = await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        userEmail: user.email,
+        tenantId: membership.tenantId,
+        outletId: membership.outletId ?? null,
+        accessMode: "tenant_member",
+      },
+      (tx) =>
+        tx.expense.findMany({
+          where: { tenantId: membership.tenantId, outletId: { in: allowedOutlets } },
+          include: { outlet: true },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        })
+    );
+    return NextResponse.json(list);
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
-export async function POST(req: NextRequest){
-  const {userId}=await getSession(); if(!userId) return NextResponse.json({error:"Unauth"},{status:401});
-  const body=await req.json();
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if(!tenantId || !body.outletId) return NextResponse.json({error:"outlet required"},{status:400});
-  const outlet=await prisma.outlet.findFirst({where:{ id: body.outletId, tenantId }}); if(!outlet) return NextResponse.json({error:"Invalid outlet"},{status:403});
-  const e=await prisma.expense.create({ data:{ tenantId, outletId: body.outletId, category: body.category||"Other", amountPaise: body.amountPaise||0, note: body.note||null }});
-  await prisma.auditLog.create({ data:{ tenantId, userId, action:"EXPENSE_CREATED", entity:"Expense", entityId:e.id }});
-  appCache.delPrefix(`report_${tenantId}`);
-  return NextResponse.json(e);
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    if (!body?.outletId) return NextResponse.json({ error: "outlet required" }, { status: 400 });
+    const amountPaise = Number(body.amountPaise ?? 0);
+    if (!Number.isFinite(amountPaise) || amountPaise < 0) {
+      return NextResponse.json({ error: "Invalid expense amount" }, { status: 400 });
+    }
+
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      outletId: String(body.outletId),
+      roles: ["OWNER", "MANAGER", "ACCOUNTANT", "HEAD_OFFICE"],
+    });
+    const tenantId = membership.tenantId;
+    const outletId = String(body.outletId);
+
+    const e = await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        userEmail: user.email,
+        tenantId,
+        outletId: membership.outletId ?? outletId,
+        accessMode: "tenant_member",
+      },
+      async (tx) => {
+        const created = await tx.expense.create({
+          data: {
+            tenantId,
+            outletId,
+            category: body.category || "Other",
+            amountPaise: Math.round(amountPaise),
+            note: body.note || null,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: user.id,
+            action: "EXPENSE_CREATED",
+            entity: "Expense",
+            entityId: created.id,
+            metadataJson: JSON.stringify({
+              outletId,
+              category: created.category,
+              amountPaise: created.amountPaise,
+            }),
+          },
+        });
+        return created;
+      }
+    );
+    appCache.delPrefix(`report_${tenantId}`);
+    return NextResponse.json(e);
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

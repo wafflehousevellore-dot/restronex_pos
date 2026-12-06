@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -38,14 +38,13 @@ function sanitizeMetadata(metadataJson: string | null): any {
 }
 
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Organization context required" }, { status: 400 });
-
-  const memCheck = await prisma.membership.findFirst({ where: { userId, tenantId } });
-  if (!memCheck) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  try {
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
+      permission: "audit.view",
+    });
+    const tenantId = membership.tenantId;
 
   const search = req.nextUrl.searchParams.get("search")?.trim().toLowerCase() || "";
   const actionParam = req.nextUrl.searchParams.get("action")?.trim() || "";
@@ -59,25 +58,36 @@ export async function GET(req: NextRequest) {
     ...(entityParam && entityParam !== "ALL" ? { entity: entityParam } : {}),
   };
 
-  const [totalCount, rawLogs] = await Promise.all([
-    prisma.auditLog.count({ where }),
-    prisma.auditLog.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: limit,
-      skip: offset,
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
+  const { totalCount, rawLogs } = await withRlsTransaction(
+    {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email,
+      tenantId,
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member",
+    },
+    async (tx) => {
+      const totalCount = await tx.auditLog.count({ where });
+      const rawLogs = await tx.auditLog.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        skip: offset,
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              role: true,
+            },
           },
         },
-      },
-    }),
-  ]);
+      });
+      return { totalCount, rawLogs };
+    }
+  );
 
   let logs = rawLogs.map((log) => ({
     id: log.id,
@@ -118,4 +128,7 @@ export async function GET(req: NextRequest) {
     offset,
     logs,
   });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

@@ -127,7 +127,9 @@ export const ModelName = {
   AggregatorOrderReference: 'AggregatorOrderReference',
   AggregatorWebhookEvent: 'AggregatorWebhookEvent',
   AggregatorSyncJob: 'AggregatorSyncJob',
-  AggregatorExceptionQueue: 'AggregatorExceptionQueue'
+  AggregatorExceptionQueue: 'AggregatorExceptionQueue',
+  PlatformCoupon: 'PlatformCoupon',
+  PlatformCouponRedemption: 'PlatformCouponRedemption'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -1547,6 +1549,42 @@ export const AggregatorExceptionQueueScalarFieldEnum = {
 } as const
 
 export type AggregatorExceptionQueueScalarFieldEnum = (typeof AggregatorExceptionQueueScalarFieldEnum)[keyof typeof AggregatorExceptionQueueScalarFieldEnum]
+
+
+export const PlatformCouponScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  description: 'description',
+  discountType: 'discountType',
+  discountValue: 'discountValue',
+  maxDiscountPaise: 'maxDiscountPaise',
+  minSubtotalPaise: 'minSubtotalPaise',
+  allowedPlans: 'allowedPlans',
+  allowedCycles: 'allowedCycles',
+  maxRedemptions: 'maxRedemptions',
+  perTenantLimit: 'perTenantLimit',
+  redeemedCount: 'redeemedCount',
+  startsAt: 'startsAt',
+  expiresAt: 'expiresAt',
+  isActive: 'isActive',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PlatformCouponScalarFieldEnum = (typeof PlatformCouponScalarFieldEnum)[keyof typeof PlatformCouponScalarFieldEnum]
+
+
+export const PlatformCouponRedemptionScalarFieldEnum = {
+  id: 'id',
+  couponId: 'couponId',
+  tenantId: 'tenantId',
+  razorpayOrderId: 'razorpayOrderId',
+  discountPaise: 'discountPaise',
+  createdAt: 'createdAt'
+} as const
+
+export type PlatformCouponRedemptionScalarFieldEnum = (typeof PlatformCouponRedemptionScalarFieldEnum)[keyof typeof PlatformCouponRedemptionScalarFieldEnum]
 
 
 export const SortOrder = {

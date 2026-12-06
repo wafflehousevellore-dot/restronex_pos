@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { initiatePhonePePayment } from "@/lib/phonepe";
+import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
+import { authErrorResponse, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
 
 export async function POST(req: NextRequest) {
   let body: any;
@@ -15,13 +16,76 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "orderId is required" }, { status: 400 });
   }
 
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
-    include: { table: true },
-  });
+  const trimmedToken = typeof token === "string" ? token.trim() : "";
+  let rlsContext: RlsContextParams;
+  let order: any;
 
-  if (!order) {
-    return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  if (trimmedToken.length > 0) {
+    rlsContext = {
+      qrToken: trimmedToken,
+      accessMode: "public_qr",
+    };
+    order = await withRlsTransaction(rlsContext, (tx) =>
+      tx.order.findUnique({
+        where: { id: orderId },
+        include: { table: true },
+      })
+    );
+    if (!order) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+    const validQrProof =
+      Boolean(order.table?.qrToken) &&
+      order.table.qrToken === trimmedToken &&
+      order.table.qrOrderingEnabled !== false;
+    if (!validQrProof) {
+      return NextResponse.json({ error: "Invalid or disabled QR token" }, { status: 401 });
+    }
+    rlsContext = {
+      tenantId: order.tenantId,
+      outletId: order.outletId,
+      qrToken: trimmedToken,
+      accessMode: "public_qr",
+    };
+  } else {
+    let staffCtx: Awaited<ReturnType<typeof requireStaffContext>>;
+    try {
+      staffCtx = await requireStaffContext({
+        tenantId: typeof body.tenantId === "string" && body.tenantId.trim() ? body.tenantId.trim() : undefined,
+        permission: "pos.process_payment",
+      });
+    } catch (err) {
+      return authErrorResponse(err);
+    }
+
+    rlsContext = {
+      userId: staffCtx.user.id,
+      clerkUserId: staffCtx.user.clerkUserId ?? null,
+      tenantId: staffCtx.membership.tenantId,
+      outletId: staffCtx.membership.outletId ?? null,
+      accessMode: "tenant_member",
+    };
+    order = await withRlsTransaction(rlsContext, (tx) =>
+      tx.order.findUnique({
+        where: { id: orderId },
+        include: { table: true },
+      })
+    );
+    if (!order) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+    if (order.tenantId !== staffCtx.membership.tenantId) {
+      return NextResponse.json({ error: "Forbidden: Cross-tenant order access denied" }, { status: 403 });
+    }
+    try {
+      await requireOutletAccess(staffCtx.membership, order.outletId);
+    } catch (err) {
+      return authErrorResponse(err);
+    }
+    rlsContext = {
+      ...rlsContext,
+      outletId: order.outletId,
+    };
   }
 
   if (order.isPaid) {
@@ -35,6 +99,7 @@ export async function POST(req: NextRequest) {
   const callbackUrl = `${origin}/api/webhooks/phonepe`;
 
   try {
+    // External PhonePe network call outside DB transaction
     const payment = await initiatePhonePePayment({
       tenantId: order.tenantId,
       orderId: order.id,
@@ -46,19 +111,21 @@ export async function POST(req: NextRequest) {
       callbackUrl,
     });
 
-    // Record PaymentAttempt in DB
-    await prisma.paymentAttempt.create({
-      data: {
-        tenantId: order.tenantId,
-        outletId: order.outletId,
-        orderId: order.id,
-        gatewayType: "PHONEPE",
-        razorpayOrderId: payment.merchantTransactionId,
-        amountPaise: order.totalPaise,
-        currency: "INR",
-        status: "INITIATED",
-      },
-    });
+    // Record PaymentAttempt inside verified RLS transaction
+    await withRlsTransaction(rlsContext, (tx) =>
+      tx.paymentAttempt.create({
+        data: {
+          tenantId: order.tenantId,
+          outletId: order.outletId,
+          orderId: order.id,
+          gatewayType: "PHONEPE",
+          razorpayOrderId: payment.merchantTransactionId,
+          amountPaise: order.totalPaise,
+          currency: "INR",
+          status: "INITIATED",
+        },
+      })
+    );
 
     return NextResponse.json({
       ok: true,

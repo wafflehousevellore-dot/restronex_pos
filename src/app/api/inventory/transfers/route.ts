@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { recordStockMovement } from "@/lib/inventory/stock-ledger";
+import {
+  authErrorResponse,
+  assertOutletOwnedByTenant,
+  getTenantOutletScope,
+  requireOutletAccess,
+  requireStaffContext,
+} from "@/lib/server-auth";
+
+function httpError(status: number, message: string): Error & { status: number } {
+  return Object.assign(new Error(message), { status });
+}
 
 function generateTransferNumber(): string {
   const now = new Date();
@@ -11,122 +21,192 @@ function generateTransferNumber(): string {
 }
 
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
+  try {
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      permission: "inventory.view",
+    });
+    const tenantId = membership.tenantId;
+    const outletId = req.nextUrl.searchParams.get("outletId");
+    const status = req.nextUrl.searchParams.get("status");
 
-  const outletId = req.nextUrl.searchParams.get("outletId");
-  const status = req.nextUrl.searchParams.get("status");
+    const rlsCtx: RlsContextParams = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: outletId && outletId !== "ALL" ? outletId : null,
+      accessMode: "tenant_member",
+    };
 
-  const where: any = { tenantId };
-  if (status && status !== "ALL") where.status = status;
-  if (outletId && outletId !== "ALL") {
-    where.OR = [{ fromOutletId: outletId }, { toOutletId: outletId }];
-  }
+    const transfers = await withRlsTransaction(rlsCtx, async (tx) => {
+      const allowedOutlets = await getTenantOutletScope(membership, outletId, tx);
 
-  const transfers = await prisma.stockTransfer.findMany({
-    where,
-    include: {
-      fromOutlet: { select: { id: true, name: true, city: true } },
-      toOutlet: { select: { id: true, name: true, city: true } },
-      items: {
+      const where: any = { tenantId };
+      if (status && status !== "ALL") where.status = status;
+      if (outletId && outletId !== "ALL") {
+        where.OR = [{ fromOutletId: outletId }, { toOutletId: outletId }];
+      } else {
+        where.OR = [{ fromOutletId: { in: allowedOutlets } }, { toOutletId: { in: allowedOutlets } }];
+      }
+
+      return await tx.stockTransfer.findMany({
+        where,
         include: {
-          inventoryItem: { select: { id: true, name: true, unit: true } },
+          fromOutlet: { select: { id: true, name: true, city: true } },
+          toOutlet: { select: { id: true, name: true, city: true } },
+          items: {
+            include: {
+              inventoryItem: { select: { id: true, name: true, unit: true } },
+            },
+          },
         },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      });
+    });
 
-  return NextResponse.json(transfers);
+    return NextResponse.json(transfers);
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const body = await req.json();
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
+  try {
+    const body = await req.json();
+    const { fromOutletId, toOutletId, items, notes } = body;
 
-  const { fromOutletId, toOutletId, items, notes } = body;
-
-  if (!fromOutletId || !toOutletId) {
-    return NextResponse.json({ error: "Source and destination outlets are required" }, { status: 400 });
-  }
-  if (fromOutletId === toOutletId) {
-    return NextResponse.json({ error: "Cannot transfer stock to the same outlet" }, { status: 400 });
-  }
-  if (!items || !Array.isArray(items) || items.length === 0) {
-    return NextResponse.json({ error: "Transfer must contain at least one item" }, { status: 400 });
-  }
-
-  const transferNumber = generateTransferNumber();
-
-  const transfer = await prisma.$transaction(async (tx) => {
-    const created = await tx.stockTransfer.create({
-      data: {
-        tenantId,
-        transferNumber,
-        fromOutletId,
-        toOutletId,
-        status: "PENDING",
-        notes: notes?.trim() || null,
-        createdById: userId,
-      },
-    });
-
-    for (const it of items) {
-      await tx.stockTransferItem.create({
-        data: {
-          transferId: created.id,
-          inventoryItemId: it.inventoryItemId,
-          quantity: Math.abs(parseFloat(it.quantity || "0")),
-          unit: it.unit || "PCS",
-        },
-      });
+    if (!fromOutletId || !toOutletId) {
+      return NextResponse.json({ error: "Source and destination outlets are required" }, { status: 400 });
+    }
+    if (fromOutletId === toOutletId) {
+      return NextResponse.json({ error: "Cannot transfer stock to the same outlet" }, { status: 400 });
+    }
+    if (!items || !Array.isArray(items) || items.length === 0) {
+      return NextResponse.json({ error: "Transfer must contain at least one item" }, { status: 400 });
     }
 
-    return created;
-  });
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      outletId: String(fromOutletId),
+      permission: "inventory.manage",
+    });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
+    const rlsCtx: RlsContextParams = {
+      userId,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      // Cross-outlet transfer spans both fromOutletId and toOutletId
+      outletId: null,
+      accessMode: "tenant_member",
+    };
 
-  return NextResponse.json({ ok: true, transfer });
+    const transferNumber = generateTransferNumber();
+
+    const transfer = await withRlsTransaction(rlsCtx, async (tx) => {
+      await assertOutletOwnedByTenant(String(fromOutletId), tenantId, { tx });
+      await assertOutletOwnedByTenant(String(toOutletId), tenantId, { tx });
+
+      const itemIds = Array.from(new Set(items.map((it: any) => String(it.inventoryItemId)).filter(Boolean)));
+      const ownedItems = await tx.inventoryItem.findMany({
+        where: { id: { in: itemIds }, tenantId },
+        select: { id: true },
+      });
+      if (ownedItems.length !== itemIds.length) {
+        throw httpError(403, "One or more inventory items do not belong to organization");
+      }
+
+      const created = await tx.stockTransfer.create({
+        data: {
+          tenantId,
+          transferNumber,
+          fromOutletId: String(fromOutletId),
+          toOutletId: String(toOutletId),
+          status: "PENDING",
+          notes: notes?.trim() || null,
+          createdById: userId,
+        },
+      });
+
+      for (const it of items) {
+        const qty = Math.abs(parseFloat(it.quantity || "0"));
+        if (!Number.isFinite(qty) || qty <= 0) {
+          throw httpError(400, "Transfer item quantity must be positive");
+        }
+        await tx.stockTransferItem.create({
+          data: {
+            transferId: created.id,
+            inventoryItemId: String(it.inventoryItemId),
+            quantity: qty,
+            unit: it.unit || "PCS",
+          },
+        });
+      }
+
+      return created;
+    });
+
+    return NextResponse.json({ ok: true, transfer });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function PATCH(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const body = await req.json();
-  const { transferId, action, reason } = body;
-
-  if (!transferId) {
-    return NextResponse.json({ error: "transferId required" }, { status: 400 });
-  }
-
-  const transfer = await prisma.stockTransfer.findUnique({
-    where: { id: transferId },
-    include: {
-      items: {
-        include: { inventoryItem: true },
-      },
-    },
-  });
-
-  if (!transfer) return NextResponse.json({ error: "Transfer not found" }, { status: 404 });
-
-  const memCheck = await prisma.membership.findFirst({ where: { userId, tenantId: transfer.tenantId } });
-  if (!memCheck) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
   try {
-    const now = new Date();
+    const body = await req.json();
+    const { transferId, action, reason } = body;
 
-    if (action === "DISPATCH") {
-      // Deduct from source outlet via Stock Ledger
-      const updated = await prisma.$transaction(async (tx) => {
+    if (!transferId) {
+      return NextResponse.json({ error: "transferId required" }, { status: 400 });
+    }
+
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      permission: "inventory.manage",
+    });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
+    const rlsCtx: RlsContextParams = {
+      userId,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
+
+    const updated = await withRlsTransaction(rlsCtx, async (tx) => {
+      const transfer = await tx.stockTransfer.findFirst({
+        where: { id: String(transferId), tenantId },
+        include: {
+          items: {
+            include: { inventoryItem: true },
+          },
+        },
+      });
+
+      if (!transfer) throw httpError(404, "Transfer not found");
+
+      if (action === "RECEIVE") {
+        await requireOutletAccess(membership, transfer.toOutletId, tx);
+      } else {
+        await requireOutletAccess(membership, transfer.fromOutletId, tx);
+      }
+
+      const now = new Date();
+
+      if (action === "DISPATCH") {
+        const claimed = await tx.stockTransfer.updateMany({
+          where: { id: transfer.id, tenantId, status: "PENDING" },
+          data: { status: "DISPATCHED", dispatchedAt: now },
+        });
+        if (claimed.count === 0) {
+          throw httpError(409, `Cannot dispatch transfer in status '${transfer.status}'`);
+        }
+
         for (const it of transfer.items) {
           await recordStockMovement(tx, {
-            tenantId: transfer.tenantId,
+            tenantId,
             outletId: transfer.fromOutletId,
             inventoryItemId: it.inventoryItemId,
             type: "TRANSFER_OUT",
@@ -137,24 +217,21 @@ export async function PATCH(req: NextRequest) {
           });
         }
 
-        return await tx.stockTransfer.update({
-          where: { id: transfer.id },
-          data: {
-            status: "DISPATCHED",
-            dispatchedAt: now,
-          },
+        return await tx.stockTransfer.findFirst({ where: { id: transfer.id, tenantId } });
+      }
+
+      if (action === "RECEIVE") {
+        const claimed = await tx.stockTransfer.updateMany({
+          where: { id: transfer.id, tenantId, status: "DISPATCHED" },
+          data: { status: "RECEIVED", receivedAt: now, receivedById: userId },
         });
-      });
+        if (claimed.count === 0) {
+          throw httpError(409, `Cannot receive transfer in status '${transfer.status}'`);
+        }
 
-      return NextResponse.json({ ok: true, transfer: updated });
-    }
-
-    if (action === "RECEIVE") {
-      // Add into destination outlet via Stock Ledger
-      const updated = await prisma.$transaction(async (tx) => {
         for (const it of transfer.items) {
           await recordStockMovement(tx, {
-            tenantId: transfer.tenantId,
+            tenantId,
             outletId: transfer.toOutletId,
             inventoryItemId: it.inventoryItemId,
             type: "TRANSFER_IN",
@@ -165,33 +242,36 @@ export async function PATCH(req: NextRequest) {
           });
         }
 
-        return await tx.stockTransfer.update({
-          where: { id: transfer.id },
+        return await tx.stockTransfer.findFirst({ where: { id: transfer.id, tenantId } });
+      }
+
+      if (action === "REJECT" || action === "CANCEL") {
+        const targetStatus = action === "REJECT" ? "REJECTED" : "CANCELLED";
+        const claimed = await tx.stockTransfer.updateMany({
+          where: { id: transfer.id, tenantId, status: "PENDING" },
           data: {
-            status: "RECEIVED",
-            receivedAt: now,
-            receivedById: userId,
+            status: targetStatus,
+            notes: transfer.notes
+              ? `${transfer.notes}\n[${action}]: ${reason || ""}`
+              : `[${action}]: ${reason || ""}`,
           },
         });
-      });
+        if (claimed.count === 0) {
+          throw httpError(409, `Cannot ${action.toLowerCase()} transfer in status '${transfer.status}'`);
+        }
 
-      return NextResponse.json({ ok: true, transfer: updated });
-    }
+        return await tx.stockTransfer.findFirst({ where: { id: transfer.id, tenantId } });
+      }
 
-    if (action === "REJECT" || action === "CANCEL") {
-      const updated = await prisma.stockTransfer.update({
-        where: { id: transfer.id },
-        data: {
-          status: action === "REJECT" ? "REJECTED" : "CANCELLED",
-          notes: transfer.notes ? `${transfer.notes}\n[${action}]: ${reason || ""}` : `[${action}]: ${reason || ""}`,
-        },
-      });
+      throw httpError(400, "Invalid transfer action");
+    });
 
-      return NextResponse.json({ ok: true, transfer: updated });
-    }
-
-    return NextResponse.json({ error: "Invalid transfer action" }, { status: 400 });
+    return NextResponse.json({ ok: true, transfer: updated });
   } catch (err: any) {
+    if (typeof err?.status === "number") return authErrorResponse(err);
+    if (err?.name === "InsufficientStockError" || err?.message?.includes("Insufficient stock")) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
     console.error("[StockTransfer PATCH Error]:", err);
     return NextResponse.json({ error: err.message || "Failed to update transfer" }, { status: 500 });
   }

@@ -1,4 +1,5 @@
-import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
 export const GRACE_PERIOD_DAYS = 7;
 
@@ -31,15 +32,28 @@ export interface SubscriptionEntitlements {
  * Validates tenant subscription entitlements server-side.
  * Never grants access if expired and outside grace period.
  */
-export async function getTenantSubscriptionEntitlements(tenantId: string): Promise<SubscriptionEntitlements> {
-  const subscription = await prisma.subscription.findFirst({
-    where: { tenantId },
-    include: { plan: true },
-    orderBy: { createdAt: "desc" },
-  });
-
-  const outletsCount = await prisma.outlet.count({ where: { tenantId } });
-  const staffCount = await prisma.membership.count({ where: { tenantId } });
+export async function getTenantSubscriptionEntitlements(
+  tenantId: string,
+  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
+): Promise<SubscriptionEntitlements> {
+  const ctx: RlsContextParams = options?.rlsContext ?? {
+    tenantId,
+    accessMode: "tenant_member",
+  };
+  const { subscription, outletsCount, staffCount } = await withOptionalRlsTransaction(
+    ctx,
+    async (tx) => {
+      const sub = await tx.subscription.findFirst({
+        where: { tenantId },
+        include: { plan: true },
+        orderBy: { createdAt: "desc" },
+      });
+      const oCount = await tx.outlet.count({ where: { tenantId } });
+      const sCount = await tx.membership.count({ where: { tenantId } });
+      return { subscription: sub, outletsCount: oCount, staffCount: sCount };
+    },
+    { tx: options?.tx }
+  );
 
   if (!subscription || !subscription.plan) {
     return {

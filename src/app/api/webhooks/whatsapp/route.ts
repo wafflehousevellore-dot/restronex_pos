@@ -1,22 +1,24 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
 import { normalizeWhatsAppPhone } from "@/lib/whatsapp-invoice";
+import { withRlsTransaction } from "@/lib/rls-context";
 
 export const dynamic = "force-dynamic";
-
-const WHATSAPP_VERIFY_TOKEN =
-  process.env.WHATSAPP_VERIFY_TOKEN || "restronex_whatsapp_verify_token_2026";
 
 /**
  * Meta WhatsApp Cloud API Webhook Verification (hub.challenge)
  */
 export async function GET(req: NextRequest) {
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
+  if (!verifyToken) {
+    return NextResponse.json({ error: "WHATSAPP_VERIFY_TOKEN is not configured" }, { status: 500 });
+  }
+
   const mode = req.nextUrl.searchParams.get("hub.mode");
   const token = req.nextUrl.searchParams.get("hub.verify_token");
   const challenge = req.nextUrl.searchParams.get("hub.challenge");
 
-  if (mode === "subscribe" && token === WHATSAPP_VERIFY_TOKEN) {
+  if (mode === "subscribe" && token === verifyToken) {
     return new Response(challenge, { status: 200 });
   }
 
@@ -25,7 +27,12 @@ export async function GET(req: NextRequest) {
 
 function verifyMetaWebhookSignature(rawBody: string, headerSig: string | null): boolean {
   const appSecret = process.env.WHATSAPP_APP_SECRET || process.env.META_APP_SECRET;
-  if (!appSecret) return true; // Not configured yet
+  if (!appSecret) {
+    if (process.env.NODE_ENV === "production") {
+      return false;
+    }
+    return true;
+  }
   if (!headerSig || !headerSig.startsWith("sha256=")) return false;
 
   const expected =
@@ -57,7 +64,7 @@ export async function POST(req: NextRequest) {
         const value = change.value;
         if (!value) continue;
 
-        // 1. Handle delivery & read receipts
+        // 1. Handle delivery & read receipts (Phase A lookup -> Phase B tenant-pinned webhook_system)
         const statuses = value.statuses || [];
         for (const st of statuses) {
           const wamid = st.id;
@@ -65,9 +72,10 @@ export async function POST(req: NextRequest) {
           const timestamp = st.timestamp ? new Date(Number(st.timestamp) * 1000) : new Date();
           if (!wamid) continue;
 
-          const queueItem = await prisma.whatsAppMessageQueue.findFirst({
-            where: { wamid },
-          });
+          const queueItem = await withRlsTransaction(
+            { accessMode: "webhook_lookup" },
+            (tx) => tx.whatsAppMessageQueue.findFirst({ where: { wamid } })
+          );
           if (!queueItem) continue;
 
           const dataToUpdate: any = {
@@ -83,76 +91,94 @@ export async function POST(req: NextRequest) {
               st.errors?.[0]?.title || st.errors?.[0]?.message || "Delivery failed by provider";
           }
 
-          await prisma.whatsAppMessageQueue.update({
-            where: { id: queueItem.id },
-            data: dataToUpdate,
-          });
-
-          await prisma.order
-            .update({
-              where: { id: queueItem.orderId },
-              data: { whatsappStatus: statusStr },
-            })
-            .catch(() => {});
-
-          await prisma.whatsAppDeliveryLog.updateMany({
-            where: { messageId: wamid },
-            data: {
-              status: statusStr,
-              updatedAt: new Date(),
-              errorMessage: dataToUpdate.lastError || null,
+          await withRlsTransaction(
+            {
+              tenantId: queueItem.tenantId,
+              outletId: queueItem.outletId ?? null,
+              accessMode: "webhook_system",
             },
-          });
+            async (tx) => {
+              await tx.whatsAppMessageQueue.update({
+                where: { id: queueItem.id },
+                data: dataToUpdate,
+              });
+
+              if (queueItem.orderId) {
+                await tx.order.updateMany({
+                  where: { id: queueItem.orderId, tenantId: queueItem.tenantId },
+                  data: { whatsappStatus: statusStr },
+                });
+              }
+
+              await tx.whatsAppDeliveryLog.updateMany({
+                where: { messageId: wamid, tenantId: queueItem.tenantId },
+                data: {
+                  status: statusStr,
+                  updatedAt: new Date(),
+                  errorMessage: dataToUpdate.lastError || null,
+                },
+              });
+            }
+          );
         }
 
         // 2. Handle customer STOP / UNSUBSCRIBE opt-out compliance messages
         const messages = value.messages || [];
         const phoneNumberId = value.metadata?.phone_number_id;
         if (messages.length > 0 && phoneNumberId) {
-          const outletCfg = await prisma.outletWhatsAppConfig.findFirst({
-            where: { phoneNumberId, status: "CONNECTED" },
-            select: { tenantId: true },
-          });
-          const setting = !outletCfg
-            ? await prisma.restaurantSetting.findFirst({
+          const resolved = await withRlsTransaction(
+            { accessMode: "webhook_lookup" },
+            async (tx) => {
+              const outletCfg = await tx.outletWhatsAppConfig.findFirst({
+                where: { phoneNumberId, status: "CONNECTED" },
+                select: { tenantId: true },
+              });
+              if (outletCfg?.tenantId) return outletCfg.tenantId;
+              const setting = await tx.restaurantSetting.findFirst({
                 where: { whatsappPhoneNumberId: phoneNumberId, whatsappConnectionStatus: "CONNECTED" },
                 select: { tenantId: true },
-              })
-            : null;
-          const targetTenantId = outletCfg?.tenantId || setting?.tenantId;
+              });
+              return setting?.tenantId ?? null;
+            }
+          );
 
-          if (targetTenantId) {
-            for (const msg of messages) {
-              const textBody = String(msg.text?.body || "").trim().toUpperCase();
-              if (["STOP", "UNSUBSCRIBE", "OPT OUT", "OPTOUT"].includes(textBody)) {
-                const senderPhone = normalizeWhatsAppPhone(String(msg.from || ""));
-                if (senderPhone.length >= 10) {
-                  await prisma.customerConsent.upsert({
-                    where: {
-                      tenantId_phone_channel: {
-                        tenantId: targetTenantId,
-                        phone: senderPhone,
-                        channel: "WHATSAPP",
-                      },
-                    },
-                    create: {
-                      tenantId: targetTenantId,
-                      phone: senderPhone,
-                      channel: "WHATSAPP",
-                      optIn: false,
-                      marketingOptIn: false,
-                      optInSource: "WHATSAPP_STOP",
-                    },
-                    update: {
-                      optIn: false,
-                      marketingOptIn: false,
-                      optInSource: "WHATSAPP_STOP",
-                      recordedAt: new Date(),
-                    },
-                  });
+          if (resolved) {
+            await withRlsTransaction(
+              { tenantId: resolved, accessMode: "webhook_system" },
+              async (tx) => {
+                for (const msg of messages) {
+                  const textBody = String(msg.text?.body || "").trim().toUpperCase();
+                  if (["STOP", "UNSUBSCRIBE", "OPT OUT", "OPTOUT"].includes(textBody)) {
+                    const senderPhone = normalizeWhatsAppPhone(String(msg.from || ""));
+                    if (senderPhone.length >= 10) {
+                      await tx.customerConsent.upsert({
+                        where: {
+                          tenantId_phone_channel: {
+                            tenantId: resolved,
+                            phone: senderPhone,
+                            channel: "WHATSAPP",
+                          },
+                        },
+                        create: {
+                          tenantId: resolved,
+                          phone: senderPhone,
+                          channel: "WHATSAPP",
+                          optIn: false,
+                          marketingOptIn: false,
+                          optInSource: "WHATSAPP_STOP",
+                        },
+                        update: {
+                          optIn: false,
+                          marketingOptIn: false,
+                          optInSource: "WHATSAPP_STOP",
+                          recordedAt: new Date(),
+                        },
+                      });
+                    }
+                  }
                 }
               }
-            }
+            );
           }
         }
       }

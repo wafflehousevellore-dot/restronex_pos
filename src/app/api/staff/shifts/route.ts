@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import {
+  requireStaffContext,
+  getTenantOutletScope,
+  requireOutletAccess,
+  authErrorResponse,
+} from "@/lib/server-auth";
+import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
+
+function httpError(status: number, message: string): Error & { status: number } {
+  const err = new Error(message) as Error & { status: number };
+  err.status = status;
+  return err;
+}
 
 export interface StaffShiftItem {
   id: string;
@@ -40,57 +51,71 @@ const SHIFTS_PROVIDER = "staff_shifts_roster";
  * Retrieves scheduled shifts and active cashier shifts for the tenant.
  */
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
+    const outletId = req.nextUrl.searchParams.get("outletId");
+    const dateParam = req.nextUrl.searchParams.get("date"); // YYYY-MM-DD or empty for all
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId,
+      permission: "shifts.view",
+    });
+    const tenantId = membership.tenantId;
+    const allowedOutlets = await getTenantOutletScope(membership, outletId);
+    const allowedSet = new Set(allowedOutlets);
 
-  const outletId = req.nextUrl.searchParams.get("outletId");
-  const dateParam = req.nextUrl.searchParams.get("date"); // YYYY-MM-DD or empty for all
+    const { config, cashierShifts } = await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        tenantId,
+        outletId: allowedOutlets.length === 1 ? allowedOutlets[0] : null,
+        accessMode: "tenant_member",
+      },
+      async (tx) => {
+        const cfg = await tx.integrationConfig.findUnique({
+          where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
+        });
+        const cs = await tx.cashierShift.findMany({
+          where: {
+            tenantId,
+            outletId: { in: allowedOutlets },
+          },
+          include: {
+            outlet: { select: { id: true, name: true } },
+          },
+          orderBy: { openedAt: "desc" },
+          take: 50,
+        });
+        return { config: cfg, cashierShifts: cs };
+      }
+    );
 
-  // Load shifts config / roster
-  const config = await prisma.integrationConfig.findUnique({
-    where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
-  });
-
-  let shifts: StaffShiftItem[] = [];
-  if (config?.configJson) {
-    try {
-      shifts = JSON.parse(config.configJson);
-    } catch {
-      shifts = [];
+    let shifts: StaffShiftItem[] = [];
+    if (config?.configJson) {
+      try {
+        shifts = JSON.parse(config.configJson);
+      } catch {
+        shifts = [];
+      }
     }
+
+    // Filter shifts by allowed outlet scope
+    shifts = shifts.filter((s) => allowedSet.has(s.outletId));
+
+    // Filter shifts by date if specified
+    if (dateParam) {
+      shifts = shifts.filter((s) => s.scheduledDate === dateParam);
+    }
+
+    return NextResponse.json({
+      ok: true,
+      shifts,
+      cashierShifts,
+    });
+  } catch (err) {
+    return authErrorResponse(err);
   }
-
-  // Load CashierShifts to sync live register statuses
-  const cashierShifts = await prisma.cashierShift.findMany({
-    where: {
-      tenantId,
-      ...(outletId ? { outletId } : {}),
-    },
-    include: {
-      outlet: { select: { id: true, name: true } },
-    },
-    orderBy: { openedAt: "desc" },
-    take: 50,
-  });
-
-  // Filter shifts by outlet if specified
-  if (outletId) {
-    shifts = shifts.filter((s) => s.outletId === outletId);
-  }
-
-  // Filter shifts by date if specified
-  if (dateParam) {
-    shifts = shifts.filter((s) => s.scheduledDate === dateParam);
-  }
-
-  return NextResponse.json({
-    ok: true,
-    shifts,
-    cashierShifts,
-  });
 }
 
 /**
@@ -98,135 +123,154 @@ export async function GET(req: NextRequest) {
  * Schedule a new staff shift or open a cashier drawer register.
  */
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const body = await req.json();
+    const {
+      outletId,
+      membershipId,
+      employeeName,
+      employeeCode,
+      role,
+      shiftName = "Morning",
+      scheduledDate,
+      startTime = "09:00",
+      endTime = "17:00",
+      notes,
+      isCashierShift = false,
+      openingPaise = 0,
+    } = body;
 
-  const body = await req.json();
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
-
-  const currentMembership = await prisma.membership.findFirst({
-    where: { userId, tenantId },
-  });
-  if (!currentMembership || (currentMembership.role !== "OWNER" && currentMembership.role !== "MANAGER" && currentMembership.role !== "HEAD_OFFICE")) {
-    return NextResponse.json({ error: "Insufficient permissions to schedule shifts" }, { status: 403 });
-  }
-
-  const {
-    outletId,
-    membershipId,
-    employeeName,
-    employeeCode,
-    role,
-    shiftName = "Morning",
-    scheduledDate,
-    startTime = "09:00",
-    endTime = "17:00",
-    notes,
-    isCashierShift = false,
-    openingPaise = 0,
-  } = body;
-
-  if (!outletId || !membershipId || !scheduledDate) {
-    return NextResponse.json({ error: "Outlet, staff member, and date are required" }, { status: 400 });
-  }
-
-  const outlet = await prisma.outlet.findUnique({
-    where: { id: outletId },
-    select: { id: true, name: true },
-  });
-
-  let cashierShiftId: string | null = null;
-  if (isCashierShift) {
-    // Open a cashier register shift in DB
-    const cs = await prisma.cashierShift.create({
-      data: {
-        tenantId,
-        outletId,
-        openedById: userId,
-        openingPaise: Number(openingPaise) || 0,
-        status: "OPEN",
-        openedAt: new Date(),
-      },
-    });
-    cashierShiftId = cs.id;
-  }
-
-  const shiftId = `shift_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const newShift: StaffShiftItem = {
-    id: shiftId,
-    tenantId,
-    outletId,
-    outletName: outlet?.name || "Main Outlet",
-    membershipId,
-    employeeName: employeeName || "Staff Member",
-    employeeCode: employeeCode || undefined,
-    role: role || "STAFF",
-    shiftName,
-    scheduledDate,
-    startTime,
-    endTime,
-    status: isCashierShift ? "ACTIVE" : "SCHEDULED",
-    actualStartTime: isCashierShift ? new Date().toISOString() : null,
-    notes: notes || undefined,
-    cashierShiftId,
-    openingPaise: Number(openingPaise) || 0,
-    createdAt: new Date().toISOString(),
-  };
-
-  // Upsert roster in IntegrationConfig
-  const existingConfig = await prisma.integrationConfig.findUnique({
-    where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
-  });
-
-  let roster: StaffShiftItem[] = [];
-  if (existingConfig?.configJson) {
-    try {
-      roster = JSON.parse(existingConfig.configJson);
-    } catch {
-      roster = [];
+    if (!outletId || !membershipId || !scheduledDate) {
+      return NextResponse.json({ error: "Outlet, staff member, and date are required" }, { status: 400 });
     }
-  }
 
-  roster.unshift(newShift);
-  // Keep last 500 shift records
-  if (roster.length > 500) roster = roster.slice(0, 500);
+    const { user, membership } = await requireStaffContext({
+      tenantId: body.tenantId || undefined,
+      outletId: String(outletId),
+      roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
+    });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
 
-  await prisma.integrationConfig.upsert({
-    where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
-    create: {
-      tenantId,
-      provider: SHIFTS_PROVIDER,
-      status: "ACTIVE",
-      configJson: JSON.stringify(roster),
-      lastSyncAt: new Date(),
-    },
-    update: {
-      configJson: JSON.stringify(roster),
-      lastSyncAt: new Date(),
-    },
-  });
-
-  await prisma.auditLog.create({
-    data: {
-      tenantId,
+    const rlsCtx: RlsContextParams = {
       userId,
-      action: isCashierShift ? "CASHIER_SHIFT_OPENED" : "STAFF_SHIFT_SCHEDULED",
-      entity: "StaffShift",
-      entityId: shiftId,
-      metadataJson: JSON.stringify({
-        outletId,
-        employeeName,
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      outletId: String(outletId),
+      accessMode: "tenant_member",
+    };
+
+    const newShift = await withRlsTransaction(rlsCtx, async (tx) => {
+      const targetMember = await tx.membership.findFirst({
+        where: { id: String(membershipId), tenantId, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (!targetMember) {
+        throw httpError(403, "Target staff membership not found in organization");
+      }
+
+      const outlet = await tx.outlet.findFirst({
+        where: { id: String(outletId), tenantId, status: "ACTIVE" },
+        select: { id: true, name: true },
+      });
+      if (!outlet) {
+        throw httpError(403, "Target outlet is inactive or does not belong to organization");
+      }
+
+      let cashierShiftId: string | null = null;
+      if (isCashierShift) {
+        const cs = await tx.cashierShift.create({
+          data: {
+            tenantId,
+            outletId: String(outletId),
+            openedById: userId,
+            openingPaise: Number(openingPaise) || 0,
+            status: "OPEN",
+            openedAt: new Date(),
+          },
+        });
+        cashierShiftId = cs.id;
+      }
+
+      const shiftId = `shift_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const shiftRec: StaffShiftItem = {
+        id: shiftId,
+        tenantId,
+        outletId: String(outletId),
+        outletName: outlet.name,
+        membershipId: String(membershipId),
+        employeeName: employeeName || "Staff Member",
+        employeeCode: employeeCode || undefined,
+        role: role || "STAFF",
         shiftName,
         scheduledDate,
         startTime,
         endTime,
-        openingPaise,
-      }),
-    },
-  });
+        status: isCashierShift ? "ACTIVE" : "SCHEDULED",
+        actualStartTime: isCashierShift ? new Date().toISOString() : null,
+        notes: notes || undefined,
+        cashierShiftId,
+        openingPaise: Number(openingPaise) || 0,
+        createdAt: new Date().toISOString(),
+      };
 
-  return NextResponse.json({ ok: true, shift: newShift });
+      const existingConfig = await tx.integrationConfig.findUnique({
+        where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
+      });
+
+      let roster: StaffShiftItem[] = [];
+      if (existingConfig?.configJson) {
+        try {
+          roster = JSON.parse(existingConfig.configJson);
+        } catch {
+          roster = [];
+        }
+      }
+
+      roster.unshift(shiftRec);
+      if (roster.length > 500) roster = roster.slice(0, 500);
+
+      await tx.integrationConfig.upsert({
+        where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
+        create: {
+          tenantId,
+          provider: SHIFTS_PROVIDER,
+          status: "ACTIVE",
+          configJson: JSON.stringify(roster),
+          lastSyncAt: new Date(),
+        },
+        update: {
+          configJson: JSON.stringify(roster),
+          lastSyncAt: new Date(),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: isCashierShift ? "CASHIER_SHIFT_OPENED" : "STAFF_SHIFT_SCHEDULED",
+          entity: "StaffShift",
+          entityId: shiftId,
+          metadataJson: JSON.stringify({
+            outletId: String(outletId),
+            employeeName,
+            shiftName,
+            scheduledDate,
+            startTime,
+            endTime,
+            openingPaise,
+          }),
+        },
+      });
+
+      return shiftRec;
+    });
+
+    return NextResponse.json({ ok: true, shift: newShift });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 /**
@@ -234,117 +278,131 @@ export async function POST(req: NextRequest) {
  * Update shift status (Start, Break, End) or close cashier shift drawer with cash count.
  */
 export async function PATCH(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const body = await req.json();
+    const {
+      shiftId,
+      status,
+      breakMinutes,
+      closingPaise,
+      cashSalesPaise,
+      cardSalesPaise,
+      upiSalesPaise,
+      expectedCashPaise,
+      cashDifferencePaise,
+      reconciliationNotes,
+      tenantId: requestedTenantId,
+    } = body;
 
-  const body = await req.json();
-  const {
-    shiftId,
-    status,
-    breakMinutes,
-    closingPaise,
-    cashSalesPaise,
-    cardSalesPaise,
-    upiSalesPaise,
-    expectedCashPaise,
-    cashDifferencePaise,
-    reconciliationNotes,
-  } = body;
-
-  if (!shiftId) {
-    return NextResponse.json({ error: "shiftId is required" }, { status: 400 });
-  }
-
-  const existingMembership = await prisma.membership.findFirst({
-    where: { userId },
-  });
-  if (!existingMembership) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const tenantId = existingMembership.tenantId;
-
-  const existingConfig = await prisma.integrationConfig.findUnique({
-    where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
-  });
-
-  let roster: StaffShiftItem[] = [];
-  if (existingConfig?.configJson) {
-    try {
-      roster = JSON.parse(existingConfig.configJson);
-    } catch {
-      roster = [];
+    if (!shiftId) {
+      return NextResponse.json({ error: "shiftId is required" }, { status: 400 });
     }
-  }
 
-  const shiftIndex = roster.findIndex((s) => s.id === shiftId);
-  if (shiftIndex === -1) {
-    return NextResponse.json({ error: "Shift record not found" }, { status: 404 });
-  }
+    const { user, membership } = await requireStaffContext({
+      tenantId: requestedTenantId || undefined,
+      permission: "shifts.manage",
+    });
+    const tenantId = membership.tenantId;
+    const userId = user.id;
 
-  const targetShift = roster[shiftIndex];
-
-  if (status) {
-    targetShift.status = status;
-    if (status === "ACTIVE" && !targetShift.actualStartTime) {
-      targetShift.actualStartTime = new Date().toISOString();
-    }
-    if (status === "COMPLETED" && !targetShift.actualEndTime) {
-      targetShift.actualEndTime = new Date().toISOString();
-    }
-  }
-
-  if (breakMinutes !== undefined) {
-    targetShift.breakMinutes = (targetShift.breakMinutes || 0) + Number(breakMinutes);
-  }
-
-  // Cashier Drawer Close
-  if (closingPaise !== undefined) {
-    targetShift.closingPaise = Number(closingPaise);
-    targetShift.cashSalesPaise = Number(cashSalesPaise) || 0;
-    targetShift.cardSalesPaise = Number(cardSalesPaise) || 0;
-    targetShift.upiSalesPaise = Number(upiSalesPaise) || 0;
-    targetShift.expectedCashPaise = Number(expectedCashPaise) || 0;
-    targetShift.cashDifferencePaise = Number(cashDifferencePaise) || 0;
-    targetShift.reconciliationNotes = reconciliationNotes || undefined;
-    targetShift.status = "COMPLETED";
-    targetShift.actualEndTime = new Date().toISOString();
-
-    if (targetShift.cashierShiftId) {
-      await prisma.cashierShift.update({
-        where: { id: targetShift.cashierShiftId },
-        data: {
-          closingPaise: Number(closingPaise),
-          status: "CLOSED",
-          closedAt: new Date(),
-        },
-      }).catch(() => {});
-    }
-  }
-
-  roster[shiftIndex] = targetShift;
-
-  await prisma.integrationConfig.update({
-    where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
-    data: {
-      configJson: JSON.stringify(roster),
-      lastSyncAt: new Date(),
-    },
-  });
-
-  await prisma.auditLog.create({
-    data: {
-      tenantId,
+    const rlsCtx: RlsContextParams = {
       userId,
-      action: closingPaise !== undefined ? "CASHIER_SHIFT_CLOSED" : `STAFF_SHIFT_${status || "UPDATED"}`,
-      entity: "StaffShift",
-      entityId: shiftId,
-      metadataJson: JSON.stringify({
-        status: targetShift.status,
-        closingPaise,
-        cashDifferencePaise,
-        employeeName: targetShift.employeeName,
-      }),
-    },
-  });
+      clerkUserId: user.clerkUserId ?? null,
+      tenantId,
+      accessMode: "tenant_member",
+    };
 
-  return NextResponse.json({ ok: true, shift: targetShift });
+    const targetShift = await withRlsTransaction(rlsCtx, async (tx) => {
+      const existingConfig = await tx.integrationConfig.findUnique({
+        where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
+      });
+
+      let roster: StaffShiftItem[] = [];
+      if (existingConfig?.configJson) {
+        try {
+          roster = JSON.parse(existingConfig.configJson);
+        } catch {
+          roster = [];
+        }
+      }
+
+      const shiftIndex = roster.findIndex((s) => s.id === shiftId);
+      if (shiftIndex === -1) {
+        throw httpError(404, "Shift record not found");
+      }
+
+      const shift = roster[shiftIndex];
+      await requireOutletAccess(membership, shift.outletId, tx);
+      await applyTransactionRlsContext(tx, { ...rlsCtx, outletId: shift.outletId });
+
+      if (status) {
+        shift.status = status;
+        if (status === "ACTIVE" && !shift.actualStartTime) {
+          shift.actualStartTime = new Date().toISOString();
+        }
+        if (status === "COMPLETED" && !shift.actualEndTime) {
+          shift.actualEndTime = new Date().toISOString();
+        }
+      }
+
+      if (breakMinutes !== undefined) {
+        shift.breakMinutes = (shift.breakMinutes || 0) + Number(breakMinutes);
+      }
+
+      if (closingPaise !== undefined) {
+        shift.closingPaise = Number(closingPaise);
+        shift.cashSalesPaise = Number(cashSalesPaise) || 0;
+        shift.cardSalesPaise = Number(cardSalesPaise) || 0;
+        shift.upiSalesPaise = Number(upiSalesPaise) || 0;
+        shift.expectedCashPaise = Number(expectedCashPaise) || 0;
+        shift.cashDifferencePaise = Number(cashDifferencePaise) || 0;
+        shift.reconciliationNotes = reconciliationNotes || undefined;
+        shift.status = "COMPLETED";
+        shift.actualEndTime = new Date().toISOString();
+
+        if (shift.cashierShiftId) {
+          await tx.cashierShift.updateMany({
+            where: { id: shift.cashierShiftId, tenantId, outletId: shift.outletId },
+            data: {
+              closingPaise: Number(closingPaise),
+              status: "CLOSED",
+              closedAt: new Date(),
+            },
+          });
+        }
+      }
+
+      roster[shiftIndex] = shift;
+
+      await tx.integrationConfig.update({
+        where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
+        data: {
+          configJson: JSON.stringify(roster),
+          lastSyncAt: new Date(),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: closingPaise !== undefined ? "CASHIER_SHIFT_CLOSED" : `STAFF_SHIFT_${status || "UPDATED"}`,
+          entity: "StaffShift",
+          entityId: shiftId,
+          metadataJson: JSON.stringify({
+            status: shift.status,
+            closingPaise,
+            cashDifferencePaise,
+            employeeName: shift.employeeName,
+          }),
+        },
+      });
+
+      return shift;
+    });
+
+    return NextResponse.json({ ok: true, shift: targetShift });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }

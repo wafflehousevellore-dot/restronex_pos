@@ -1,14 +1,71 @@
 import assert from "assert";
-import { prisma } from "../src/lib/db";
-import {
-  ingestOrder,
-  cancelOrder,
-  acknowledgeKitchenTicket,
-  updateKitchenTicketStatus,
-} from "../src/lib/order-ingestion";
-import { subscribeKdsEvents } from "../src/lib/kds-events";
+
+const FORBIDDEN_PROJECT_REF = "lyazkknncizzhqzamqmd";
+const ALLOWED_LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+function validateIsolatedTestDatabaseUrl(): { url: string; host: string; dbName: string } {
+  if (process.env.ALLOW_KDS_ORDER_FLOW_TEST !== "true") {
+    throw new Error(
+      "REFUSED: Set ALLOW_KDS_ORDER_FLOW_TEST=true to run KDS order-flow write tests."
+    );
+  }
+
+  const rawUrl = process.env.TEST_DATABASE_URL?.trim();
+  if (!rawUrl) {
+    throw new Error(
+      "REFUSED: TEST_DATABASE_URL is required (never falls back to DATABASE_URL, .env, or .env.local)."
+    );
+  }
+
+  if (rawUrl.toLowerCase().includes(FORBIDDEN_PROJECT_REF)) {
+    throw new Error(
+      `REFUSED: TEST_DATABASE_URL references forbidden project (${FORBIDDEN_PROJECT_REF}).`
+    );
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("REFUSED: TEST_DATABASE_URL is not a valid URL.");
+  }
+
+  if (parsed.protocol !== "postgresql:" && parsed.protocol !== "postgres:") {
+    throw new Error(
+      `REFUSED: TEST_DATABASE_URL must use postgresql:// or postgres:// (got ${parsed.protocol}).`
+    );
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (host.includes("supabase") || rawUrl.toLowerCase().includes("supabase.co") || rawUrl.toLowerCase().includes("pooler.supabase.com")) {
+    throw new Error("REFUSED: Supabase hosts are strictly forbidden for test-kds-order-flow.ts.");
+  }
+
+  if (!ALLOWED_LOCAL_HOSTS.has(host)) {
+    throw new Error(
+      `REFUSED: TEST_DATABASE_URL must target an isolated localhost PostgreSQL instance (got host=${host}).`
+    );
+  }
+
+  const dbName = parsed.pathname.replace(/^\/+/, "") || "postgres";
+  return { url: parsed.toString(), host, dbName };
+}
 
 async function runKdsComprehensiveSuite() {
+  const { url, host, dbName } = validateIsolatedTestDatabaseUrl();
+  process.env.DATABASE_URL = url;
+  process.env.DIRECT_URL = url;
+  console.log(`ℹ Target isolated test DB: host=${host}, db=${dbName}`);
+
+  const { prisma } = await import("../src/lib/db");
+  const {
+    ingestOrder,
+    cancelOrder,
+    acknowledgeKitchenTicket,
+    updateKitchenTicketStatus,
+  } = await import("../src/lib/order-ingestion");
+  const { broadcastKdsEvent, subscribeKdsEvents } = await import("../src/lib/kds-events");
+
   console.log("\n=================================================================");
   console.log("  RESTRO NEX — AUTOMATIC KITCHEN ORDER SYSTEM (KDS) TEST SUITE   ");
   console.log("=================================================================\n");
@@ -19,6 +76,7 @@ async function runKdsComprehensiveSuite() {
 
   let passed = 0;
   const total = 16;
+  let failed = false;
 
   async function seedTenantFixture(suffix: string) {
     const user = await prisma.user.create({
@@ -127,7 +185,7 @@ async function runKdsComprehensiveSuite() {
       totalPaise: 46200,
       isPaid: true,
       paymentMethod: "UPI",
-    });
+    }, { rlsContext: { userId: fixtureA.user.id, tenantId, outletId: outletAId, accessMode: "tenant_member" } });
     assert(posRes.ok === true && posRes.source === "POS", "POS order must be successfully ingested");
     assert(Boolean(posRes.ticketId), "Kitchen ticket must be created automatically for POS order");
     console.log("  ✓ PASS: POS order ingested and kitchen ticket generated automatically");
@@ -154,7 +212,7 @@ async function runKdsComprehensiveSuite() {
       isPaid: true,
       paymentMethod: "SWIGGY_PAY",
       riderDetails: { name: "Karan Singh", phone: "+91 9123456789" },
-    });
+    }, { rlsContext: { tenantId, outletId: outletAId, accessMode: "webhook_system" } });
     assert(swiggyRes.ok === true && swiggyRes.source === "SWIGGY", "Swiggy order ingested cleanly");
     console.log("  ✓ PASS: Swiggy order payload normalized and routed to kitchen without manual entry");
     passed++;
@@ -179,7 +237,7 @@ async function runKdsComprehensiveSuite() {
       isPaid: true,
       paymentMethod: "ZOMATO_PAY",
       riderDetails: { name: "Vikas Patel", phone: "+91 9555112233" },
-    });
+    }, { rlsContext: { tenantId, outletId: outletAId, accessMode: "webhook_system" } });
     assert(zomatoRes.ok === true && zomatoRes.source === "ZOMATO", "Zomato order ingested cleanly");
     console.log("  ✓ PASS: Zomato order payload normalized and routed to kitchen without manual entry");
     passed++;
@@ -203,7 +261,7 @@ async function runKdsComprehensiveSuite() {
       totalPaise: 23100,
       isPaid: true,
       paymentMethod: "ONLINE",
-    });
+    }, { rlsContext: { userId: fixtureA.user.id, tenantId, outletId: outletAId, accessMode: "tenant_member" } });
     assert(webRes.ok === true && webRes.source === "WEBSITE", "Website order ingested cleanly");
     console.log("  ✓ PASS: Online website order ingested and queued for KDS");
     passed++;
@@ -238,11 +296,15 @@ async function runKdsComprehensiveSuite() {
     // SCENARIO 8: Employee acknowledges the alert
     console.log("▶ Scenario 8: Kitchen employee acknowledges the alert");
     const targetTicket = kdsTickets[0];
-    const ackRes = await acknowledgeKitchenTicket({
-      ticketId: targetTicket.id,
-      tenantId,
-      userName: "Chef Anand",
-    });
+    const ackRes = await prisma.$transaction((tx) =>
+      acknowledgeKitchenTicket(tx, {
+        ticketId: targetTicket.id,
+        tenantId,
+        outletId: targetTicket.outletId,
+        userName: "Chef Anand",
+      })
+    );
+    if (ackRes.event) broadcastKdsEvent(ackRes.event);
     assert(ackRes.ok === true, "Acknowledge call must succeed");
     assert(ackRes.ticket.acknowledgedAt !== null, "acknowledgedAt timestamp recorded");
     assert(ackRes.ticket.acknowledgedBy === "Chef Anand", "acknowledgedBy staff recorded");
@@ -275,12 +337,16 @@ async function runKdsComprehensiveSuite() {
 
     // SCENARIO 11: Employee starts preparation
     console.log("▶ Scenario 11: Kitchen employee starts preparation (ACCEPTED -> PREPARING)");
-    const prepRes = await updateKitchenTicketStatus({
-      ticketId: targetTicket.id,
-      tenantId,
-      status: "PREPARING",
-      userName: "Chef Anand",
-    });
+    const prepRes = await prisma.$transaction((tx) =>
+      updateKitchenTicketStatus(tx, {
+        ticketId: targetTicket.id,
+        tenantId,
+        outletId: targetTicket.outletId,
+        status: "PREPARING",
+        userName: "Chef Anand",
+      })
+    );
+    if (prepRes.event) broadcastKdsEvent(prepRes.event);
     assert(prepRes.ok === true && prepRes.ticket.status === "PREPARING", "Ticket moved to PREPARING");
     const orderAfterPrep = await prisma.order.findUnique({ where: { id: targetTicket.orderId } });
     assert(orderAfterPrep?.status === "IN_PROGRESS" && orderAfterPrep?.kotStatus === "PREPARING", "Order synced to IN_PROGRESS");
@@ -289,12 +355,16 @@ async function runKdsComprehensiveSuite() {
 
     // SCENARIO 12: Employee marks the order ready
     console.log("▶ Scenario 12: Kitchen employee marks order ready (PREPARING -> READY)");
-    const readyRes = await updateKitchenTicketStatus({
-      ticketId: targetTicket.id,
-      tenantId,
-      status: "READY",
-      userName: "Chef Anand",
-    });
+    const readyRes = await prisma.$transaction((tx) =>
+      updateKitchenTicketStatus(tx, {
+        ticketId: targetTicket.id,
+        tenantId,
+        outletId: targetTicket.outletId,
+        status: "READY",
+        userName: "Chef Anand",
+      })
+    );
+    if (readyRes.event) broadcastKdsEvent(readyRes.event);
     assert(readyRes.ok === true && readyRes.ticket.status === "READY", "Ticket moved to READY");
     const orderAfterReady = await prisma.order.findUnique({ where: { id: targetTicket.orderId } });
     assert(orderAfterReady?.kotStatus === "READY", "Order kotStatus synced to READY");
@@ -309,7 +379,7 @@ async function runKdsComprehensiveSuite() {
       externalOrderId: `SWIG-${runTag}-202`,
       reason: "Customer cancelled via Swiggy app",
       source: "SWIGGY",
-    });
+    }, { rlsContext: { tenantId, outletId: outletAId, accessMode: "webhook_system" } });
     assert(cancelRes.ok === true, "Cancellation executed successfully");
     const cancelledOrder = await prisma.order.findFirst({
       where: { tenantId, aggregatorOrderId: `SWIG-${runTag}-202` },
@@ -337,7 +407,7 @@ async function runKdsComprehensiveSuite() {
       taxPaise: 900,
       totalPaise: 18900,
     };
-    const dupRes = await ingestOrder(zomatoPayloadDup);
+    const dupRes = await ingestOrder(zomatoPayloadDup, { rlsContext: { tenantId, outletId: outletAId, accessMode: "webhook_system" } });
     assert(dupRes.ok === true && dupRes.isDuplicate === true, "Idempotency detected duplicate order");
     const zomatoTicketsCount = await prisma.kitchenTicket.count({
       where: { tenantId, order: { orderNumber: `ZOM-${runTag}-303` } },
@@ -372,7 +442,7 @@ async function runKdsComprehensiveSuite() {
       taxPaise: 500,
       totalPaise: 10500,
       isPaid: true,
-    });
+    }, { rlsContext: { userId: fixtureB.user.id, tenantId: tenantBId, outletId: outletB1Id, accessMode: "tenant_member" } });
 
     const tenantATickets = await prisma.kitchenTicket.findMany({ where: { tenantId } });
     const tenantBTickets = await prisma.kitchenTicket.findMany({ where: { tenantId: tenantBId } });
@@ -383,8 +453,8 @@ async function runKdsComprehensiveSuite() {
 
     unsubscribe();
   } catch (err: any) {
+    failed = true;
     console.error("\n❌ TEST SUITE FAILED:", err);
-    process.exit(1);
   } finally {
     // Cleanup temporary test tenant data
     if (createdTenantIds.length > 0) {
@@ -401,7 +471,12 @@ async function runKdsComprehensiveSuite() {
     if (createdUserIds.length > 0) {
       await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } }).catch(() => {});
     }
+    await prisma.$disconnect().catch(() => {});
     console.log("\nℹ Temporary test fixtures cleaned up cleanly.");
+  }
+
+  if (failed) {
+    process.exit(1);
   }
 
   console.log("\n=================================================================");
@@ -409,4 +484,7 @@ async function runKdsComprehensiveSuite() {
   console.log("=================================================================\n");
 }
 
-runKdsComprehensiveSuite();
+runKdsComprehensiveSuite().catch((err) => {
+  console.error("\n❌ KDS TEST GUARD / STARTUP ERROR:", err instanceof Error ? err.message : String(err));
+  process.exit(1);
+});

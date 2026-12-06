@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSession, resolveTenantId } from "@/lib/auth";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { authErrorResponse, getTenantOutletScope, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
 
 export interface ReconciliationItem {
   id: string; // Order ID
@@ -32,47 +32,60 @@ export interface ReconciliationItem {
  * Reconciles orders against tender records and payment attempts.
  */
 export async function GET(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const { user, membership } = await requireStaffContext({
+      tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
+      permission: "reports.financial",
+    });
+    const tenantId = membership.tenantId;
+    const allowedOutlets = await getTenantOutletScope(membership, req.nextUrl.searchParams.get("outletId"));
+    const statusFilter = req.nextUrl.searchParams.get("status");
+    const limit = Math.min(100, Math.max(10, parseInt(req.nextUrl.searchParams.get("limit") || "60", 10)));
 
-  const tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
-
-  const rawOutletId = req.nextUrl.searchParams.get("outletId")?.trim() || null;
-  const outletId = rawOutletId && rawOutletId !== "ALL" ? rawOutletId : null;
-  const statusFilter = req.nextUrl.searchParams.get("status");
-  const limit = Math.min(100, Math.max(10, parseInt(req.nextUrl.searchParams.get("limit") || "60", 10)));
-
-  const orders = await prisma.order.findMany({
-    where: {
-      tenantId,
-      ...(outletId ? { outletId } : {}),
-      status: { not: "CANCELLED" },
-    },
-    include: {
-      outlet: { select: { id: true, name: true } },
-      payments: {
-        select: {
-          id: true,
-          method: true,
-          amountPaise: true,
-          status: true,
-          reference: true,
-          razorpayPaymentId: true,
-          cardLast4: true,
-          refundedPaise: true,
-        },
+    const { orders, reconciliationLogs } = await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        userEmail: user.email,
+        tenantId,
+        outletId: membership.outletId ?? null,
+        accessMode: "tenant_member",
       },
-    },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-  });
+      async (tx) => {
+        const orders = await tx.order.findMany({
+          where: {
+            tenantId,
+            outletId: { in: allowedOutlets },
+            status: { not: "CANCELLED" },
+          },
+          include: {
+            outlet: { select: { id: true, name: true } },
+            payments: {
+              select: {
+                id: true,
+                method: true,
+                amountPaise: true,
+                status: true,
+                reference: true,
+                razorpayPaymentId: true,
+                cardLast4: true,
+                refundedPaise: true,
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: limit,
+        });
 
-  const reconciliationLogs = await prisma.paymentReconciliationLog.findMany({
-    where: { tenantId },
-    orderBy: { reconciledAt: "desc" },
-    take: 100,
-  });
+        const reconciliationLogs = await tx.paymentReconciliationLog.findMany({
+          where: { tenantId },
+          orderBy: { reconciledAt: "desc" },
+          take: 100,
+        });
+
+        return { orders, reconciliationLogs };
+      }
+    );
   const logMap = new Map(reconciliationLogs.map((l) => [l.referenceId, l]));
 
   let matchedPaise = 0;
@@ -131,19 +144,22 @@ export async function GET(req: NextRequest) {
     ? items.filter((i) => i.reconciliationStatus === statusFilter)
     : items;
 
-  return NextResponse.json({
-    ok: true,
-    items: filteredItems,
-    summary: {
-      totalAuditedOrders: items.length,
-      matchedPaise,
-      discrepancyPaise,
-      pendingGatewayPaise,
-      aggregatorVolumePaise,
-      matchedCount: items.filter((i) => i.reconciliationStatus === "MATCHED").length,
-      discrepancyCount: items.filter((i) => i.reconciliationStatus === "DISCREPANCY" || i.reconciliationStatus === "UNPAID").length,
-    },
-  });
+    return NextResponse.json({
+      ok: true,
+      items: filteredItems,
+      summary: {
+        totalAuditedOrders: items.length,
+        matchedPaise,
+        discrepancyPaise,
+        pendingGatewayPaise,
+        aggregatorVolumePaise,
+        matchedCount: items.filter((i) => i.reconciliationStatus === "MATCHED").length,
+        discrepancyCount: items.filter((i) => i.reconciliationStatus === "DISCREPANCY" || i.reconciliationStatus === "UNPAID").length,
+      },
+    });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 /**
@@ -151,37 +167,117 @@ export async function GET(req: NextRequest) {
  * Sign off and resolve payment discrepancies with audit stamping.
  */
 export async function POST(req: NextRequest) {
-  const { userId } = await getSession();
-  if (!userId) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  try {
+    const body = await req.json();
+    const { orderId, status = "RESOLVED", notes } = body;
+    if (!orderId) return NextResponse.json({ error: "orderId required" }, { status: 400 });
 
-  const body = await req.json();
-  const tenantId = await resolveTenantId(userId, body.tenantId);
-  if (!tenantId) return NextResponse.json({ error: "Tenant required" }, { status: 400 });
+    const { user, membership } = await requireStaffContext({
+      tenantId: body?.tenantId || undefined,
+      permission: "reports.financial",
+    });
+    const tenantId = membership.tenantId;
 
-  const { orderId, status = "RESOLVED", notes } = body;
-  if (!orderId) return NextResponse.json({ error: "orderId required" }, { status: 400 });
-
-  const log = await prisma.paymentReconciliationLog.create({
-    data: {
+    const rlsCtx = {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email,
       tenantId,
-      source: "ORDER",
-      referenceId: orderId,
-      status,
-      notes: notes?.trim() || "Manually reconciled and authorized by manager.",
-      metadataJson: JSON.stringify({ userId, resolvedAt: new Date().toISOString() }),
-    },
-  });
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member" as const,
+    };
 
-  await prisma.auditLog.create({
-    data: {
-      tenantId,
-      userId,
-      action: "PAYMENT_RECONCILIATION_RESOLVED",
-      entity: "Order",
-      entityId: orderId,
-      metadataJson: JSON.stringify({ status, notes }),
-    },
-  });
+    const order = await withRlsTransaction(rlsCtx, (tx) =>
+      tx.order.findFirst({
+        where: { id: String(orderId), tenantId },
+        select: {
+          id: true,
+          outletId: true,
+          payments: {
+            select: {
+              id: true,
+              method: true,
+              status: true,
+              reference: true,
+              razorpayPaymentId: true,
+            },
+          },
+        },
+      })
+    );
+    if (!order) {
+      return NextResponse.json({ error: "Order not found in organization" }, { status: 404 });
+    }
+    await requireOutletAccess(membership, order.outletId);
 
-  return NextResponse.json({ ok: true, log });
+    if (status === "RESOLVED") {
+      const hasUnverifiedGateway = order.payments.some(
+        (p) =>
+          (p.method === "RAZORPAY_ONLINE" || p.method === "PHONEPE") &&
+          p.status !== "COMPLETED" &&
+          p.status !== "PARTIALLY_REFUNDED" &&
+          p.status !== "REFUNDED"
+      );
+      if (hasUnverifiedGateway) {
+        return NextResponse.json(
+          { error: "Cannot mark unverified or pending gateway transaction as resolved." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const txOutcome = await withRlsTransaction(
+      { ...rlsCtx, outletId: order.outletId },
+      async (tx) => {
+        if (status === "RESOLVED") {
+          const existingResolved = await tx.paymentReconciliationLog.findFirst({
+            where: {
+              tenantId,
+              source: "ORDER",
+              referenceId: order.id,
+              status: "RESOLVED",
+            },
+          });
+          if (existingResolved) {
+            return {
+              error: "Order has already been reconciled and resolved.",
+              status: 409 as const,
+            };
+          }
+        }
+
+        const log = await tx.paymentReconciliationLog.create({
+          data: {
+            tenantId,
+            source: "ORDER",
+            referenceId: order.id,
+            status,
+            notes: notes?.trim() || "Manually reconciled and authorized by manager.",
+            metadataJson: JSON.stringify({ userId: user.id, resolvedAt: new Date().toISOString() }),
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: user.id,
+            action: "PAYMENT_RECONCILIATION_RESOLVED",
+            entity: "Order",
+            entityId: order.id,
+            metadataJson: JSON.stringify({ status, notes }),
+          },
+        });
+
+        return { ok: true as const, log };
+      }
+    );
+
+    if ("error" in txOutcome) {
+      return NextResponse.json({ error: txOutcome.error }, { status: txOutcome.status });
+    }
+
+    return NextResponse.json({ ok: true, log: txOutcome.log });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
