@@ -106,10 +106,17 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   const inFlightContextRef = useRef(false);
   const isOnlineRef = useRef(true);
   const lastSessionIdRef = useRef<string | null>(null);
+  const getTokenRef = useRef(getToken);
+  const sessionRef = useRef(session);
 
   useEffect(() => {
     isOnlineRef.current = isOnline;
   }, [isOnline]);
+
+  useEffect(() => {
+    getTokenRef.current = getToken;
+    sessionRef.current = session;
+  }, [getToken, session]);
 
   // Clear stale error/expired state immediately whenever sign-in or sessionId changes
   useEffect(() => {
@@ -178,7 +185,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       setActiveOutletId(null);
       return;
     }
-    if (!session) return;
+    if (!sessionRef.current) return;
 
     // Prevent infinite 401 retry loop for the same Clerk session
     if (sessionId && blocked401SessionRef.current === sessionId) {
@@ -219,11 +226,11 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
           (firstErr.code === "AUTH_JWT_EXPIRED" || firstErr.code === "AUTH_JWT_INVALID")
         ) {
           const freshTok =
-            (await session?.getToken({ skipCache: true }).catch(() => null)) ||
-            (await getToken({ skipCache: true }).catch(() => null)) ||
+            (await sessionRef.current?.getToken({ skipCache: true }).catch(() => null)) ||
+            (await getTokenRef.current({ skipCache: true }).catch(() => null)) ||
             null;
           if (freshTok) {
-            logger.info("clerk_token_force_refreshed", { hasSession: Boolean(session) });
+            logger.info("clerk_token_force_refreshed", { hasSession: Boolean(sessionRef.current) });
             data = await api.get<MobileContextResponse>(API_ENDPOINTS.mobileContext, {
               Authorization: `Bearer ${freshTok}`,
               ...(savedTenant ? { "x-tenant-id": savedTenant } : {}),
@@ -270,7 +277,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       inFlightContextRef.current = false;
       setLoadingContext(false);
     }
-  }, [api, authReady, isLoaded, isSignedIn, session, sessionId, getToken]);
+  }, [api, authReady, isLoaded, isSignedIn, sessionId]);
 
   useEffect(() => {
     void refreshContext();
