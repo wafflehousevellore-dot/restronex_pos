@@ -8,6 +8,11 @@
     "userInterfaceStyle": "light",
     "backgroundColor": "#F8FAF9",
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F8FAF9"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.restronex.pos",
@@ -23,7 +28,9 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundColor": "#F8FAF9"
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "backgroundColor": "#020D0B"
       },
       "permissions": [
         "CAMERA",
@@ -46,6 +53,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "./plugins/withOfficialSplash",
       [
         "expo-camera",
         {

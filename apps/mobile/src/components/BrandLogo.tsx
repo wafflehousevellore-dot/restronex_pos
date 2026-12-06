@@ -27,12 +27,10 @@ export function BrandLogo({
           width: iconDim,
           height: iconDim,
           borderRadius: radius,
-          backgroundColor: colors.accent,
+          backgroundColor: "#020D0B",
           overflow: "hidden",
           alignItems: "center",
           justifyContent: "center",
-          borderWidth: 1,
-          borderColor: colors.border,
         }}
       >
         <Image
