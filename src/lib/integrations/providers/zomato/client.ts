@@ -72,19 +72,24 @@ export class ZomatoApiClient {
       return { success: false, error: "Zomato partner credentials not configured." };
     }
 
-    const response = await fetch(`${this.baseUrl}/restaurants/${storeId}/status`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${this.credentials.apiKey}`,
-      },
-      body: JSON.stringify({
-        status: isOnline ? "ONLINE" : "OFFLINE",
-        reason: reason || "Manual toggle via RestroNex",
-      }),
-    });
+    try {
+      const response = await fetch(`${this.baseUrl}/restaurants/${storeId}/status`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${this.credentials.apiKey}`,
+        },
+        body: JSON.stringify({
+          status: isOnline ? "ONLINE" : "OFFLINE",
+          reason: reason || "Manual toggle via RestroNex",
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
 
-    return { success: response.ok };
+      return { success: response.ok, error: response.ok ? undefined : response.statusText };
+    } catch (err) {
+      return { success: false, error: (err as Error).message };
+    }
   }
 
   public async updateItemAvailability(storeId: string, itemIds: string[], isAvailable: boolean) {
@@ -92,19 +97,24 @@ export class ZomatoApiClient {
       return { success: false, error: "Zomato partner credentials not configured.", updatedCount: 0 };
     }
 
-    const response = await fetch(`${this.baseUrl}/restaurants/${storeId}/items/availability`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${this.credentials.apiKey}`,
-      },
-      body: JSON.stringify({
-        item_ids: itemIds,
-        in_stock: isAvailable,
-      }),
-    });
+    try {
+      const response = await fetch(`${this.baseUrl}/restaurants/${storeId}/items/availability`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${this.credentials.apiKey}`,
+        },
+        body: JSON.stringify({
+          item_ids: itemIds,
+          in_stock: isAvailable,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
 
-    return { success: response.ok, updatedCount: itemIds.length };
+      return { success: response.ok, updatedCount: response.ok ? itemIds.length : 0 };
+    } catch (err) {
+      return { success: false, error: (err as Error).message, updatedCount: 0 };
+    }
   }
 
   public async updateOrderStatus(
@@ -118,23 +128,28 @@ export class ZomatoApiClient {
       return { success: false, error: "Zomato partner credentials not configured." };
     }
 
-    const response = await fetch(`${this.baseUrl}/restaurants/${storeId}/orders/${orderId}/status`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${this.credentials.apiKey}`,
-      },
-      body: JSON.stringify({
-        status,
-        prep_time: prepTimeMinutes,
-        reason: cancelReason,
-      }),
-    });
+    try {
+      const response = await fetch(`${this.baseUrl}/restaurants/${storeId}/orders/${orderId}/status`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${this.credentials.apiKey}`,
+        },
+        body: JSON.stringify({
+          status,
+          prep_time: prepTimeMinutes,
+          reason: cancelReason,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
 
-    return {
-      success: response.ok,
-      message: response.ok ? "Status updated on Zomato" : undefined,
-      error: response.ok ? undefined : response.statusText,
-    };
+      return {
+        success: response.ok,
+        message: response.ok ? "Status updated on Zomato" : undefined,
+        error: response.ok ? undefined : response.statusText,
+      };
+    } catch (err) {
+      return { success: false, error: (err as Error).message };
+    }
   }
 }

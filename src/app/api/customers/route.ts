@@ -97,6 +97,7 @@ export async function GET(req: NextRequest) {
         const custRows = await tx.customer.findMany({
           where: { tenantId },
           orderBy: { createdAt: "desc" },
+          take: 250,
           include: {
             loyaltyTxns: { orderBy: { createdAt: "desc" }, take: 3 },
           },
@@ -110,6 +111,7 @@ export async function GET(req: NextRequest) {
           where: { tenantId, isPaid: true },
           select: { customerPhone: true, customerId: true, createdAt: true, outletId: true },
           orderBy: { createdAt: "desc" },
+          take: 500,
         });
         return {
           customers: custRows,
