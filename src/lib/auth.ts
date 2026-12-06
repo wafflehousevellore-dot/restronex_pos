@@ -262,13 +262,19 @@ export async function getSession(): Promise<{
                 isPlatformAdmin: false,
               },
             });
+            await applyTransactionRlsContext(tx, {
+              userId: u.id,
+              clerkUserId,
+              userEmail: email ? email.toLowerCase() : null,
+              accessMode: "signup_flow",
+            });
             await tx.auditLog.create({
               data: {
                 userId: u.id,
-                action: "USER_CREATED_VIA_CLERK",
+                action: "USER_SIGNUP",
                 entity: "User",
                 entityId: u.id,
-                metadataJson: JSON.stringify({ clerkUserId, email }),
+                metadataJson: JSON.stringify({ event: "USER_CREATED_VIA_CLERK", clerkUserId, email }),
               },
             });
           }
@@ -459,8 +465,11 @@ export async function getSession(): Promise<{
         orgId,
       };
     }
-  } catch {
-    // Clerk not configured or not authenticated - fall through to JWT
+  } catch (err: any) {
+    console.warn("[getSession] unexpected error in Clerk auth path:", err?.message || err);
+    if (!authErrorCode) {
+      authErrorCode = "AUTH_CLERK_USER_LOOKUP_FAILED";
+    }
   }
 
   // 2) Fallback: JWT cookie (never grants Platform Admin privileges)

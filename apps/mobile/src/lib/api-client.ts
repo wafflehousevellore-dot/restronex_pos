@@ -71,6 +71,13 @@ export class RestroNexApiClient {
 
     try {
       const url = `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+      logger.info("api_request", {
+        baseUrl: this.baseUrl,
+        path,
+        method,
+        hasAuth: Boolean(headers.Authorization),
+        hasTenant: Boolean(headers["x-tenant-id"]),
+      });
       const res = await fetch(url, {
         method,
         headers,
@@ -113,6 +120,14 @@ export class RestroNexApiClient {
           "Request was canceled before completion. Please retry.",
           0,
           "REQUEST_CANCELED"
+        );
+      }
+      if (/ssl|tls|cert|handshake|trust anchor|enotfound|eai_again|dns|resolve host/i.test(errMsg)) {
+        logger.warn("api_dns_tls_error", { path, method, msg: errMsg });
+        throw new ApiError(
+          "Secure connection to server failed (DNS/TLS). Check staging endpoint and network.",
+          0,
+          "DNS_TLS_ERROR"
         );
       }
       throw new ApiError(errMsg || "Network request failed", 0, "NETWORK_ERROR");

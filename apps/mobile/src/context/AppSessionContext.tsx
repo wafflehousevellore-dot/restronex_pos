@@ -8,6 +8,7 @@ import React, {
   useState,
 } from "react";
 import NetInfo from "@react-native-community/netinfo";
+import { AppState } from "react-native";
 import { useAuth, useSession } from "@clerk/clerk-expo";
 import { logger } from "@/lib/logger";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
@@ -221,6 +222,17 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     void refreshContext();
   }, [refreshContext]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active" && isLoaded && isSignedIn && !sessionExpired) {
+        if (!context || contextError) {
+          void refreshContext();
+        }
+      }
+    });
+    return () => sub.remove();
+  }, [isLoaded, isSignedIn, sessionExpired, context, contextError, refreshContext]);
 
   const selectTenant = useCallback(
     async (tenantId: string) => {

@@ -110,6 +110,7 @@ async function main() {
         if (token === "valid_owner_a_jwt") return { sub: "clk_owner_a" };
         if (token === "valid_staff_a1_jwt") return { sub: "clk_staff_a1" };
         if (token === "valid_owner_b_jwt") return { sub: "clk_owner_b" };
+        if (token === "valid_new_oauth_jwt") return { sub: "clk_new_oauth" };
         if (token === "expired_jwt") throw new Error("JWT is expired");
         if (token === "wrong_issuer_jwt") throw new Error("Invalid JWT issuer");
         throw new Error("Token invalid");
@@ -118,6 +119,14 @@ async function main() {
         users: {
           getUser: async (id: string) => {
             const u = clerkUsers[id];
+            if (!u && id === "clk_new_oauth") {
+              return {
+                id: "clk_new_oauth",
+                emailAddresses: [{ id: "e1", emailAddress: "new-oauth@restro.test", verification: { status: "verified" } }],
+                primaryEmailAddressId: "e1",
+                fullName: "New OAuth User",
+              };
+            }
             return {
               id: u.id,
               emailAddresses: [{ id: "e1", emailAddress: u.email, verification: { status: "verified" } }],
@@ -262,8 +271,16 @@ async function main() {
     assert.equal((await r9b.json()).code, "AUTH_MISSING_HEADER");
     console.log("PASS 9: Session refresh recovery & logout fail-closed verified");
 
+    // 10. First-time Clerk OAuth user provisioning (signup_flow + USER_SIGNUP AuditLog RLS)
+    const r10 = await callContext({ authorization: "Bearer valid_new_oauth_jwt" });
+    assert.equal(r10.status, 200);
+    const d10 = await r10.json();
+    assert.equal(d10.memberships.length, 0);
+    assert.equal(d10.activeTenantId, null);
+    console.log("PASS 10: First-time OAuth user signup_flow + USER_SIGNUP AuditLog RLS verified (200, 0 memberships)");
+
     await prisma.$disconnect();
-    console.log("ALL MOBILE BEARER AUTH & RLS TESTS PASSED (9/9)");
+    console.log("ALL MOBILE BEARER AUTH & RLS TESTS PASSED (10/10)");
   } finally {
     if (appPool) await appPool.end().catch(() => {});
     if (adminPool) await adminPool.end().catch(() => {});

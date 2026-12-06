@@ -102,6 +102,23 @@ async function main() {
       () => fastTimeoutClient.get("/api/mobile/context"),
       (err: any) => err instanceof ApiError && err.status === 408 && err.code === "TIMEOUT"
     );
+
+    // DNS/TLS error classification -> DNS_TLS_ERROR (never SESSION EXPIRED)
+    globalThis.fetch = (async () => {
+      throw new Error("javax.net.ssl.SSLHandshakeException: Chain validation failed");
+    }) as any;
+    await assert.rejects(
+      () => client.get("/api/mobile/context"),
+      (err: any) => err instanceof ApiError && err.status === 0 && err.code === "DNS_TLS_ERROR"
+    );
+
+    // Backend 5xx error -> ApiError(502), never misclassified as 401
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ error: "Upstream unavailable" }), { status: 502 })) as any;
+    await assert.rejects(
+      () => client.get("/api/mobile/context"),
+      (err: any) => err instanceof ApiError && err.status === 502
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }
