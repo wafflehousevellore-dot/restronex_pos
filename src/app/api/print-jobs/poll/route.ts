@@ -34,11 +34,27 @@ export async function GET(req: NextRequest) {
         accessMode: "tenant_member",
       },
       async (tx) => {
+        const staleCutoff = new Date(Date.now() - 5 * 60 * 1000);
+        await tx.printJob.updateMany({
+          where: {
+            tenantId,
+            outletId: { in: allowedOutlets },
+            status: "PRINT_REQUESTED",
+            attempts: { lt: 3 },
+            updatedAt: { lt: staleCutoff },
+          },
+          data: {
+            status: "QUEUED",
+            lastError: "Requeued after stale PRINT_REQUESTED claim (>5m)",
+          },
+        });
+
         const candidates = await tx.printJob.findMany({
           where: {
             tenantId,
             outletId: { in: allowedOutlets },
             status: "QUEUED",
+            attempts: { lt: 3 },
           },
           include: {
             printer: {
@@ -49,25 +65,21 @@ export async function GET(req: NextRequest) {
           take: 10,
         });
 
-        const claimed: typeof candidates = [];
-        for (const job of candidates) {
-          const claim = await tx.printJob.updateMany({
-            where: {
-              id: job.id,
-              tenantId,
-              outletId: job.outletId,
-              status: "QUEUED",
-            },
-            data: {
-              status: "PRINT_REQUESTED",
-              attempts: { increment: 1 },
-            },
-          });
-          if (claim.count === 1) {
-            claimed.push(job);
-          }
-        }
-        return claimed;
+        if (candidates.length === 0) return [];
+
+        const candidateIds = candidates.map((j) => j.id);
+        const claimedRows = await tx.$queryRaw<Array<{ id: string }>>`
+          UPDATE "PrintJob"
+          SET "status" = 'PRINT_REQUESTED',
+              "attempts" = "attempts" + 1,
+              "updatedAt" = NOW()
+          WHERE "id" = ANY(${candidateIds}::text[])
+            AND "tenantId" = ${tenantId}
+            AND "status" = 'QUEUED'
+          RETURNING "id"
+        `;
+        const claimedSet = new Set(claimedRows.map((r) => r.id));
+        return candidates.filter((j) => claimedSet.has(j.id));
       }
     );
 

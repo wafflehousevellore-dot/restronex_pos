@@ -126,7 +126,20 @@ export async function GET(req: NextRequest) {
           outlet: { select: { id: true, name: true, city: true } },
           aggregatorReference: true,
           whatsAppLogs: { orderBy: { createdAt: "desc" }, take: 2 },
-          printJobs: { orderBy: { createdAt: "desc" }, take: 2 },
+          printJobs: {
+            orderBy: { createdAt: "desc" },
+            take: 2,
+            select: {
+              id: true,
+              status: true,
+              jobType: true,
+              paperWidth: true,
+              attempts: true,
+              lastError: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          },
         },
         orderBy: { createdAt: "desc" },
       });
