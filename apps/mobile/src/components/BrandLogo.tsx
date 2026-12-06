@@ -27,7 +27,7 @@ export function BrandLogo({
           width: iconDim,
           height: iconDim,
           borderRadius: radius,
-          backgroundColor: "#0F1E19",
+          backgroundColor: colors.accent,
           overflow: "hidden",
           alignItems: "center",
           justifyContent: "center",

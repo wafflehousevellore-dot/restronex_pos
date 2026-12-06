@@ -65,7 +65,7 @@ export default function RootLayout() {
         <ClerkProvider publishableKey={publishableKey} tokenCache={clerkTokenCache}>
           <QueryClientProvider client={queryClient}>
             <AppSessionProvider>
-              <StatusBar style="light" />
+              <StatusBar style="dark" />
               <Stack
                 screenOptions={{
                   headerShown: false,
