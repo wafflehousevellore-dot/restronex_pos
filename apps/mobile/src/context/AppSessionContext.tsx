@@ -60,6 +60,14 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
   const [authReady, setAuthReady] = useState(false);
 
+  const blocked401SessionRef = useRef<string | null>(null);
+  const inFlightContextRef = useRef(false);
+  const isOnlineRef = useRef(true);
+  const lastSessionIdRef = useRef<string | null>(null);
+  const isSignedInRef = useRef(Boolean(isSignedIn));
+  const getTokenRef = useRef(getToken);
+  const sessionRef = useRef(session);
+
   const [api] = useState(
     () =>
       new RestroNexApiClient({
@@ -70,26 +78,29 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   );
 
   useEffect(() => {
+    isSignedInRef.current = Boolean(isSignedIn);
+    getTokenRef.current = getToken;
+    sessionRef.current = session;
     api.setAuthProvider(
       async () => {
-        if (!isSignedIn) return null;
+        if (!isSignedInRef.current) return null;
         const delays = [0, 200, 400, 600, 800, 1000];
         for (const delay of delays) {
           if (delay > 0) {
             await new Promise((r) => setTimeout(r, delay));
           }
           const tok =
-            (await session?.getToken().catch(() => null)) ||
-            (await getToken().catch(() => null)) ||
+            (await sessionRef.current?.getToken().catch(() => null)) ||
+            (await getTokenRef.current().catch(() => null)) ||
             null;
           if (tok) {
-            logger.info("clerk_token_acquired", { hasSession: Boolean(session), delay });
+            logger.info("clerk_token_acquired", { hasSession: Boolean(sessionRef.current), delay });
             return tok;
           }
         }
         logger.warn("clerk_token_missing_after_retries", {
-          isSignedIn: Boolean(isSignedIn),
-          hasSession: Boolean(session),
+          isSignedIn: Boolean(isSignedInRef.current),
+          hasSession: Boolean(sessionRef.current),
         });
         throw new ApiError(
           "Session token could not be minted. Check network or sign in again.",
@@ -102,21 +113,9 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     setAuthReady(true);
   }, [api, isSignedIn, getToken, session, activeTenantId]);
 
-  const blocked401SessionRef = useRef<string | null>(null);
-  const inFlightContextRef = useRef(false);
-  const isOnlineRef = useRef(true);
-  const lastSessionIdRef = useRef<string | null>(null);
-  const getTokenRef = useRef(getToken);
-  const sessionRef = useRef(session);
-
   useEffect(() => {
     isOnlineRef.current = isOnline;
   }, [isOnline]);
-
-  useEffect(() => {
-    getTokenRef.current = getToken;
-    sessionRef.current = session;
-  }, [getToken, session]);
 
   // Clear stale error/expired state immediately whenever sign-in or sessionId changes
   useEffect(() => {

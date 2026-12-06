@@ -95,7 +95,14 @@ export class RestroNexApiClient {
 
       if (!res.ok) {
         const msg = data?.error || data?.message || `Request failed (${res.status})`;
-        logger.warn("api_error", { path, method, status: res.status, msg });
+        logger.warn("api_error", {
+          path,
+          method,
+          status: res.status,
+          code: data?.code ?? null,
+          hasAuth: Boolean(headers.Authorization),
+          msg,
+        });
         throw new ApiError(msg, res.status, data?.code);
       }
 
