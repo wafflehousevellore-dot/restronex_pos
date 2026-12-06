@@ -77,9 +77,18 @@ export async function GET(req: NextRequest) {
 
     if (startDate || endDate) {
       where.createdAt = {};
-      if (startDate) where.createdAt.gte = new Date(startDate);
+      if (startDate) {
+        const parsedStart = new Date(startDate);
+        if (Number.isNaN(parsedStart.getTime())) {
+          return NextResponse.json({ error: "Invalid startDate query parameter" }, { status: 400 });
+        }
+        where.createdAt.gte = parsedStart;
+      }
       if (endDate) {
         const end = new Date(endDate);
+        if (Number.isNaN(end.getTime())) {
+          return NextResponse.json({ error: "Invalid endDate query parameter" }, { status: 400 });
+        }
         end.setHours(23, 59, 59, 999);
         where.createdAt.lte = end;
       }

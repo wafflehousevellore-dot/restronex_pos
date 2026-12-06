@@ -65,6 +65,32 @@ async function run() {
     assert.equal(syncRes.synced, 1);
     assert.equal(syncRes.remaining.length, 0);
     assert.equal(syncCalls, 1);
+
+    // Concurrent enqueue during sync must not lose the newly enqueued mutation
+    const k2 = generateIdempotencyKey("pos");
+    const k3 = generateIdempotencyKey("pos");
+    await enqueueOfflineMutation({
+      kind: "ORDER_STATUS",
+      endpoint: "/api/orders",
+      method: "PATCH",
+      payload: { orderId: "ord_2", status: "READY" },
+      idempotencyKey: k2,
+    });
+    await Promise.all([
+      syncOfflineQueue(client),
+      enqueueOfflineMutation({
+        kind: "ORDER_STATUS",
+        endpoint: "/api/orders",
+        method: "PATCH",
+        payload: { orderId: "ord_3", status: "SERVED" },
+        idempotencyKey: k3,
+      }),
+    ]);
+    const afterConcurrent = await getOfflineQueue();
+    assert.equal(afterConcurrent.length, 1, "Concurrent enqueue during sync must be preserved");
+    assert.equal(afterConcurrent[0].idempotencyKey, k3);
+    await syncOfflineQueue(client);
+    assert.equal((await getOfflineQueue()).length, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }

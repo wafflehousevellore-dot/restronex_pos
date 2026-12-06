@@ -1,9 +1,11 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 export default ({ config }: ConfigContext): ExpoConfig => {
-  const isStaging = process.env.EXPO_PUBLIC_APP_ENV === "staging";
+  const appEnv = process.env.EXPO_PUBLIC_APP_ENV;
+  const isStaging = appEnv === "staging";
+  const isQa = appEnv === "qa";
 
-  if (!isStaging) {
+  if (!isStaging && !isQa) {
     return {
       ...config,
       name: config.name ?? "RestroNex POS",
@@ -13,16 +15,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   return {
     ...config,
-    name: "RestroNex POS Staging",
+    name: isQa ? "RestroNex POS QA" : "RestroNex POS Staging",
     slug: config.slug ?? "restronex-pos",
     scheme: "restronex",
     android: {
       ...config.android,
-      package: "com.restronex.pos.staging",
+      package: isQa ? "com.restronex.pos.qa" : "com.restronex.pos.staging",
     },
     extra: {
       ...config.extra,
-      appEnv: "staging",
+      appEnv,
     },
   };
 };
