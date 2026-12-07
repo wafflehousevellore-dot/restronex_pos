@@ -10,11 +10,13 @@ import React, {
 import NetInfo from "@react-native-community/netinfo";
 import { AppState } from "react-native";
 import { useAuth, useSession } from "@clerk/clerk-expo";
+import { useQueryClient } from "@tanstack/react-query";
 import { logger } from "@/lib/logger";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import type { MobileContextResponse, OutletSummary } from "@restronex/shared-types";
 import { ApiError, RestroNexApiClient, resolveApiBaseUrl } from "@/lib/api-client";
 import { getOfflineQueue, syncOfflineQueue } from "@/lib/offline-queue";
+import { CrossPlatformSyncEngine, type SyncReason, type SyncSnapshot } from "@/lib/realtime-sync";
 import {
   getStoredOutletId,
   getStoredTenantId,
@@ -35,18 +37,24 @@ interface AppSessionValue {
   sessionExpired: boolean;
   isOnline: boolean;
   pendingSyncCount: number;
+  lastSyncedAt: string | null;
+  isSyncing: boolean;
   refreshContext: () => Promise<void>;
   selectTenant: (tenantId: string) => Promise<void>;
   selectOutlet: (outletId: string) => Promise<void>;
   syncNow: () => Promise<void>;
+  triggerLiveSync: (reason?: SyncReason, keys?: readonly string[]) => Promise<void>;
   showToast: (message: string, tone?: "success" | "error") => void;
 }
 
 const AppSessionContext = createContext<AppSessionValue | null>(null);
 
 export function AppSessionProvider({ children }: { children: React.ReactNode }) {
+  const qc = useQueryClient();
   const { isLoaded, isSignedIn, sessionId, getToken } = useAuth();
   const { session } = useSession();
+  const [syncEngine] = useState(() => new CrossPlatformSyncEngine(2000));
+  const [syncSnap, setSyncSnap] = useState<SyncSnapshot>(() => syncEngine.getSnapshot());
   const [activeTenantId, setActiveTenantId] = useState<string | null>(null);
   const [activeOutletId, setActiveOutletId] = useState<string | null>(null);
   const [context, setContext] = useState<MobileContextResponse | null>(null);
@@ -283,16 +291,42 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     void refreshContext();
   }, [refreshContext]);
 
+  useEffect(() => syncEngine.subscribe(setSyncSnap), [syncEngine]);
+
+  const triggerLiveSync = useCallback(
+    async (reason: SyncReason = "manual", keys?: readonly string[]) => {
+      if (!isSignedIn || !isOnlineRef.current || blocked401SessionRef.current) return;
+      await syncEngine.triggerSync(qc, reason, {
+        force: reason === "manual" || reason === "network_reconnect" || reason === "post_mutation",
+        keys,
+      });
+    },
+    [isSignedIn, qc, syncEngine]
+  );
+
   useEffect(() => {
     const sub = AppState.addEventListener("change", (nextState) => {
       if (nextState === "active" && isLoaded && isSignedIn && !sessionExpired) {
         if (!context || contextError) {
           void refreshContext();
+        } else {
+          void syncNow();
+          void triggerLiveSync("foreground_resume");
         }
       }
     });
     return () => sub.remove();
-  }, [isLoaded, isSignedIn, sessionExpired, context, contextError, refreshContext]);
+  }, [isLoaded, isSignedIn, sessionExpired, context, contextError, refreshContext, syncNow, triggerLiveSync]);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || !context || sessionExpired || !isOnline) return;
+    const interval = setInterval(() => {
+      if (AppState.currentState === "active") {
+        void triggerLiveSync("interval");
+      }
+    }, 10_000);
+    return () => clearInterval(interval);
+  }, [isLoaded, isSignedIn, context, sessionExpired, isOnline, triggerLiveSync]);
 
   const selectTenant = useCallback(
     async (tenantId: string) => {
@@ -337,10 +371,13 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         sessionExpired,
         isOnline,
         pendingSyncCount,
+        lastSyncedAt: syncSnap.lastSyncedAt,
+        isSyncing: syncSnap.isSyncing,
         refreshContext,
         selectTenant,
         selectOutlet,
         syncNow,
+        triggerLiveSync,
         showToast,
       }}
     >

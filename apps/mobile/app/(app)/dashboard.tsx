@@ -21,7 +21,7 @@ import { useResponsive } from "@/hooks/useResponsive";
 export default function DashboardScreen() {
   const router = useRouter();
   const { isTablet } = useResponsive();
-  const { api, context, activeOutlet, activeOutletId } = useAppSession();
+  const { api, context, activeOutlet, activeOutletId, isOnline, lastSyncedAt, isSyncing, triggerLiveSync } = useAppSession();
 
   const ordersQuery = useQuery({
     queryKey: ["orders", activeOutletId],
@@ -86,6 +86,16 @@ export default function DashboardScreen() {
           </Pressable>
         }
       />
+
+      <Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+          <Badge label={isOnline ? (isSyncing ? "SYNCING" : "LIVE SYNC") : "OFFLINE"} tone={isOnline ? "success" : "warning"} />
+          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+            {lastSyncedAt ? `Updated ${formatDateTime(lastSyncedAt)}` : "Synced with production"}
+          </Text>
+        </View>
+        <Button title="Sync" variant="secondary" onPress={() => void triggerLiveSync("manual")} />
+      </Card>
 
       {ordersQuery.isError ? (
         <ErrorState

@@ -18,6 +18,7 @@ import {
 import { colors, formatDateTime, formatMoney, spacing } from "@/theme/tokens";
 import { enqueueOfflineMutation, generateIdempotencyKey } from "@/lib/offline-queue";
 import { hasAnyMobilePermission, hasMobilePermission } from "@/lib/permissions";
+import { shareReceiptText } from "@/lib/printer";
 
 const STATUS_TABS: Array<"ALL" | OrderStatus> = [
   "ALL",
@@ -70,6 +71,20 @@ export default function OrdersScreen() {
       void qc.invalidateQueries({ queryKey: ["orders"] });
     },
     onError: (err: any) => showToast(err?.message || "Update failed", "error"),
+  });
+
+  const reprintMutation = useMutation({
+    mutationFn: (orderId: string) =>
+      api.post<any>(API_ENDPOINTS.printJobs, {
+        outletId: activeOutletId,
+        orderId,
+        jobType: "BILL",
+      }),
+    onSuccess: (res: any) => {
+      showToast(res?.message || "Bill reprint queued");
+      void qc.invalidateQueries({ queryKey: ["print-jobs"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Reprint failed", "error"),
   });
 
   const orders: OrderDTO[] = Array.isArray(ordersQuery.data)
@@ -196,6 +211,39 @@ export default function OrdersScreen() {
                 }
               />
             ) : null}
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Button
+                title="Reprint Bill"
+                variant="secondary"
+                loading={reprintMutation.isPending}
+                onPress={() => reprintMutation.mutate(selectedOrder.id)}
+                style={{ flex: 1 }}
+              />
+              <Button
+                title="Share Receipt"
+                variant="secondary"
+                onPress={() =>
+                  void shareReceiptText({
+                    restaurantName: context?.memberships[0]?.tenantName || "RestroNex",
+                    invoiceNumber: selectedOrder.orderNumber,
+                    date: formatDateTime(selectedOrder.createdAt),
+                    items: (selectedOrder.items || []).map((it) => ({
+                      name: it.name,
+                      quantity: it.quantity,
+                      unitPricePaise: it.unitPricePaise,
+                      totalPaise: it.totalPaise,
+                    })),
+                    subtotalPaise: selectedOrder.subtotalPaise,
+                    taxPaise: selectedOrder.taxPaise,
+                    discountPaise: selectedOrder.discountPaise,
+                    totalPaise: selectedOrder.totalPaise,
+                    paymentMethod: selectedOrder.paymentMethod || "COUNTER",
+                    paymentStatus: selectedOrder.paymentStatus || "PAID",
+                  })
+                }
+                style={{ flex: 1 }}
+              />
+            </View>
             {selectedOrder.status !== "CANCELLED" &&
             selectedOrder.status !== "COMPLETED" &&
             hasMobilePermission(context?.activeRole, "orders.cancel") ? (

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { Alert, Share, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import { useAppSession } from "@/context/AppSessionContext";
@@ -34,6 +34,14 @@ export default function PrintersAndHardwareScreen() {
   const [connectionString, setConnectionString] = useState("");
   const [station, setStation] = useState<"BILLING" | "KITCHEN">("BILLING");
   const [lastPreview, setLastPreview] = useState<string[] | null>(null);
+  const [editingPrinter, setEditingPrinter] = useState<any | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editConnection, setEditConnection] = useState("");
+  const [editBridgeUrl, setEditBridgeUrl] = useState("");
+  const [editPaperWidth, setEditPaperWidth] = useState<"80mm" | "58mm">("80mm");
+  const [editAutoPrint, setEditAutoPrint] = useState(false);
+  const [editQrEnabled, setEditQrEnabled] = useState(true);
+  const [editDefaultBilling, setEditDefaultBilling] = useState(false);
 
   const canEdit = ["OWNER", "MANAGER", "HEAD_OFFICE"].includes(
     (context?.activeRole || "").toUpperCase()
@@ -103,6 +111,39 @@ export default function PrintersAndHardwareScreen() {
     onError: (err: any) => showToast(err?.message || "Retry failed", "error"),
   });
 
+  const updatePrinterMutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      api.patch(API_ENDPOINTS.printers, payload),
+    onSuccess: () => {
+      showToast("Printer configuration updated");
+      setEditingPrinter(null);
+      void qc.invalidateQueries({ queryKey: ["printers"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Update failed", "error"),
+  });
+
+  const deletePrinterMutation = useMutation({
+    mutationFn: (printerId: string) =>
+      api.delete(`${API_ENDPOINTS.printers}?printerId=${encodeURIComponent(printerId)}`),
+    onSuccess: () => {
+      showToast("Printer deleted");
+      setEditingPrinter(null);
+      void qc.invalidateQueries({ queryKey: ["printers"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Delete failed", "error"),
+  });
+
+  const openEdit = (p: any) => {
+    setEditingPrinter(p);
+    setEditName(p.name || "");
+    setEditConnection(p.connectionString || "");
+    setEditBridgeUrl(p.bridgeUrl || "");
+    setEditPaperWidth(p.paperWidth === "58mm" ? "58mm" : "80mm");
+    setEditAutoPrint(Boolean(p.autoPrintEnabled));
+    setEditQrEnabled(p.qrEnabled !== false);
+    setEditDefaultBilling(Boolean(p.isDefaultBilling));
+  };
+
   const printers = Array.isArray(printersQuery.data)
     ? printersQuery.data
     : printersQuery.data?.printers ?? [];
@@ -141,31 +182,66 @@ export default function PrintersAndHardwareScreen() {
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 15 }}>
-                    {p.name}
+                    {p.name} {p.isDefaultBilling ? "★" : ""}
                   </Text>
                   <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                    {p.type} · {p.paperWidth || "80mm"} {p.connectionString ? `· ${p.connectionString}` : ""}
+                    {p.type} · {p.station || "BILLING"} · {p.paperWidth || "80mm"}
+                    {p.connectionString ? ` · ${p.connectionString}` : ""}
+                  </Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 11 }}>
+                    Auto-print: {p.autoPrintEnabled ? "ON" : "OFF"} · QR: {p.qrEnabled !== false ? "ON" : "OFF"}
+                    {p.isDefaultBilling ? " · Default Billing" : ""}
                   </Text>
                 </View>
-                <Badge label={p.status || "CONNECTED"} tone="success" />
+                <Badge
+                  label={p.status || "CONNECTED"}
+                  tone={p.status === "OFFLINE" || p.status === "ERROR" ? "danger" : "success"}
+                />
               </View>
-              <Button
-                title="Run ESC/POS Test Print"
-                variant="secondary"
-                onPress={() => testPrintMutation.mutate(p)}
-                loading={testPrintMutation.isPending}
-              />
+              <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                <Button
+                  title="Test Print"
+                  variant="secondary"
+                  onPress={() => testPrintMutation.mutate(p)}
+                  loading={testPrintMutation.isPending}
+                  style={{ flex: 1 }}
+                />
+                {canEdit && !p.isDefaultBilling ? (
+                  <Button
+                    title="Set Default"
+                    variant="secondary"
+                    onPress={() =>
+                      updatePrinterMutation.mutate({ printerId: p.id, isDefaultBilling: true })
+                    }
+                    style={{ flex: 1 }}
+                  />
+                ) : null}
+                {canEdit ? (
+                  <Button
+                    title="Edit"
+                    variant="secondary"
+                    onPress={() => openEdit(p)}
+                  />
+                ) : null}
+              </View>
             </Card>
           ))}
         </View>
       )}
 
       {lastPreview ? (
-        <Card style={{ gap: 4 }}>
-          <Text style={{ color: colors.textPrimary, fontWeight: "800", fontSize: 13 }}>
-            Last ESC/POS Receipt Preview
-          </Text>
-          {lastPreview.slice(0, 10).map((line, i) => (
+        <Card style={{ gap: 6 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <Text style={{ color: colors.textPrimary, fontWeight: "800", fontSize: 13 }}>
+              Last ESC/POS Receipt Preview
+            </Text>
+            <Button
+              title="Share"
+              variant="secondary"
+              onPress={() => void Share.share({ message: lastPreview.join("\n"), title: "ESC/POS Receipt" })}
+            />
+          </View>
+          {lastPreview.slice(0, 12).map((line, i) => (
             <Text key={i} style={{ color: colors.textSecondary, fontFamily: "monospace", fontSize: 11 }}>
               {line}
             </Text>
@@ -257,6 +333,95 @@ export default function PrintersAndHardwareScreen() {
             title="Save Printer"
             onPress={() => addPrinterMutation.mutate()}
             loading={addPrinterMutation.isPending}
+          />
+        </View>
+      </BottomSheet>
+
+      <BottomSheet
+        visible={Boolean(editingPrinter)}
+        title={`Edit ${editingPrinter?.name || "Printer"}`}
+        onClose={() => setEditingPrinter(null)}
+      >
+        <View style={{ gap: spacing.md, paddingBottom: 24 }}>
+          <Input label="Printer Name" value={editName} onChangeText={setEditName} />
+          <Input
+            label="Connection (IP:9100 / BT MAC)"
+            value={editConnection}
+            onChangeText={setEditConnection}
+            placeholder="192.168.1.200:9100"
+          />
+          <Input
+            label="Bridge URL (optional)"
+            value={editBridgeUrl}
+            onChangeText={setEditBridgeUrl}
+            placeholder="http://192.168.1.50:9191/print"
+          />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Button
+              title="80mm"
+              variant={editPaperWidth === "80mm" ? "primary" : "secondary"}
+              onPress={() => setEditPaperWidth("80mm")}
+              style={{ flex: 1 }}
+            />
+            <Button
+              title="58mm"
+              variant={editPaperWidth === "58mm" ? "primary" : "secondary"}
+              onPress={() => setEditPaperWidth("58mm")}
+              style={{ flex: 1 }}
+            />
+          </View>
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            <Button
+              title={`Default: ${editDefaultBilling ? "YES" : "NO"}`}
+              variant={editDefaultBilling ? "primary" : "secondary"}
+              onPress={() => setEditDefaultBilling((v) => !v)}
+              style={{ flex: 1 }}
+            />
+            <Button
+              title={`Auto-Print: ${editAutoPrint ? "ON" : "OFF"}`}
+              variant={editAutoPrint ? "primary" : "secondary"}
+              onPress={() => setEditAutoPrint((v) => !v)}
+              style={{ flex: 1 }}
+            />
+            <Button
+              title={`QR: ${editQrEnabled ? "ON" : "OFF"}`}
+              variant={editQrEnabled ? "primary" : "secondary"}
+              onPress={() => setEditQrEnabled((v) => !v)}
+              style={{ flex: 1 }}
+            />
+          </View>
+          <Button
+            title="Save Changes"
+            onPress={() =>
+              editingPrinter &&
+              updatePrinterMutation.mutate({
+                printerId: editingPrinter.id,
+                name: editName.trim(),
+                connectionString: editConnection.trim() || null,
+                bridgeUrl: editBridgeUrl.trim() || null,
+                paperWidth: editPaperWidth,
+                isDefaultBilling: editDefaultBilling,
+                autoPrintEnabled: editAutoPrint,
+                qrEnabled: editQrEnabled,
+              })
+            }
+            loading={updatePrinterMutation.isPending}
+          />
+          <Button
+            title="Delete Printer"
+            variant="danger"
+            onPress={() => {
+              if (!editingPrinter) return;
+              Alert.alert("Delete Printer", `Remove "${editingPrinter.name}"?`, [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Delete",
+                  style: "destructive",
+                  onPress: () => deletePrinterMutation.mutate(editingPrinter.id),
+                },
+              ]);
+            }}
+            loading={deletePrinterMutation.isPending}
           />
         </View>
       </BottomSheet>
