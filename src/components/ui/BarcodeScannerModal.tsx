@@ -81,13 +81,21 @@ export function BarcodeScannerModal({
     scanningRef.current = true;
 
     // Check if BarcodeDetector is natively supported
-    const hasNativeDetector = typeof window !== "undefined" && "BarcodeDetector" in window;
-    let detector: any = null;
+    type NativeBarcodeDetector = {
+      detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+    };
+    type BarcodeDetectorConstructor = new (options: {
+      formats: string[];
+    }) => NativeBarcodeDetector;
+    const BarcodeDetectorCtor =
+      typeof window !== "undefined"
+        ? (window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector
+        : undefined;
+    let detector: NativeBarcodeDetector | null = null;
 
-    if (hasNativeDetector) {
+    if (BarcodeDetectorCtor) {
       try {
-        // @ts-ignore
-        detector = new window.BarcodeDetector({
+        detector = new BarcodeDetectorCtor({
           formats: ["qr_code", "ean_13", "ean_8", "code_128", "code_39", "upc_a", "upc_e"],
         });
       } catch {

@@ -74,22 +74,54 @@ export function getManifestFilePath(track: "mobile" | "legacy" = "mobile"): stri
   return path.join(process.cwd(), "public", "downloads", fileName);
 }
 
-export function resolveR2ApkUrl(track: "mobile" | "legacy" = "mobile"): string | null {
-  const explicit =
+const TRUSTED_GITHUB_RELEASE_PREFIX = "/wafflehousevellore-dot/restronex_pos/releases/download/";
+
+/**
+ * Validates that an external APK download URL uses HTTPS, has no embedded credentials,
+ * has no query/fragment injection, and points strictly to a release asset under
+ * https://github.com/wafflehousevellore-dot/restronex_pos/releases/download/<tag>/<asset>.apk.
+ */
+export function validateHostedApkUrl(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== "https:") return null;
+  if (parsed.port !== "") return null;
+  if (parsed.username || parsed.password) return null;
+  if (parsed.search || parsed.hash) return null;
+  if (parsed.hostname.toLowerCase() !== "github.com") return null;
+
+  const pathname = parsed.pathname;
+  if (!pathname.startsWith(TRUSTED_GITHUB_RELEASE_PREFIX) || !pathname.endsWith(".apk")) {
+    return null;
+  }
+  const rest = pathname.slice(TRUSTED_GITHUB_RELEASE_PREFIX.length);
+  const segments = rest.split("/").filter(Boolean);
+  if (segments.length !== 2 || segments.some((s) => s === "." || s === ".." || s.includes(".."))) {
+    return null;
+  }
+
+  return parsed.toString();
+}
+
+/**
+ * Resolves the verified HTTPS GitHub Releases APK asset URL for the requested track.
+ * Uses ANDROID_MOBILE_APK_URL (or ANDROID_LEGACY_APK_URL) with no Cloudflare R2 fallback.
+ */
+export function resolveAndroidApkUrl(track: "mobile" | "legacy" = "mobile"): string | null {
+  const raw =
     track === "legacy"
-      ? process.env.ANDROID_APK_R2_URL?.trim()
-      : process.env.ANDROID_MOBILE_APK_R2_URL?.trim() || process.env.ANDROID_APK_R2_URL?.trim();
-  if (explicit && explicit.startsWith("https://")) {
-    return explicit;
-  }
-  const r2Domain = process.env.CLOUDFLARE_R2_PUBLIC_DOMAIN?.trim();
-  if (r2Domain) {
-    const clean = r2Domain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-    const objectName =
-      track === "legacy" ? "restronex-android-latest.apk" : "restronex-mobile-latest.apk";
-    return `https://${clean}/releases/android/${objectName}`;
-  }
-  return null;
+      ? process.env.ANDROID_LEGACY_APK_URL
+      : process.env.ANDROID_MOBILE_APK_URL;
+  return validateHostedApkUrl(raw);
 }
 
 export function loadAndroidReleaseManifest(
@@ -118,7 +150,7 @@ export function loadAndroidReleaseManifest(
       }
       base.status = "PUBLISHED";
     }
-  } else if (resolveR2ApkUrl(track) && base.fileSizeBytes > 0 && base.sha256) {
+  } else if (resolveAndroidApkUrl(track) && base.fileSizeBytes > 0 && base.sha256) {
     base.status = "PUBLISHED";
   }
 

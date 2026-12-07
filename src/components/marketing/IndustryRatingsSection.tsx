@@ -137,7 +137,7 @@ export default function IndustryRatingsSection() {
                   </div>
                 </div>
                 <p className="text-xs sm:text-[13px] text-[#172B25] leading-relaxed italic">
-                  "{t.quote}"
+                  &ldquo;{t.quote}&rdquo;
                 </p>
               </div>
 

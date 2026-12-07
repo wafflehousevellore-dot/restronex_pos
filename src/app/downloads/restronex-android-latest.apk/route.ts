@@ -3,17 +3,17 @@ import { NextResponse } from "next/server";
 import {
   getPublicApkPath,
   loadAndroidReleaseManifest,
-  resolveR2ApkUrl,
+  resolveAndroidApkUrl,
 } from "@/lib/android-release";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const manifest = loadAndroidReleaseManifest("legacy");
-  const r2Url = resolveR2ApkUrl("legacy");
+  const hostedApkUrl = resolveAndroidApkUrl("legacy");
 
-  if (r2Url && manifest.status === "PUBLISHED") {
-    return NextResponse.redirect(r2Url, {
+  if (hostedApkUrl && manifest.status === "PUBLISHED") {
+    return NextResponse.redirect(hostedApkUrl, {
       status: 302,
       headers: {
         "Cache-Control": "public, max-age=300",

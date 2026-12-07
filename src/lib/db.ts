@@ -1,81 +1,68 @@
 import "dotenv/config";
-import fs from "fs";
-import path from "path";
-import zlib from "zlib";
 import { PrismaClient } from "../generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
-import { SEED_DB_GZIP_BASE64 } from "./seedDbBuffer";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-function ensureDatabaseFile(): string {
-  const isServerless = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-
-  if (isServerless) {
-    const tmpDbPath = "/tmp/dev.db";
-    if (!fs.existsSync(tmpDbPath) || fs.statSync(tmpDbPath).size < 1000) {
-      try {
-        const dbBuffer = zlib.gunzipSync(Buffer.from(SEED_DB_GZIP_BASE64, "base64"));
-        fs.writeFileSync(tmpDbPath, dbBuffer);
-      } catch (err) {
-        console.error("Failed to unpack embedded seed database into /tmp:", err);
-      }
-    }
-    return tmpDbPath;
-  }
-
-  // Local development / standalone server environment
-  const localDb = path.resolve(process.cwd(), "dev.db");
-  if (!fs.existsSync(localDb) || fs.statSync(localDb).size < 1000) {
-    try {
-      const dbBuffer = zlib.gunzipSync(Buffer.from(SEED_DB_GZIP_BASE64, "base64"));
-      fs.writeFileSync(localDb, dbBuffer);
-    } catch (err) {
-      console.error("Failed to unpack embedded seed database locally:", err);
-    }
-  }
-  return localDb;
+export function isPostgresDatabaseUrl(url: string | undefined): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith("postgres://") || trimmed.startsWith("postgresql://");
 }
 
-function getPrisma(): PrismaClient {
+/**
+ * Lazily initializes and caches the PostgreSQL-backed PrismaClient.
+ * Fails explicitly if DATABASE_URL is missing or non-PostgreSQL instead of
+ * falling back to an incompatible SQLite adapter.
+ */
+export function getPrisma(): PrismaClient {
   if (globalForPrisma.prisma) return globalForPrisma.prisma;
-  const rawDbUrl = process.env.DATABASE_URL || "file:./dev.db";
-  const isServerless = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-  let prisma: PrismaClient;
 
-  if (rawDbUrl.startsWith("postgres://") || rawDbUrl.startsWith("postgresql://")) {
-    // Respect Supavisor transaction pooler on port 6543 (?pgbouncer=true) for high-concurrency scaling.
-    // Port 5432 enforces a strict 15-client session mode limit in Supavisor (EMAXCONNSESSION).
-    const dbUrl = rawDbUrl;
-
-    const poolMax = isServerless
-      ? Number(process.env.PG_POOL_MAX || 1)
-      : Number(process.env.PG_POOL_MAX || 10);
-
-    const pool = new pg.Pool({
-      connectionString: dbUrl,
-      max: poolMax,
-      idleTimeoutMillis: isServerless ? 1000 : 30000,
-      connectionTimeoutMillis: 10000,
-    });
-
-    pool.on("error", (err) => {
-      console.error("Unexpected error on idle pg client:", err);
-    });
-
-    const adapter = new PrismaPg(pool);
-    prisma = new PrismaClient({ adapter });
-  } else {
-    const finalDbPath = ensureDatabaseFile();
-    const adapter = new PrismaBetterSqlite3({ url: `file:${finalDbPath}` });
-    prisma = new PrismaClient({ adapter });
+  const rawDbUrl = process.env.DATABASE_URL?.trim();
+  if (!isPostgresDatabaseUrl(rawDbUrl)) {
+    throw new Error(
+      "DATABASE_URL must be set to a postgres:// or postgresql:// connection string."
+    );
   }
 
-  globalForPrisma.prisma = prisma;
-  return prisma;
+  const isServerless = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+
+  // Respect Supavisor transaction pooler on port 6543 (?pgbouncer=true) for high-concurrency scaling.
+  // Port 5432 enforces a strict 15-client session mode limit in Supavisor (EMAXCONNSESSION).
+  const poolMax = isServerless
+    ? Number(process.env.PG_POOL_MAX || 1)
+    : Number(process.env.PG_POOL_MAX || 10);
+
+  const pool = new pg.Pool({
+    connectionString: rawDbUrl,
+    max: poolMax,
+    idleTimeoutMillis: isServerless ? 1000 : 30000,
+    connectionTimeoutMillis: 10000,
+  });
+
+  pool.on("error", (err) => {
+    console.error("Unexpected error on idle pg client:", err);
+  });
+
+  const adapter = new PrismaPg(pool);
+  const prismaClient = new PrismaClient({ adapter });
+  globalForPrisma.prisma = prismaClient;
+  return prismaClient;
 }
 
-export const prisma = getPrisma();
+/**
+ * Lazy proxy so Next.js build-time module evaluation does not require a live
+ * DATABASE_URL while runtime property access enforces PostgreSQL configuration.
+ */
+export const prisma: PrismaClient =
+  globalForPrisma.prisma ??
+  new Proxy({} as PrismaClient, {
+    get(_target, prop) {
+      const client = getPrisma();
+      const value = Reflect.get(client, prop, client);
+      return typeof value === "function" ? value.bind(client) : value;
+    },
+  });
+
 export default prisma;

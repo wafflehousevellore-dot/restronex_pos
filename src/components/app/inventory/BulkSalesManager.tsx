@@ -404,7 +404,7 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
                     <Store className="w-8 h-8 mx-auto mb-2 text-gray-300" />
                     <p className="font-bold text-gray-700">No bulk sales recorded yet</p>
                     <p className="text-[11px] text-gray-400 mt-0.5">
-                      Click "+ New Bulk Sale" to create your first direct stock invoice.
+                      Click &ldquo;+ New Bulk Sale&rdquo; to create your first direct stock invoice.
                     </p>
                   </td>
                 </tr>
