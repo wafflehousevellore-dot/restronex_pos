@@ -353,15 +353,68 @@ export async function POST(req: NextRequest) {
             }
           }
         } else if (eventType === "payment.failed" || eventType === "subscription.halted") {
-          const sub = await tx.subscription.findFirst({
-            where: { tenantId },
-            orderBy: { createdAt: "desc" },
-          });
-          if (sub) {
-            await tx.subscription.update({
-              where: { id: sub.id },
-              data: { status: "PAST_DUE" },
+          const failedOrderId = paymentEntity?.order_id || orderEntity?.id || null;
+          const failedPaymentId = paymentEntity?.id || null;
+          const failedSubRazorpayId = subscriptionEntity?.id || null;
+
+          const subPayment = failedOrderId
+            ? await tx.subscriptionPayment.findFirst({
+                where: {
+                  tenantId,
+                  OR: [
+                    { razorpayOrderId: failedOrderId },
+                    { providerPaymentId: failedOrderId },
+                  ],
+                },
+                orderBy: { createdAt: "desc" },
+              })
+            : null;
+
+          let targetSub = subPayment?.subscriptionId
+            ? await tx.subscription.findFirst({
+                where: { id: subPayment.subscriptionId, tenantId },
+              })
+            : null;
+
+          if (!targetSub && eventType === "subscription.halted" && failedSubRazorpayId) {
+            targetSub = await tx.subscription.findFirst({
+              where: { tenantId, razorpaySubscriptionId: failedSubRazorpayId },
             });
+          }
+
+          if (subPayment && subPayment.status === "PENDING") {
+            await tx.subscriptionPayment.update({
+              where: { id: subPayment.id },
+              data: {
+                status: "FAILED",
+                razorpayPaymentId: failedPaymentId || subPayment.razorpayPaymentId,
+                failureReason:
+                  paymentEntity?.error_description ||
+                  paymentEntity?.error_reason ||
+                  "Payment failed",
+              },
+            });
+          }
+
+          // Never downgrade an unrelated subscription, an already-completed payment,
+          // or an active paid subscription whose current period has not expired.
+          if (targetSub && subPayment?.status !== "COMPLETED") {
+            const hasCompletedPeriodPayment = await tx.subscriptionPayment.findFirst({
+              where: { subscriptionId: targetSub.id, status: "COMPLETED" },
+              orderBy: { createdAt: "desc" },
+            });
+            const isPaidUnexpiredActive =
+              targetSub.status === "ACTIVE" &&
+              targetSub.currentPeriodEnd > now &&
+              Boolean(hasCompletedPeriodPayment) &&
+              eventType === "payment.failed";
+
+            if (!isPaidUnexpiredActive && targetSub.status !== "CANCELLED") {
+              await tx.subscription.update({
+                where: { id: targetSub.id },
+                data: { status: "PAST_DUE" },
+              });
+            }
           }
         } else if (
           eventType === "subscription.cancelled" ||
