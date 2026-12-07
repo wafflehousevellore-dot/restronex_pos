@@ -37,6 +37,7 @@ export default function Footer() {
               <li><Link href="/integrations" className="hover:text-[#16845B] transition-colors">Integrations</Link></li>
               <li><Link href="/pricing" className="hover:text-[#16845B] transition-colors">Pricing</Link></li>
               <li><Link href="/solutions" className="hover:text-[#16845B] transition-colors">Solutions</Link></li>
+              <li><Link href="/download" className="hover:text-[#16845B] transition-colors font-semibold text-[#16845B]">Download Android App</Link></li>
               <li><Link href="/owner/login" className="hover:text-[#16845B] transition-colors font-medium">Owner Portal</Link></li>
               <li><Link href="/staff/login" className="hover:text-[#16845B] transition-colors font-medium">Staff Portal</Link></li>
             </ul>

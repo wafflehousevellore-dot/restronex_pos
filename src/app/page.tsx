@@ -29,6 +29,7 @@ import {
   CheckCircle2,
   Phone,
   Mail,
+  Smartphone,
 } from "lucide-react";
 import { brand, pricingPlans, pricingComparison } from "@/lib/brand";
 
@@ -170,6 +171,12 @@ export default function HomePage() {
                   <Link href="/pricing">
                     <button className="rounded-full border border-[#E5EBE7] bg-white px-7 py-3.5 text-sm font-semibold text-[#172B25] hover:bg-[#F8FAF9] shadow-2xs transition cursor-pointer">
                       Compare Plans
+                    </button>
+                  </Link>
+                  <Link href="/download">
+                    <button className="rounded-full border border-[#16845B]/30 bg-[#E8F5EE] px-6 py-3.5 text-sm font-bold text-[#16845B] hover:bg-[#D8EFE2] transition flex items-center gap-2 cursor-pointer">
+                      <Smartphone className="h-4 w-4" />
+                      <span>Download Android App</span>
                     </button>
                   </Link>
                 </div>

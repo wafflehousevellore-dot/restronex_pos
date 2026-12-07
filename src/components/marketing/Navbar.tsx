@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { navLinks } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
-import { Menu, X, ChevronDown, Building2, UtensilsCrossed } from "lucide-react";
+import { Menu, X, ChevronDown, Building2, UtensilsCrossed, Smartphone } from "lucide-react";
 import { Logo } from "@/components/Logo";
 
 export default function Navbar() {
@@ -17,6 +17,7 @@ export default function Navbar() {
     { label: "Solutions", href: "/solutions" },
     { label: "Pricing", href: "/pricing" },
     { label: "Integrations", href: "/integrations" },
+    { label: "Download Android App", href: "/download" },
     { label: "About", href: "/about" },
     { label: "Contact", href: "/contact" },
   ];
@@ -79,6 +80,15 @@ export default function Navbar() {
 
           {/* Desktop CTAs */}
           <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+            {/* Official Android App Download */}
+            <Link
+              href="/download"
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold text-[#16845B] bg-[#E8F5EE]/70 hover:bg-[#E8F5EE] transition-colors"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-[#16845B]" />
+              <span>Android App</span>
+            </Link>
+
             {/* Direct Staff Portal Link */}
             <Link
               href="/staff/login"
