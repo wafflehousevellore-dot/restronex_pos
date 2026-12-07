@@ -30,6 +30,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
       extra: {
         ...config.extra,
+        eas: {
+          ...config.extra?.eas,
+          projectId: "34f558d4-5e31-4fcf-96ed-810040467e9b",
+        },
         appEnv: appEnv ?? "production",
         androidTrack: isMobileTrack ? "mobile" : "legacy",
       },
