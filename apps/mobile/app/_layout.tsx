@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { clerkTokenCache } from "@/lib/storage";
 import { AppSessionProvider } from "@/context/AppSessionContext";
+import { ThemeProvider, useTheme } from "@/context/ThemeContext";
 import { colors } from "@/theme/tokens";
 import { Button, Screen } from "@/components/ui";
 
@@ -55,6 +56,21 @@ class MobileErrorBoundary extends React.Component<
   }
 }
 
+function ThemedNavigator() {
+  const { palette, resolvedScheme } = useTheme();
+  return (
+    <AppSessionProvider>
+      <StatusBar style={resolvedScheme === "dark" ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: palette.background },
+        }}
+      />
+    </AppSessionProvider>
+  );
+}
+
 export default function RootLayout() {
   const publishableKey =
     process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || "pk_test_placeholder";
@@ -64,15 +80,9 @@ export default function RootLayout() {
       <MobileErrorBoundary>
         <ClerkProvider publishableKey={publishableKey} tokenCache={clerkTokenCache}>
           <QueryClientProvider client={queryClient}>
-            <AppSessionProvider>
-              <StatusBar style="dark" />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.background },
-                }}
-              />
-            </AppSessionProvider>
+            <ThemeProvider>
+              <ThemedNavigator />
+            </ThemeProvider>
           </QueryClientProvider>
         </ClerkProvider>
       </MobileErrorBoundary>

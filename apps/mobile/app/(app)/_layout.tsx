@@ -22,7 +22,7 @@ import {
   Utensils,
   UtensilsCrossed,
 } from "lucide-react-native";
-import { colors } from "@/theme/tokens";
+import { useTheme } from "@/context/ThemeContext";
 import { useResponsive } from "@/hooks/useResponsive";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useAppSession } from "@/context/AppSessionContext";
@@ -78,6 +78,7 @@ const HIDDEN_TAB_SCREENS = [
 
 export default function AppLayout() {
   const { isTablet } = useResponsive();
+  const { palette } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
   const { context } = useAppSession();
@@ -93,13 +94,13 @@ export default function AppLayout() {
       (item) => !item.perm || hasMobilePermission(role, item.perm)
     );
     return (
-      <View style={{ flex: 1, flexDirection: "row", backgroundColor: colors.background }}>
+      <View style={{ flex: 1, flexDirection: "row", backgroundColor: palette.background }}>
         <View
           style={{
             width: 224,
-            backgroundColor: colors.primarySurface,
+            backgroundColor: palette.primarySurface,
             borderRightWidth: 1,
-            borderRightColor: colors.border,
+            borderRightColor: palette.border,
             paddingTop: 44,
           }}
         >
@@ -120,13 +121,13 @@ export default function AppLayout() {
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 10,
-                    backgroundColor: active ? colors.primarySoft : "transparent",
+                    backgroundColor: active ? palette.primarySoft : "transparent",
                   }}
                 >
-                  <Icon size={17} color={active ? colors.primary : colors.textSecondary} />
+                  <Icon size={17} color={active ? palette.primary : palette.textSecondary} />
                   <Text
                     style={{
-                      color: active ? colors.textPrimary : colors.textSecondary,
+                      color: active ? palette.textPrimary : palette.textSecondary,
                       fontWeight: active ? "700" : "600",
                       fontSize: 13,
                     }}
@@ -151,14 +152,14 @@ export default function AppLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: colors.primarySurface,
-          borderTopColor: colors.border,
+          backgroundColor: palette.primarySurface,
+          borderTopColor: palette.border,
           height: 64,
           paddingBottom: 8,
           paddingTop: 6,
         },
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarActiveTintColor: palette.primary,
+        tabBarInactiveTintColor: palette.textSecondary,
         tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
       }}
     >

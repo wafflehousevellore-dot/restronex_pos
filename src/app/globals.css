@@ -80,10 +80,75 @@
   --info-foreground: #FFFFFF;
 }
 
-/* Ensure no dark-mode overrides revert to dark backgrounds */
-.dark,
+/* Phase 62: Full Light, Dark, Accent, Density & Text Scale Tokens */
 :root {
   color-scheme: light;
+}
+
+html.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0B1411;
+  --foreground: #ECF5F0;
+
+  --card: #12201B;
+  --card-foreground: #ECF5F0;
+
+  --popover: #152520;
+  --popover-foreground: #ECF5F0;
+
+  --primary: #1FA371;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #26B881;
+
+  --secondary: #173329;
+  --secondary-foreground: #7CE0B6;
+
+  --muted: #182923;
+  --muted-foreground: #96ABA1;
+
+  --accent: #173329;
+  --accent-foreground: #7CE0B6;
+
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+
+  --border: #233830;
+  --input: #233830;
+  --ring: #1FA371;
+
+  --success: #1FA371;
+  --success-foreground: #FFFFFF;
+  --warning: #F59E0B;
+  --warning-foreground: #FEF3C7;
+  --info: #38BDF8;
+  --info-foreground: #082F49;
+}
+
+[data-accent="TEAL"] {
+  --primary: #0F766E;
+  --primary-hover: #0D9488;
+  --ring: #0F766E;
+}
+
+[data-accent="FOREST"] {
+  --primary: #15803D;
+  --primary-hover: #166534;
+  --ring: #15803D;
+}
+
+[data-accent="AMBER"] {
+  --primary: #B45309;
+  --primary-hover: #D97706;
+  --ring: #B45309;
+}
+
+html[data-text-scale="LARGE"] {
+  font-size: 17px;
+}
+
+html[data-density="COMPACT"] main {
+  --spacing: 0.22rem;
 }
 
 * {
@@ -91,14 +156,43 @@
 }
 
 body {
-  background-color: #F8FAF9;
-  color: #172B25;
+  background-color: var(--background);
+  color: var(--foreground);
   font-feature-settings: "rlig" 1, "calt" 1;
 }
 
 html {
   scroll-behavior: smooth;
-  background-color: #F8FAF9;
+  background-color: var(--background);
+}
+
+/* Ensure existing hardcoded light classes adapt cleanly in Dark Mode */
+html.dark .bg-white,
+html.dark .bg-\[\#FFFFFF\],
+html.dark .bg-\[\#F8FAF9\] {
+  background-color: var(--card) !important;
+}
+
+html.dark .bg-\[\#F0F4F2\],
+html.dark .bg-\[\#E8F5EE\] {
+  background-color: var(--muted) !important;
+}
+
+html.dark .text-\[\#172B25\],
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: var(--foreground) !important;
+}
+
+html.dark .text-\[\#718078\],
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: var(--muted-foreground) !important;
+}
+
+html.dark .border-\[\#E5EBE7\],
+html.dark .border-slate-200 {
+  border-color: var(--border) !important;
 }
 
 /* Custom scrollbars for clean light theme */

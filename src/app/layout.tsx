@@ -4,6 +4,7 @@ import { brand } from "@/lib/brand";
 import E2BTokenSync from "@/components/E2BTokenSync";
 import { ClerkProvider } from "@clerk/nextjs";
 import JsonLd from "@/components/marketing/JsonLd";
+import { RestroNexThemeProvider } from "@/components/ThemeProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.restronexpos.com"),
@@ -81,8 +82,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full light" style={{ colorScheme: "light" }}>
+    <html lang="en" className="h-full" suppressHydrationWarning>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var raw=localStorage.getItem('restronex_appearance');var p=raw?JSON.parse(raw):{};var m=p.mode||'LIGHT';var dark=m==='DARK'||(m==='SYSTEM'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',dark);r.classList.toggle('light',!dark);r.dataset.theme=dark?'dark':'light';r.dataset.accent=p.accent||'EMERALD';r.dataset.density=p.density||'COMFORTABLE';r.dataset.textScale=p.textScale||'DEFAULT';r.style.colorScheme=dark?'dark':'light';}catch(e){}})();`,
+          }}
+        />
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/icon.png" type="image/png" sizes="32x32" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
@@ -114,8 +120,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             },
           }}
         >
-          <E2BTokenSync />
-          {children}
+          <RestroNexThemeProvider>
+            <E2BTokenSync />
+            {children}
+          </RestroNexThemeProvider>
         </ClerkProvider>
       </body>
     </html>

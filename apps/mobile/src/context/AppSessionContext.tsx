@@ -30,6 +30,7 @@ import {
   setStoredTenantId,
 } from "@/lib/storage";
 import { ToastBanner, NetworkBanner } from "@/components/ui";
+import { useTheme } from "@/context/ThemeContext";
 
 interface AppSessionValue {
   api: RestroNexApiClient;
@@ -59,6 +60,7 @@ const AppSessionContext = createContext<AppSessionValue | null>(null);
 
 export function AppSessionProvider({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
+  const { syncFromServer } = useTheme();
   const { isLoaded, isSignedIn, sessionId, getToken } = useAuth();
   const { session } = useSession();
   const [syncEngine] = useState(() => new CrossPlatformSyncEngine(2000));
@@ -274,6 +276,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         null;
       setActiveOutletId(validOutlet);
       await setStoredOutletId(validOutlet);
+      void syncFromServer(api);
     } catch (err: any) {
       if (
         err instanceof ApiError &&

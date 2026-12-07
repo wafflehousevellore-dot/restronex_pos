@@ -1,9 +1,10 @@
+import type { AccentPreset } from "@restronex/shared-types";
+
 /**
  * Centralized RestroNex Mobile Design Tokens
- * Single source of truth: Website Light Theme (src/app/globals.css)
+ * Single source of truth matching src/app/globals.css Light & Dark variables.
  */
-export const colors = {
-  // Semantic website tokens (exact HEX from src/app/globals.css)
+export const lightColors = {
   background: "#F8FAF9",
   surface: "#FFFFFF",
   surfaceSecondary: "#F0F4F2",
@@ -51,7 +52,79 @@ export const colors = {
 
   white: "#FFFFFF",
   backdrop: "rgba(23, 43, 37, 0.45)",
-} as const;
+};
+
+export const darkColors: typeof lightColors = {
+  background: "#0B1411",
+  surface: "#12201B",
+  surfaceSecondary: "#182923",
+  primarySurface: "#12201B",
+  cardSurface: "#12201B",
+  elevatedSurface: "#182923",
+
+  foreground: "#ECF5F0",
+  textPrimary: "#ECF5F0",
+  textSecondary: "#96ABA1",
+  muted: "#182923",
+  mutedForeground: "#96ABA1",
+  textMuted: "#96ABA1",
+
+  border: "#233830",
+  input: "#233830",
+  divider: "#2A4239",
+
+  primary: "#1FA371",
+  primaryForeground: "#FFFFFF",
+  primaryHover: "#26B881",
+  primarySoft: "#173329",
+
+  secondary: "#173329",
+  secondaryForeground: "#7CE0B6",
+  accent: "#173329",
+  accentForeground: "#7CE0B6",
+
+  success: "#1FA371",
+  successForeground: "#FFFFFF",
+  successSoft: "#173329",
+
+  warning: "#F59E0B",
+  warningForeground: "#FEF3C7",
+  warningSoft: "#3B2809",
+
+  destructive: "#EF4444",
+  destructiveForeground: "#FFFFFF",
+  danger: "#F87171",
+  dangerSoft: "#3B1518",
+
+  info: "#38BDF8",
+  infoForeground: "#082F49",
+  infoSoft: "#0C2D42",
+
+  white: "#FFFFFF",
+  backdrop: "rgba(0, 0, 0, 0.68)",
+};
+
+export const ACCENT_SWATCHES: Record<AccentPreset, { light: string; dark: string; hover: string }> = {
+  EMERALD: { light: "#16845B", dark: "#1FA371", hover: "#116B49" },
+  TEAL: { light: "#0F766E", dark: "#14B8A6", hover: "#0D9488" },
+  FOREST: { light: "#15803D", dark: "#22C55E", hover: "#166534" },
+  AMBER: { light: "#B45309", dark: "#F59E0B", hover: "#D97706" },
+};
+
+export function buildThemePalette(scheme: "light" | "dark", accent: AccentPreset) {
+  const base = scheme === "dark" ? darkColors : lightColors;
+  const sw = ACCENT_SWATCHES[accent] || ACCENT_SWATCHES.EMERALD;
+  const primary = scheme === "dark" ? sw.dark : sw.light;
+  return {
+    ...base,
+    primary,
+    primaryHover: sw.hover,
+    secondaryForeground: primary,
+    accentForeground: primary,
+  };
+}
+
+export const colors = lightColors;
 
 export const typography = {
   h1: { fontSize: 24, fontWeight: "800" as const, letterSpacing: -0.4 },

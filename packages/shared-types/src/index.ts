@@ -156,3 +156,16 @@ export interface BulkSaleDTO {
   totalPaise: number;
   createdAt: string;
 }
+
+export type AppearanceMode = "LIGHT" | "DARK" | "SYSTEM";
+export type AccentPreset = "EMERALD" | "TEAL" | "FOREST" | "AMBER";
+export type DensityMode = "COMFORTABLE" | "COMPACT";
+export type TextScaleMode = "DEFAULT" | "LARGE";
+
+export interface UserAppearancePreferences {
+  mode: AppearanceMode;
+  accent: AccentPreset;
+  density: DensityMode;
+  textScale: TextScaleMode;
+  updatedAt: string;
+}

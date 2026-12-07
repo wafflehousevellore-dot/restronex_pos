@@ -15,6 +15,7 @@ model User {
   avatarUrl     String?
   role          String   @default("OWNER")
   isPlatformAdmin Boolean @default(false)
+  appearancePreferencesJson String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   memberships   Membership[]

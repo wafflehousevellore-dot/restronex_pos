@@ -156,6 +156,7 @@ export const UserScalarFieldEnum = {
   avatarUrl: 'avatarUrl',
   role: 'role',
   isPlatformAdmin: 'isPlatformAdmin',
+  appearancePreferencesJson: 'appearancePreferencesJson',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

@@ -34,7 +34,13 @@ export default function Settings() {
         </div>
       </Link>
 
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid sm:grid-cols-3 gap-4">
+        <Link href="/app/settings/appearance" className="rounded-2xl border border-[#E5EBE7] bg-white p-5 hover:border-[#16845B] transition shadow-xs">
+          <div className="flex items-center gap-2 font-bold text-sm text-[#172B25]">
+            Appearance &amp; Theme
+          </div>
+          <p className="text-xs text-[#718078] mt-1">Switch Light, Dark, or System mode, accent color, density, and text scale.</p>
+        </Link>
         <Link href="/app/settings/whatsapp" className="rounded-2xl border border-[#E5EBE7] bg-white p-5 hover:border-[#16845B] transition shadow-xs">
           <div className="flex items-center gap-2 font-bold text-sm text-[#172B25]">
             <MessageSquare className="h-4 w-4 text-[#16845B]" /> WhatsApp Invoicing Settings

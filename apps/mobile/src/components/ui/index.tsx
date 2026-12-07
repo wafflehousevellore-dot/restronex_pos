@@ -15,7 +15,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlertCircle, Minus, Plus, WifiOff, X } from "lucide-react-native";
-import { colors, MIN_TOUCH_TARGET, radii, shadows, spacing } from "@/theme/tokens";
+import { MIN_TOUCH_TARGET, radii, shadows, spacing } from "@/theme/tokens";
+import { useTheme } from "@/context/ThemeContext";
 
 export function Screen({
   children,
@@ -26,15 +27,22 @@ export function Screen({
   scroll?: boolean;
   style?: ViewStyle;
 }) {
+  const { palette, isCompact } = useTheme();
   return (
-    <SafeAreaView style={[styles.screen, style]} edges={["top", "left", "right"]}>
+    <SafeAreaView
+      style={[styles.screen, { backgroundColor: palette.background }, style]}
+      edges={["top", "left", "right"]}
+    >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         {scroll ? (
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              isCompact && { padding: spacing.md, gap: spacing.sm },
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -57,14 +65,27 @@ export function Header({
   subtitle?: string;
   right?: React.ReactNode;
 }) {
+  const { palette, textMultiplier } = useTheme();
   return (
     <View style={styles.header}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.headerTitle} numberOfLines={1}>
+        <Text
+          style={[
+            styles.headerTitle,
+            { color: palette.textPrimary, fontSize: Math.round(22 * textMultiplier) },
+          ]}
+          numberOfLines={1}
+        >
           {title}
         </Text>
         {subtitle ? (
-          <Text style={styles.headerSubtitle} numberOfLines={1}>
+          <Text
+            style={[
+              styles.headerSubtitle,
+              { color: palette.textSecondary, fontSize: Math.round(13 * textMultiplier) },
+            ]}
+            numberOfLines={1}
+          >
             {subtitle}
           </Text>
         ) : null}
@@ -83,11 +104,16 @@ export function Card({
   style?: ViewStyle;
   elevated?: boolean;
 }) {
+  const { palette, isCompact } = useTheme();
   return (
     <View
       style={[
         styles.card,
-        elevated && { backgroundColor: colors.elevatedSurface },
+        {
+          backgroundColor: elevated ? palette.elevatedSurface : palette.surface,
+          borderColor: palette.border,
+          padding: isCompact ? spacing.md : spacing.lg,
+        },
         style,
       ]}
     >
@@ -113,24 +139,25 @@ export function Button({
   icon?: React.ReactNode;
   style?: ViewStyle;
 }) {
+  const { palette, textMultiplier } = useTheme();
   const bg =
     variant === "primary"
-      ? colors.primary
+      ? palette.primary
       : variant === "danger"
-      ? colors.danger
+      ? palette.danger
       : variant === "secondary"
-      ? colors.surface
+      ? palette.surface
       : "transparent";
   const borderColor =
-    variant === "secondary" ? colors.border : "transparent";
+    variant === "secondary" ? palette.border : "transparent";
   const textColor =
     variant === "primary"
-      ? colors.primaryForeground
+      ? palette.primaryForeground
       : variant === "danger"
-      ? colors.destructiveForeground
+      ? palette.destructiveForeground
       : variant === "secondary"
-      ? colors.foreground
-      : colors.primary;
+      ? palette.foreground
+      : palette.primary;
 
   return (
     <Pressable
@@ -148,7 +175,14 @@ export function Button({
       ) : (
         <View style={styles.buttonInner}>
           {icon}
-          <Text style={[styles.buttonText, { color: textColor }]}>{title}</Text>
+          <Text
+            style={[
+              styles.buttonText,
+              { color: textColor, fontSize: Math.round(15 * textMultiplier) },
+            ]}
+          >
+            {title}
+          </Text>
         </View>
       )}
     </Pressable>
@@ -161,19 +195,27 @@ export function Input({
   style,
   ...props
 }: TextInputProps & { label?: string; error?: string }) {
+  const { palette, textMultiplier } = useTheme();
   return (
     <View style={{ gap: 6 }}>
-      {label ? <Text style={styles.inputLabel}>{label}</Text> : null}
+      {label ? (
+        <Text style={[styles.inputLabel, { color: palette.textSecondary }]}>{label}</Text>
+      ) : null}
       <TextInput
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={palette.textMuted}
         style={[
           styles.input,
-          error ? { borderColor: colors.danger } : null,
+          {
+            backgroundColor: palette.cardSurface,
+            borderColor: error ? palette.danger : palette.border,
+            color: palette.textPrimary,
+            fontSize: Math.round(15 * textMultiplier),
+          },
           style,
         ]}
         {...props}
       />
-      {error ? <Text style={styles.inputError}>{error}</Text> : null}
+      {error ? <Text style={[styles.inputError, { color: palette.danger }]}>{error}</Text> : null}
     </View>
   );
 }
@@ -185,12 +227,13 @@ export function Badge({
   label: string;
   tone?: "primary" | "success" | "warning" | "danger" | "neutral";
 }) {
+  const { palette } = useTheme();
   const map = {
-    primary: { bg: colors.primarySoft, text: colors.primary },
-    success: { bg: colors.successSoft, text: colors.success },
-    warning: { bg: colors.warningSoft, text: colors.warningForeground },
-    danger: { bg: colors.dangerSoft, text: colors.danger },
-    neutral: { bg: colors.muted, text: colors.mutedForeground },
+    primary: { bg: palette.primarySoft, text: palette.primary },
+    success: { bg: palette.successSoft, text: palette.success },
+    warning: { bg: palette.warningSoft, text: palette.warningForeground },
+    danger: { bg: palette.dangerSoft, text: palette.danger },
+    neutral: { bg: palette.muted, text: palette.mutedForeground },
   }[tone];
 
   return (
@@ -209,22 +252,28 @@ export function QuantitySelector({
   onChange: (next: number) => void;
   min?: number;
 }) {
+  const { palette } = useTheme();
   return (
-    <View style={styles.qtyWrap}>
+    <View
+      style={[
+        styles.qtyWrap,
+        { backgroundColor: palette.cardSurface, borderColor: palette.border },
+      ]}
+    >
       <Pressable
         onPress={() => onChange(Math.max(min, value - 1))}
         style={styles.qtyBtn}
         accessibilityLabel="Decrease quantity"
       >
-        <Minus size={16} color={colors.textPrimary} />
+        <Minus size={16} color={palette.textPrimary} />
       </Pressable>
-      <Text style={styles.qtyValue}>{value}</Text>
+      <Text style={[styles.qtyValue, { color: palette.textPrimary }]}>{value}</Text>
       <Pressable
         onPress={() => onChange(value + 1)}
         style={styles.qtyBtn}
         accessibilityLabel="Increase quantity"
       >
-        <Plus size={16} color={colors.textPrimary} />
+        <Plus size={16} color={palette.textPrimary} />
       </Pressable>
     </View>
   );
@@ -241,14 +290,20 @@ export function BottomSheet({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const { palette } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.sheetBackdrop}>
-        <View style={styles.sheetContainer}>
+      <View style={[styles.sheetBackdrop, { backgroundColor: palette.backdrop }]}>
+        <View
+          style={[
+            styles.sheetContainer,
+            { backgroundColor: palette.primarySurface, borderColor: palette.border },
+          ]}
+        >
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{title}</Text>
+            <Text style={[styles.sheetTitle, { color: palette.textPrimary }]}>{title}</Text>
             <Pressable onPress={onClose} style={styles.iconBtn} accessibilityLabel="Close">
-              <X size={20} color={colors.textSecondary} />
+              <X size={20} color={palette.textSecondary} />
             </Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -261,11 +316,12 @@ export function BottomSheet({
 }
 
 export function EmptyState({ title, description }: { title: string; description?: string }) {
+  const { palette } = useTheme();
   return (
     <Card style={{ alignItems: "center", paddingVertical: 28, gap: 6 }}>
-      <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 15 }}>{title}</Text>
+      <Text style={{ color: palette.textPrimary, fontWeight: "700", fontSize: 15 }}>{title}</Text>
       {description ? (
-        <Text style={{ color: colors.textSecondary, fontSize: 13, textAlign: "center" }}>
+        <Text style={{ color: palette.textSecondary, fontSize: 13, textAlign: "center" }}>
           {description}
         </Text>
       ) : null}
@@ -274,11 +330,12 @@ export function EmptyState({ title, description }: { title: string; description?
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const { palette } = useTheme();
   return (
-    <Card style={{ borderColor: colors.danger, gap: 10 }}>
+    <Card style={{ borderColor: palette.danger, gap: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <AlertCircle size={18} color={colors.danger} />
-        <Text style={{ color: colors.textPrimary, fontWeight: "700", flex: 1 }}>{message}</Text>
+        <AlertCircle size={18} color={palette.danger} />
+        <Text style={{ color: palette.textPrimary, fontWeight: "700", flex: 1 }}>{message}</Text>
       </View>
       {onRetry ? <Button title="Retry" variant="secondary" onPress={onRetry} /> : null}
     </Card>
@@ -286,14 +343,15 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 }
 
 export function Skeleton({ height = 64 }: { height?: number }) {
+  const { palette } = useTheme();
   return (
     <View
       style={{
         height,
         borderRadius: radii.md,
-        backgroundColor: colors.cardSurface,
+        backgroundColor: palette.cardSurface,
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: palette.border,
         opacity: 0.7,
       }}
     />
@@ -301,13 +359,14 @@ export function Skeleton({ height = 64 }: { height?: number }) {
 }
 
 export function NetworkBanner({ isOnline, pendingCount }: { isOnline: boolean; pendingCount: number }) {
+  const { palette } = useTheme();
   if (isOnline && pendingCount === 0) return null;
   return (
     <View
       style={{
-        backgroundColor: isOnline ? colors.warningSoft : colors.dangerSoft,
+        backgroundColor: isOnline ? palette.warningSoft : palette.dangerSoft,
         borderBottomWidth: 1,
-        borderBottomColor: colors.border,
+        borderBottomColor: palette.border,
         paddingHorizontal: spacing.lg,
         paddingVertical: spacing.sm,
         flexDirection: "row",
@@ -315,8 +374,8 @@ export function NetworkBanner({ isOnline, pendingCount }: { isOnline: boolean; p
         gap: 8,
       }}
     >
-      <WifiOff size={15} color={isOnline ? colors.warningForeground : colors.danger} />
-      <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: "600", flex: 1 }}>
+      <WifiOff size={15} color={isOnline ? palette.warningForeground : palette.danger} />
+      <Text style={{ color: palette.textPrimary, fontSize: 12, fontWeight: "600", flex: 1 }}>
         {!isOnline
           ? "Offline mode — drafts saved locally; payments require internet"
           : `${pendingCount} offline item(s) queued for sync`}
@@ -334,6 +393,7 @@ export function ToastBanner({
   tone?: "success" | "error";
   onDismiss: () => void;
 }) {
+  const { palette } = useTheme();
   if (!message) return null;
   return (
     <Pressable
@@ -343,8 +403,8 @@ export function ToastBanner({
         bottom: 84,
         left: 16,
         right: 16,
-        backgroundColor: tone === "error" ? colors.danger : colors.surface,
-        borderColor: tone === "error" ? colors.danger : colors.primary,
+        backgroundColor: tone === "error" ? palette.danger : palette.surface,
+        borderColor: tone === "error" ? palette.danger : palette.primary,
         borderWidth: 1,
         borderRadius: radii.md,
         padding: 14,
@@ -354,7 +414,7 @@ export function ToastBanner({
     >
       <Text
         style={{
-          color: tone === "error" ? colors.destructiveForeground : colors.foreground,
+          color: tone === "error" ? palette.destructiveForeground : palette.foreground,
           fontWeight: "600",
           fontSize: 13,
         }}
@@ -368,7 +428,6 @@ export function ToastBanner({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   scrollContent: {
     padding: spacing.lg,
@@ -383,20 +442,16 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   headerTitle: {
-    color: colors.textPrimary,
     fontSize: 22,
     fontWeight: "800",
   },
   headerSubtitle: {
-    color: colors.textSecondary,
     fontSize: 13,
     marginTop: 2,
   },
   card: {
-    backgroundColor: colors.surface,
     borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.lg,
     ...shadows.card,
   },
@@ -414,27 +469,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   buttonText: {
-    color: colors.white,
     fontSize: 15,
     fontWeight: "700",
   },
   inputLabel: {
-    color: colors.textSecondary,
     fontSize: 12,
     fontWeight: "600",
   },
   input: {
     minHeight: MIN_TOUCH_TARGET,
-    backgroundColor: colors.cardSurface,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    color: colors.textPrimary,
     paddingHorizontal: spacing.md,
     fontSize: 15,
   },
   inputError: {
-    color: colors.danger,
     fontSize: 12,
   },
   badge: {
@@ -450,10 +499,8 @@ const styles = StyleSheet.create({
   qtyWrap: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.cardSurface,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
   },
   qtyBtn: {
     width: 44,
@@ -462,7 +509,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   qtyValue: {
-    color: colors.textPrimary,
     fontWeight: "700",
     fontSize: 15,
     minWidth: 28,
@@ -470,15 +516,12 @@ const styles = StyleSheet.create({
   },
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: colors.backdrop,
     justifyContent: "flex-end",
   },
   sheetContainer: {
-    backgroundColor: colors.primarySurface,
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
     borderTopWidth: 1,
-    borderColor: colors.border,
     padding: spacing.lg,
     maxHeight: "88%",
   },
@@ -489,7 +532,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   sheetTitle: {
-    color: colors.textPrimary,
     fontSize: 18,
     fontWeight: "800",
   },

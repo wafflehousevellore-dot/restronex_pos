@@ -1,6 +1,7 @@
 export const API_ENDPOINTS = {
   health: "/api/health",
   mobileContext: "/api/mobile/context",
+  userPreferences: "/api/user/preferences",
   tenants: "/api/tenants",
   selectTenant: "/api/tenants/select",
   outlets: "/api/outlets",
