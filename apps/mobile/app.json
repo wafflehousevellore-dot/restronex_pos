@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "default",
     "scheme": "restronex",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#F8FAF9",
     "icon": "./assets/icon.png",
     "ios": {
