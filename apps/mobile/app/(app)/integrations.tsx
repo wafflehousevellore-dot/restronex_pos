@@ -17,8 +17,14 @@ import { colors, spacing } from "@/theme/tokens";
 export default function IntegrationsAndChannelsScreen() {
   const qc = useQueryClient();
   const { api, context, activeOutletId, showToast } = useAppSession();
-  const [tab, setTab] = useState<"AGGREGATORS" | "WHATSAPP" | "MARKETPLACE">("AGGREGATORS");
+  const [tab, setTab] = useState<"AGGREGATORS" | "WHATSAPP" | "SMS" | "LOGS" | "MARKETPLACE">("AGGREGATORS");
   const [testPhone, setTestPhone] = useState("");
+  const [smsProvider, setSmsProvider] = useState("FAST2SMS");
+  const [smsSenderId, setSmsSenderId] = useState("RSTRNX");
+  const [smsTemplateId, setSmsTemplateId] = useState("");
+  const [smsApiKey, setSmsApiKey] = useState("");
+  const [smsTestPhone, setSmsTestPhone] = useState("");
+  const [logChannelFilter, setLogChannelFilter] = useState<"ALL" | "WHATSAPP" | "SMS">("ALL");
   const [waDirectOpen, setWaDirectOpen] = useState(false);
   const [waPhoneId, setWaPhoneId] = useState("");
   const [waAccessToken, setWaAccessToken] = useState("");
@@ -60,6 +66,49 @@ export default function IntegrationsAndChannelsScreen() {
     queryKey: ["marketplace", context?.activeTenantId],
     queryFn: () => api.get<any>(API_ENDPOINTS.marketplace),
     enabled: Boolean(context?.activeTenantId) && tab === "MARKETPLACE",
+  });
+
+  const smsQuery = useQuery({
+    queryKey: ["sms-config", context?.activeTenantId],
+    queryFn: () => api.get<{ config?: any }>(API_ENDPOINTS.smsConfig),
+    enabled: Boolean(context?.activeTenantId) && tab === "SMS",
+  });
+
+  const messageLogsQuery = useQuery({
+    queryKey: ["message-logs", activeOutletId, logChannelFilter],
+    queryFn: () =>
+      api.get<{ logs?: any[] }>(
+        `${API_ENDPOINTS.messageLogs}?outletId=${activeOutletId || ""}${
+          logChannelFilter !== "ALL" ? `&channel=${logChannelFilter}` : ""
+        }&limit=30`
+      ),
+    enabled: Boolean(context?.activeTenantId) && tab === "LOGS",
+  });
+
+  const saveSmsMutation = useMutation({
+    mutationFn: (opts?: { testOnly?: boolean }) =>
+      api.post(API_ENDPOINTS.smsConfig, {
+        provider: smsProvider,
+        senderId: smsSenderId.trim() || "RSTRNX",
+        templateId: smsTemplateId.trim() || undefined,
+        apiKey: smsApiKey.trim() || undefined,
+        testPhone: opts?.testOnly ? smsTestPhone.trim() : undefined,
+      }),
+    onSuccess: (_res, vars) => {
+      showToast(vars?.testOnly ? "Test SMS sent" : "SMS configuration saved");
+      setSmsApiKey("");
+      void qc.invalidateQueries({ queryKey: ["sms-config"] });
+    },
+    onError: (err: any) => showToast(err?.message || "SMS operation failed", "error"),
+  });
+
+  const retryMessageMutation = useMutation({
+    mutationFn: (logId: string) => api.post(API_ENDPOINTS.messageRetry, { logId }),
+    onSuccess: () => {
+      showToast("Message queued for retry");
+      void qc.invalidateQueries({ queryKey: ["message-logs"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Retry failed", "error"),
   });
 
   const aggMutation = useMutation({
@@ -124,13 +173,13 @@ export default function IntegrationsAndChannelsScreen() {
         subtitle="Swiggy, Zomato, WhatsApp & Marketplace"
       />
 
-      <View style={{ flexDirection: "row", gap: 6 }}>
-        {(["AGGREGATORS", "WHATSAPP", "MARKETPLACE"] as const).map((t) => (
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {(["AGGREGATORS", "WHATSAPP", "SMS", "LOGS", "MARKETPLACE"] as const).map((t) => (
           <Pressable
             key={t}
             onPress={() => setTab(t)}
             style={{
-              flex: 1,
+              paddingHorizontal: 10,
               paddingVertical: 9,
               borderRadius: 10,
               alignItems: "center",
@@ -300,6 +349,91 @@ export default function IntegrationsAndChannelsScreen() {
               loading={testWaMutation.isPending}
             />
           </Card>
+        </View>
+      ) : tab === "SMS" ? (
+        <Card style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <Text style={{ color: colors.textPrimary, fontWeight: "800", fontSize: 15 }}>
+              SMS Gateway Configuration
+            </Text>
+            <Badge
+              label={smsQuery.data?.config?.status || "NOT_CONNECTED"}
+              tone={smsQuery.data?.config?.status === "CONNECTED" ? "success" : "neutral"}
+            />
+          </View>
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+            {["FAST2SMS", "TWILIO", "MOCK"].map((prov) => (
+              <Button
+                key={prov}
+                title={prov}
+                variant={smsProvider === prov ? "primary" : "secondary"}
+                onPress={() => setSmsProvider(prov)}
+              />
+            ))}
+          </View>
+          <Input label="Sender ID" value={smsSenderId} onChangeText={setSmsSenderId} placeholder="RSTRNX" />
+          <Input label="DLT Template ID (optional)" value={smsTemplateId} onChangeText={setSmsTemplateId} />
+          <Input
+            label={`API Key (${smsQuery.data?.config?.apiKey || "not set"})`}
+            value={smsApiKey}
+            onChangeText={setSmsApiKey}
+            secureTextEntry
+          />
+          {canManageAgg ? (
+            <Button
+              title="Save SMS Config"
+              onPress={() => saveSmsMutation.mutate({})}
+              loading={saveSmsMutation.isPending}
+            />
+          ) : null}
+          <Input label="Test Phone" value={smsTestPhone} onChangeText={setSmsTestPhone} keyboardType="phone-pad" placeholder="+919876543210" />
+          {canManageAgg ? (
+            <Button
+              title="Send Test SMS"
+              variant="secondary"
+              onPress={() => saveSmsMutation.mutate({ testOnly: true })}
+              loading={saveSmsMutation.isPending}
+            />
+          ) : null}
+        </Card>
+      ) : tab === "LOGS" ? (
+        <View style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {(["ALL", "WHATSAPP", "SMS"] as const).map((ch) => (
+              <Button
+                key={ch}
+                title={ch}
+                variant={logChannelFilter === ch ? "primary" : "secondary"}
+                onPress={() => setLogChannelFilter(ch)}
+                style={{ flex: 1 }}
+              />
+            ))}
+          </View>
+          {(messageLogsQuery.data?.logs ?? []).map((log: any) => (
+            <Card key={log.id} style={{ gap: 6 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 13 }}>
+                  {log.channel || "MSG"} · {log.recipientPhone || log.recipient || "Customer"}
+                </Text>
+                <Badge
+                  label={log.status || "SENT"}
+                  tone={log.status === "FAILED" ? "danger" : log.status === "DELIVERED" || log.status === "SENT" ? "success" : "warning"}
+                />
+              </View>
+              {log.order?.orderNumber ? (
+                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                  Order #{log.order.orderNumber}
+                </Text>
+              ) : null}
+              {log.status === "FAILED" ? (
+                <Button
+                  title="Retry Delivery"
+                  variant="secondary"
+                  onPress={() => retryMessageMutation.mutate(log.id)}
+                />
+              ) : null}
+            </Card>
+          ))}
         </View>
       ) : (
         <Card style={{ gap: 8 }}>

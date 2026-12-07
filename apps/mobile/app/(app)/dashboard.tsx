@@ -21,7 +21,7 @@ import { useResponsive } from "@/hooks/useResponsive";
 export default function DashboardScreen() {
   const router = useRouter();
   const { isTablet } = useResponsive();
-  const { api, context, activeOutlet, activeOutletId, isOnline, lastSyncedAt, isSyncing, triggerLiveSync } = useAppSession();
+  const { api, context, activeOutlet, activeOutletId, isOnline, lastSyncedAt, isSyncing, syncTransportMode, lastSyncLatencyMs, triggerLiveSync } = useAppSession();
 
   const ordersQuery = useQuery({
     queryKey: ["orders", activeOutletId],
@@ -89,9 +89,21 @@ export default function DashboardScreen() {
 
       <Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
-          <Badge label={isOnline ? (isSyncing ? "SYNCING" : "LIVE SYNC") : "OFFLINE"} tone={isOnline ? "success" : "warning"} />
+          <Badge
+            label={
+              !isOnline
+                ? "OFFLINE"
+                : isSyncing
+                ? "SYNCING"
+                : syncTransportMode === "sse_live"
+                ? "SSE LIVE"
+                : "POLL FALLBACK"
+            }
+            tone={isOnline ? (syncTransportMode === "sse_live" ? "success" : "primary") : "warning"}
+          />
           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-            {lastSyncedAt ? `Updated ${formatDateTime(lastSyncedAt)}` : "Synced with production"}
+            {lastSyncedAt ? `Updated ${formatDateTime(lastSyncedAt)}` : "Connected"}
+            {lastSyncLatencyMs != null ? ` · ${lastSyncLatencyMs}ms` : ""}
           </Text>
         </View>
         <Button title="Sync" variant="secondary" onPress={() => void triggerLiveSync("manual")} />

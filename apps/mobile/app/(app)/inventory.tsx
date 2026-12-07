@@ -538,9 +538,24 @@ export default function InventoryScreen() {
           <CameraView
             style={{ flex: 1 }}
             onBarcodeScanned={(res) => {
+              const code = String(res.data || "").trim();
               setScannerOpen(false);
-              setSearch(res.data);
-              showToast(`Scanned: ${res.data}`);
+              setSearch(code);
+              if (code) {
+                void api
+                  .get<{ found: boolean; item?: InventoryItemDTO }>(
+                    `${API_ENDPOINTS.inventoryBarcode}?code=${encodeURIComponent(code)}`
+                  )
+                  .then((r) => {
+                    if (r?.found && r.item) {
+                      setSelectedItem(r.item);
+                      showToast(`Matched: ${r.item.name}`);
+                    } else {
+                      showToast(`Scanned: ${code}`);
+                    }
+                  })
+                  .catch(() => showToast(`Scanned: ${code}`));
+              }
             }}
           />
           <View style={{ padding: 20, backgroundColor: colors.primarySurface }}>

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, Share, Text, View } from "react-native";
+import { Alert, Pressable, Share, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import type { MenuCategoryDTO, MenuItemDTO } from "@restronex/shared-types";
@@ -22,10 +22,18 @@ import { colors, formatMoney, spacing } from "@/theme/tokens";
 export default function MenuManagementScreen() {
   const qc = useQueryClient();
   const { api, context, activeOutletId, showToast } = useAppSession();
+  const [tab, setTab] = useState<"ITEMS" | "ADDONS">("ITEMS");
   const [search, setSearch] = useState("");
   const [selectedCat, setSelectedCat] = useState<string>("ALL");
   const [addOpen, setAddOpen] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
+  const [addonOpen, setAddonOpen] = useState(false);
+  const [linkItem, setLinkItem] = useState<MenuItemDTO | null>(null);
+  const [linkedGroupIds, setLinkedGroupIds] = useState<string[]>([]);
+  const [groupName, setGroupName] = useState("");
+  const [selectionType, setSelectionType] = useState<"SINGLE" | "MULTIPLE">("MULTIPLE");
+  const [optionName, setOptionName] = useState("");
+  const [optionPriceRupees, setOptionPriceRupees] = useState("30");
   const [csvInput, setCsvInput] = useState(
     "Product Name,Category,Price (INR),Food Classification,SKU\nGarlic Bread,Pizza,149,VEG,GB-01"
   );
@@ -44,6 +52,66 @@ export default function MenuManagementScreen() {
         `${API_ENDPOINTS.menu}?outletId=${activeOutletId || ""}`
       ),
     enabled: Boolean(context?.activeTenantId),
+  });
+
+  const addonsQuery = useQuery({
+    queryKey: ["menu-addons", activeOutletId],
+    queryFn: () =>
+      api.get<{ groups?: any[] } | any[]>(
+        `${API_ENDPOINTS.menuAddons}?outletId=${activeOutletId || ""}`
+      ),
+    enabled: Boolean(context?.activeTenantId) && (tab === "ADDONS" || Boolean(linkItem)),
+  });
+
+  const createGroupMutation = useMutation({
+    mutationFn: () =>
+      api.post(API_ENDPOINTS.menuAddons, {
+        action: "create_group",
+        outletId: activeOutletId || undefined,
+        name: groupName.trim(),
+        selectionType,
+        minSelections: 0,
+        maxSelections: selectionType === "SINGLE" ? 1 : 5,
+        options: optionName.trim()
+          ? [{ name: optionName.trim(), pricePaise: Math.round(Number(optionPriceRupees || 0) * 100) }]
+          : [],
+      }),
+    onSuccess: () => {
+      showToast("Add-on group created");
+      setAddonOpen(false);
+      setGroupName("");
+      setOptionName("");
+      void qc.invalidateQueries({ queryKey: ["menu-addons"] });
+      void qc.invalidateQueries({ queryKey: ["menu"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Failed to create add-on group", "error"),
+  });
+
+  const deleteGroupMutation = useMutation({
+    mutationFn: (id: string) =>
+      api.delete(`${API_ENDPOINTS.menuAddons}?id=${encodeURIComponent(id)}`),
+    onSuccess: () => {
+      showToast("Add-on group archived");
+      void qc.invalidateQueries({ queryKey: ["menu-addons"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Delete failed", "error"),
+  });
+
+  const setProductGroupsMutation = useMutation({
+    mutationFn: () =>
+      api.post(API_ENDPOINTS.menuAddons, {
+        action: "set_product_groups",
+        menuItemId: linkItem?.id,
+        addonGroupIds: linkedGroupIds,
+        outletId: activeOutletId || undefined,
+      }),
+    onSuccess: () => {
+      showToast("Product add-ons updated");
+      setLinkItem(null);
+      void qc.invalidateQueries({ queryKey: ["menu-manage"] });
+      void qc.invalidateQueries({ queryKey: ["menu"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Failed to link add-ons", "error"),
   });
 
   const toggleMutation = useMutation({
@@ -136,12 +204,91 @@ export default function MenuManagementScreen() {
               variant="secondary"
               onPress={() => setCsvOpen(true)}
             />
-            {canEdit ? <Button title="+ Item" onPress={() => setAddOpen(true)} /> : null}
+            {canEdit ? (
+              <Button
+                title={tab === "ADDONS" ? "+ Group" : "+ Item"}
+                onPress={() => (tab === "ADDONS" ? setAddonOpen(true) : setAddOpen(true))}
+              />
+            ) : null}
           </View>
         }
       />
 
-      <Input placeholder="Search menu items..." value={search} onChangeText={setSearch} />
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {(["ITEMS", "ADDONS"] as const).map((t) => (
+          <Pressable
+            key={t}
+            onPress={() => setTab(t)}
+            style={{
+              flex: 1,
+              paddingVertical: 9,
+              borderRadius: 10,
+              alignItems: "center",
+              backgroundColor: tab === t ? colors.primary : colors.cardSurface,
+              borderWidth: 1,
+              borderColor: tab === t ? colors.primary : colors.border,
+            }}
+          >
+            <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 12 }}>
+              {t === "ITEMS" ? "MENU ITEMS" : "ADD-ON GROUPS"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {tab === "ADDONS" ? (
+        <View style={{ gap: spacing.sm }}>
+          {addonsQuery.isLoading ? (
+            <Skeleton height={90} />
+          ) : addonsQuery.isError ? (
+            <ErrorState
+              message={(addonsQuery.error as any)?.message || "Failed to load add-ons"}
+              onRetry={() => void addonsQuery.refetch()}
+            />
+          ) : (
+            (() => {
+              const groups = Array.isArray(addonsQuery.data)
+                ? addonsQuery.data
+                : addonsQuery.data?.groups ?? [];
+              if (groups.length === 0) {
+                return (
+                  <EmptyState
+                    title="No add-on groups"
+                    description="Create add-on groups like Extra Cheese, Toppings, or Spice Level."
+                  />
+                );
+              }
+              return groups.map((g: any) => (
+                <Card key={g.id} style={{ gap: 6 }}>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                    <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 15 }}>
+                      {g.name}
+                    </Text>
+                    <Badge label={g.selectionType || "MULTIPLE"} tone="default" />
+                  </View>
+                  <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                    {(g.options || []).map((o: any) => `${o.name} (+${formatMoney(o.pricePaise || 0)})`).join(", ") || "No options yet"}
+                  </Text>
+                  {canEdit ? (
+                    <Button
+                      title="Archive Group"
+                      variant="danger"
+                      onPress={() =>
+                        Alert.alert("Archive Add-on Group", `Archive "${g.name}"?`, [
+                          { text: "Cancel", style: "cancel" },
+                          { text: "Archive", style: "destructive", onPress: () => deleteGroupMutation.mutate(g.id) },
+                        ])
+                      }
+                    />
+                  ) : null}
+                </Card>
+              ));
+            })()
+          )}
+        </View>
+      ) : (
+        <>
+          <Input placeholder="Search menu items..." value={search} onChangeText={setSearch} />
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Pressable
@@ -203,15 +350,28 @@ export default function MenuManagementScreen() {
                 />
               </View>
               {canEdit ? (
-                <Button
-                  title={item.isAvailable ? "Mark Out of Stock" : "Mark Available"}
-                  variant="secondary"
-                  onPress={() => toggleMutation.mutate(item)}
-                />
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <Button
+                    title={item.isAvailable ? "Mark Out of Stock" : "Mark Available"}
+                    variant="secondary"
+                    onPress={() => toggleMutation.mutate(item)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title="Add-ons"
+                    variant="secondary"
+                    onPress={() => {
+                      setLinkItem(item);
+                      setLinkedGroupIds((item as any).addonGroupIds || []);
+                    }}
+                  />
+                </View>
               ) : null}
             </Card>
           ))}
         </View>
+      )}
+        </>
       )}
 
       <BottomSheet visible={addOpen} title="Add Menu Item" onClose={() => setAddOpen(false)}>
@@ -273,6 +433,59 @@ export default function MenuManagementScreen() {
               />
             </>
           ) : null}
+        </View>
+      </BottomSheet>
+
+      <BottomSheet visible={addonOpen} title="Create Add-on Group" onClose={() => setAddonOpen(false)}>
+        <View style={{ gap: spacing.md, paddingBottom: 24 }}>
+          <Input label="Group Name" value={groupName} onChangeText={setGroupName} placeholder="Extra Toppings" />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {(["SINGLE", "MULTIPLE"] as const).map((st) => (
+              <Button
+                key={st}
+                title={st}
+                variant={selectionType === st ? "primary" : "secondary"}
+                onPress={() => setSelectionType(st)}
+                style={{ flex: 1 }}
+              />
+            ))}
+          </View>
+          <Input label="First Option Name (optional)" value={optionName} onChangeText={setOptionName} placeholder="Extra Cheese" />
+          <Input label="Option Price (₹)" value={optionPriceRupees} onChangeText={setOptionPriceRupees} keyboardType="decimal-pad" />
+          <Button
+            title="Create Group"
+            onPress={() => createGroupMutation.mutate()}
+            loading={createGroupMutation.isPending}
+          />
+        </View>
+      </BottomSheet>
+
+      <BottomSheet
+        visible={Boolean(linkItem)}
+        title={`Link Add-ons: ${linkItem?.name || ""}`}
+        onClose={() => setLinkItem(null)}
+      >
+        <View style={{ gap: spacing.sm, paddingBottom: 24 }}>
+          {(Array.isArray(addonsQuery.data) ? addonsQuery.data : addonsQuery.data?.groups ?? []).map((g: any) => {
+            const active = linkedGroupIds.includes(g.id);
+            return (
+              <Button
+                key={g.id}
+                title={`${active ? "✓ " : ""}${g.name}`}
+                variant={active ? "primary" : "secondary"}
+                onPress={() =>
+                  setLinkedGroupIds((prev) =>
+                    prev.includes(g.id) ? prev.filter((id) => id !== g.id) : [...prev, g.id]
+                  )
+                }
+              />
+            );
+          })}
+          <Button
+            title="Save Product Add-ons"
+            onPress={() => setProductGroupsMutation.mutate()}
+            loading={setProductGroupsMutation.isPending}
+          />
         </View>
       </BottomSheet>
     </Screen>

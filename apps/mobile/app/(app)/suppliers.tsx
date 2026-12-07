@@ -38,11 +38,15 @@ interface PurchaseOrderItem {
 export default function SuppliersAndPurchasesScreen() {
   const qc = useQueryClient();
   const { api, context, activeOutletId, showToast } = useAppSession();
-  const [tab, setTab] = useState<"SUPPLIERS" | "PURCHASES">("SUPPLIERS");
+  const [tab, setTab] = useState<"SUPPLIERS" | "PURCHASES" | "PRICES">("SUPPLIERS");
   const [addSupOpen, setAddSupOpen] = useState(false);
   const [supName, setSupName] = useState("");
   const [supPhone, setSupPhone] = useState("");
   const [supEmail, setSupEmail] = useState("");
+  const [priceModalOpen, setPriceModalOpen] = useState(false);
+  const [priceSupplierId, setPriceSupplierId] = useState("");
+  const [priceItemId, setPriceItemId] = useState("");
+  const [priceRupees, setPriceRupees] = useState("");
 
   const canManage = hasMobilePermission(context?.activeRole, "inventory.manage");
   const canApprove = hasMobilePermission(context?.activeRole, "inventory.approve");
@@ -61,6 +65,35 @@ export default function SuppliersAndPurchasesScreen() {
         `${API_ENDPOINTS.purchases}?outletId=${activeOutletId || ""}`
       ),
     enabled: Boolean(context?.activeTenantId) && tab === "PURCHASES",
+  });
+
+  const pricesQuery = useQuery({
+    queryKey: ["supplier-prices", context?.activeTenantId],
+    queryFn: () => api.get<any[]>(API_ENDPOINTS.supplierPrices),
+    enabled: Boolean(context?.activeTenantId) && tab === "PRICES",
+  });
+
+  const inventoryItemsQuery = useQuery({
+    queryKey: ["inventory-for-prices", activeOutletId],
+    queryFn: () =>
+      api.get<{ items?: any[] } | any[]>(`${API_ENDPOINTS.inventory}?outletId=${activeOutletId || ""}`),
+    enabled: Boolean(context?.activeTenantId) && priceModalOpen,
+  });
+
+  const savePriceMutation = useMutation({
+    mutationFn: () =>
+      api.post(API_ENDPOINTS.supplierPrices, {
+        supplierId: priceSupplierId || suppliers[0]?.id,
+        inventoryItemId: priceItemId,
+        pricePaise: Math.round(Number(priceRupees || 0) * 100),
+      }),
+    onSuccess: () => {
+      showToast("Supplier price saved");
+      setPriceModalOpen(false);
+      setPriceRupees("");
+      void qc.invalidateQueries({ queryKey: ["supplier-prices"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Failed to save supplier price", "error"),
   });
 
   const createSupplierMutation = useMutation({
@@ -116,8 +149,8 @@ export default function SuppliersAndPurchasesScreen() {
         }
       />
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {(["SUPPLIERS", "PURCHASES"] as const).map((t) => (
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {(["SUPPLIERS", "PURCHASES", "PRICES"] as const).map((t) => (
           <Pressable
             key={t}
             onPress={() => setTab(t)}
@@ -131,8 +164,8 @@ export default function SuppliersAndPurchasesScreen() {
               borderColor: tab === t ? colors.primary : colors.border,
             }}
           >
-            <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 13 }}>
-              {t === "SUPPLIERS" ? "Suppliers" : "Purchase Orders"}
+            <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 12 }}>
+              {t === "SUPPLIERS" ? "Suppliers" : t === "PURCHASES" ? "POs" : "Prices"}
             </Text>
           </Pressable>
         ))}
@@ -162,44 +195,117 @@ export default function SuppliersAndPurchasesScreen() {
             ))}
           </View>
         )
-      ) : purchasesQuery.isLoading ? (
-        <Skeleton height={90} />
-      ) : purchases.length === 0 ? (
-        <EmptyState title="No purchase orders" description="Inward purchase orders appear here." />
+      ) : tab === "PURCHASES" ? (
+        purchasesQuery.isLoading ? (
+          <Skeleton height={90} />
+        ) : purchases.length === 0 ? (
+          <EmptyState title="No purchase orders" description="Inward purchase orders appear here." />
+        ) : (
+          <View style={{ gap: spacing.sm }}>
+            {purchases.map((po) => (
+              <Card key={po.id} style={{ gap: 8 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <View>
+                    <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 15 }}>
+                      {po.poNumber || po.id.slice(0, 8)}
+                    </Text>
+                    <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                      {po.supplier?.name || "Vendor"} · {formatDateTime(po.createdAt)}
+                    </Text>
+                  </View>
+                  <Badge
+                    label={po.status}
+                    tone={po.status === "RECEIVED" ? "success" : "warning"}
+                  />
+                </View>
+                {po.totalPaise != null ? (
+                  <Text style={{ color: colors.textPrimary, fontWeight: "700" }}>
+                    Total: {formatMoney(po.totalPaise)}
+                  </Text>
+                ) : null}
+                {canApprove && po.status !== "RECEIVED" ? (
+                  <Button
+                    title="Receive PO into Stock"
+                    variant="secondary"
+                    onPress={() => receivePoMutation.mutate(po.id)}
+                  />
+                ) : null}
+              </Card>
+            ))}
+          </View>
+        )
       ) : (
         <View style={{ gap: spacing.sm }}>
-          {purchases.map((po) => (
-            <Card key={po.id} style={{ gap: 8 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <View>
-                  <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 15 }}>
-                    {po.poNumber || po.id.slice(0, 8)}
+          {canManage ? (
+            <Button title="+ Set Supplier Price" onPress={() => setPriceModalOpen(true)} />
+          ) : null}
+          {pricesQuery.isLoading ? (
+            <Skeleton height={90} />
+          ) : (pricesQuery.data ?? []).length === 0 ? (
+            <EmptyState title="No supplier prices" description="Set negotiated vendor rates per ingredient." />
+          ) : (
+            (pricesQuery.data ?? []).map((sp: any) => (
+              <Card key={sp.id} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 14 }}>
+                    {sp.inventoryItem?.name || "Item"}
                   </Text>
                   <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                    {po.supplier?.name || "Vendor"} · {formatDateTime(po.createdAt)}
+                    {sp.supplier?.name || "Supplier"}
                   </Text>
                 </View>
-                <Badge
-                  label={po.status}
-                  tone={po.status === "RECEIVED" ? "success" : "warning"}
-                />
-              </View>
-              {po.totalPaise != null ? (
-                <Text style={{ color: colors.textPrimary, fontWeight: "700" }}>
-                  Total: {formatMoney(po.totalPaise)}
+                <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 15 }}>
+                  {formatMoney(sp.pricePaise)}
                 </Text>
-              ) : null}
-              {canApprove && po.status !== "RECEIVED" ? (
-                <Button
-                  title="Receive PO into Stock"
-                  variant="secondary"
-                  onPress={() => receivePoMutation.mutate(po.id)}
-                />
-              ) : null}
-            </Card>
-          ))}
+              </Card>
+            ))
+          )}
         </View>
       )}
+
+      <BottomSheet visible={priceModalOpen} title="Set Supplier Price" onClose={() => setPriceModalOpen(false)}>
+        <View style={{ gap: spacing.md, paddingBottom: 24 }}>
+          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Select Supplier:</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {suppliers.slice(0, 6).map((s) => (
+              <Button
+                key={s.id}
+                title={s.name}
+                variant={(priceSupplierId || suppliers[0]?.id) === s.id ? "primary" : "secondary"}
+                onPress={() => setPriceSupplierId(s.id)}
+              />
+            ))}
+          </View>
+          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Select Inventory Item:</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {(Array.isArray(inventoryItemsQuery.data)
+              ? inventoryItemsQuery.data
+              : inventoryItemsQuery.data?.items ?? []
+            )
+              .slice(0, 8)
+              .map((inv: any) => (
+                <Button
+                  key={inv.id}
+                  title={inv.name}
+                  variant={priceItemId === inv.id ? "primary" : "secondary"}
+                  onPress={() => setPriceItemId(inv.id)}
+                />
+              ))}
+          </View>
+          <Input
+            label="Unit Price (₹)"
+            value={priceRupees}
+            onChangeText={setPriceRupees}
+            keyboardType="decimal-pad"
+            placeholder="120"
+          />
+          <Button
+            title="Save Price"
+            onPress={() => savePriceMutation.mutate()}
+            loading={savePriceMutation.isPending}
+          />
+        </View>
+      </BottomSheet>
 
       <BottomSheet visible={addSupOpen} title="Add Supplier" onClose={() => setAddSupOpen(false)}>
         <View style={{ gap: spacing.md, paddingBottom: 24 }}>

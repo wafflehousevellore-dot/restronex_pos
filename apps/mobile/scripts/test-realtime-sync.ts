@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CrossPlatformSyncEngine, REALTIME_SYNC_QUERY_KEYS } from "../src/lib/realtime-sync";
+import { CrossPlatformSyncEngine, REALTIME_SYNC_QUERY_KEYS, parseSseChunk } from "../src/lib/realtime-sync";
 
 async function main() {
   const engine = new CrossPlatformSyncEngine(500);
@@ -42,7 +42,30 @@ async function main() {
   assert.equal(engine.getSnapshot().syncCount, 2);
   console.log("PASS 4: Forced network_reconnect sync reconciled targeted keys");
 
-  console.log("ALL REALTIME SYNC ENGINE TESTS PASSED (4/4)");
+  // 5. SSE chunk parser & latency measurement
+  const sampleTs = new Date(Date.now() - 120).toISOString();
+  const sseRaw =
+    `: heartbeat\n\n` +
+    `event: kds_update\nid: evt_kds_99\ndata: {"orderId":"ord_1","status":"PREPARING","timestamp":"${sampleTs}"}\n\n` +
+    `event: partial`;
+  const parsed = parseSseChunk(sseRaw);
+  assert.equal(parsed.events.length, 1);
+  assert.equal(parsed.events[0].event, "kds_update");
+  assert.equal(parsed.events[0].id, "evt_kds_99");
+  assert.equal(parsed.remainder, "event: partial");
+
+  invalidated.length = 0;
+  const ok5 = await engine.triggerSync(mockQc, "sse_event", {
+    force: true,
+    keys: ["orders", "kds"],
+    eventId: parsed.events[0].id,
+    eventTimestamp: parsed.events[0].data.timestamp,
+  });
+  assert.equal(ok5, true);
+  assert.ok((engine.getSnapshot().lastLatencyMs ?? 0) >= 100);
+  console.log("PASS 5: SSE chunk parsed and synchronization latency measured");
+
+  console.log("ALL REALTIME SYNC ENGINE TESTS PASSED (5/5)");
 }
 
 main().catch((err) => {

@@ -16,7 +16,13 @@ import { API_ENDPOINTS } from "@restronex/api-contracts";
 import type { MobileContextResponse, OutletSummary } from "@restronex/shared-types";
 import { ApiError, RestroNexApiClient, resolveApiBaseUrl } from "@/lib/api-client";
 import { getOfflineQueue, syncOfflineQueue } from "@/lib/offline-queue";
-import { CrossPlatformSyncEngine, type SyncReason, type SyncSnapshot } from "@/lib/realtime-sync";
+import {
+  CrossPlatformSyncEngine,
+  connectRealtimeSseStream,
+  type SyncReason,
+  type SyncSnapshot,
+  type SyncTransportMode,
+} from "@/lib/realtime-sync";
 import {
   getStoredOutletId,
   getStoredTenantId,
@@ -39,6 +45,8 @@ interface AppSessionValue {
   pendingSyncCount: number;
   lastSyncedAt: string | null;
   isSyncing: boolean;
+  syncTransportMode: SyncTransportMode;
+  lastSyncLatencyMs: number | null;
   refreshContext: () => Promise<void>;
   selectTenant: (tenantId: string) => Promise<void>;
   selectOutlet: (outletId: string) => Promise<void>;
@@ -319,14 +327,46 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   }, [isLoaded, isSignedIn, sessionExpired, context, contextError, refreshContext, syncNow, triggerLiveSync]);
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || !context || sessionExpired || !isOnline) return;
+    if (!isLoaded || !isSignedIn || !context || sessionExpired || !isOnline) {
+      syncEngine.setTransportMode(isOnline ? "polling_fallback" : "offline");
+      return;
+    }
+
+    const disconnectSse = connectRealtimeSseStream({
+      baseUrl: resolveApiBaseUrl(),
+      getToken: () =>
+        sessionRef.current?.getToken().catch(() => null) ||
+        getTokenRef.current().catch(() => null),
+      tenantId: activeTenantId,
+      outletId: activeOutletId,
+      onConnected: () => syncEngine.setTransportMode("sse_live"),
+      onDisconnected: () => syncEngine.setTransportMode("polling_fallback"),
+      onEvent: (evt) => {
+        const ts = typeof evt.data?.timestamp === "string" ? evt.data.timestamp : null;
+        void syncEngine.triggerSync(qc, "sse_event", {
+          force: true,
+          keys: ["orders", "kds", "dashboard", "tables", "tokens", "reports"],
+          eventId: evt.id || (ts ? `${evt.event}:${ts}` : undefined),
+          eventTimestamp: ts,
+        });
+      },
+    });
+
+    // Fallback polling runs ONLY when SSE is not connected
     const interval = setInterval(() => {
-      if (AppState.currentState === "active") {
+      if (
+        AppState.currentState === "active" &&
+        syncEngine.getSnapshot().transportMode !== "sse_live"
+      ) {
         void triggerLiveSync("interval");
       }
     }, 10_000);
-    return () => clearInterval(interval);
-  }, [isLoaded, isSignedIn, context, sessionExpired, isOnline, triggerLiveSync]);
+
+    return () => {
+      disconnectSse();
+      clearInterval(interval);
+    };
+  }, [isLoaded, isSignedIn, context, sessionExpired, isOnline, activeTenantId, activeOutletId, qc, syncEngine, triggerLiveSync]);
 
   const selectTenant = useCallback(
     async (tenantId: string) => {
@@ -373,6 +413,8 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         pendingSyncCount,
         lastSyncedAt: syncSnap.lastSyncedAt,
         isSyncing: syncSnap.isSyncing,
+        syncTransportMode: syncSnap.transportMode,
+        lastSyncLatencyMs: syncSnap.lastLatencyMs,
         refreshContext,
         selectTenant,
         selectOutlet,
