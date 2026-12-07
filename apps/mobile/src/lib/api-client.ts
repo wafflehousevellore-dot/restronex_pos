@@ -154,6 +154,10 @@ export class RestroNexApiClient {
   patch<T>(path: string, body?: unknown, idempotencyKey?: string) {
     return this.request<T>(path, { method: "PATCH", body, idempotencyKey });
   }
+
+  delete<T>(path: string, body?: unknown, idempotencyKey?: string) {
+    return this.request<T>(path, { method: "DELETE", body, idempotencyKey });
+  }
 }
 
 const PRODUCTION_API_BASE_URL = "https://www.restronexpos.com";

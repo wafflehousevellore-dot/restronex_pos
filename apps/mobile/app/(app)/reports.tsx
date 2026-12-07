@@ -457,7 +457,7 @@ export default function ReportsAndExpensesScreen() {
                     <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 13 }}>
                       {log.action}
                     </Text>
-                    <Badge label={log.entity || "SYSTEM"} tone="default" />
+                    <Badge label={log.entity || "SYSTEM"} tone="neutral" />
                   </View>
                   <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
                     {log.createdAt ? formatDateTime(log.createdAt) : ""}

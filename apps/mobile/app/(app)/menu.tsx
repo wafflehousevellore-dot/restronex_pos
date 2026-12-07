@@ -264,7 +264,7 @@ export default function MenuManagementScreen() {
                     <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 15 }}>
                       {g.name}
                     </Text>
-                    <Badge label={g.selectionType || "MULTIPLE"} tone="default" />
+                    <Badge label={g.selectionType || "MULTIPLE"} tone="neutral" />
                   </View>
                   <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                     {(g.options || []).map((o: any) => `${o.name} (+${formatMoney(o.pricePaise || 0)})`).join(", ") || "No options yet"}

@@ -224,7 +224,7 @@ export default function OrdersScreen() {
                 variant="secondary"
                 onPress={() =>
                   void shareReceiptText({
-                    restaurantName: context?.memberships[0]?.tenantName || "RestroNex",
+                    restaurantName: context?.memberships[0]?.tenant?.name || "RestroNex",
                     invoiceNumber: selectedOrder.orderNumber,
                     date: formatDateTime(selectedOrder.createdAt),
                     items: (selectedOrder.items || []).map((it) => ({
@@ -233,9 +233,9 @@ export default function OrdersScreen() {
                       unitPricePaise: it.unitPricePaise,
                       totalPaise: it.totalPaise,
                     })),
-                    subtotalPaise: selectedOrder.subtotalPaise,
-                    taxPaise: selectedOrder.taxPaise,
-                    discountPaise: selectedOrder.discountPaise,
+                    subtotalPaise: selectedOrder.subtotalPaise ?? selectedOrder.totalPaise,
+                    taxPaise: selectedOrder.taxPaise ?? 0,
+                    discountPaise: selectedOrder.discountPaise ?? 0,
                     totalPaise: selectedOrder.totalPaise,
                     paymentMethod: selectedOrder.paymentMethod || "COUNTER",
                     paymentStatus: selectedOrder.paymentStatus || "PAID",

@@ -306,7 +306,7 @@ export default function StaffAndShiftsScreen() {
                   <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 13 }}>
                     {log.action}
                   </Text>
-                  <Badge label={log.entity || "STAFF"} tone="default" />
+                  <Badge label={log.entity || "STAFF"} tone="neutral" />
                 </View>
                 <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
                   {log.user?.name || log.user?.email || "System"} · {formatDateTime(log.createdAt)}

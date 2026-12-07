@@ -128,7 +128,11 @@ export interface OrderDTO {
   outletId: string;
   status: OrderStatus;
   serviceMode: ServiceMode;
+  subtotalPaise?: number;
+  taxPaise?: number;
+  discountPaise?: number;
   totalPaise: number;
+  paymentMethod?: string | null;
   paymentStatus?: string;
   customerName?: string | null;
   tableNumber?: string | null;
