@@ -9,8 +9,8 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const manifest = loadAndroidReleaseManifest();
-  const r2Url = resolveR2ApkUrl();
+  const manifest = loadAndroidReleaseManifest("legacy");
+  const r2Url = resolveR2ApkUrl("legacy");
 
   if (r2Url && manifest.status === "PUBLISHED") {
     return NextResponse.redirect(r2Url, {
@@ -23,7 +23,7 @@ export async function GET() {
     });
   }
 
-  const apkPath = getPublicApkPath();
+  const apkPath = getPublicApkPath("legacy");
   if (fs.existsSync(apkPath)) {
     const stat = fs.statSync(apkPath);
     if (stat.isFile() && stat.size > 0) {

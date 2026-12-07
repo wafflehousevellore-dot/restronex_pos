@@ -36,7 +36,7 @@ export const DEFAULT_ANDROID_RELEASE: AndroidReleaseManifest = {
   version: "1.1.0",
   versionCode: 2,
   releaseDate: "2026-12-07",
-  downloadUrl: "/downloads/restronex-android-latest.apk",
+  downloadUrl: "/downloads/restronex-mobile-latest.apk",
   fileName: "restronex-mobile-1.1.0.apk",
   fileSizeBytes: 0,
   sha256: null,
@@ -62,30 +62,41 @@ export const DEFAULT_ANDROID_RELEASE: AndroidReleaseManifest = {
   },
 };
 
-export function getPublicApkPath(): string {
-  return path.join(process.cwd(), "public", "downloads", "restronex-android-latest.apk");
+export function getPublicApkPath(track: "mobile" | "legacy" = "mobile"): string {
+  const fileName =
+    track === "legacy" ? "restronex-android-latest.apk" : "restronex-mobile-latest.apk";
+  return path.join(process.cwd(), "public", "downloads", fileName);
 }
 
-export function getManifestFilePath(): string {
-  return path.join(process.cwd(), "public", "downloads", "android-release.json");
+export function getManifestFilePath(track: "mobile" | "legacy" = "mobile"): string {
+  const fileName =
+    track === "legacy" ? "android-release-legacy.json" : "android-release.json";
+  return path.join(process.cwd(), "public", "downloads", fileName);
 }
 
-export function resolveR2ApkUrl(): string | null {
-  const explicit = process.env.ANDROID_APK_R2_URL?.trim();
+export function resolveR2ApkUrl(track: "mobile" | "legacy" = "mobile"): string | null {
+  const explicit =
+    track === "legacy"
+      ? process.env.ANDROID_APK_R2_URL?.trim()
+      : process.env.ANDROID_MOBILE_APK_R2_URL?.trim() || process.env.ANDROID_APK_R2_URL?.trim();
   if (explicit && explicit.startsWith("https://")) {
     return explicit;
   }
   const r2Domain = process.env.CLOUDFLARE_R2_PUBLIC_DOMAIN?.trim();
   if (r2Domain) {
     const clean = r2Domain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-    return `https://${clean}/releases/android/restronex-android-latest.apk`;
+    const objectName =
+      track === "legacy" ? "restronex-android-latest.apk" : "restronex-mobile-latest.apk";
+    return `https://${clean}/releases/android/${objectName}`;
   }
   return null;
 }
 
-export function loadAndroidReleaseManifest(): AndroidReleaseManifest {
+export function loadAndroidReleaseManifest(
+  track: "mobile" | "legacy" = "mobile"
+): AndroidReleaseManifest {
   let base: AndroidReleaseManifest = { ...DEFAULT_ANDROID_RELEASE };
-  const manifestPath = getManifestFilePath();
+  const manifestPath = getManifestFilePath(track);
   if (fs.existsSync(manifestPath)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
@@ -95,7 +106,7 @@ export function loadAndroidReleaseManifest(): AndroidReleaseManifest {
     }
   }
 
-  const apkPath = getPublicApkPath();
+  const apkPath = getPublicApkPath(track);
   if (fs.existsSync(apkPath)) {
     const stat = fs.statSync(apkPath);
     if (stat.isFile() && stat.size > 0) {
@@ -107,7 +118,7 @@ export function loadAndroidReleaseManifest(): AndroidReleaseManifest {
       }
       base.status = "PUBLISHED";
     }
-  } else if (resolveR2ApkUrl() && base.fileSizeBytes > 0 && base.sha256) {
+  } else if (resolveR2ApkUrl(track) && base.fileSizeBytes > 0 && base.sha256) {
     base.status = "PUBLISHED";
   }
 

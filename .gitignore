@@ -41,3 +41,4 @@ PETPOOJA_BRANDING_REMOVAL_REPORT.md
 public/downloads/*.apk
 apps/mobile/**/*.apk
 !src/app/downloads/restronex-android-latest.apk/
+!src/app/downloads/restronex-mobile-latest.apk/
