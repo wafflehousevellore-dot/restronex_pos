@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as AuthSession from "expo-auth-session";
+import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import { useSignIn, useSSO, useAuth, useClerk } from "@clerk/clerk-expo";
 import { ShieldCheck } from "lucide-react-native";
@@ -247,8 +248,11 @@ export default function LoginScreen() {
     setInfo(null);
     setSsoLoading(strategy);
     try {
+      const configuredScheme = Array.isArray(Constants.expoConfig?.scheme)
+        ? Constants.expoConfig?.scheme[0]
+        : Constants.expoConfig?.scheme;
       const redirectUrl = AuthSession.makeRedirectUri({
-        scheme: "restronex",
+        scheme: configuredScheme || "restronex",
         path: "sso-callback",
       });
       const outcome = await executeClerkSsoFlow(startSSOFlow, strategy, redirectUrl);
