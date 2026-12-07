@@ -5,13 +5,14 @@
     "version": "1.0.0",
     "orientation": "default",
     "scheme": "restronex",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#090A0F",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F8FAF9",
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.restronex.pos",
       "buildNumber": "1",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "NSCameraUsageDescription": "RestroNex POS uses the camera to scan product barcodes and table QR codes.",
         "NSBluetoothAlwaysUsageDescription": "RestroNex POS uses Bluetooth to connect to thermal receipt printers."
@@ -22,7 +23,9 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundColor": "#090A0F"
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "backgroundColor": "#020D0B"
       },
       "permissions": [
         "CAMERA",
@@ -45,6 +48,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "./plugins/withOfficialSplash",
       [
         "expo-camera",
         {

@@ -28,7 +28,7 @@ function redactValue(input: unknown): unknown {
 
 export const logger = {
   info(event: string, meta?: Record<string, unknown>) {
-    if (__DEV__) {
+    if (typeof __DEV__ !== "undefined" && __DEV__) {
       console.log(`[RestroNex] ${event}`, meta ? redactValue(meta) : "");
     }
   },

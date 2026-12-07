@@ -75,6 +75,50 @@ async function main() {
       () => client.get("/api/orders"),
       (err: any) => err instanceof ApiError && err.status === 403 && err.message.includes("suspended")
     );
+
+    // Expo SDK 58 FetchRequestCanceledException on external cancel -> REQUEST_CANCELED
+    globalThis.fetch = (async () => {
+      throw new Error("fetch failed: Fetch request has been canceled");
+    }) as any;
+    await assert.rejects(
+      () => client.get("/api/mobile/context"),
+      (err: any) => err instanceof ApiError && err.code === "REQUEST_CANCELED"
+    );
+
+    // Timeout abort -> 408 TIMEOUT even when fetch throws Expo FetchRequestCanceledException
+    const fastTimeoutClient = new RestroNexApiClient({
+      baseUrl: "http://127.0.0.1:3005",
+      getAuthToken: async () => "clerk_jwt_sample",
+      getTenantId: () => "ten_alpha",
+      timeoutMs: 15,
+    });
+    globalThis.fetch = ((_u: any, init: any) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => {
+          reject(new Error("fetch failed: Fetch request has been canceled"));
+        });
+      })) as any;
+    await assert.rejects(
+      () => fastTimeoutClient.get("/api/mobile/context"),
+      (err: any) => err instanceof ApiError && err.status === 408 && err.code === "TIMEOUT"
+    );
+
+    // DNS/TLS error classification -> DNS_TLS_ERROR (never SESSION EXPIRED)
+    globalThis.fetch = (async () => {
+      throw new Error("javax.net.ssl.SSLHandshakeException: Chain validation failed");
+    }) as any;
+    await assert.rejects(
+      () => client.get("/api/mobile/context"),
+      (err: any) => err instanceof ApiError && err.status === 0 && err.code === "DNS_TLS_ERROR"
+    );
+
+    // Backend 5xx error -> ApiError(502), never misclassified as 401
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ error: "Upstream unavailable" }), { status: 502 })) as any;
+    await assert.rejects(
+      () => client.get("/api/mobile/context"),
+      (err: any) => err instanceof ApiError && err.status === 502
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }

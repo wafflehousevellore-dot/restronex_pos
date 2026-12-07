@@ -8,6 +8,7 @@ import React, {
   useState,
 } from "react";
 import NetInfo from "@react-native-community/netinfo";
+import { AppState } from "react-native";
 import { useAuth, useSession } from "@clerk/clerk-expo";
 import { logger } from "@/lib/logger";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
@@ -57,6 +58,16 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
 
+  const [authReady, setAuthReady] = useState(false);
+
+  const blocked401SessionRef = useRef<string | null>(null);
+  const inFlightContextRef = useRef(false);
+  const isOnlineRef = useRef(true);
+  const lastSessionIdRef = useRef<string | null>(null);
+  const isSignedInRef = useRef(Boolean(isSignedIn));
+  const getTokenRef = useRef(getToken);
+  const sessionRef = useRef(session);
+
   const [api] = useState(
     () =>
       new RestroNexApiClient({
@@ -67,26 +78,29 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   );
 
   useEffect(() => {
+    isSignedInRef.current = Boolean(isSignedIn);
+    getTokenRef.current = getToken;
+    sessionRef.current = session;
     api.setAuthProvider(
       async () => {
-        if (!isSignedIn) return null;
+        if (!isSignedInRef.current) return null;
         const delays = [0, 200, 400, 600, 800, 1000];
         for (const delay of delays) {
           if (delay > 0) {
             await new Promise((r) => setTimeout(r, delay));
           }
           const tok =
-            (await session?.getToken().catch(() => null)) ||
-            (await getToken().catch(() => null)) ||
+            (await sessionRef.current?.getToken().catch(() => null)) ||
+            (await getTokenRef.current().catch(() => null)) ||
             null;
           if (tok) {
-            logger.info("clerk_token_acquired", { hasSession: Boolean(session), delay });
+            logger.info("clerk_token_acquired", { hasSession: Boolean(sessionRef.current), delay });
             return tok;
           }
         }
         logger.warn("clerk_token_missing_after_retries", {
-          isSignedIn: Boolean(isSignedIn),
-          hasSession: Boolean(session),
+          isSignedIn: Boolean(isSignedInRef.current),
+          hasSession: Boolean(sessionRef.current),
         });
         throw new ApiError(
           "Session token could not be minted. Check network or sign in again.",
@@ -96,9 +110,34 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       },
       () => activeTenantId
     );
+    setAuthReady(true);
   }, [api, isSignedIn, getToken, session, activeTenantId]);
 
-  const blocked401SessionRef = useRef<string | null>(null);
+  useEffect(() => {
+    isOnlineRef.current = isOnline;
+  }, [isOnline]);
+
+  // Clear stale error/expired state immediately whenever sign-in or sessionId changes
+  useEffect(() => {
+    if (!isSignedIn) {
+      blocked401SessionRef.current = null;
+      lastSessionIdRef.current = null;
+      setSessionExpired(false);
+      setContext(null);
+      setContextError(null);
+      setContextErrorCode(null);
+      setActiveTenantId(null);
+      setActiveOutletId(null);
+      void setStoredTenantId(null);
+      void setStoredOutletId(null);
+    } else if (sessionId && lastSessionIdRef.current !== sessionId) {
+      lastSessionIdRef.current = sessionId;
+      blocked401SessionRef.current = null;
+      setSessionExpired(false);
+      setContextError(null);
+      setContextErrorCode(null);
+    }
+  }, [isSignedIn, sessionId]);
 
   const showToast = useCallback((message: string, tone: "success" | "error" = "success") => {
     setToast({ message, tone });
@@ -134,7 +173,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   }, [isSignedIn, refreshQueueCount, syncNow]);
 
   const refreshContext = useCallback(async () => {
-    if (!isLoaded) return;
+    if (!isLoaded || !authReady) return;
     if (!isSignedIn) {
       blocked401SessionRef.current = null;
       setSessionExpired(false);
@@ -145,23 +184,63 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       setActiveOutletId(null);
       return;
     }
-    if (!session) return;
+    if (!sessionRef.current) return;
 
     // Prevent infinite 401 retry loop for the same Clerk session
     if (sessionId && blocked401SessionRef.current === sessionId) {
       return;
     }
+    if (inFlightContextRef.current) {
+      return;
+    }
 
+    // Check live connectivity so offline devices fail fast instead of hanging until timeout
+    const net = await NetInfo.fetch().catch(() => null);
+    const reachable = net ? Boolean(net.isConnected && net.isInternetReachable !== false) : isOnlineRef.current;
+    if (!reachable) {
+      setIsOnline(false);
+      setContextErrorCode("OFFLINE");
+      setContextError("Device appears offline. Connect to Wi-Fi or mobile data and tap Retry.");
+      return;
+    }
+
+    inFlightContextRef.current = true;
     setLoadingContext(true);
     setContextError(null);
     setContextErrorCode(null);
     setSessionExpired(false);
     try {
       const savedTenant = await getStoredTenantId();
-      const data = await api.get<MobileContextResponse>(
-        API_ENDPOINTS.mobileContext,
-        savedTenant ? { "x-tenant-id": savedTenant } : undefined
-      );
+      let data: MobileContextResponse;
+      try {
+        data = await api.get<MobileContextResponse>(
+          API_ENDPOINTS.mobileContext,
+          savedTenant ? { "x-tenant-id": savedTenant } : undefined
+        );
+      } catch (firstErr: any) {
+        // If a cached JWT expired/failed after backgrounding, force a fresh Clerk token once
+        if (
+          firstErr instanceof ApiError &&
+          firstErr.status === 401 &&
+          (firstErr.code === "AUTH_JWT_EXPIRED" || firstErr.code === "AUTH_JWT_INVALID")
+        ) {
+          const freshTok =
+            (await sessionRef.current?.getToken({ skipCache: true }).catch(() => null)) ||
+            (await getTokenRef.current({ skipCache: true }).catch(() => null)) ||
+            null;
+          if (freshTok) {
+            logger.info("clerk_token_force_refreshed", { hasSession: Boolean(sessionRef.current) });
+            data = await api.get<MobileContextResponse>(API_ENDPOINTS.mobileContext, {
+              Authorization: `Bearer ${freshTok}`,
+              ...(savedTenant ? { "x-tenant-id": savedTenant } : {}),
+            });
+          } else {
+            throw firstErr;
+          }
+        } else {
+          throw firstErr;
+        }
+      }
       blocked401SessionRef.current = null;
       setContext(data);
 
@@ -180,7 +259,12 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       setActiveOutletId(validOutlet);
       await setStoredOutletId(validOutlet);
     } catch (err: any) {
-      if (err instanceof ApiError && err.status === 401) {
+      if (
+        err instanceof ApiError &&
+        err.status === 401 &&
+        err.code !== "AUTH_CLERK_USER_LOOKUP_FAILED" &&
+        err.code !== "AUTH_IDENTITY_MISMATCH"
+      ) {
         if (sessionId) blocked401SessionRef.current = sessionId;
         setSessionExpired(true);
         setContextErrorCode(err.code || "AUTH_401");
@@ -190,13 +274,25 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         setContextError(err?.message || "Failed to load organization context");
       }
     } finally {
+      inFlightContextRef.current = false;
       setLoadingContext(false);
     }
-  }, [api, isLoaded, isSignedIn, session, sessionId]);
+  }, [api, authReady, isLoaded, isSignedIn, sessionId]);
 
   useEffect(() => {
     void refreshContext();
   }, [refreshContext]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active" && isLoaded && isSignedIn && !sessionExpired) {
+        if (!context || contextError) {
+          void refreshContext();
+        }
+      }
+    });
+    return () => sub.remove();
+  }, [isLoaded, isSignedIn, sessionExpired, context, contextError, refreshContext]);
 
   const selectTenant = useCallback(
     async (tenantId: string) => {

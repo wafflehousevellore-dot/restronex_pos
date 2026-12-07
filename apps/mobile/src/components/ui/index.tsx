@@ -15,7 +15,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlertCircle, Minus, Plus, WifiOff, X } from "lucide-react-native";
-import { colors, MIN_TOUCH_TARGET, radii, spacing } from "@/theme/tokens";
+import { colors, MIN_TOUCH_TARGET, radii, shadows, spacing } from "@/theme/tokens";
 
 export function Screen({
   children,
@@ -119,10 +119,18 @@ export function Button({
       : variant === "danger"
       ? colors.danger
       : variant === "secondary"
-      ? colors.cardSurface
+      ? colors.surface
       : "transparent";
   const borderColor =
     variant === "secondary" ? colors.border : "transparent";
+  const textColor =
+    variant === "primary"
+      ? colors.primaryForeground
+      : variant === "danger"
+      ? colors.destructiveForeground
+      : variant === "secondary"
+      ? colors.foreground
+      : colors.primary;
 
   return (
     <Pressable
@@ -136,11 +144,11 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={colors.white} size="small" />
+        <ActivityIndicator color={textColor} size="small" />
       ) : (
         <View style={styles.buttonInner}>
           {icon}
-          <Text style={styles.buttonText}>{title}</Text>
+          <Text style={[styles.buttonText, { color: textColor }]}>{title}</Text>
         </View>
       )}
     </Pressable>
@@ -180,9 +188,9 @@ export function Badge({
   const map = {
     primary: { bg: colors.primarySoft, text: colors.primary },
     success: { bg: colors.successSoft, text: colors.success },
-    warning: { bg: colors.warningSoft, text: colors.warning },
+    warning: { bg: colors.warningSoft, text: colors.warningForeground },
     danger: { bg: colors.dangerSoft, text: colors.danger },
-    neutral: { bg: colors.elevatedSurface, text: colors.textSecondary },
+    neutral: { bg: colors.muted, text: colors.mutedForeground },
   }[tone];
 
   return (
@@ -307,7 +315,7 @@ export function NetworkBanner({ isOnline, pendingCount }: { isOnline: boolean; p
         gap: 8,
       }}
     >
-      <WifiOff size={15} color={isOnline ? colors.warning : colors.danger} />
+      <WifiOff size={15} color={isOnline ? colors.warningForeground : colors.danger} />
       <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: "600", flex: 1 }}>
         {!isOnline
           ? "Offline mode — drafts saved locally; payments require internet"
@@ -335,15 +343,24 @@ export function ToastBanner({
         bottom: 84,
         left: 16,
         right: 16,
-        backgroundColor: tone === "error" ? colors.danger : colors.primarySurface,
+        backgroundColor: tone === "error" ? colors.danger : colors.surface,
         borderColor: tone === "error" ? colors.danger : colors.primary,
         borderWidth: 1,
         borderRadius: radii.md,
         padding: 14,
         zIndex: 100,
+        ...shadows.elevated,
       }}
     >
-      <Text style={{ color: colors.textPrimary, fontWeight: "600", fontSize: 13 }}>{message}</Text>
+      <Text
+        style={{
+          color: tone === "error" ? colors.destructiveForeground : colors.foreground,
+          fontWeight: "600",
+          fontSize: 13,
+        }}
+      >
+        {message}
+      </Text>
     </Pressable>
   );
 }
@@ -376,11 +393,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   card: {
-    backgroundColor: colors.primarySurface,
+    backgroundColor: colors.surface,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.lg,
+    ...shadows.card,
   },
   button: {
     minHeight: MIN_TOUCH_TARGET,
@@ -452,7 +470,7 @@ const styles = StyleSheet.create({
   },
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.72)",
+    backgroundColor: colors.backdrop,
     justifyContent: "flex-end",
   },
   sheetContainer: {

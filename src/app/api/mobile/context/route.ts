@@ -11,8 +11,12 @@ export async function GET(req: NextRequest) {
     const session = await getSession();
     const user = session.userId ? await getAuthenticatedUser() : null;
     if (!user) {
-      const code = session.authErrorCode || "AUTH_MISSING_HEADER";
-      console.warn("[Mobile Context 401]:", { code });
+      const code = session.authErrorCode || (session.userId ? "AUTH_CLERK_USER_LOOKUP_FAILED" : "AUTH_MISSING_HEADER");
+      console.warn("[Mobile Context 401]:", {
+        code,
+        hasAuthHeader: Boolean(req.headers.get("authorization")),
+        sessionUserId: Boolean(session.userId),
+      });
       return NextResponse.json({ error: "Unauthorized", code }, { status: 401 });
     }
 

@@ -152,6 +152,7 @@ export type AuthDiagnosticCode =
   | "AUTH_JWT_INVALID"
   | "AUTH_WRONG_INSTANCE"
   | "AUTH_CLERK_USER_LOOKUP_FAILED"
+  | "AUTH_IDENTITY_MISMATCH"
   | "AUTH_NO_MEMBERSHIP";
 
 export async function getSession(): Promise<{
@@ -225,7 +226,11 @@ export async function getSession(): Promise<{
     }
 
     if (clerkUserId) {
-      const email = clerkUser?.emailAddresses?.[0]?.emailAddress || clerkUser?.primaryEmailAddress?.emailAddress || "";
+      const primaryEmailObj =
+        clerkUser?.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
+        clerkUser?.emailAddresses?.[0];
+      const email = primaryEmailObj?.emailAddress || "";
+      const isEmailVerified = primaryEmailObj?.verification?.status === "verified";
       const name = clerkUser?.fullName || [clerkUser?.firstName, clerkUser?.lastName].filter(Boolean).join(" ") || clerkUser?.username || email.split("@")[0] || "User";
       const avatarUrl = clerkUser?.imageUrl || null;
 
@@ -239,16 +244,35 @@ export async function getSession(): Promise<{
         async (tx) => {
           let u = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
           if (!u && email) {
-            u = await tx.user.findUnique({ where: { email } });
-            if (u && !u.clerkId) {
-              // Temporarily authorize linkage via verified userId before clerkId is persisted
-              await applyTransactionRlsContext(tx, {
-                userId: u.id,
-                clerkUserId: null,
-                userEmail: email.toLowerCase(),
-                accessMode: "signup_flow",
-              });
-              u = await tx.user.update({ where: { id: u.id }, data: { clerkId: clerkUserId, avatarUrl, name } });
+            const emailMatch = await tx.user.findUnique({ where: { email } });
+            if (emailMatch) {
+              if (emailMatch.clerkId && emailMatch.clerkId !== clerkUserId) {
+                console.warn("[getSession] Refusing email-only linkage for mismatched Clerk ID", {
+                  userId: emailMatch.id,
+                });
+                authErrorCode = "AUTH_IDENTITY_MISMATCH";
+                throw new Error("AUTH_IDENTITY_MISMATCH");
+              }
+              if (!emailMatch.clerkId) {
+                if (!isEmailVerified) {
+                  console.warn("[getSession] Refusing linkage for unverified Clerk email", {
+                    userId: emailMatch.id,
+                  });
+                  authErrorCode = "AUTH_IDENTITY_MISMATCH";
+                  throw new Error("AUTH_IDENTITY_MISMATCH");
+                }
+                // Temporarily authorize linkage via verified userId before clerkId is persisted
+                await applyTransactionRlsContext(tx, {
+                  userId: emailMatch.id,
+                  clerkUserId: null,
+                  userEmail: email.toLowerCase(),
+                  accessMode: "signup_flow",
+                });
+                u = await tx.user.update({
+                  where: { id: emailMatch.id },
+                  data: { clerkId: clerkUserId, avatarUrl, name },
+                });
+              }
             }
           }
           if (!u) {
@@ -262,13 +286,19 @@ export async function getSession(): Promise<{
                 isPlatformAdmin: false,
               },
             });
+            await applyTransactionRlsContext(tx, {
+              userId: u.id,
+              clerkUserId,
+              userEmail: email ? email.toLowerCase() : null,
+              accessMode: "signup_flow",
+            });
             await tx.auditLog.create({
               data: {
                 userId: u.id,
-                action: "USER_CREATED_VIA_CLERK",
+                action: "USER_SIGNUP",
                 entity: "User",
                 entityId: u.id,
-                metadataJson: JSON.stringify({ clerkUserId, email }),
+                metadataJson: JSON.stringify({ event: "USER_CREATED_VIA_CLERK", clerkUserId, email }),
               },
             });
           }
@@ -436,9 +466,6 @@ export async function getSession(): Promise<{
         }
       }
 
-      const primaryEmailObj =
-        clerkUser?.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
-        clerkUser?.emailAddresses?.[0];
       const verifiedPlatformOwner =
         dbUser.isPlatformAdmin &&
         dbUser.role === "PLATFORM_OWNER" &&
@@ -459,8 +486,11 @@ export async function getSession(): Promise<{
         orgId,
       };
     }
-  } catch {
-    // Clerk not configured or not authenticated - fall through to JWT
+  } catch (err: any) {
+    console.warn("[getSession] unexpected error in Clerk auth path:", err?.message || err);
+    if (!authErrorCode) {
+      authErrorCode = "AUTH_CLERK_USER_LOOKUP_FAILED";
+    }
   }
 
   // 2) Fallback: JWT cookie (never grants Platform Admin privileges)
