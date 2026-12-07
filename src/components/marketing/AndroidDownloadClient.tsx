@@ -338,6 +338,18 @@ export default function AndroidDownloadClient({
               <li>• <strong>Checksum mismatch:</strong> Re-download over stable Wi-Fi/4G.</li>
             </ul>
           </div>
+
+          {manifest.legacyRelease && (
+            <div className="space-y-1.5 pt-3 border-t border-[var(--border)]">
+              <div className="text-xs font-extrabold text-[var(--foreground)]">
+                Upgrading from Legacy {manifest.legacyRelease.packageId} (v{manifest.legacyRelease.version})?
+              </div>
+              <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
+                {manifest.legacyRelease.note} Sync any pending offline POS drafts before removing
+                the legacy app.
+              </p>
+            </div>
+          )}
         </section>
       </div>
     </div>

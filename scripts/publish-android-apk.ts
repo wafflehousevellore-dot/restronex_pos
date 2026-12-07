@@ -19,6 +19,7 @@ function main() {
   const apkPath = getArg("--apk");
   const version = getArg("--version");
   const versionCodeRaw = getArg("--version-code");
+  const packageId = getArg("--package-id") || "com.restronex.mobile";
 
   if (!apkPath || !version || !versionCodeRaw) {
     console.error(
@@ -62,12 +63,13 @@ function main() {
 
   const updated = {
     ...existing,
-    packageId: "com.restronex.pos",
+    packageId,
+    releaseTrack: packageId === "com.restronex.pos" ? "legacy" : "mobile",
     version,
     versionCode,
     releaseDate: new Date().toISOString().slice(0, 10),
     downloadUrl: "/downloads/restronex-android-latest.apk",
-    fileName: `restronex-android-${version}.apk`,
+    fileName: `restronex-${packageId === "com.restronex.pos" ? "android" : "mobile"}-${version}.apk`,
     fileSizeBytes: stat.size,
     sha256,
     status: "PUBLISHED",

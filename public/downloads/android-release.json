@@ -1,12 +1,14 @@
 {
-  "packageId": "com.restronex.pos",
-  "version": "1.0.0",
-  "versionCode": 1,
+  "packageId": "com.restronex.mobile",
+  "releaseTrack": "mobile",
+  "version": "1.1.0",
+  "versionCode": 2,
   "releaseDate": "2026-12-07",
   "downloadUrl": "/downloads/restronex-android-latest.apk",
-  "fileName": "restronex-android-1.0.0.apk",
+  "fileName": "restronex-mobile-1.1.0.apk",
   "fileSizeBytes": 0,
   "sha256": null,
+  "certSha256": null,
   "minimumAndroidVersion": "Android 8.0 (API 26)",
   "status": "AWAITING_SIGNED_APK",
   "releaseNotes": [
@@ -15,5 +17,15 @@
     "Inventory barcode scanning, stock transfers, suppliers & wholesale bulk sales",
     "ESC/POS Bluetooth & LAN thermal printing, KOT, receipt print, and order reprints",
     "Global Light, Dark, and System appearance synced across web and mobile"
-  ]
+  ],
+  "legacyRelease": {
+    "packageId": "com.restronex.pos",
+    "version": "1.0.0",
+    "versionCode": 1,
+    "releaseDate": "2026-12-06",
+    "fileSizeBytes": 110446688,
+    "fileSha256": "d7b893e9af88b65b18e7c340677a0a718c9a900d13bba191680666af2d699753",
+    "certSha256": "06587dcbe3d7187c5252d0cd5c5aee82a721cfd35e0143e666774bd25a3cbc48",
+    "note": "Legacy v1.0.0 package preserved intact. Installing com.restronex.mobile creates a clean side-by-side install; sign in with your existing account to sync all cloud data automatically."
+  }
 }
