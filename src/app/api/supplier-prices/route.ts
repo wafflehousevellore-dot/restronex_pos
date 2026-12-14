@@ -60,10 +60,16 @@ export async function POST(req: NextRequest) {
         return null;
       }
 
+      const parsedPrice = Number(body.pricePaise);
+      if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+        throw Object.assign(new Error("pricePaise must be a non-negative number"), { status: 400 });
+      }
+      const pricePaise = Math.round(parsedPrice);
+
       return await tx.supplierPrice.upsert({
         where: { inventoryItemId_supplierId: { inventoryItemId: inv.id, supplierId: sup.id } },
-        create: { tenantId, inventoryItemId: inv.id, supplierId: sup.id, pricePaise: body.pricePaise },
-        update: { pricePaise: body.pricePaise },
+        create: { tenantId, inventoryItemId: inv.id, supplierId: sup.id, pricePaise },
+        update: { pricePaise },
       });
     });
 

@@ -38,25 +38,25 @@ export function InventoryMetricsCards({ metrics }: InventoryMetricsCardsProps) {
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
       {/* Total Items */}
-      <div className="bg-white rounded-2xl p-3 border border-[#E5EBE7] shadow-xs flex flex-col justify-between">
-        <div className="flex items-center justify-between text-xs font-semibold text-[#718078]">
+      <div className="bg-[#12141C] rounded-2xl p-3 border border-[#292E3A] shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-[#9CA3AF]">
           <span>Total Items</span>
-          <Boxes className="h-4 w-4 text-[#16845B]" />
+          <Boxes className="h-4 w-4 text-[#F97316]" />
         </div>
         <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-xl font-black text-[#172B25]">{metrics.totalItems}</span>
-          <span className="text-[10px] text-[#718078] font-medium">Catalog</span>
+          <span className="text-xl font-black text-[#F3F4F6]">{metrics.totalItems}</span>
+          <span className="text-[10px] text-[#9CA3AF] font-medium">Catalog</span>
         </div>
       </div>
 
       {/* Total Asset Valuation */}
-      <div className="bg-white rounded-2xl p-3 border border-emerald-100 shadow-xs flex flex-col justify-between bg-gradient-to-br from-white to-emerald-50/30">
+      <div className="bg-[#12141C] rounded-2xl p-3 border border-[#292E3A] shadow-xs flex flex-col justify-between bg-gradient-to-br from-[#12141C] to-[#F97316]/10">
         <div className="flex items-center justify-between text-xs font-semibold text-emerald-800">
           <span>Valuation</span>
-          <TrendingUp className="h-4 w-4 text-[#16845B]" />
+          <TrendingUp className="h-4 w-4 text-[#F97316]" />
         </div>
         <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-base font-black text-[#16845B] truncate">
+          <span className="text-base font-black text-[#F97316] truncate">
             {formatINR(metrics.totalStockValuePaise)}
           </span>
           <span className="text-[9px] text-emerald-700 font-bold uppercase">Assets</span>
@@ -64,7 +64,7 @@ export function InventoryMetricsCards({ metrics }: InventoryMetricsCardsProps) {
       </div>
 
       {/* Low Stock Alert */}
-      <div className="bg-white rounded-2xl p-3 border border-amber-100 shadow-xs flex flex-col justify-between bg-amber-50/20">
+      <div className="bg-[#12141C] rounded-2xl p-3 border border-amber-100 shadow-xs flex flex-col justify-between bg-amber-50/20">
         <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
           <span className="flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
@@ -79,7 +79,7 @@ export function InventoryMetricsCards({ metrics }: InventoryMetricsCardsProps) {
       </div>
 
       {/* Out of Stock Alert */}
-      <div className="bg-white rounded-2xl p-3 border border-red-100 shadow-xs flex flex-col justify-between bg-red-50/20">
+      <div className="bg-[#12141C] rounded-2xl p-3 border border-red-100 shadow-xs flex flex-col justify-between bg-red-50/20">
         <div className="flex items-center justify-between text-xs font-semibold text-red-800">
           <span className="flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
@@ -94,7 +94,7 @@ export function InventoryMetricsCards({ metrics }: InventoryMetricsCardsProps) {
       </div>
 
       {/* Expiring Soon */}
-      <div className="bg-white rounded-2xl p-3 border border-purple-100 shadow-xs flex flex-col justify-between bg-purple-50/20">
+      <div className="bg-[#12141C] rounded-2xl p-3 border border-purple-100 shadow-xs flex flex-col justify-between bg-purple-50/20">
         <div className="flex items-center justify-between text-xs font-semibold text-purple-800">
           <span>Expiring</span>
           <Clock className="h-4 w-4 text-purple-600" />
@@ -106,7 +106,7 @@ export function InventoryMetricsCards({ metrics }: InventoryMetricsCardsProps) {
       </div>
 
       {/* Bulk Sales */}
-      <div className="bg-white rounded-2xl p-3 border border-orange-100 shadow-xs flex flex-col justify-between bg-orange-50/20">
+      <div className="bg-[#12141C] rounded-2xl p-3 border border-orange-100 shadow-xs flex flex-col justify-between bg-orange-50/20">
         <div className="flex items-center justify-between text-xs font-semibold text-orange-800">
           <span>Bulk Sales</span>
           <Store className="h-4 w-4 text-orange-600" />
@@ -120,7 +120,7 @@ export function InventoryMetricsCards({ metrics }: InventoryMetricsCardsProps) {
       </div>
 
       {/* Total Purchases */}
-      <div className="bg-white rounded-2xl p-3 border border-blue-100 shadow-xs flex flex-col justify-between bg-blue-50/20">
+      <div className="bg-[#12141C] rounded-2xl p-3 border border-blue-100 shadow-xs flex flex-col justify-between bg-blue-50/20">
         <div className="flex items-center justify-between text-xs font-semibold text-blue-800">
           <span>Purchases</span>
           <ShoppingBag className="h-4 w-4 text-blue-600" />
@@ -134,7 +134,7 @@ export function InventoryMetricsCards({ metrics }: InventoryMetricsCardsProps) {
       </div>
 
       {/* Wastage */}
-      <div className="bg-white rounded-2xl p-3 border border-rose-100 shadow-xs flex flex-col justify-between bg-rose-50/20">
+      <div className="bg-[#12141C] rounded-2xl p-3 border border-rose-100 shadow-xs flex flex-col justify-between bg-rose-50/20">
         <div className="flex items-center justify-between text-xs font-semibold text-rose-800">
           <span>Wastage</span>
           <Trash2 className="h-4 w-4 text-rose-500" />

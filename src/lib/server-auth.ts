@@ -5,6 +5,7 @@
  */
 
 import { cookies, headers } from "next/headers";
+import { cache } from "react";
 import { NextResponse } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
@@ -12,6 +13,7 @@ import { getSession, type AuthDiagnosticCode } from "@/lib/auth";
 import { hasPermission as checkHasPermission, PermissionKey } from "@/lib/permissions";
 import { getEntitlements, Entitlements } from "@/lib/entitlements";
 import { withOptionalRlsTransaction, withRlsTransaction } from "@/lib/rls-context";
+import { effectiveClerkId } from "@/lib/security/legacy-credentials";
 
 export interface AuthenticatedUser {
   id: string;
@@ -55,7 +57,7 @@ export interface OrganizationMembership {
 /**
  * 1. Resolves authenticated user using Clerk first, with local JWT session fallback.
  */
-export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> {
+async function getAuthenticatedUserUncached(): Promise<AuthenticatedUser | null> {
   const session = await getSession();
   if (!session?.userId || !session.user) {
     return null;
@@ -89,15 +91,24 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     email: dbUser.email,
     name: dbUser.name,
     avatarUrl: dbUser.avatarUrl,
-    clerkUserId: dbUser.clerkId || session.clerkUserId,
+    clerkUserId: effectiveClerkId(dbUser.clerkId) || session.clerkUserId,
     isPlatformAdmin: Boolean(session.user.isPlatformAdmin && dbUser.isPlatformAdmin),
   };
 }
+
+/** Request-scoped memoization (see getSession note in lib/auth.ts). */
+export const getAuthenticatedUser = cache(getAuthenticatedUserUncached);
 
 /**
  * 2. Retrieves active organization membership for user and tenant context.
  * Resolves Clerk org IDs cleanly inside transaction-scoped `tenant_discovery` RLS,
  * never trusts unverified tenant selectors, and validates tenant ownership for every outlet.
+ *
+ * Tenant selector precedence (first present wins, then fail-closed):
+ *   explicit tenantId argument > x-tenant-id header > Clerk auth().orgId >
+ *   restronex_org / restronex_tenant cookies.
+ * The Clerk orgId is only a *candidate*: it is always mapped to a DB tenant
+ * and verified against an ACTIVE membership inside the transaction below.
  */
 export async function getOrganizationMembership(
   userId: string,
@@ -117,6 +128,15 @@ export async function getOrganizationMembership(
   }
   if (!targetTenantId) {
     try {
+      const { auth } = await import("@clerk/nextjs/server");
+      const { orgId } = await auth();
+      targetTenantId = orgId?.trim() || null;
+    } catch {
+      targetTenantId = null;
+    }
+  }
+  if (!targetTenantId) {
+    try {
       const c = await cookies();
       targetTenantId = c.get("restronex_org")?.value || c.get("restronex_tenant")?.value || null;
     } catch {
@@ -124,7 +144,18 @@ export async function getOrganizationMembership(
     }
   }
 
-  return withRlsTransaction(
+  return getOrganizationMembershipCached(userId, targetTenantId ?? "", clerkUserId ?? "");
+}
+
+const getOrganizationMembershipCached = cache(
+  async (
+    userId: string,
+    targetTenantIdArg: string,
+    clerkUserIdArg: string
+  ): Promise<OrganizationMembership | null> => {
+    const targetTenantId = targetTenantIdArg || null;
+    const clerkUserId = clerkUserIdArg || null;
+    return withRlsTransaction(
     {
       userId,
       clerkUserId: clerkUserId ?? null,
@@ -259,8 +290,9 @@ export async function getOrganizationMembership(
         authorizedOutlets: Array.from(outletMap.values()),
       };
     }
-  );
-}
+    );
+  }
+);
 
 /**
  * 3. Returns array of authorized outlet IDs for the current membership.

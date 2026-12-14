@@ -5,11 +5,22 @@ import { generateAndPersistInvoicePdf } from "@/lib/invoice-storage";
 import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
 import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
 import { withRlsTransaction } from "@/lib/rls-context";
+import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   const xVerifyHeader = req.headers.get("x-verify")?.trim() || "";
   if (!xVerifyHeader) {
     return NextResponse.json({ error: "Missing X-VERIFY header" }, { status: 401 });
+  }
+
+  const ip = getClientIp(req);
+  const webhookLimit = await checkRateLimit(`webhook:phonepe:ip:${ip}`, {
+    limit: 120,
+    windowSeconds: 60,
+  });
+  if (!webhookLimit.allowed) {
+    const err = buildRateLimitErrorResponse(webhookLimit, "Webhook rate limit exceeded");
+    return NextResponse.json(err.body, { status: err.status, headers: err.headers });
   }
 
   let body: any;

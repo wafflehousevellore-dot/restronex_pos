@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
 import { authErrorResponse, getTenantOutletScope, requireStaffContext } from "@/lib/server-auth";
+import { buildPaginationHeaders, parsePaginationParams } from "@/lib/pagination";
 
 export async function GET(req: NextRequest) {
   try {
@@ -10,7 +11,11 @@ export async function GET(req: NextRequest) {
       permission: "reports.view",
     });
     const allowedOutlets = await getTenantOutletScope(membership, req.nextUrl.searchParams.get("outletId"));
-    const list = await withRlsTransaction(
+    const { page, limit, skip } = parsePaginationParams(req.nextUrl.searchParams, {
+      defaultLimit: 50,
+      maxLimit: 100,
+    });
+    const { list, total } = await withRlsTransaction(
       {
         userId: user.id,
         clerkUserId: user.clerkUserId ?? null,
@@ -19,15 +24,22 @@ export async function GET(req: NextRequest) {
         outletId: membership.outletId ?? null,
         accessMode: "tenant_member",
       },
-      (tx) =>
-        tx.expense.findMany({
-          where: { tenantId: membership.tenantId, outletId: { in: allowedOutlets } },
-          include: { outlet: true },
-          orderBy: { createdAt: "desc" },
-          take: 50,
-        })
+      async (tx) => {
+        const where = { tenantId: membership.tenantId, outletId: { in: allowedOutlets } };
+        const [rows, count] = await Promise.all([
+          tx.expense.findMany({
+            where,
+            include: { outlet: true },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            skip,
+            take: limit,
+          }),
+          tx.expense.count({ where }),
+        ]);
+        return { list: rows, total: count };
+      }
     );
-    return NextResponse.json(list);
+    return NextResponse.json(list, { headers: buildPaginationHeaders({ page, limit, total }) });
   } catch (err) {
     return authErrorResponse(err);
   }

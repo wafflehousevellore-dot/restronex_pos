@@ -17,7 +17,15 @@ export type StandardUnit =
   | "CTN"
   | "DOZ";
 
-export type UnitCategory = "WEIGHT" | "VOLUME" | "COUNT" | "CUSTOM";
+export type UnitCategory =
+  | "WEIGHT"
+  | "VOLUME"
+  | "COUNT"
+  | "PACK_PKT"
+  | "PACK_BOX"
+  | "PACK_BTL"
+  | "PACK_CTN"
+  | "CUSTOM";
 
 interface UnitDefinition {
   code: string;
@@ -52,13 +60,13 @@ const UNIT_DEFINITIONS: Record<string, UnitDefinition> = {
   PIECES: { code: "PCS", name: "Piece", category: "COUNT", factorToBase: 1 },
   DOZ: { code: "DOZ", name: "Dozen (12 pcs)", category: "COUNT", factorToBase: 12 },
   DOZEN: { code: "DOZ", name: "Dozen (12 pcs)", category: "COUNT", factorToBase: 12 },
-  PKT: { code: "PKT", name: "Packet", category: "COUNT", factorToBase: 1 },
-  PACKET: { code: "PKT", name: "Packet", category: "COUNT", factorToBase: 1 },
-  BOX: { code: "BOX", name: "Box", category: "COUNT", factorToBase: 1 },
-  BTL: { code: "BTL", name: "Bottle", category: "COUNT", factorToBase: 1 },
-  BOTTLE: { code: "BTL", name: "Bottle", category: "COUNT", factorToBase: 1 },
-  CTN: { code: "CTN", name: "Carton", category: "COUNT", factorToBase: 1 },
-  CARTON: { code: "CTN", name: "Carton", category: "COUNT", factorToBase: 1 },
+  PKT: { code: "PKT", name: "Packet", category: "PACK_PKT", factorToBase: 1 },
+  PACKET: { code: "PKT", name: "Packet", category: "PACK_PKT", factorToBase: 1 },
+  BOX: { code: "BOX", name: "Box", category: "PACK_BOX", factorToBase: 1 },
+  BTL: { code: "BTL", name: "Bottle", category: "PACK_BTL", factorToBase: 1 },
+  BOTTLE: { code: "BTL", name: "Bottle", category: "PACK_BTL", factorToBase: 1 },
+  CTN: { code: "CTN", name: "Carton", category: "PACK_CTN", factorToBase: 1 },
+  CARTON: { code: "CTN", name: "Carton", category: "PACK_CTN", factorToBase: 1 },
 };
 
 export interface InventoryItemUnitContext {

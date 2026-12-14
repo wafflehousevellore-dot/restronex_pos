@@ -1,22 +1,13 @@
 // Clerk-first auth with JWT fallback (legacy demo/JWT still supported for API tests)
 // Prisma User has clerkId, Tenant has clerkOrgId for mapping
 import { cookies, headers } from "next/headers";
-import jwt from "jsonwebtoken";
+import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import { applyTransactionRlsContext, withOptionalRlsTransaction, withRlsTransaction } from "./rls-context";
+import { signLegacySession, verifyLegacySession } from "./security/jwt";
+import { effectiveClerkId } from "./security/legacy-credentials";
+import { ensureTenantDefaults, provisionTenantWithDefaults } from "./tenant-provisioning";
 
-function resolveJwtSecret(): string {
-  const secret = process.env.JWT_SECRET;
-  if (secret && secret.trim().length > 0) return secret;
-  if (
-    process.env.NODE_ENV === "production" &&
-    process.env.NEXT_PHASE !== "phase-production-build"
-  ) {
-    throw new Error("JWT_SECRET environment variable must be configured in production");
-  }
-  return "dev-jwt-secret-change-in-production-32chars!!";
-}
-const JWT_SECRET = resolveJwtSecret();
 const COOKIE_NAME = "restronex_session";
 const ORG_COOKIE = "restronex_org";
 
@@ -39,16 +30,49 @@ export function isHttpsFromRequest(req: { headers: { get: (k: string) => string 
   return req.headers.get("x-forwarded-proto") === "https" || req.url.startsWith("https://") || (req.headers.get("host") || "").includes("e2b.app");
 }
 
+export function getSessionCookieOptions(isHttps: boolean) {
+  return {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: isHttps ? ("none" as const) : ("lax" as const),
+    ...(isHttps ? { partitioned: true } : {}),
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  };
+}
+
+export function getOrgCookieOptions(isHttps: boolean) {
+  return {
+    httpOnly: false,
+    secure: isHttps,
+    sameSite: isHttps ? ("none" as const) : ("lax" as const),
+    ...(isHttps ? { partitioned: true } : {}),
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  };
+}
+
+export function getPreferenceCookieOptions(isHttps: boolean) {
+  return {
+    httpOnly: false,
+    secure: isHttps,
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  };
+}
+
 export async function createSession(user: SessionUser, opts?: { secure?: boolean }) {
-  const token = jwt.sign({ sub: user.id, email: user.email, name: user.name, isPlatformAdmin: user.isPlatformAdmin }, JWT_SECRET, { expiresIn: "7d" });
+  const token = signLegacySession({
+    sub: user.id,
+    email: user.email,
+    name: user.name,
+    isPlatformAdmin: user.isPlatformAdmin,
+  });
   const c = await cookies();
   let isHttps = opts?.secure;
   if (isHttps === undefined) isHttps = await isHttpsFromHeaders();
-  if (isHttps) {
-    c.set(COOKIE_NAME, token, { httpOnly: true, secure: true, sameSite: "none", partitioned: true, path: "/", maxAge: 60 * 60 * 24 * 7 } as unknown as Record<string, unknown>);
-  } else {
-    c.set(COOKIE_NAME, token, { httpOnly: true, secure: false, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
-  }
+  c.set(COOKIE_NAME, token, getSessionCookieOptions(isHttps) as unknown as Record<string, unknown>);
   return token;
 }
 
@@ -155,7 +179,7 @@ export type AuthDiagnosticCode =
   | "AUTH_IDENTITY_MISMATCH"
   | "AUTH_NO_MEMBERSHIP";
 
-export async function getSession(): Promise<{
+async function getSessionUncached(): Promise<{
   user: SessionUser | null;
   userId: string | null;
   clerkUserId?: string | null;
@@ -226,85 +250,106 @@ export async function getSession(): Promise<{
     }
 
     if (clerkUserId) {
-      const primaryEmailObj =
+      const userPrimaryEmailObj =
         clerkUser?.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
         clerkUser?.emailAddresses?.[0];
-      const email = primaryEmailObj?.emailAddress || "";
-      const isEmailVerified = primaryEmailObj?.verification?.status === "verified";
+      const email = userPrimaryEmailObj?.emailAddress || clerkUser?.primaryEmailAddress?.emailAddress || "";
+      const isEmailVerified = userPrimaryEmailObj?.verification?.status === "verified";
       const name = clerkUser?.fullName || [clerkUser?.firstName, clerkUser?.lastName].filter(Boolean).join(" ") || clerkUser?.username || email.split("@")[0] || "User";
       const avatarUrl = clerkUser?.imageUrl || null;
 
       // Resolve or provision User record under transaction-scoped signup_flow RLS
-      const dbUser = await withRlsTransaction(
-        {
-          clerkUserId,
-          userEmail: email ? email.toLowerCase() : null,
-          accessMode: "signup_flow",
-        },
-        async (tx) => {
-          let u = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
-          if (!u && email) {
-            const emailMatch = await tx.user.findUnique({ where: { email } });
-            if (emailMatch) {
-              if (emailMatch.clerkId && emailMatch.clerkId !== clerkUserId) {
-                console.warn("[getSession] Refusing email-only linkage for mismatched Clerk ID", {
-                  userId: emailMatch.id,
-                });
-                authErrorCode = "AUTH_IDENTITY_MISMATCH";
-                throw new Error("AUTH_IDENTITY_MISMATCH");
-              }
-              if (!emailMatch.clerkId) {
-                if (!isEmailVerified) {
-                  console.warn("[getSession] Refusing linkage for unverified Clerk email", {
+      const provisionOrFindUser = () =>
+        withRlsTransaction(
+          {
+            clerkUserId,
+            userEmail: email ? email.toLowerCase() : null,
+            accessMode: "signup_flow",
+          },
+          async (tx) => {
+            let u = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
+            if (!u && email) {
+              const emailMatch = await tx.user.findUnique({ where: { email } });
+              if (emailMatch) {
+                const realClerkId = effectiveClerkId(emailMatch.clerkId);
+                if (realClerkId && realClerkId !== clerkUserId) {
+                  console.warn("[getSession] Refusing email-only linkage for mismatched Clerk ID", {
                     userId: emailMatch.id,
                   });
                   authErrorCode = "AUTH_IDENTITY_MISMATCH";
                   throw new Error("AUTH_IDENTITY_MISMATCH");
                 }
-                // Temporarily authorize linkage via verified userId before clerkId is persisted
-                await applyTransactionRlsContext(tx, {
-                  userId: emailMatch.id,
-                  clerkUserId: null,
-                  userEmail: email.toLowerCase(),
-                  accessMode: "signup_flow",
-                });
-                u = await tx.user.update({
-                  where: { id: emailMatch.id },
-                  data: { clerkId: clerkUserId, avatarUrl, name },
-                });
+                if (!realClerkId) {
+                  if (!isEmailVerified) {
+                    console.warn("[getSession] Refusing linkage for unverified Clerk email", {
+                      userId: emailMatch.id,
+                    });
+                    authErrorCode = "AUTH_IDENTITY_MISMATCH";
+                    throw new Error("AUTH_IDENTITY_MISMATCH");
+                  }
+                  await applyTransactionRlsContext(tx, {
+                    userId: emailMatch.id,
+                    clerkUserId: null,
+                    userEmail: email.toLowerCase(),
+                    accessMode: "signup_flow",
+                  });
+                  u = await tx.user.update({ where: { id: emailMatch.id }, data: { clerkId: clerkUserId, avatarUrl, name } });
+                } else {
+                  u = emailMatch;
+                }
               }
             }
-          }
-          if (!u) {
-            u = await tx.user.create({
-              data: {
-                clerkId: clerkUserId,
-                email: email || `${clerkUserId}@clerk.local`,
-                name,
-                avatarUrl,
-                role: "OWNER",
-                isPlatformAdmin: false,
-              },
-            });
-            await applyTransactionRlsContext(tx, {
-              userId: u.id,
-              clerkUserId,
-              userEmail: email ? email.toLowerCase() : null,
-              accessMode: "signup_flow",
-            });
-            await tx.auditLog.create({
-              data: {
+            if (!u) {
+              u = await tx.user.create({
+                data: {
+                  clerkId: clerkUserId,
+                  email: email || `${clerkUserId}@clerk.local`,
+                  name,
+                  avatarUrl,
+                  role: "OWNER",
+                  isPlatformAdmin: false,
+                },
+              });
+              await applyTransactionRlsContext(tx, {
                 userId: u.id,
-                action: "USER_SIGNUP",
-                entity: "User",
-                entityId: u.id,
-                metadataJson: JSON.stringify({ event: "USER_CREATED_VIA_CLERK", clerkUserId, email }),
-              },
-            });
+                clerkUserId,
+                userEmail: email ? email.toLowerCase() : null,
+                accessMode: "signup_flow",
+              });
+              await tx.auditLog.createMany({
+                data: [
+                  {
+                    userId: u.id,
+                    action: "USER_CREATED_VIA_CLERK",
+                    entity: "User",
+                    entityId: u.id,
+                    metadataJson: JSON.stringify({ clerkUserId, email }),
+                  },
+                ],
+              });
+            }
+            return u;
           }
-          return u;
-        }
-      );
+        );
+
+      let dbUser: Awaited<ReturnType<typeof provisionOrFindUser>>;
+      try {
+        dbUser = await provisionOrFindUser();
+      } catch (userErr: any) {
+        if (userErr?.code !== "P2002") throw userErr;
+        dbUser = await withRlsTransaction(
+          {
+            clerkUserId,
+            userEmail: email ? email.toLowerCase() : null,
+            accessMode: "signup_flow",
+          },
+          async (tx) => {
+            const existing = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
+            if (!existing) throw userErr;
+            return existing;
+          }
+        );
+      }
 
       // If orgId present, discover/map tenant under transaction-scoped RLS without holding DB locks across Clerk HTTP calls
       if (orgId) {
@@ -332,6 +377,11 @@ export async function getSession(): Promise<{
         );
 
         let tenantByClerk = discovery.tenant;
+        // One-time Clerk org name sync is only needed when an existing owned
+        // tenant is first linked to this Clerk org (initial org sync). The
+        // per-request Clerk organizations.getOrganization() HTTP call was
+        // removed for already-linked tenants.
+        let needsInitialClerkNameSync = false;
 
         if (!tenantByClerk) {
           if (discovery.existingOwnedTenant && !discovery.existingOwnedTenant.clerkOrgId) {
@@ -348,6 +398,31 @@ export async function getSession(): Promise<{
                   data: { clerkOrgId: orgId },
                 })
             );
+            needsInitialClerkNameSync = true;
+            // Heal any missing defaults (e.g. outlet-less legacy tenants) once,
+            // at link time — not on every request.
+            try {
+              const { ensureSeedPlans } = await import("./seed");
+              await ensureSeedPlans({
+                rlsContext: {
+                  userId: dbUser.id,
+                  clerkUserId,
+                  tenantId: tenantByClerk.id,
+                  accessMode: "tenant_member",
+                },
+              }).catch(() => undefined);
+              await withRlsTransaction(
+                {
+                  userId: dbUser.id,
+                  clerkUserId,
+                  tenantId: tenantByClerk.id,
+                  accessMode: "tenant_member",
+                },
+                (tx) => ensureTenantDefaults(tx, tenantByClerk!.id, { ensurePendingSubscription: true })
+              );
+            } catch {
+              // Non-blocking: defaults heal again via provisioning paths.
+            }
           } else if (!discovery.existingOwnedTenant) {
             try {
               const { clerkClient } = await import("@clerk/nextjs/server");
@@ -356,37 +431,47 @@ export async function getSession(): Promise<{
               const slugBase = org.slug || org.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30);
               const slug = slugBase + "-" + Math.random().toString(36).slice(2, 6);
 
+              // Best-effort plan seeding so the canonical PENDING subscription
+              // record can be created; never blocks session resolution.
+              try {
+                const { ensureSeedPlans } = await import("./seed");
+                await ensureSeedPlans({
+                  rlsContext: {
+                    userId: dbUser.id,
+                    clerkUserId,
+                    userEmail: dbUser.email.toLowerCase(),
+                    accessMode: "signup_flow",
+                  },
+                }).catch(() => undefined);
+              } catch {}
+
+              const newTenantId = `ten_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
               tenantByClerk = await withRlsTransaction(
                 {
                   userId: dbUser.id,
                   clerkUserId,
                   userEmail: dbUser.email.toLowerCase(),
+                  tenantId: newTenantId,
                   accessMode: "signup_flow",
                 },
                 async (tx) => {
-                  const tenant = await tx.tenant.create({
-                    data: {
-                      clerkOrgId: orgId,
-                      name: org.name || "My Restaurant",
-                      slug,
-                      businessType: "Restaurant",
-                      email: email || "owner@restronex.local",
-                      phone: "+91 90000 00000",
-                    },
+                  const provisioned = await provisionTenantWithDefaults(tx, {
+                    tenantId: newTenantId,
+                    clerkOrgId: orgId,
+                    name: org.name || "My Restaurant",
+                    slug,
+                    businessType: "Restaurant",
+                    email: email || "owner@restronex.local",
+                    phone: "+91 90000 00000",
+                    ownerUserId: dbUser.id,
+                    ensurePendingSubscription: true,
                   });
-                  await tx.membership.create({ data: { userId: dbUser.id, tenantId: tenant.id, role: "OWNER" } });
+                  const tenant = provisioned.tenant;
                   await applyTransactionRlsContext(tx, {
                     userId: dbUser.id,
                     clerkUserId,
                     tenantId: tenant.id,
                     accessMode: "tenant_member",
-                  });
-                  await tx.restaurantSetting.create({ data: { tenantId: tenant.id, receiptHeader: tenant.name } });
-                  await tx.taxConfig.createMany({
-                    data: [
-                      { tenantId: tenant.id, name: "CGST", rateBps: 900 },
-                      { tenantId: tenant.id, name: "SGST", rateBps: 900 },
-                    ],
                   });
                   await tx.auditLog.create({
                     data: {
@@ -401,8 +486,20 @@ export async function getSession(): Promise<{
                   return tenant;
                 }
               );
-            } catch (e) {
-              console.warn("[getSession] Clerk org lazy create failed", orgId, e);
+            } catch (e: any) {
+              if (e?.code === "P2002") {
+                tenantByClerk = await withRlsTransaction(
+                  {
+                    userId: dbUser.id,
+                    clerkUserId,
+                    accessMode: "tenant_discovery",
+                  },
+                  (tx) => tx.tenant.findUnique({ where: { clerkOrgId: orgId } })
+                ).catch(() => null);
+              }
+              if (!tenantByClerk) {
+                console.warn("[getSession] Clerk org lazy create failed", orgId, e);
+              }
             }
           }
         }
@@ -434,8 +531,10 @@ export async function getSession(): Promise<{
             );
           }
 
-          // Auto-sync organization name from Clerk outside/before DB transaction
-          try {
+          // One-time initial org name sync only (when an existing tenant was
+          // just linked to this Clerk org above). Already-linked tenants skip
+          // the per-request Clerk HTTP call entirely.
+          if (needsInitialClerkNameSync) try {
             const { clerkClient } = await import("@clerk/nextjs/server");
             const client = await clerkClient();
             const org = await client.organizations.getOrganization({ organizationId: orgId });
@@ -466,6 +565,9 @@ export async function getSession(): Promise<{
         }
       }
 
+      const primaryEmailObj =
+        clerkUser?.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
+        clerkUser?.emailAddresses?.[0];
       const verifiedPlatformOwner =
         dbUser.isPlatformAdmin &&
         dbUser.role === "PLATFORM_OWNER" &&
@@ -486,11 +588,8 @@ export async function getSession(): Promise<{
         orgId,
       };
     }
-  } catch (err: any) {
-    console.warn("[getSession] unexpected error in Clerk auth path:", err?.message || err);
-    if (!authErrorCode) {
-      authErrorCode = "AUTH_CLERK_USER_LOOKUP_FAILED";
-    }
+  } catch {
+    // Clerk not configured or not authenticated - fall through to JWT
   }
 
   // 2) Fallback: JWT cookie (never grants Platform Admin privileges)
@@ -498,7 +597,8 @@ export async function getSession(): Promise<{
     const c = await cookies();
     const token = c.get(COOKIE_NAME)?.value;
     if (!token) return { user: null, userId: null, authErrorCode: authErrorCode || "AUTH_MISSING_HEADER" };
-    const decoded = jwt.verify(token, JWT_SECRET) as unknown as { sub: string };
+    const decoded = verifyLegacySession(token);
+    if (!decoded) return { user: null, userId: null, authErrorCode: authErrorCode || "AUTH_JWT_INVALID" };
     const dbUser = await withRlsTransaction(
       { userId: decoded.sub, accessMode: "tenant_discovery" },
       (tx) => tx.user.findUnique({ where: { id: decoded.sub } })
@@ -517,7 +617,15 @@ export async function getSession(): Promise<{
   } catch { return { user: null, userId: null }; }
 }
 
-export async function getActiveOrgId(): Promise<string | null> {
+/**
+ * Request-scoped memoization: layout + page + server-auth helpers in a single
+ * RSC render share one Clerk/DB session resolution instead of repeating it.
+ * React.cache is strictly per-request (no cross-request/user leakage) and is
+ * a pass-through outside RSC rendering (route handlers, test scripts).
+ */
+export const getSession = cache(getSessionUncached);
+
+async function getActiveOrgIdUncached(): Promise<string | null> {
   // Clerk org takes precedence
   try {
     const { auth } = await import("@clerk/nextjs/server");
@@ -536,6 +644,9 @@ export async function getActiveOrgId(): Promise<string | null> {
   const c = await cookies();
   return c.get(ORG_COOKIE)?.value ?? null;
 }
+
+/** Request-scoped memoization (see getSession note). Read-only resolution. */
+export const getActiveOrgId = cache(getActiveOrgIdUncached);
 
 export async function setActiveOrgId(orgId: string) {
   const c = await cookies();
@@ -576,6 +687,7 @@ export interface ResolveTenantOptions {
   roles?: string[];
   allowPlatformAdmin?: boolean;
   verifiedPlatformAdmin?: boolean;
+  skipCache?: boolean;
 }
 
 /**
@@ -589,6 +701,39 @@ export async function resolveTenantId(
   options?: ResolveTenantOptions
 ): Promise<string | null> {
   if (!userId) return null;
+  const explicitKey = explicit?.trim() ? explicit.trim() : "";
+  const rolesCsv = (options?.roles ?? []).join(",");
+  const allowPlatformAdmin = Boolean(options?.allowPlatformAdmin);
+  const verifiedPlatformAdmin = Boolean(options?.verifiedPlatformAdmin);
+  if (options?.skipCache) {
+    return resolveTenantIdUncached(
+      userId,
+      explicitKey,
+      rolesCsv,
+      allowPlatformAdmin,
+      verifiedPlatformAdmin
+    );
+  }
+  // Primitive cache keys (roles joined to a CSV) so React.cache can dedupe
+  // repeated resolutions within one RSC request (layout + page).
+  return resolveTenantIdCached(
+    userId,
+    explicitKey,
+    rolesCsv,
+    allowPlatformAdmin,
+    verifiedPlatformAdmin
+  );
+}
+
+async function resolveTenantIdUncached(
+  userId: string,
+  explicit: string,
+  rolesCsv: string,
+  allowPlatformAdmin: boolean,
+  verifiedPlatformAdmin: boolean
+): Promise<string | null> {
+  const roleList = rolesCsv ? rolesCsv.split(",").filter(Boolean) : [];
+  const options = { roles: roleList, allowPlatformAdmin, verifiedPlatformAdmin };
 
   // Read Clerk org / cookie BEFORE opening a DB transaction
   let clerkOrgId: string | null = null;
@@ -601,12 +746,12 @@ export async function resolveTenantId(
   }
 
   let cookieActiveOrg: string | null = null;
-  if (!explicit?.trim() && !clerkOrgId) {
+  if (!explicit && !clerkOrgId) {
     cookieActiveOrg = await getActiveOrgId();
   }
 
   const accessMode =
-    options?.allowPlatformAdmin && options?.verifiedPlatformAdmin
+    options.allowPlatformAdmin && options.verifiedPlatformAdmin
       ? "platform_admin"
       : "tenant_discovery";
 
@@ -691,6 +836,8 @@ export async function resolveTenantId(
     return mem?.tenantId || null;
   });
 }
+
+const resolveTenantIdCached = cache(resolveTenantIdUncached);
 
 export async function requireAuth(): Promise<SessionUser> {
   const { user } = await getSession();

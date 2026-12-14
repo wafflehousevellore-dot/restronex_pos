@@ -10,6 +10,7 @@ import {
 } from "@/lib/server-auth";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache, getOrSetCache } from "@/lib/cache";
+import { buildPaginationHeaders, parsePaginationParams } from "@/lib/pagination";
 import { broadcastKdsEvent } from "@/lib/kds-events";
 import {
   acknowledgeKitchenTicket,
@@ -80,19 +81,29 @@ export async function GET(req: NextRequest) {
     if (station && station !== "ALL") whereClause.station = station;
     if (status && status !== "ALL") whereClause.status = status;
 
+    const { page, limit, skip } = parsePaginationParams(req.nextUrl.searchParams, {
+      defaultLimit: 80,
+      maxLimit: 100,
+    });
+
     // Single-flight coalescing cache (3s TTL) across all KDS screens in this outlet/station
-    const cacheKey = `kds_${tenantId}_${allowedOutletIds.join(",")}_${station || "ALL"}_${status || "ALL"}`;
-    const tickets = await getOrSetCache(
+    const cacheKey = `kds_${tenantId}_${allowedOutletIds.join(",")}_${station || "ALL"}_${status || "ALL"}_p${page}_l${limit}`;
+    const { tickets, total } = await getOrSetCache(
       cacheKey,
       () =>
-        withRlsTransaction(rlsCtx, (tx) =>
-          tx.kitchenTicket.findMany({
-            where: whereClause,
-            include: ticketInclude,
-            orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
-            take: 80,
-          })
-        ),
+        withRlsTransaction(rlsCtx, async (tx) => {
+          const [rows, count] = await Promise.all([
+            tx.kitchenTicket.findMany({
+              where: whereClause,
+              include: ticketInclude,
+              orderBy: [{ priority: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+              skip,
+              take: limit,
+            }),
+            tx.kitchenTicket.count({ where: whereClause }),
+          ]);
+          return { tickets: rows, total: count };
+        }),
       3
     );
 
@@ -110,7 +121,9 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const res = NextResponse.json(tickets);
+    const res = NextResponse.json(tickets, {
+      headers: buildPaginationHeaders({ page, limit, total }),
+    });
     res.headers.set("ETag", etag);
     res.headers.set("Cache-Control", "private, no-cache");
     return res;

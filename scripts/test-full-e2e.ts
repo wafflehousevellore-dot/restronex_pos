@@ -4,7 +4,7 @@ import crypto from "crypto";
 import { prisma } from "../src/lib/db";
 
 const BASE_URL = process.env.TEST_APP_URL || "https://restronex.vercel.app";
-const JWT_SECRET = process.env.JWT_SECRET || "dev-jwt-secret-change-in-production-32chars!!";
+const JWT_SECRET = process.env.JWT_SECRET || "";
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_TwEoFI71eS2MXB";
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "pToxExFNcb5bMi4E76MbuRbZ";
 
@@ -48,6 +48,10 @@ async function main() {
 
   if (!testUser) {
     throw new Error("No owner user found in database for authenticated tests");
+  }
+
+  if (!JWT_SECRET || JWT_SECRET.length < 32) {
+    throw new Error("JWT_SECRET (>=32 chars) must be configured for authenticated e2e tests");
   }
 
   const token = jwt.sign(

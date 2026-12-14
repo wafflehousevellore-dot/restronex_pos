@@ -6,13 +6,31 @@ import { generateInvoicePDF, InvoicePDFData } from "./invoice-pdf";
 import { createSupabaseAdminClient } from "./supabase";
 import { STORAGE_BUCKETS } from "./supabase-storage";
 
+const MIN_INVOICE_SECRET_LENGTH = 32;
+let warnedMissingInvoiceSecret = false;
+
+function getOptionalInvoiceSigningKey(): string | null {
+  const secret = process.env.INVOICE_SIGNING_SECRET?.trim();
+  if (secret && secret.length >= MIN_INVOICE_SECRET_LENGTH) {
+    return secret;
+  }
+  if (!warnedMissingInvoiceSecret) {
+    warnedMissingInvoiceSecret = true;
+    console.error(
+      "[security] INVOICE_SIGNING_SECRET is missing or shorter than 32 characters. Invoice token signing/verification is disabled (fail-closed)."
+    );
+  }
+  return null;
+}
+
 function getInvoiceSigningKey(): string {
-  return (
-    process.env.INVOICE_SIGNING_SECRET ||
-    process.env.CLERK_SECRET_KEY ||
-    process.env.JWT_SECRET ||
-    "restronex-invoice-signing-dev-key"
-  );
+  const secret = getOptionalInvoiceSigningKey();
+  if (!secret) {
+    throw new Error(
+      "INVOICE_SIGNING_SECRET_MISSING: configure INVOICE_SIGNING_SECRET (minimum 32 characters)"
+    );
+  }
+  return secret;
 }
 
 export function signInvoiceAccessToken(
@@ -36,11 +54,13 @@ export function verifyInvoiceAccessToken(
   sig: string | null
 ): boolean {
   if (!expStr || !sig) return false;
+  const key = getOptionalInvoiceSigningKey();
+  if (!key) return false;
   const exp = Number(expStr);
   if (!Number.isFinite(exp) || Math.floor(Date.now() / 1000) > exp) return false;
 
   const expected = crypto
-    .createHmac("sha256", getInvoiceSigningKey())
+    .createHmac("sha256", key)
     .update(`${tenantId}:${invoiceNumber}:${exp}`)
     .digest("base64url");
 

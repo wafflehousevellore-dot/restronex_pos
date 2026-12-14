@@ -2,9 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { calcCheckoutTotals, type BillingCycle } from "@/lib/checkout";
 import { resolveDbCouponDiscount } from "@/lib/coupon-service";
+import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const ipLimit = await checkRateLimit(`coupon:ip:${ip}`, { limit: 20, windowSeconds: 60 });
+    if (!ipLimit.allowed) {
+      const err = buildRateLimitErrorResponse(ipLimit, "Too many coupon checks. Please wait a moment.");
+      return NextResponse.json(err.body, { status: err.status, headers: err.headers });
+    }
+
     const body = await req.json();
     const code = typeof body.code === "string" ? body.code : "";
     const planSlug = typeof body.planSlug === "string" ? body.planSlug : "growth";

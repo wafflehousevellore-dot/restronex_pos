@@ -6,12 +6,13 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
-import { convertToBaseUnit } from "./unit-conversion";
+import { convertToBaseUnit, normalizeUnit } from "./unit-conversion";
 
 export type StockMovementType =
   | "OPENING_STOCK"
   | "PURCHASE"
   | "SUPPLIER_DELIVERY"
+  | "SUPPLIER_RETURN"
   | "CUSTOMER_RETURN"
   | "SALE_CONSUMPTION"
   | "RECIPE_CONSUMPTION"
@@ -97,7 +98,30 @@ export async function recordStockMovement(
     userId,
     costPaise,
     allowNegativeStock = false,
-  } = input;
+    idempotencyKey,
+  } = input as StockMovementInput & { idempotencyKey?: string };
+
+  const idempRef = idempotencyKey?.trim() ? `[IDEMP:${idempotencyKey.trim().slice(0, 64)}]` : null;
+  if (idempRef) {
+    if (
+      /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "") &&
+      typeof tx.$executeRaw === "function"
+    ) {
+      await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(${`stock_mov:${tenantId}:${idempRef}`}))`;
+    }
+    const existingMov = await tx.stockMovement.findFirst({
+      where: { tenantId, inventoryItemId, reference: idempRef },
+    });
+    if (existingMov) {
+      return {
+        success: true,
+        inventoryItemId,
+        previousStock: Number(existingMov.previousStock ?? 0),
+        newStock: Number(existingMov.newStock ?? 0),
+        movementId: existingMov.id,
+      };
+    }
+  }
 
   // 1. Serialize concurrent stock updates on PostgreSQL row and fetch current item state with tenant isolation
   if (
@@ -119,18 +143,15 @@ export async function recordStockMovement(
     throw new InventoryItemNotFoundError(inventoryItemId);
   }
 
-  // 2. Unit conversion to base inventory unit if necessary
+  // 2. Unit conversion to item's stored stock unit if necessary (fail loud on incompatible units)
   let baseQuantityChange = quantity;
-  if (unit && unit !== item.unit) {
-    try {
-      // If quantity is negative (deduction), convert absolute then negate
-      const absQty = Math.abs(quantity);
-      const convertedAbs = convertToBaseUnit(absQty, unit, item);
-      baseQuantityChange = quantity < 0 ? -convertedAbs : convertedAbs;
-    } catch {
-      // If unit conversion fails, keep raw quantity
-      baseQuantityChange = quantity;
-    }
+  if (unit && normalizeUnit(unit) !== normalizeUnit(item.unit)) {
+    const absQty = Math.abs(quantity);
+    const convertedAbs = convertToBaseUnit(absQty, unit, {
+      ...item,
+      baseUnit: item.unit,
+    });
+    baseQuantityChange = quantity < 0 ? -convertedAbs : convertedAbs;
   }
 
   const previousStock = Number(item.currentStock || 0);
@@ -166,7 +187,7 @@ export async function recordStockMovement(
       unit: item.unit,
       costPaise: costPaise !== undefined && costPaise !== null ? costPaise : item.costPerUnitPaise,
       userId: userId || null,
-      reference: reference || notes || `${type} Movement`,
+      reference: idempRef || reference || notes || `${type} Movement`,
     },
   });
 
@@ -295,6 +316,8 @@ export async function checkStockAvailability(
         unit: string;
       }> = [];
 
+      const requiredByItem = new Map<string, number>();
+
       for (const req of items) {
         const item = await dbTx.inventoryItem.findFirst({
           where: { id: req.inventoryItemId, tenantId },
@@ -312,20 +335,25 @@ export async function checkStockAvailability(
         }
 
         let reqInBase = req.requiredQuantity;
-        if (req.unit && req.unit !== item.unit) {
-          try {
-            reqInBase = convertToBaseUnit(req.requiredQuantity, req.unit, item);
-          } catch {
-            reqInBase = req.requiredQuantity;
-          }
+        if (req.unit && normalizeUnit(req.unit) !== normalizeUnit(item.unit)) {
+          reqInBase = convertToBaseUnit(req.requiredQuantity, req.unit, {
+            ...item,
+            baseUnit: item.unit,
+          });
         }
+        requiredByItem.set(item.id, (requiredByItem.get(item.id) || 0) + reqInBase);
+      }
 
-        if (item.currentStock < reqInBase) {
+      for (const [itemId, totalReq] of requiredByItem.entries()) {
+        const item = await dbTx.inventoryItem.findFirst({
+          where: { id: itemId, tenantId },
+        });
+        if (item && item.currentStock < totalReq) {
           shortages.push({
             inventoryItemId: item.id,
             itemName: item.name,
             available: item.currentStock,
-            required: reqInBase,
+            required: totalReq,
             unit: item.unit,
           });
         }

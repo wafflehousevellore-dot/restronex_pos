@@ -10,6 +10,7 @@ import {
 } from "@/lib/server-auth";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
+import { buildPaginationHeaders, parsePaginationParams } from "@/lib/pagination";
 
 const SEATABLE_TABLE_STATUSES = ["AVAILABLE", "RESERVED"];
 const RESERVATION_TRANSITIONS: Record<string, string[]> = {
@@ -97,16 +98,25 @@ export async function GET(req: NextRequest) {
       where.date = { gte: dayStart, lte: dayEnd };
     }
 
-    const list = await withRlsTransaction(rlsCtx, (tx) =>
-      tx.reservation.findMany({
-        where,
-        include: { outlet: { select: { id: true, name: true, city: true } } },
-        orderBy: { date: "asc" },
-        take: 100,
-      })
-    );
+    const { page, limit, skip } = parsePaginationParams(req.nextUrl.searchParams, {
+      defaultLimit: 50,
+      maxLimit: 100,
+    });
+    const { list, total } = await withRlsTransaction(rlsCtx, async (tx) => {
+      const [rows, count] = await Promise.all([
+        tx.reservation.findMany({
+          where,
+          include: { outlet: { select: { id: true, name: true, city: true } } },
+          orderBy: [{ date: "asc" }, { id: "asc" }],
+          skip,
+          take: limit,
+        }),
+        tx.reservation.count({ where }),
+      ]);
+      return { list: rows, total: count };
+    });
 
-    return NextResponse.json(list);
+    return NextResponse.json(list, { headers: buildPaginationHeaders({ page, limit, total }) });
   } catch (err) {
     return authErrorResponse(err);
   }

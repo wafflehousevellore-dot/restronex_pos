@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 import { processDueBackgroundJobs } from "@/lib/background-jobs";
+import { cleanupExpiredRateLimitBuckets } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,8 @@ export async function POST(req: NextRequest) {
 
     if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
       const result = await processDueBackgroundJobs({ limit: 50 });
-      return NextResponse.json({ ok: true, ...result });
+      const rateLimitCleanup = await cleanupExpiredRateLimitBuckets({ batchSize: 500 });
+      return NextResponse.json({ ok: true, ...result, rateLimitCleanup });
     }
 
     const body = await req.json().catch(() => ({}));

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { authErrorResponse, assertOutletOwnedByTenant, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
 import { normalizeWhatsAppPhone } from "@/lib/whatsapp-invoice";
+import { buildPaginationHeaders, parsePaginationParams } from "@/lib/pagination";
 import {
   getCustomerMetaMap,
   saveCustomerMeta,
@@ -90,31 +91,51 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    const { page, limit, skip } = parsePaginationParams(url.searchParams, {
+      defaultLimit: 50,
+      maxLimit: 100,
+    });
+
     // Full customer list query within single transaction-scoped RLS block
-    const { customers, consents, metaMap, offersConfig, latestOrders } = await withRlsTransaction(
+    const { customers, totalCustomersCount, consents, metaMap, offersConfig, latestOrders } = await withRlsTransaction(
       rlsContext,
       async (tx) => {
-        const custRows = await tx.customer.findMany({
-          where: { tenantId },
-          orderBy: { createdAt: "desc" },
-          take: 250,
-          include: {
-            loyaltyTxns: { orderBy: { createdAt: "desc" }, take: 3 },
-          },
-        });
-        const consentRows = await tx.customerConsent.findMany({
-          where: { tenantId, channel: "WHATSAPP" },
-        });
+        const [custRows, custCount] = await Promise.all([
+          tx.customer.findMany({
+            where: { tenantId },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            skip: isExport ? 0 : skip,
+            take: isExport ? 1000 : limit,
+            include: {
+              loyaltyTxns: { orderBy: { createdAt: "desc" }, take: 3 },
+            },
+          }),
+          tx.customer.count({ where: { tenantId } }),
+        ]);
+        const phones = custRows.map((c) => c.phone).filter(Boolean);
+        const custIds = custRows.map((c) => c.id);
+        const consentRows = phones.length
+          ? await tx.customerConsent.findMany({
+              where: { tenantId, channel: "WHATSAPP", phone: { in: phones } },
+            })
+          : [];
         const custMetaMap = await getCustomerMetaMap(tenantId, { tx });
         const offers = await getOffersConfig(tenantId, { tx });
-        const orders = await tx.order.findMany({
-          where: { tenantId, isPaid: true },
-          select: { customerPhone: true, customerId: true, createdAt: true, outletId: true },
-          orderBy: { createdAt: "desc" },
-          take: 500,
-        });
+        const orders = custIds.length
+          ? await tx.order.findMany({
+              where: {
+                tenantId,
+                isPaid: true,
+                OR: [{ customerId: { in: custIds } }, { customerPhone: { in: phones } }],
+              },
+              select: { customerPhone: true, customerId: true, createdAt: true, outletId: true },
+              orderBy: { createdAt: "desc" },
+              take: 500,
+            })
+          : [];
         return {
           customers: custRows,
+          totalCustomersCount: custCount,
           consents: consentRows,
           metaMap: custMetaMap,
           offersConfig: offers,
@@ -250,9 +271,16 @@ export async function GET(req: NextRequest) {
     const marketingOptInCount = enriched.filter((c) => c.marketingOptIn).length;
     const marketingOptInRate = totalCustomers > 0 ? Math.round((marketingOptInCount / totalCustomers) * 100) : 0;
 
-    return NextResponse.json({
-      customers: enriched,
-      metrics: {
+    return NextResponse.json(
+      {
+        customers: enriched,
+        pagination: {
+          page,
+          limit,
+          total: totalCustomersCount,
+          hasMore: page * limit < totalCustomersCount,
+        },
+        metrics: {
         totalCustomers,
         activeLoyaltyMembers,
         totalPointsInCirculation,
@@ -263,7 +291,9 @@ export async function GET(req: NextRequest) {
         repeatCustomersCount,
         marketingOptInCount,
       },
-    });
+    },
+    { headers: buildPaginationHeaders({ page, limit, total: totalCustomersCount }) }
+    );
   } catch (err) {
     return authErrorResponse(err);
   }

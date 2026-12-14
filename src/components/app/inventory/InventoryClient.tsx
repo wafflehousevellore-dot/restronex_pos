@@ -3,32 +3,42 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-import { 
-  Boxes, 
-  RefreshCw, 
-  Plus, 
-  Check, 
-  X, 
+import {
+  Boxes,
+  RefreshCw,
+  Plus,
+  Check,
+  X,
   SlidersHorizontal,
   ArrowRightLeft
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { InventoryMetricsCards } from "./InventoryMetricsCards";
 import { InventoryTabsNav, InventoryTabType } from "./InventoryTabsNav";
 import { IngredientsTable } from "./IngredientsTable";
 import { IngredientModal } from "./IngredientModal";
-import { RecipeManager } from "./RecipeManager";
-import { PurchaseOrderManager } from "./PurchaseOrderManager";
-import { SupplierManager } from "./SupplierManager";
-import { StockAdjustmentModal } from "./StockAdjustmentModal";
-import { StockTransferModal } from "./StockTransferModal";
-import { BulkSalesManager } from "./BulkSalesManager";
-import { InventoryReportsView } from "./InventoryReportsView";
+
+const TabLoadingSkeleton = () => (
+  <div className="rounded-3xl border border-[#292E3A] bg-[#12141C] p-8 text-center min-h-[300px] flex items-center justify-center animate-pulse">
+    <div className="text-xs font-semibold text-[#9CA3AF]">Loading inventory module...</div>
+  </div>
+);
+
+const RecipeManager = dynamic(() => import("./RecipeManager").then(m => m.RecipeManager), { ssr: false, loading: TabLoadingSkeleton });
+const PurchaseOrderManager = dynamic(() => import("./PurchaseOrderManager").then(m => m.PurchaseOrderManager), { ssr: false, loading: TabLoadingSkeleton });
+const SupplierManager = dynamic(() => import("./SupplierManager").then(m => m.SupplierManager), { ssr: false, loading: TabLoadingSkeleton });
+const StockAdjustmentModal = dynamic(() => import("./StockAdjustmentModal").then(m => m.StockAdjustmentModal), { ssr: false });
+const StockTransferModal = dynamic(() => import("./StockTransferModal").then(m => m.StockTransferModal), { ssr: false });
+const BulkSalesManager = dynamic(() => import("./BulkSalesManager").then(m => m.BulkSalesManager), { ssr: false, loading: TabLoadingSkeleton });
+const InventoryReportsView = dynamic(() => import("./InventoryReportsView").then(m => m.InventoryReportsView), { ssr: false, loading: TabLoadingSkeleton });
+const StockTransfersPanel = dynamic(() => import("./StockTransfersPanel").then(m => m.StockTransfersPanel), { ssr: false, loading: TabLoadingSkeleton });
+const LowStockAlertsPanel = dynamic(() => import("./LowStockAlertsPanel").then(m => m.LowStockAlertsPanel), { ssr: false, loading: TabLoadingSkeleton });
 
 export function InventoryClient() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<InventoryTabType>(() => {
-    if (tabParam && ["STOCK", "BULK_SALES", "PURCHASES", "RECIPES", "TRANSFERS", "SUPPLIERS", "REPORTS"].includes(tabParam)) {
+    if (tabParam && ["STOCK", "LOW_STOCK", "BULK_SALES", "PURCHASES", "RECIPES", "TRANSFERS", "SUPPLIERS", "REPORTS"].includes(tabParam)) {
       return tabParam as InventoryTabType;
     }
     return "STOCK";
@@ -156,12 +166,16 @@ export function InventoryClient() {
         showToast("success", `Ingredient ${payload.name} updated`);
       } else {
         // Create
+        const scopedOutletId =
+          selectedOutlet && selectedOutlet !== "ALL"
+            ? selectedOutlet
+            : outlets[0]?.id || undefined;
         const res = await apiFetch("/api/inventory", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...payload,
-            outletId: selectedOutlet,
+            ...(scopedOutletId ? { outletId: scopedOutletId } : {}),
           }),
         });
         const j = await res.json();
@@ -182,12 +196,14 @@ export function InventoryClient() {
   // Save Stock Adjustment
   const handleSaveAdjustment = async (payload: any) => {
     try {
+      const scopedOutletId =
+        selectedOutlet && selectedOutlet !== "ALL" ? selectedOutlet : undefined;
       const res = await apiFetch("/api/inventory", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...payload,
-          outletId: selectedOutlet,
+          ...(scopedOutletId ? { outletId: scopedOutletId } : {}),
         }),
       });
       const j = await res.json();
@@ -204,27 +220,49 @@ export function InventoryClient() {
     }
   };
 
-  // Save Branch Transfer
+  // Save Branch Transfer via /api/inventory/transfers
   const handleSaveTransfer = async (payload: any) => {
     try {
-      const res = await apiFetch("/api/inventory", {
-        method: "PATCH",
+      const fromOutletId =
+        payload.fromOutletId ||
+        (payload.outletId && payload.outletId !== "ALL" ? payload.outletId : "");
+      const toOutletId = payload.toOutletId || payload.targetOutletId || "";
+      if (!fromOutletId || fromOutletId === "ALL" || !toOutletId || toOutletId === "ALL") {
+        showToast("error", "Please select valid source and destination outlets");
+        return false;
+      }
+      if (fromOutletId === toOutletId) {
+        showToast("error", "Source and destination outlets must differ");
+        return false;
+      }
+      const itemObj = items.find((i) => i.id === payload.itemId);
+      const res = await apiFetch("/api/inventory/transfers", {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "TRANSFER",
-          ...payload,
+          fromOutletId,
+          toOutletId,
+          notes: payload.notes,
+          items: [
+            {
+              inventoryItemId: payload.itemId,
+              quantity: parseFloat(payload.quantity || "0"),
+              unit: payload.unit || itemObj?.unit || "PCS",
+            },
+          ],
         }),
       });
       const j = await res.json();
       if (!res.ok) {
-        showToast("error", j.error || "Transfer failed");
+        showToast("error", j.error || "Transfer creation failed");
         return false;
       }
-      showToast("success", "Inter-branch stock transfer confirmed");
+      showToast("success", `Transfer ${j.transfer?.transferNumber || ""} created (Pending Dispatch)`);
+      setActiveTab("TRANSFERS");
       loadData();
       return true;
     } catch {
-      showToast("error", "Error transferring stock");
+      showToast("error", "Error creating stock transfer");
       return false;
     }
   };
@@ -263,15 +301,14 @@ export function InventoryClient() {
   };
 
   return (
-    <div className="space-y-6 text-[#172B25] pb-12">
+    <div className="space-y-6 text-[#F3F4F6] pb-12">
       {/* Toast Notification */}
       {toast && (
         <div
-          className={`fixed top-4 right-4 z-50 p-3.5 rounded-2xl shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-top-2 duration-150 ${
-            toast.type === "success"
-              ? "bg-[#172B25] text-white border border-emerald-500/30"
-              : "bg-red-600 text-white border border-red-400"
-          }`}
+          className={`fixed top-4 right-4 z-50 p-3.5 rounded-2xl shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-top-2 duration-150 ${toast.type === "success"
+            ? "bg-[#172B25] text-white border border-emerald-500/30"
+            : "bg-red-600 text-white border border-red-400"
+            }`}
         >
           {toast.type === "success" ? <Check className="h-4 w-4 text-emerald-400" /> : <X className="h-4 w-4" />}
           <span>{toast.text}</span>
@@ -282,14 +319,14 @@ export function InventoryClient() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-black tracking-tight text-[#172B25]">
+            <h1 className="text-2xl font-black tracking-tight text-[#F3F4F6]">
               Inventory & Recipe Management
             </h1>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#16845B]/10 text-[#16845B]">
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#F97316]/10 text-[#F97316]">
               RestroNex Operations
             </span>
           </div>
-          <p className="text-xs text-[#718078] mt-0.5">
+          <p className="text-xs text-[#9CA3AF] mt-0.5">
             Real-time stock valuation • Automatic POS recipe consumption • Purchase orders • Food costing & waste control
           </p>
         </div>
@@ -300,7 +337,7 @@ export function InventoryClient() {
             <select
               value={selectedOutlet}
               onChange={(e) => setSelectedOutlet(e.target.value)}
-              className="rounded-full border border-[#E5EBE7] bg-white px-4 py-2 text-xs font-bold text-[#172B25] focus:outline-none focus:border-[#16845B] shadow-xs cursor-pointer"
+              className="rounded-full border border-[#292E3A] bg-[#12141C] px-4 py-2 text-xs font-bold text-[#F3F4F6] focus:outline-none focus:border-[#F97316] shadow-xs cursor-pointer"
             >
               <option value="ALL">All Branch Outlets</option>
               {outlets.map((o) => (
@@ -315,7 +352,7 @@ export function InventoryClient() {
           <button
             type="button"
             onClick={loadData}
-            className="p-2 rounded-full border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] shadow-xs transition cursor-pointer"
+            className="p-2 rounded-full border border-[#292E3A] bg-[#12141C] text-[#9CA3AF] hover:text-[#F3F4F6] shadow-xs transition cursor-pointer"
             title="Refresh stock levels"
           >
             <RefreshCw className="h-4 w-4" />
@@ -341,6 +378,7 @@ export function InventoryClient() {
         }}
         onOpenTransfer={() => setShowTransferModal(true)}
         itemsCount={items.length}
+        lowStockCount={metrics.lowStockCount + metrics.outOfStockCount}
         recipesCount={items.reduce((s, i) => s + (i.recipesCount || 0), 0)}
         posCount={metrics.pendingPurchaseOrders}
         suppliersCount={suppliers.length}
@@ -379,26 +417,21 @@ export function InventoryClient() {
         />
       )}
 
+      {activeTab === "LOW_STOCK" && (
+        <LowStockAlertsPanel
+          items={items}
+          onQuickRestock={handleQuickRestock}
+          onRefresh={loadData}
+        />
+      )}
+
       {activeTab === "TRANSFERS" && (
-        <div className="bg-white rounded-3xl border border-[#E5EBE7] p-8 text-center space-y-4">
-          <div className="h-14 w-14 rounded-2xl bg-[#E8F5EE] text-[#16845B] mx-auto flex items-center justify-center">
-            <ArrowRightLeft className="h-7 w-7" />
-          </div>
-          <div>
-            <h2 className="text-lg font-black text-[#172B25]">Multi-Outlet Stock Transfers</h2>
-            <p className="text-xs text-[#718078] max-w-md mx-auto mt-1">
-              Transfer raw ingredients or packaged goods between your central warehouse and branch kitchens with real-time audit ledger tracking.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowTransferModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white px-5 py-2.5 text-xs font-bold transition shadow-xs cursor-pointer"
-          >
-            <ArrowRightLeft className="h-4 w-4" />
-            <span>Initiate New Stock Transfer</span>
-          </button>
-        </div>
+        <StockTransfersPanel
+          outlets={outlets}
+          selectedOutlet={selectedOutlet}
+          onOpenNewTransfer={() => setShowTransferModal(true)}
+          onStockUpdated={loadData}
+        />
       )}
 
       {activeTab === "SUPPLIERS" && (

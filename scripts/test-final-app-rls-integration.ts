@@ -240,6 +240,7 @@ async function main() {
     process.env.DIRECT_URL = adminUrl;
     process.env.PG_POOL_MAX = "1";
     process.env.JWT_SECRET = "isolated_phase2c4b3b_jwt_secret_key_12345";
+    process.env.INVOICE_SIGNING_SECRET = "test-invoice-signing-isolated-32chars!!";
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
 
@@ -292,7 +293,7 @@ async function main() {
     assert.equal(r2.status, 200);
     const d2 = await r2.json();
     assert.equal(d2.status, "ok");
-    assert.equal(d2.database, undefined);
+    assert.equal(d2.database?.status, "healthy");
     passed++;
 
     // 3. Cross-tenant feedback isolation & no arbitrary fallback

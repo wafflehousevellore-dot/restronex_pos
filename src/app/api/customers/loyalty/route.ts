@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { authErrorResponse, requireStaffContext } from "@/lib/server-auth";
+import { buildPaginationHeaders, parsePaginationParams } from "@/lib/pagination";
 import {
   getLoyaltyConfig,
   saveLoyaltyConfig,
@@ -41,26 +42,43 @@ export async function GET(req: NextRequest) {
       accessMode: "tenant_member" as const,
     };
 
-    const { config, customers, recentTxns } = await withRlsTransaction(rlsContext, async (tx) => {
+    const { page, limit, skip } = parsePaginationParams(req.nextUrl.searchParams, {
+      defaultLimit: 40,
+      maxLimit: 100,
+    });
+
+    const { config, loyaltyAgg, activeMembers, recentTxns, totalTxns } = await withRlsTransaction(rlsContext, async (tx) => {
       const loyaltyCfg = await getLoyaltyConfig(tenantId, { tx });
-      const custRows = await tx.customer.findMany({
-        where: { tenantId },
-        select: { loyaltyPoints: true },
-      });
-      const txnRows = await tx.loyaltyTxn.findMany({
-        where: { customer: { tenantId } },
-        orderBy: { createdAt: "desc" },
-        take: 40,
-        include: {
-          customer: { select: { id: true, name: true, phone: true } },
-        },
-      });
-      return { config: loyaltyCfg, customers: custRows, recentTxns: txnRows };
+      const [agg, activeCount, txnRows, txnCount] = await Promise.all([
+        tx.customer.aggregate({
+          where: { tenantId, loyaltyPoints: { gt: 0 } },
+          _sum: { loyaltyPoints: true },
+        }),
+        tx.customer.count({
+          where: { tenantId, loyaltyPoints: { gt: 0 } },
+        }),
+        tx.loyaltyTxn.findMany({
+          where: { customer: { tenantId } },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip,
+          take: limit,
+          include: {
+            customer: { select: { id: true, name: true, phone: true } },
+          },
+        }),
+        tx.loyaltyTxn.count({ where: { customer: { tenantId } } }),
+      ]);
+      return {
+        config: loyaltyCfg,
+        loyaltyAgg: agg,
+        activeMembers: activeCount,
+        recentTxns: txnRows,
+        totalTxns: txnCount,
+      };
     });
 
     // Aggregate program figures
-    const totalBalance = customers.reduce((sum, c) => sum + Math.max(0, c.loyaltyPoints), 0);
-    const activeMembers = customers.filter((c) => c.loyaltyPoints > 0).length;
+    const totalBalance = loyaltyAgg._sum.loyaltyPoints ?? 0;
 
     let totalIssued = 0;
     let totalRedeemed = 0;
@@ -69,16 +87,25 @@ export async function GET(req: NextRequest) {
       else totalRedeemed += Math.abs(t.points);
     }
 
-    return NextResponse.json({
-      config,
-      stats: {
-        totalBalance,
-        activeMembers,
-        recentIssued: totalIssued,
-        recentRedeemed: totalRedeemed,
+    return NextResponse.json(
+      {
+        config,
+        stats: {
+          totalBalance,
+          activeMembers,
+          recentIssued: totalIssued,
+          recentRedeemed: totalRedeemed,
+        },
+        transactions: recentTxns,
+        pagination: {
+          page,
+          limit,
+          total: totalTxns,
+          hasMore: page * limit < totalTxns,
+        },
       },
-      transactions: recentTxns,
-    });
+      { headers: buildPaginationHeaders({ page, limit, total: totalTxns }) }
+    );
   } catch (err) {
     return authErrorResponse(err);
   }

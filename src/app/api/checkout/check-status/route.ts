@@ -4,6 +4,7 @@ import { isRazorpayConfigured, getRazorpayKeyId, getRazorpayKeySecret } from "@/
 import { calcCheckoutTotals } from "@/lib/checkout";
 import { recordCouponRedemption, resolveDbCouponDiscount } from "@/lib/coupon-service";
 import { ensureSeedPlans } from "@/lib/seed";
+import { ensureTenantDefaults, provisionTenantWithDefaults } from "@/lib/tenant-provisioning";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 
 export async function GET(req: NextRequest) {
@@ -283,22 +284,27 @@ export async function GET(req: NextRequest) {
           const businessType = pendingReg?.restaurantType || "Restaurant";
           const phone = pendingReg?.phone || "+91 90000 00000";
 
-          const tenant = await tx.tenant.create({
-            data: {
-              id: newTenantId,
-              name: tenantName,
-              slug,
-              businessType,
-              email: user?.email || pendingReg?.email || "owner@restronex.app",
+          const provisioned = await provisionTenantWithDefaults(tx, {
+            tenantId: newTenantId,
+            name: tenantName,
+            slug,
+            businessType,
+            email: user?.email || pendingReg?.email || "owner@restronex.app",
+            phone,
+            country: "IN",
+            timeZone: "Asia/Kolkata",
+            currency: "INR",
+            onboardingStep: 1,
+            ownerUserId: userId,
+            outlet: {
+              name: `${tenantName} — Main Outlet`,
+              slug: `main-outlet-${newTenantId.slice(-6).toLowerCase()}`,
+              address: "Primary Outlet",
+              city: "Primary City",
               phone,
-              country: "IN",
-              timeZone: "Asia/Kolkata",
-              currency: "INR",
-              onboardingStep: 1,
             },
           });
-          await tx.membership.create({ data: { userId, tenantId: tenant.id, role: "OWNER" } });
-          tenantIdForSub = tenant.id;
+          tenantIdForSub = provisioned.tenant.id;
           createdNewTenant = true;
         }
 
@@ -330,15 +336,12 @@ export async function GET(req: NextRequest) {
           throw new Error("ALREADY_SETTLED");
         }
 
-        if (createdNewTenant) {
-          await tx.restaurantSetting.create({ data: { tenantId: tenantIdForSub, receiptHeader: pendingReg?.businessName || "Restaurant" } });
-          await tx.taxConfig.createMany({
-            data: [
-              { tenantId: tenantIdForSub, name: "CGST", rateBps: 900 },
-              { tenantId: tenantIdForSub, name: "SGST", rateBps: 900 },
-            ],
-          });
-        }
+      if (!createdNewTenant) {
+        // Heal legacy existing tenants missing a default outlet/setting/tax
+        // configs — idempotently, under tenant_member context; subscription
+        // activation below owns the subscription record.
+        await ensureTenantDefaults(tx, tenantIdForSub);
+      }
 
       let sub = await tx.subscription.findFirst({ where: { tenantId: tenantIdForSub, planId: plan.id } });
       if (sub) {
@@ -398,7 +401,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     if (err?.code === "P2002" || err?.message === "ALREADY_SETTLED") {
-      const lookupTenantId = activeTenantId || (await resolveTenantId(userId));
+      const lookupTenantId = activeTenantId || (await resolveTenantId(userId, undefined, { skipCache: true }));
       const settled = lookupTenantId
         ? await withRlsTransaction(
             { userId, tenantId: lookupTenantId, accessMode: "tenant_member" },

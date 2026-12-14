@@ -3,13 +3,30 @@ import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { demoRequestSchema } from "@/lib/validators";
 import { getPlatformAdminRlsContext, requirePlatformPermissionApi } from "@/lib/platform-auth";
+import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const ipLimit = await checkRateLimit(`demo:ip:${ip}`, { limit: 5, windowSeconds: 900 });
+    if (!ipLimit.allowed) {
+      const err = buildRateLimitErrorResponse(ipLimit, "Too many demo requests. Please try again later.");
+      return NextResponse.json(err.body, { status: err.status, headers: err.headers });
+    }
+
     const body = await req.json();
     const parsed = demoRequestSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
+    }
+
+    const emailLimit = await checkRateLimit(`demo:id:${parsed.data.email.trim().toLowerCase()}`, {
+      limit: 3,
+      windowSeconds: 3600,
+    });
+    if (!emailLimit.allowed) {
+      const err = buildRateLimitErrorResponse(emailLimit, "Too many demo requests for this email.");
+      return NextResponse.json(err.body, { status: err.status, headers: err.headers });
     }
     const id = crypto.randomUUID();
     await withRlsTransaction({ accessMode: "public_demo" }, (tx) =>

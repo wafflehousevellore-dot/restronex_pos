@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyWebhook } from "@clerk/nextjs/webhooks";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
+import { provisionTenantWithDefaults } from "@/lib/tenant-provisioning";
 
 function parseClerkTimestamp(raw: unknown): Date | null {
   if (typeof raw === "number" && Number.isFinite(raw)) {
@@ -74,37 +75,28 @@ export async function POST(req: NextRequest) {
 
           if (!tenant) {
             const slug = slugBase + "-" + Math.random().toString(36).slice(2, 6);
-            const createdTenant = await tx.tenant.create({
-              data: {
-                id: targetTenantId,
-                clerkOrgId: orgId,
-                name,
-                slug,
-                businessType: "Restaurant",
-                email: org.created_by ? "" : "owner@clerk.local",
-                phone: "+91 90000 00000",
-              },
-            });
-            await tx.restaurantSetting.create({
-              data: { tenantId: createdTenant.id, receiptHeader: createdTenant.name },
-            });
-            await tx.taxConfig.createMany({
-              data: [
-                { tenantId: createdTenant.id, name: "CGST", rateBps: 900 },
-                { tenantId: createdTenant.id, name: "SGST", rateBps: 900 },
-              ],
-            });
-            const outlet = await tx.outlet.create({
-              data: {
-                tenantId: createdTenant.id,
-                name: `${createdTenant.name} — Main`,
+            const provisioned = await provisionTenantWithDefaults(tx, {
+              tenantId: targetTenantId,
+              clerkOrgId: orgId,
+              name,
+              slug,
+              businessType: "Restaurant",
+              email: org.created_by ? "" : "owner@clerk.local",
+              phone: "+91 90000 00000",
+              outlet: {
+                name: `${name} — Main`,
                 slug: "main-" + slug.slice(0, 8),
                 address: "Bengaluru",
                 city: "Bengaluru",
                 phone: "+91 90000 00000",
               },
+              // Best-effort canonical PENDING record; silently skipped when no
+              // starter plan is visible under webhook RLS (never entitled).
+              ensurePendingSubscription: true,
             });
-            for (let i = 1; i <= 6; i++) {
+            const createdTenant = provisioned.tenant;
+            const outlet = provisioned.outlet;
+            for (let i = 1; outlet && i <= 6; i++) {
               await tx.table.create({
                 data: {
                   tenantId: createdTenant.id,

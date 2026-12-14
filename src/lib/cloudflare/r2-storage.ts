@@ -182,9 +182,14 @@ export async function getSignedDownloadUrl(
 
   const r2PublicDomain = process.env.CLOUDFLARE_R2_PUBLIC_DOMAIN;
   if (r2PublicDomain) {
-    // Pre-signed HMAC token for edge worker verification
+    // Pre-signed HMAC token for edge worker verification (fail closed without strong secret)
+    const secret = process.env.CLOUDFLARE_R2_TOKEN_SECRET?.trim();
+    if (!secret || secret.length < 32) {
+      throw new Error(
+        "CLOUDFLARE_R2_TOKEN_SECRET_MISSING: configure CLOUDFLARE_R2_TOKEN_SECRET (minimum 32 characters)"
+      );
+    }
     const expiresAt = Math.floor(Date.now() / 1000) + expiresInSeconds;
-    const secret = process.env.CLOUDFLARE_R2_TOKEN_SECRET || process.env.JWT_SECRET || "r2-edge-secret";
     const signature = crypto
       .createHmac("sha256", secret)
       .update(`${objectKey}:${expiresAt}`)

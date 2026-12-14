@@ -42,13 +42,25 @@ export async function closeOutletDayEnd(params: DayEndCloseParams) {
 
       const bounds = getTimeZoneDayBoundsUtc(params.date, outlet.tenant?.timeZone);
 
-      // Check for open / pending unbilled orders
+      // Check for any unfinished orders (including PREPARING/READY/SERVED and cross-midnight open orders)
       const pendingOrdersCount = await tx.order.count({
         where: {
           tenantId: params.tenantId,
           outletId: params.outletId,
-          status: "OPEN",
-          createdAt: { gte: bounds.startOfDay, lte: bounds.endOfDay },
+          status: {
+            in: [
+              "DRAFT",
+              "OPEN",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "SERVED",
+              "BILL_REQUESTED",
+              "BILLED",
+            ],
+          },
+          ...(params.date ? { createdAt: { lte: bounds.endOfDay } } : {}),
         },
       });
 

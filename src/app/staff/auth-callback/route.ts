@@ -2,20 +2,9 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import jwt from "jsonwebtoken";
+import { signLegacySession, verifyLegacySession } from "@/lib/security/jwt";
+import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 
-function resolveCallbackJwtSecret(): string {
-  const secret = process.env.JWT_SECRET;
-  if (secret && secret.trim().length > 0) return secret;
-  if (
-    process.env.NODE_ENV === "production" &&
-    process.env.NEXT_PHASE !== "phase-production-build"
-  ) {
-    throw new Error("JWT_SECRET environment variable must be configured in production");
-  }
-  return "dev-jwt-secret-change-in-production-32chars!!";
-}
-const JWT_SECRET = resolveCallbackJwtSecret();
 const COOKIE_NAME = "restronex_session";
 const ORG_COOKIE = "restronex_org";
 
@@ -86,7 +75,7 @@ export async function GET(req: NextRequest) {
       const existingToken = req.cookies.get(COOKIE_NAME)?.value;
       if (existingToken) {
         try {
-          const decoded = jwt.verify(existingToken, JWT_SECRET) as any;
+          const decoded = verifyLegacySession(existingToken);
           if (decoded?.sub) {
             const dbUser = await prisma.user.findUnique({ where: { id: decoded.sub } });
             if (dbUser) {
@@ -199,6 +188,7 @@ export async function GET(req: NextRequest) {
 
     // 8. Role-based immediate landing station routing
     const role = (targetMembership.role || "").toUpperCase();
+    const safeNextParam = nextParam ? sanitizeNextPath(nextParam, "/staff/dashboard") : null;
     let destination = "/staff/dashboard";
     if (role === "CASHIER") {
       destination = "/staff/pos";
@@ -209,17 +199,17 @@ export async function GET(req: NextRequest) {
     } else if (role === "INVENTORY_MANAGER" || role === "INVENTORY") {
       destination = "/staff/inventory";
     } else if (role === "OWNER" || role === "PLATFORM_OWNER") {
-      destination = nextParam || "/staff/dashboard";
+      destination = safeNextParam || "/staff/dashboard";
     }
 
     if (
-      nextParam &&
-      nextParam.startsWith("/staff") &&
-      nextParam !== "/staff/login" &&
-      nextParam !== "/staff/auth-callback" &&
-      nextParam !== "/staff/choose-organization"
+      safeNextParam &&
+      safeNextParam.startsWith("/staff") &&
+      safeNextParam !== "/staff/login" &&
+      safeNextParam !== "/staff/auth-callback" &&
+      safeNextParam !== "/staff/choose-organization"
     ) {
-      destination = nextParam;
+      destination = safeNextParam;
     }
 
     // 9. Retroactive Clerk Org link (safe, non-blocking)
@@ -236,10 +226,9 @@ export async function GET(req: NextRequest) {
     }
 
     // 10. Generate JWT session token
-    const token = jwt.sign(
+    const token = signLegacySession(
       { sub: userId, email: userEmail, name: userName, isPlatformAdmin },
-      JWT_SECRET,
-      { expiresIn: "7d" }
+      "7d"
     );
 
     // 11. Create response and safely set both session and org cookies

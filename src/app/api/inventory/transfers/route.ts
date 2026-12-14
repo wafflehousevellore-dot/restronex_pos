@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { recordStockMovement } from "@/lib/inventory/stock-ledger";
@@ -16,7 +17,7 @@ function httpError(status: number, message: string): Error & { status: number } 
 function generateTransferNumber(): string {
   const now = new Date();
   const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const rand = crypto.randomBytes(3).toString("hex").toUpperCase();
   return `TR-${dateStr}-${rand}`;
 }
 
@@ -156,7 +157,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const { transferId, action, reason } = body;
+    const { transferId, action, reason, receivedItems } = body;
 
     if (!transferId) {
       return NextResponse.json({ error: "transferId required" }, { status: 400 });
@@ -214,7 +215,8 @@ export async function PATCH(req: NextRequest) {
             unit: it.unit,
             reference: `Transfer #${transfer.transferNumber} DISPATCH to outlet`,
             userId,
-          });
+            idempotencyKey: `tr_disp_${transfer.id}_${it.id}`,
+          } as any);
         }
 
         return await tx.stockTransfer.findFirst({ where: { id: transfer.id, tenantId } });
@@ -222,27 +224,144 @@ export async function PATCH(req: NextRequest) {
 
       if (action === "RECEIVE") {
         const claimed = await tx.stockTransfer.updateMany({
-          where: { id: transfer.id, tenantId, status: "DISPATCHED" },
+          where: { id: transfer.id, tenantId, status: { in: ["DISPATCHED", "PARTIALLY_RECEIVED"] } },
           data: { status: "RECEIVED", receivedAt: now, receivedById: userId },
         });
         if (claimed.count === 0) {
           throw httpError(409, `Cannot receive transfer in status '${transfer.status}'`);
         }
 
+        const receiveMap = new Map<string, number>();
+        if (Array.isArray(receivedItems) && receivedItems.length > 0) {
+          for (const ri of receivedItems) {
+            const key = String(ri?.id || ri?.inventoryItemId || "");
+            const qty = Number(ri?.receivedQty ?? ri?.quantity ?? 0);
+            if (!key || !Number.isFinite(qty) || qty < 0) {
+              throw httpError(400, "Invalid receivedQty in receivedItems");
+            }
+            receiveMap.set(key, qty);
+          }
+        }
+
+        let allFullyReceived = true;
         for (const it of transfer.items) {
+          const alreadyReceived = Number(it.receivedQty || 0);
+          const remaining = Math.max(0, Number((it.quantity - alreadyReceived).toFixed(4)));
+          const requestedQty = receiveMap.has(it.id)
+            ? receiveMap.get(it.id)!
+            : receiveMap.has(it.inventoryItemId)
+            ? receiveMap.get(it.inventoryItemId)!
+            : remaining;
+
+          if (requestedQty > remaining + 1e-6) {
+            throw httpError(
+              400,
+              `Cannot receive ${requestedQty} for item ${it.inventoryItem.name}; only ${remaining} remaining`
+            );
+          }
+
+          const newReceivedTotal = Number((alreadyReceived + requestedQty).toFixed(4));
+          if (newReceivedTotal + 1e-6 < it.quantity) {
+            allFullyReceived = false;
+          }
+
+          if (requestedQty <= 0) continue;
+
+          await tx.stockTransferItem.update({
+            where: { id: it.id },
+            data: { receivedQty: newReceivedTotal },
+          });
+
+          // Find or create destination outlet InventoryItem so stock credits toOutletId.
+          // Lock ordering: StockTransfer row -> destination item key advisory lock (1959059) -> InventoryItem FOR UPDATE.
+          const src = it.inventoryItem;
+          const destMatchKey = src.sku
+            ? `sku:${src.sku.trim().toUpperCase()}`
+            : src.barcode
+            ? `bar:${src.barcode.trim().toUpperCase()}`
+            : `name:${src.name.trim().toLowerCase()}:${src.unit.trim().toUpperCase()}`;
+          if (
+            src.outletId !== transfer.toOutletId &&
+            /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "") &&
+            typeof (tx as any).$executeRaw === "function"
+          ) {
+            await (tx as any).$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(1959059, pg_catalog.hashtext(${`inv_dest:${tenantId}:${transfer.toOutletId}:${destMatchKey}`}))`;
+          }
+
+          let destItem =
+            src.outletId === transfer.toOutletId
+              ? src
+              : await tx.inventoryItem.findFirst({
+                  where: {
+                    tenantId,
+                    outletId: transfer.toOutletId,
+                    ...(src.sku
+                      ? { sku: src.sku }
+                      : src.barcode
+                      ? { barcode: src.barcode }
+                      : { name: src.name, unit: src.unit }),
+                  },
+                });
+
+          if (!destItem) {
+            destItem = await tx.inventoryItem.create({
+              data: {
+                tenantId,
+                outletId: transfer.toOutletId,
+                name: src.name,
+                unit: src.unit,
+                baseUnit: src.baseUnit,
+                purchaseUnit: src.purchaseUnit,
+                sellingUnit: src.sellingUnit,
+                conversionRatio: src.conversionRatio,
+                sku: src.sku,
+                barcode: src.barcode,
+                category: src.category,
+                description: src.description,
+                openingStock: 0,
+                currentStock: 0,
+                lowStockThreshold: src.lowStockThreshold,
+                reorderLevel: src.reorderLevel,
+                costPerUnitPaise: src.costPerUnitPaise,
+                purchasePricePaise: src.purchasePricePaise,
+                averageCostPaise: src.averageCostPaise,
+                sellingPricePaise: src.sellingPricePaise,
+                taxRateBps: src.taxRateBps,
+                supplierId: src.supplierId,
+                isActive: true,
+              },
+            });
+          }
+
           await recordStockMovement(tx, {
             tenantId,
             outletId: transfer.toOutletId,
-            inventoryItemId: it.inventoryItemId,
+            inventoryItemId: destItem.id,
             type: "TRANSFER_IN",
-            quantity: it.quantity,
+            quantity: requestedQty,
             unit: it.unit,
-            reference: `Transfer #${transfer.transferNumber} RECEIVED from outlet`,
+            reference: `Transfer #${transfer.transferNumber} RECEIVED at outlet`,
             userId,
+            costPaise: src.costPerUnitPaise,
+            idempotencyKey: `tr_recv_${transfer.id}_${it.id}_${newReceivedTotal}`,
+          } as any);
+        }
+
+        if (!allFullyReceived) {
+          await tx.stockTransfer.updateMany({
+            where: { id: transfer.id, tenantId },
+            data: { status: "PARTIALLY_RECEIVED", receivedAt: null },
           });
         }
 
-        return await tx.stockTransfer.findFirst({ where: { id: transfer.id, tenantId } });
+        return await tx.stockTransfer.findFirst({
+          where: { id: transfer.id, tenantId },
+          include: {
+            fromOutlet: { select: { id: true, name: true } },
+            toOutlet: { select: { id: true, name: true } },
+            items: { include: { inventoryItem: { select: { id: true, name: true, unit: true, sku: true } } } },
+          },
+        });
       }
 
       if (action === "REJECT" || action === "CANCEL") {

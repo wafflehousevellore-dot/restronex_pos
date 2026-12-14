@@ -136,22 +136,22 @@ export function SupplierManager({ suppliers, onRefresh }: SupplierManagerProps) 
       )}
 
       {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-[#E5EBE7] shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#12141C] p-3 rounded-2xl border border-[#292E3A] shadow-xs">
         <div className="relative min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#718078]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#9CA3AF]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search vendor by name, phone or email..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-gray-50 border border-[#E5EBE7] text-[#172B25] placeholder-[#718078] focus:outline-none focus:border-[#16845B]"
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-[#191D27] border border-[#292E3A] text-[#F3F4F6] placeholder-[#718078] focus:outline-none focus:border-[#F97316]"
           />
         </div>
 
         <button
           type="button"
           onClick={handleOpenCreate}
-          className="flex items-center gap-1.5 bg-[#16845B] hover:bg-[#126b49] text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+          className="flex items-center gap-1.5 bg-[#F97316] hover:bg-[#EA580C] text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>Add New Supplier</span>
@@ -160,10 +160,10 @@ export function SupplierManager({ suppliers, onRefresh }: SupplierManagerProps) 
 
       {/* Suppliers Grid */}
       {filteredSuppliers.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border border-[#E5EBE7] shadow-xs max-w-md mx-auto">
-          <Building2 className="h-10 w-10 text-[#718078] opacity-30 mx-auto mb-2" />
-          <h3 className="text-sm font-bold text-[#172B25]">No Suppliers Found</h3>
-          <p className="text-xs text-[#718078] mt-1">
+        <div className="bg-[#12141C] rounded-3xl p-12 text-center border border-[#292E3A] shadow-xs max-w-md mx-auto">
+          <Building2 className="h-10 w-10 text-[#9CA3AF] opacity-30 mx-auto mb-2" />
+          <h3 className="text-sm font-bold text-[#F3F4F6]">No Suppliers Found</h3>
+          <p className="text-xs text-[#9CA3AF] mt-1">
             Click &quot;+ Add New Supplier&quot; above to add food distributors and raw material vendors.
           </p>
         </div>
@@ -172,17 +172,17 @@ export function SupplierManager({ suppliers, onRefresh }: SupplierManagerProps) 
           {filteredSuppliers.map((sup) => (
             <div
               key={sup.id}
-              className="bg-white rounded-2xl p-4 border border-[#E5EBE7] shadow-xs space-y-3 flex flex-col justify-between"
+              className="bg-[#12141C] rounded-2xl p-4 border border-[#292E3A] shadow-xs space-y-3 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="p-2 rounded-xl bg-emerald-50 text-[#16845B]">
+                    <div className="p-2 rounded-xl bg-emerald-50 text-[#F97316]">
                       <Building2 className="h-4 w-4" />
                     </div>
                     <div>
-                      <h4 className="text-sm font-black text-[#172B25]">{sup.name}</h4>
-                      <span className="text-[10px] text-[#718078] uppercase font-semibold">
+                      <h4 className="text-sm font-black text-[#F3F4F6]">{sup.name}</h4>
+                      <span className="text-[10px] text-[#9CA3AF] uppercase font-semibold">
                         Registered Vendor
                       </span>
                     </div>
@@ -192,7 +192,7 @@ export function SupplierManager({ suppliers, onRefresh }: SupplierManagerProps) 
                     <button
                       type="button"
                       onClick={() => handleOpenEdit(sup)}
-                      className="p-1 hover:bg-gray-100 text-[#718078] hover:text-[#172B25] rounded-lg transition cursor-pointer"
+                      className="p-1 hover:bg-[#232836] text-[#9CA3AF] hover:text-[#F3F4F6] rounded-lg transition cursor-pointer"
                       title="Edit Supplier"
                     >
                       <Edit2 className="h-3.5 w-3.5" />
@@ -208,22 +208,22 @@ export function SupplierManager({ suppliers, onRefresh }: SupplierManagerProps) 
                   </div>
                 </div>
 
-                <div className="mt-3 space-y-1.5 text-xs text-[#718078]">
+                <div className="mt-3 space-y-1.5 text-xs text-[#9CA3AF]">
                   {sup.phone && (
                     <div className="flex items-center gap-2">
-                      <Phone className="h-3 w-3 text-[#16845B]" />
+                      <Phone className="h-3 w-3 text-[#F97316]" />
                       <span>{sup.phone}</span>
                     </div>
                   )}
                   {sup.email && (
                     <div className="flex items-center gap-2">
-                      <Mail className="h-3 w-3 text-[#16845B]" />
+                      <Mail className="h-3 w-3 text-[#F97316]" />
                       <span>{sup.email}</span>
                     </div>
                   )}
                   {sup.address && (
                     <div className="flex items-center gap-2">
-                      <MapPin className="h-3 w-3 text-[#16845B]" />
+                      <MapPin className="h-3 w-3 text-[#F97316]" />
                       <span className="truncate">{sup.address}</span>
                     </div>
                   )}
@@ -231,9 +231,9 @@ export function SupplierManager({ suppliers, onRefresh }: SupplierManagerProps) 
               </div>
 
               {/* Bottom POs count */}
-              <div className="pt-2 border-t border-[#E5EBE7] flex items-center justify-between text-[11px]">
-                <span className="text-[#718078]">Purchase Orders</span>
-                <span className="font-extrabold text-[#172B25] bg-gray-100 px-2 py-0.5 rounded-full">
+              <div className="pt-2 border-t border-[#292E3A] flex items-center justify-between text-[11px]">
+                <span className="text-[#9CA3AF]">Purchase Orders</span>
+                <span className="font-extrabold text-[#F3F4F6] bg-[#191D27] px-2 py-0.5 rounded-full">
                   {(sup.purchaseOrders || []).length} POs
                 </span>
               </div>
@@ -245,9 +245,9 @@ export function SupplierManager({ suppliers, onRefresh }: SupplierManagerProps) 
       {/* Create / Edit Supplier Modal */}
       {(isNew || editingSupplier) && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#E5EBE7] overflow-hidden">
-            <div className="p-4 border-b border-[#E5EBE7] flex items-center justify-between bg-[#F4F6F5]">
-              <h3 className="text-sm font-black text-[#172B25]">
+          <div className="w-full max-w-md bg-[#12141C] rounded-3xl shadow-2xl border border-[#292E3A] overflow-hidden">
+            <div className="p-4 border-b border-[#292E3A] flex items-center justify-between bg-[#191D27]">
+              <h3 className="text-sm font-black text-[#F3F4F6]">
                 {isNew ? "New Vendor Supplier" : `Edit ${editingSupplier?.name}`}
               </h3>
               <button
@@ -256,7 +256,7 @@ export function SupplierManager({ suppliers, onRefresh }: SupplierManagerProps) 
                   setIsNew(false);
                   setEditingSupplier(null);
                 }}
-                className="p-1 rounded-full hover:bg-gray-200 text-[#718078] cursor-pointer"
+                className="p-1 rounded-full hover:bg-[#292E3A] text-[#9CA3AF] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -271,7 +271,7 @@ export function SupplierManager({ suppliers, onRefresh }: SupplierManagerProps) 
               )}
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-[#172B25]">
+                <label className="text-xs font-bold text-[#F3F4F6]">
                   Supplier Business Name <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -279,61 +279,61 @@ export function SupplierManager({ suppliers, onRefresh }: SupplierManagerProps) 
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="e.g. Metro Wholesale, Amul Dairy Depot"
-                  className="w-full px-3.5 py-2 bg-white border border-[#E5EBE7] rounded-xl text-xs font-bold text-[#172B25]"
+                  className="w-full px-3.5 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-bold text-[#F3F4F6]"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-[#172B25]">Phone Number</label>
+                  <label className="text-xs font-bold text-[#F3F4F6]">Phone Number</label>
                   <input
                     type="tel"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     placeholder="9876543210"
-                    className="w-full px-3.5 py-2 bg-white border border-[#E5EBE7] rounded-xl text-xs font-semibold text-[#172B25]"
+                    className="w-full px-3.5 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-semibold text-[#F3F4F6]"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-[#172B25]">Email Address</label>
+                  <label className="text-xs font-bold text-[#F3F4F6]">Email Address</label>
                   <input
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     placeholder="orders@vendor.com"
-                    className="w-full px-3.5 py-2 bg-white border border-[#E5EBE7] rounded-xl text-xs font-semibold text-[#172B25]"
+                    className="w-full px-3.5 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-semibold text-[#F3F4F6]"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-[#172B25]">Address / Warehouse Location</label>
+                <label className="text-xs font-bold text-[#F3F4F6]">Address / Warehouse Location</label>
                 <input
                   type="text"
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
                   placeholder="e.g. Sector 18, APMC Market"
-                  className="w-full px-3.5 py-2 bg-white border border-[#E5EBE7] rounded-xl text-xs font-semibold text-[#172B25]"
+                  className="w-full px-3.5 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-semibold text-[#F3F4F6]"
                 />
               </div>
 
-              <div className="flex items-center gap-2 pt-2 border-t border-[#E5EBE7]">
+              <div className="flex items-center gap-2 pt-2 border-t border-[#292E3A]">
                 <button
                   type="button"
                   onClick={() => {
                     setIsNew(false);
                     setEditingSupplier(null);
                   }}
-                  className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-[#172B25] rounded-xl text-xs font-bold transition cursor-pointer"
+                  className="flex-1 py-2.5 bg-[#191D27] hover:bg-[#292E3A] text-[#F3F4F6] rounded-xl text-xs font-bold transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex-1 py-2.5 bg-[#16845B] hover:bg-[#126b49] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                  className="flex-1 py-2.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   {loading ? "Saving..." : isNew ? "Add Supplier" : "Update Supplier"}
                 </button>

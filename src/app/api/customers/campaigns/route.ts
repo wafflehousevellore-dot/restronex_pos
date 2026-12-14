@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { authErrorResponse, requireStaffContext } from "@/lib/server-auth";
+import { buildPaginationHeaders, parsePaginationParams } from "@/lib/pagination";
 import { resolveWhatsAppConfig, normalizeWhatsAppPhone } from "@/lib/whatsapp-invoice";
 import {
   getCampaigns,
@@ -26,6 +27,11 @@ export async function GET(req: NextRequest) {
       accessMode: "tenant_member" as const,
     };
 
+    const { page, limit, skip } = parsePaginationParams(req.nextUrl.searchParams, {
+      defaultLimit: 50,
+      maxLimit: 100,
+    });
+
     const { waConfig, campaigns, customers, consents, metaMap } = await withRlsTransaction(
       rlsContext,
       async (tx) => {
@@ -34,10 +40,13 @@ export async function GET(req: NextRequest) {
         const custRows = await tx.customer.findMany({
           where: { tenantId },
           select: { id: true, phone: true, visitCount: true, totalSpentPaise: true },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 2000,
         });
         const consentRows = await tx.customerConsent.findMany({
           where: { tenantId, channel: "WHATSAPP", marketingOptIn: true },
           select: { phone: true },
+          take: 2000,
         });
         const meta = await getCustomerMetaMap(tenantId, { tx });
         return {
@@ -94,13 +103,25 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({
-      isWhatsAppConnected,
-      whatsAppStatus: waConfig.status,
-      displayPhoneNumber: waConfig.displayPhone || null,
-      campaigns,
-      segmentCounts,
-    });
+    const totalCampaigns = campaigns.length;
+    const pagedCampaigns = campaigns.slice(skip, skip + limit);
+
+    return NextResponse.json(
+      {
+        isWhatsAppConnected,
+        whatsAppStatus: waConfig.status,
+        displayPhoneNumber: waConfig.displayPhone || null,
+        campaigns: pagedCampaigns,
+        segmentCounts,
+        pagination: {
+          page,
+          limit,
+          total: totalCampaigns,
+          hasMore: page * limit < totalCampaigns,
+        },
+      },
+      { headers: buildPaginationHeaders({ page, limit, total: totalCampaigns }) }
+    );
   } catch (err) {
     return authErrorResponse(err);
   }

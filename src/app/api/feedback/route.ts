@@ -7,6 +7,7 @@ import {
   requireOutletAccess,
   requireStaffContext,
 } from "@/lib/server-auth";
+import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function GET(req: NextRequest) {
   try {
@@ -48,6 +49,13 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const ipLimit = await checkRateLimit(`feedback:ip:${ip}`, { limit: 15, windowSeconds: 600 });
+    if (!ipLimit.allowed) {
+      const err = buildRateLimitErrorResponse(ipLimit, "Too many feedback submissions. Please try again later.");
+      return NextResponse.json(err.body, { status: err.status, headers: err.headers });
+    }
+
     const body = await req.json();
     const rating = Math.max(1, Math.min(5, parseInt(String(body?.rating || 5), 10) || 5));
     const comment = body?.comment?.trim() || null;

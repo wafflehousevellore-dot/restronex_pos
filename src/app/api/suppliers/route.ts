@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { authErrorResponse, requireStaffContext } from "@/lib/server-auth";
+import { buildPaginationHeaders, parsePaginationParams } from "@/lib/pagination";
 
 function httpError(status: number, message: string): Error & { status: number } {
   return Object.assign(new Error(message), { status });
@@ -20,24 +21,37 @@ export async function GET(req: NextRequest) {
       accessMode: "tenant_member",
     };
 
-    const list = await withRlsTransaction(rlsCtx, async (tx) => {
-      return await tx.supplier.findMany({
-        where: { tenantId },
-        include: {
-          purchaseOrders: {
-            select: { id: true, status: true, totalPaise: true, poNumber: true, createdAt: true },
-          },
-          supplierPrices: {
-            include: {
-              inventoryItem: { select: { id: true, name: true, unit: true } },
-            },
-          },
-        },
-        orderBy: { name: "asc" },
-      });
+    const { page, limit, skip } = parsePaginationParams(req.nextUrl.searchParams, {
+      defaultLimit: 50,
+      maxLimit: 100,
     });
 
-    return NextResponse.json(list);
+    const { list, total } = await withRlsTransaction(rlsCtx, async (tx) => {
+      const [rows, count] = await Promise.all([
+        tx.supplier.findMany({
+          where: { tenantId },
+          include: {
+            purchaseOrders: {
+              select: { id: true, status: true, totalPaise: true, poNumber: true, createdAt: true },
+              orderBy: { createdAt: "desc" },
+              take: 10,
+            },
+            supplierPrices: {
+              include: {
+                inventoryItem: { select: { id: true, name: true, unit: true } },
+              },
+            },
+          },
+          orderBy: [{ name: "asc" }, { id: "asc" }],
+          skip,
+          take: limit,
+        }),
+        tx.supplier.count({ where: { tenantId } }),
+      ]);
+      return { list: rows, total: count };
+    });
+
+    return NextResponse.json(list, { headers: buildPaginationHeaders({ page, limit, total }) });
   } catch (err) {
     return authErrorResponse(err);
   }

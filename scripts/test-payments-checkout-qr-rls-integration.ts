@@ -152,6 +152,11 @@ const originalLoad = (Module as any)._load;
           gatewayMockState.rzpOrders.set(id, obj);
           return obj;
         },
+        fetch: async (orderId: string) => {
+          const obj = gatewayMockState.rzpOrders.get(orderId);
+          if (!obj) throw new Error("Order not found");
+          return obj;
+        },
       };
       payments = {
         refund: async (_paymentId: string, params: any) => ({
@@ -680,7 +685,27 @@ async function main() {
     assert.equal(data.amountPaise, 23482);
     pass("POST /api/checkout/create-order enforces OWNER & DB GST totals");
 
-    // 12. POST /api/verify-payment pure HMAC check
+    // 12. POST /api/verify-payment authenticates user, binds order ownership, and checks HMAC + amount
+    gatewayMockState.rzpOrders.set("order_demo_1", {
+      id: "order_demo_1",
+      amount: 23482,
+      currency: "INR",
+      status: "paid",
+      notes: {
+        tenantId: "tenant_a",
+        userId: "user_owner_a",
+      },
+    });
+    gatewayMockState.rzpPayments.set("pay_demo_1", {
+      id: "pay_demo_1",
+      order_id: "order_demo_1",
+      amount: 23482,
+      currency: "INR",
+      status: "captured",
+    });
+    gatewayMockState.rzpOrderPayments.set("order_demo_1", [
+      { id: "pay_demo_1", order_id: "order_demo_1", amount: 23482, currency: "INR", status: "captured" },
+    ]);
     const demoSig = signRazorpay("order_demo_1", "pay_demo_1", SAAS_RZP_KEY_SECRET);
     res = await verifyPaymentPOST(
       new NextRequest("http://localhost/api/verify-payment", {
@@ -693,6 +718,19 @@ async function main() {
       })
     );
     assert.equal(res.status, 200);
+    setAuth("clk_cash_a1", "org_a");
+    res = await verifyPaymentPOST(
+      new NextRequest("http://localhost/api/verify-payment", {
+        method: "POST",
+        body: JSON.stringify({
+          razorpay_order_id: "order_demo_1",
+          razorpay_payment_id: "pay_demo_1",
+          razorpay_signature: demoSig,
+        }),
+      })
+    );
+    assert.equal(res.status, 403);
+    setAuth("clk_owner_a", "org_a");
     res = await verifyPaymentPOST(
       new NextRequest("http://localhost/api/verify-payment", {
         method: "POST",
@@ -704,7 +742,7 @@ async function main() {
       })
     );
     assert.equal(res.status, 400);
-    pass("POST /api/verify-payment validates HMAC cleanly");
+    pass("POST /api/verify-payment binds order ownership & validates HMAC cleanly");
 
     // 13. GET /api/checkout/check-status activates subscription & dedupes repeat poll
     gatewayMockState.rzpOrders.set("order_sub_a1", {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
+import { buildPaginationHeaders, parsePaginationParams } from "@/lib/pagination";
 import { recordStockMovement } from "@/lib/inventory/stock-ledger";
 import {
   authErrorResponse,
@@ -33,7 +34,12 @@ export async function GET(req: NextRequest) {
       accessMode: "tenant_member",
     };
 
-    const { orders, auditLogs } = await withRlsTransaction(rlsCtx, async (tx) => {
+    const { page, limit, skip } = parsePaginationParams(req.nextUrl.searchParams, {
+      defaultLimit: 50,
+      maxLimit: 100,
+    });
+
+    const { orders, auditLogs, total } = await withRlsTransaction(rlsCtx, async (tx) => {
       const allowedOutlets = await getTenantOutletScope(membership, outletId, tx);
 
       const where: any = { tenantId };
@@ -45,36 +51,43 @@ export async function GET(req: NextRequest) {
         where.OR = [{ outletId: null }, { outletId: { in: allowedOutlets } }];
       }
 
-      const poRows = await tx.purchaseOrder.findMany({
-        where,
-        include: {
-          supplier: {
-            select: { id: true, name: true, phone: true, email: true },
-          },
-          outlet: {
-            select: { id: true, name: true, city: true },
-          },
-          items: {
-            include: {
-              inventoryItem: { select: { id: true, name: true, unit: true, sku: true } },
+      const [poRows, count] = await Promise.all([
+        tx.purchaseOrder.findMany({
+          where,
+          include: {
+            supplier: {
+              select: { id: true, name: true, phone: true, email: true },
+            },
+            outlet: {
+              select: { id: true, name: true, city: true },
+            },
+            items: {
+              include: {
+                inventoryItem: { select: { id: true, name: true, unit: true, sku: true } },
+              },
             },
           },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      });
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip,
+          take: limit,
+        }),
+        tx.purchaseOrder.count({ where }),
+      ]);
 
-      const logRows = await tx.auditLog.findMany({
-        where: {
-          tenantId,
-          entity: "PurchaseOrder",
-          action: "PURCHASE_ORDER_CREATED",
-        },
-        orderBy: { createdAt: "desc" },
-        take: 150,
-      });
+      const poIds = poRows.map((p) => p.id);
+      const logRows = poIds.length
+        ? await tx.auditLog.findMany({
+            where: {
+              tenantId,
+              entity: "PurchaseOrder",
+              action: "PURCHASE_ORDER_CREATED",
+              entityId: { in: poIds },
+            },
+            orderBy: { createdAt: "desc" },
+          })
+        : [];
 
-      return { orders: poRows, auditLogs: logRows };
+      return { orders: poRows, auditLogs: logRows, total: count };
     });
 
     const metaMap = new Map<string, any>();
@@ -98,7 +111,9 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json(enrichedOrders);
+    return NextResponse.json(enrichedOrders, {
+      headers: buildPaginationHeaders({ page, limit, total }),
+    });
   } catch (err) {
     return authErrorResponse(err);
   }
@@ -160,10 +175,9 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const count = await tx.purchaseOrder.count({ where: { tenantId } });
       const poNumber =
         body.poNumber?.trim() ||
-        `PO-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`;
+        `PO-${new Date().getFullYear()}-${Date.now().toString(36).toUpperCase().slice(-5)}${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
 
       const created = await tx.purchaseOrder.create({
         data: {
@@ -193,10 +207,10 @@ export async function POST(req: NextRequest) {
       for (const item of items) {
         if (item.inventoryItemId) {
           const qty = parseFloat(item.quantity || "0") || 0;
-          const unitCost = parseInt(String(item.unitCostPaise || "0"), 10) || 0;
+          const unitCost = parseInt(String(item.unitCostPaise ?? item.unitPricePaise ?? "0"), 10) || 0;
           const lineTax = parseInt(String(item.taxPaise || "0"), 10) || 0;
           const lineDiscount = parseInt(String(item.discountPaise || "0"), 10) || 0;
-          const lineTotal = parseInt(String(item.totalPaise || qty * unitCost), 10) || 0;
+          const lineTotal = parseInt(String(item.totalPaise ?? item.subtotalPaise ?? Math.round(qty * unitCost)), 10) || 0;
 
           await tx.purchaseOrderItem.create({
             data: {
@@ -259,9 +273,10 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const { poId, status, action, receivedItems, outletId } = body;
+    const { poId, purchaseId, id, status, action, receivedItems, outletId } = body;
+    const resolvedPoId = poId || purchaseId || id;
 
-    if (!poId) return NextResponse.json({ error: "poId required" }, { status: 400 });
+    if (!resolvedPoId) return NextResponse.json({ error: "poId required" }, { status: 400 });
 
     const { user, membership } = await requireStaffContext({
       tenantId: body.tenantId || undefined,
@@ -280,7 +295,7 @@ export async function PATCH(req: NextRequest) {
 
     const result = await withRlsTransaction(rlsCtx, async (tx) => {
       const po = await tx.purchaseOrder.findFirst({
-        where: { id: String(poId), tenantId },
+        where: { id: String(resolvedPoId), tenantId },
         include: { supplier: true, items: true },
       });
       if (!po) throw httpError(404, "Purchase Order not found");
@@ -293,7 +308,7 @@ export async function PATCH(req: NextRequest) {
         }
 
         const claimed = await tx.purchaseOrder.updateMany({
-          where: { id: po.id, tenantId, status: { not: "RECEIVED" } },
+          where: { id: po.id, tenantId, status: { notIn: ["RECEIVED", "CANCELLED"] } },
           data: {
             status: "RECEIVED",
             outletId: targetOutlet,
@@ -302,11 +317,11 @@ export async function PATCH(req: NextRequest) {
           },
         });
         if (claimed.count === 0) {
-          throw httpError(400, "Purchase Order is already marked as received");
+          throw httpError(400, `Purchase Order cannot be received in status '${po.status}'`);
         }
 
-        const itemsToReceive =
-          Array.isArray(receivedItems) && receivedItems.length > 0 ? receivedItems : po.items;
+        const hasExplicitItems = Array.isArray(receivedItems) && receivedItems.length > 0;
+        const itemsToReceive = hasExplicitItems ? receivedItems : po.items;
         const receivedInvIds = Array.from(
           new Set(itemsToReceive.map((i: any) => i?.inventoryItemId).filter(Boolean).map(String))
         );
@@ -320,9 +335,25 @@ export async function PATCH(req: NextRequest) {
           }
         }
 
+        const poItemMap = new Map(po.items.map((pi) => [pi.id, pi]));
+        const receivedDeltaByItem = new Map<string, number>();
+
         for (const item of itemsToReceive) {
-          const qty = parseFloat(item.quantity || item.receivedQty || "0");
-          const invId = item.inventoryItemId;
+          const poItem = item.id ? poItemMap.get(String(item.id)) : po.items.find((pi) => pi.inventoryItemId === item.inventoryItemId);
+          const alreadyRec = Number(poItem?.receivedQty || 0);
+          const orderedQty = Number(poItem?.quantity ?? item.quantity ?? 0);
+          const remainingQty = Math.max(0, Number((orderedQty - alreadyRec).toFixed(4)));
+          const qty = hasExplicitItems && (item.quantity !== undefined || item.receivedQty !== undefined)
+            ? parseFloat(String(item.quantity ?? item.receivedQty ?? "0"))
+            : remainingQty;
+          const invId = item.inventoryItemId || poItem?.inventoryItemId;
+
+          if (!Number.isFinite(qty) || qty < 0) {
+            throw httpError(400, "Receive quantity must be non-negative");
+          }
+          if (poItem && qty > remainingQty + 1e-6) {
+            throw httpError(400, `Cannot receive ${qty} for ${poItem.productName}; only ${remainingQty} remaining`);
+          }
 
           if (qty > 0 && invId) {
             await recordStockMovement(tx, {
@@ -331,19 +362,33 @@ export async function PATCH(req: NextRequest) {
               inventoryItemId: invId,
               type: "PURCHASE",
               quantity: qty,
-              unit: item.unit,
-              reference: `PO #${po.poNumber} Goods Received: ${item.productName || item.name || "Item"} ×${qty}`,
+              unit: item.unit || poItem?.unit,
+              reference: `PO #${po.poNumber} Goods Received: ${item.productName || item.name || poItem?.productName || "Item"} ×${qty}`,
               userId,
-              costPaise: item.unitCostPaise,
+              costPaise: item.unitCostPaise ?? poItem?.unitCostPaise,
             });
 
-            if (item.id) {
+            if (poItem) {
+              const nextRec = Number((alreadyRec + qty).toFixed(4));
+              receivedDeltaByItem.set(poItem.id, nextRec);
               await tx.purchaseOrderItem.updateMany({
-                where: { id: item.id, purchaseOrderId: po.id },
-                data: { receivedQty: qty },
+                where: { id: poItem.id, purchaseOrderId: po.id },
+                data: { receivedQty: nextRec },
               });
             }
           }
+        }
+
+        const allPoItemsComplete = po.items.every((pi) => {
+          const finalRec = receivedDeltaByItem.has(pi.id) ? receivedDeltaByItem.get(pi.id)! : Number(pi.receivedQty || 0);
+          return finalRec + 1e-6 >= pi.quantity;
+        });
+
+        if (!allPoItemsComplete) {
+          await tx.purchaseOrder.updateMany({
+            where: { id: po.id, tenantId },
+            data: { status: "PARTIALLY_RECEIVED", receivedAt: null },
+          });
         }
 
         await tx.auditLog.create({
@@ -369,7 +414,12 @@ export async function PATCH(req: NextRequest) {
       }
 
       const updateData: any = {};
-      if (status) updateData.status = status;
+      if (status) {
+        if (status === "RECEIVED" || status === "PARTIALLY_RECEIVED") {
+          throw httpError(400, "Use action RECEIVE_PO to receive purchase order stock");
+        }
+        updateData.status = status;
+      }
       if (body.paymentStatus) updateData.paymentStatus = body.paymentStatus;
       if (body.paymentMethod) updateData.paymentMethod = body.paymentMethod;
       if (body.supplierInvoiceNumber) updateData.supplierInvoiceNumber = body.supplierInvoiceNumber;

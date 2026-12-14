@@ -5,10 +5,11 @@ import { SignUp as ClerkSignUp } from "@clerk/nextjs";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 
 function OwnerSignupContent() {
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/checkout";
+  const next = sanitizeNextPath(searchParams.get("next"), "/checkout");
 
   return (
     <PageShell

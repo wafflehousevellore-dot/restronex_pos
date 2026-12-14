@@ -200,11 +200,28 @@ export async function PATCH(req: NextRequest) {
       }
 
       if (action === "UPDATE_PAYMENT") {
+        if (existing.status === "CANCELLED" || existing.status === "REFUNDED") {
+          throw Object.assign(new Error("Cannot update payment on a cancelled or refunded bulk sale"), { status: 409 });
+        }
         await tx.bulkSale.updateMany({
           where: { id: existing.id, tenantId },
           data: {
             paymentStatus: body.paymentStatus || existing.paymentStatus,
             paymentMethod: body.paymentMethod || existing.paymentMethod,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId,
+            action: "BULK_SALE_PAYMENT_UPDATED",
+            entity: "BulkSale",
+            entityId: existing.id,
+            metadataJson: JSON.stringify({
+              invoiceNumber: existing.invoiceNumber,
+              paymentStatus: body.paymentStatus || existing.paymentStatus,
+              paymentMethod: body.paymentMethod || existing.paymentMethod,
+            }),
           },
         });
         const refreshed = await tx.bulkSale.findFirst({

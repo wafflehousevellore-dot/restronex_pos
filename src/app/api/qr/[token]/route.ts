@@ -9,6 +9,7 @@ import { resolveTenantGateway } from "@/lib/tenant-gateway";
 import { verifyOrderPaymentViaRazorpayApi, verifyPaymentSignature } from "@/lib/razorpay";
 import { checkPhonePeStatus } from "@/lib/phonepe";
 import { withRlsTransaction } from "@/lib/rls-context";
+import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function GET(
   _req: NextRequest,
@@ -191,6 +192,19 @@ export async function POST(
   { params }: { params: Promise<{ token: string }> }
 ) {
   const { token } = await params;
+  const ip = getClientIp(req);
+  const ipLimit = await checkRateLimit(`qr:ip:${ip}`, { limit: 30, windowSeconds: 60 });
+  if (!ipLimit.allowed) {
+    const err = buildRateLimitErrorResponse(ipLimit, "Too many QR order requests. Please wait a moment.");
+    return NextResponse.json(err.body, { status: err.status, headers: err.headers });
+  }
+  if (token) {
+    const tokenLimit = await checkRateLimit(`qr:token:${token}`, { limit: 60, windowSeconds: 60 });
+    if (!tokenLimit.allowed) {
+      const err = buildRateLimitErrorResponse(tokenLimit, "Too many orders for this table QR. Please wait.");
+      return NextResponse.json(err.body, { status: err.status, headers: err.headers });
+    }
+  }
   let body: any;
   try {
     body = await req.json();

@@ -1,8 +1,13 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextFetchEvent, NextRequest, NextResponse } from "next/server";
 import { enforcePreviewReadOnlyGate } from "@/lib/preview-guard";
+import { enforceCsrf } from "@/lib/security/csrf";
 
-const PROTECTED = ["/app", "/platform", "/platform-admin", "/checkout", "/organization"];
+// "/checkout" is intentionally NOT protected: unauthenticated visitors must be
+// able to view the plan summary and sign-up/sign-in CTAs (CheckoutClient itself
+// guards order creation and redirects to sign-up). Payment verification APIs
+// (/api/checkout/verify, /api/checkout/create-order) remain authenticated.
+const PROTECTED = ["/app", "/platform", "/platform-admin", "/organization"];
 const PUBLIC_STAFF_ROUTES = ["/staff/login", "/staff/accept-invitation", "/staff/auth-callback"];
 const PUBLIC_OWNER_ROUTES = ["/owner/login", "/owner/signup", "/login"];
 
@@ -67,6 +72,10 @@ export default function proxy(req: NextRequest, event: NextFetchEvent) {
   const blocked = enforcePreviewReadOnlyGate(req);
   if (blocked) {
     return blocked;
+  }
+  const csrfBlocked = enforceCsrf(req);
+  if (csrfBlocked) {
+    return csrfBlocked;
   }
   return clerkHandler(req, event);
 }

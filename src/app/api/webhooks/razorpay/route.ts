@@ -6,6 +6,7 @@ import { recordCouponRedemption, resolveDbCouponDiscount } from "@/lib/coupon-se
 import { decryptSecret } from "@/lib/encryption";
 import { appCache } from "@/lib/cache";
 import { withRlsTransaction } from "@/lib/rls-context";
+import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 /**
  * RESTRO NEX UNIFIED RAZORPAY WEBHOOK PIPELINE
@@ -20,6 +21,16 @@ export async function POST(req: NextRequest) {
       { error: "Missing x-razorpay-signature header" },
       { status: 401 }
     );
+  }
+
+  const ip = getClientIp(req);
+  const webhookLimit = await checkRateLimit(`webhook:razorpay:ip:${ip}`, {
+    limit: 120,
+    windowSeconds: 60,
+  });
+  if (!webhookLimit.allowed) {
+    const err = buildRateLimitErrorResponse(webhookLimit, "Webhook rate limit exceeded");
+    return NextResponse.json(err.body, { status: err.status, headers: err.headers });
   }
 
   const bodyText = await req.text();

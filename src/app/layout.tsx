@@ -1,10 +1,20 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { brand } from "@/lib/brand";
 import E2BTokenSync from "@/components/E2BTokenSync";
 import { ClerkProvider } from "@clerk/nextjs";
+import { ui } from "@clerk/ui";
 import JsonLd from "@/components/marketing/JsonLd";
-import { RestroNexThemeProvider } from "@/components/ThemeProvider";
+import { ClerkSessionGuard } from "@/components/auth/ClerkSessionGuard";
+import { PwaProvider } from "@/components/pwa/PwaProvider";
+
+export const viewport: Viewport = {
+  themeColor: "#090A0F",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.restronexpos.com"),
@@ -82,48 +92,44 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full" suppressHydrationWarning>
+    <html lang="en" className="h-full dark" style={{ colorScheme: "dark" }}>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var raw=localStorage.getItem('restronex_appearance');var p=raw?JSON.parse(raw):{};var m=p.mode||'LIGHT';var dark=m==='DARK'||(m==='SYSTEM'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',dark);r.classList.toggle('light',!dark);r.dataset.theme=dark?'dark':'light';r.dataset.accent=p.accent||'EMERALD';r.dataset.density=p.density||'COMFORTABLE';r.dataset.textScale=p.textScale||'DEFAULT';r.style.colorScheme=dark?'dark':'light';}catch(e){}})();`,
-          }}
-        />
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/icon.png" type="image/png" sizes="32x32" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
         <JsonLd />
       </head>
-      <body className="min-h-full flex flex-col antialiased bg-[#F8FAF9] text-[#172B25]">
+      <body className="min-h-full flex flex-col antialiased bg-[#090A0F] text-[#F3F4F6]">
         <ClerkProvider
+          ui={ui}
+          afterSignOutUrl="/login?action=signout"
           taskUrls={{
             "choose-organization": "/staff/auth-callback",
           }}
           appearance={{
             variables: {
-              colorPrimary: "#16845B",
-              colorBackground: "#FFFFFF",
-              colorText: "#172B25",
-              colorTextSecondary: "#718078",
-              colorInputBackground: "#FFFFFF",
-              colorInputText: "#172B25",
+              colorPrimary: "#F97316",
+              colorBackground: "#12141C",
+              colorText: "#F3F4F6",
+              colorTextSecondary: "#9CA3AF",
+              colorInputBackground: "#0E1017",
+              colorInputText: "#F3F4F6",
               borderRadius: "0.75rem",
             } as any,
             elements: {
-              card: "bg-white border border-[#E5EBE7] shadow-lg rounded-2xl",
-              headerTitle: "text-[#172B25] font-bold",
-              headerSubtitle: "text-[#718078]",
-              formButtonPrimary: "bg-[#16845B] hover:bg-[#116B49] text-white rounded-xl font-semibold shadow-xs",
-              socialButtonsBlockButton: "border border-[#E5EBE7] bg-white text-[#172B25] hover:bg-[#F8FAF9] rounded-xl font-medium",
-              formFieldInput: "bg-white border border-[#E5EBE7] text-[#172B25] rounded-xl focus:border-[#16845B]",
-              footerActionLink: "text-[#16845B] hover:underline font-medium",
+              card: "bg-[#12141C] border border-[#1F2430] shadow-lg rounded-2xl",
+              headerTitle: "text-[#F3F4F6] font-bold",
+              headerSubtitle: "text-[#9CA3AF]",
+              formButtonPrimary: "bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl font-semibold shadow-xs",
+              socialButtonsBlockButton: "border border-[#1F2430] bg-[#161923] text-[#F3F4F6] hover:bg-[#1F2430] rounded-xl font-medium",
+              formFieldInput: "bg-[#0E1017] border border-[#1F2430] text-[#F3F4F6] rounded-xl focus:border-[#F97316]",
+              footerActionLink: "text-[#F97316] hover:underline font-medium",
             },
           }}
         >
-          <RestroNexThemeProvider>
-            <E2BTokenSync />
-            {children}
-          </RestroNexThemeProvider>
+          <E2BTokenSync />
+          <ClerkSessionGuard />
+          <PwaProvider>{children}</PwaProvider>
         </ClerkProvider>
       </body>
     </html>

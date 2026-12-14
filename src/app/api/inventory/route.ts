@@ -60,8 +60,15 @@ export async function GET(req: NextRequest) {
           ];
         }
 
+        const itemIdFilter = req.nextUrl.searchParams.get("itemId");
+        const movLimitRaw = parseInt(req.nextUrl.searchParams.get("movementLimit") || "100", 10);
+        const movementLimit = Number.isFinite(movLimitRaw)
+          ? Math.min(500, Math.max(1, movLimitRaw))
+          : 100;
+
         const movementWhere: any = {
           tenantId,
+          ...(itemIdFilter ? { inventoryItemId: itemIdFilter } : {}),
           ...(outletId && outletId !== "ALL"
             ? { outletId }
             : membership.role !== "OWNER"
@@ -89,13 +96,21 @@ export async function GET(req: NextRequest) {
           include: {
             outlet: { select: { id: true, name: true, city: true } },
           },
-          take: 100,
+          take: movementLimit,
         });
+
+        const scopedOutletFilter =
+          outletId && outletId !== "ALL"
+            ? { outletId }
+            : membership.role !== "OWNER"
+            ? { outletId: { in: allowedOutlets } }
+            : {};
 
         const pendingPoCount = await tx.purchaseOrder.count({
           where: {
             tenantId,
-            status: { in: ["DRAFT", "SUBMITTED"] },
+            status: { in: ["DRAFT", "SUBMITTED", "PARTIALLY_RECEIVED"] },
+            ...scopedOutletFilter,
           },
         });
 
@@ -103,7 +118,7 @@ export async function GET(req: NextRequest) {
           where: {
             tenantId,
             status: "CONFIRMED",
-            ...(outletId && outletId !== "ALL" ? { outletId } : {}),
+            ...scopedOutletFilter,
           },
           _count: { id: true },
           _sum: { totalPaise: true },
@@ -113,7 +128,7 @@ export async function GET(req: NextRequest) {
           where: {
             tenantId,
             status: { in: ["RECEIVED", "PARTIALLY_RECEIVED", "SUBMITTED"] },
-            ...(outletId && outletId !== "ALL" ? { outletId } : {}),
+            ...scopedOutletFilter,
           },
           _count: { id: true },
           _sum: { totalPaise: true },
@@ -140,8 +155,16 @@ export async function GET(req: NextRequest) {
     const enrichedItems = items.map((it) => {
       const costPaise = it.costPerUnitPaise || it.purchasePricePaise || it.averageCostPaise || 0;
       const stockValuePaise = Math.round(it.currentStock * costPaise);
+      const effectiveThreshold =
+        it.reorderLevel !== null && it.reorderLevel !== undefined
+          ? it.reorderLevel
+          : it.lowStockThreshold;
       const isOutOfStock = it.currentStock <= 0;
-      const isLowStock = it.currentStock > 0 && it.currentStock <= it.lowStockThreshold;
+      const isLowStock = it.currentStock > 0 && it.currentStock <= effectiveThreshold;
+      const suggestedReorderQty =
+        isOutOfStock || isLowStock
+          ? Math.max(0, Number((effectiveThreshold * 2 - it.currentStock).toFixed(4)))
+          : 0;
       const lowestSupplierPrice = it.supplierPrices.length > 0 ? it.supplierPrices[0] : null;
 
       totalAvailableStock += Math.max(0, it.currentStock);
@@ -154,6 +177,8 @@ export async function GET(req: NextRequest) {
         ...it,
         costPerUnitPaise: costPaise,
         stockValuePaise,
+        effectiveThreshold,
+        suggestedReorderQty,
         isOutOfStock,
         isLowStock,
         recipesCount: it.recipeIngredients.length,
@@ -376,8 +401,10 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
     const {
-      itemId,
+      itemId: rawItemId,
+      id: bodyId,
       action,
+      idempotencyKey,
       quantity,
       notes,
       costPerUnitPaise,
@@ -403,7 +430,14 @@ export async function PATCH(req: NextRequest) {
       isActive,
     } = body;
 
+    const itemId = rawItemId || bodyId;
     if (!itemId) return NextResponse.json({ error: "itemId required" }, { status: 400 });
+    if (action === "TRANSFER") {
+      return NextResponse.json(
+        { error: "Use /api/inventory/transfers for inter-outlet stock transfers" },
+        { status: 400 }
+      );
+    }
 
     const { user, membership } = await requireStaffContext({
       tenantId: body.tenantId || undefined,
@@ -458,7 +492,7 @@ export async function PATCH(req: NextRequest) {
       }
 
       const qtyNum = Math.abs(parseFloat(quantity || "0"));
-      if (action && ["RESTOCK", "SUPPLIER_DELIVERY", "CUSTOMER_RETURN", "WASTE", "DAMAGE", "EXPIRY", "TRANSFER"].includes(action)) {
+      if (action && ["RESTOCK", "SUPPLIER_DELIVERY", "SUPPLIER_RETURN", "CUSTOMER_RETURN", "WASTE", "DAMAGE", "EXPIRY"].includes(action)) {
         if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
           throw httpError(400, "Quantity must be a positive number");
         }
@@ -474,7 +508,8 @@ export async function PATCH(req: NextRequest) {
           unit: unit || item.unit,
           reference: notes || "Restock inward receipt",
           userId,
-        });
+          idempotencyKey,
+        } as any);
       } else if (action === "SUPPLIER_DELIVERY") {
         await recordStockMovement(tx, {
           tenantId,
@@ -485,7 +520,8 @@ export async function PATCH(req: NextRequest) {
           unit: unit || item.unit,
           reference: notes || "Supplier delivery inward receipt",
           userId,
-        });
+          idempotencyKey,
+        } as any);
       } else if (action === "CUSTOMER_RETURN") {
         await recordStockMovement(tx, {
           tenantId,
@@ -496,7 +532,21 @@ export async function PATCH(req: NextRequest) {
           unit: unit || item.unit,
           reference: notes || "Customer return inward receipt",
           userId,
-        });
+          idempotencyKey,
+        } as any);
+      } else if (action === "SUPPLIER_RETURN") {
+        await recordStockMovement(tx, {
+          tenantId,
+          outletId: outletId || item.outletId,
+          inventoryItemId: item.id,
+          type: "SUPPLIER_RETURN",
+          quantity: -qtyNum,
+          unit: unit || item.unit,
+          reference: notes || "Returned to supplier",
+          userId,
+          idempotencyKey,
+          allowNegativeStock: false,
+        } as any);
       } else if (action === "WASTE") {
         await recordStockMovement(tx, {
           tenantId,
@@ -507,7 +557,8 @@ export async function PATCH(req: NextRequest) {
           unit: unit || item.unit,
           reference: notes || "Spoilage / Wastage recorded",
           userId,
-        });
+          idempotencyKey,
+        } as any);
       } else if (action === "DAMAGE") {
         await recordStockMovement(tx, {
           tenantId,
@@ -518,7 +569,8 @@ export async function PATCH(req: NextRequest) {
           unit: unit || item.unit,
           reference: notes || "Damaged goods deduction",
           userId,
-        });
+          idempotencyKey,
+        } as any);
       } else if (action === "EXPIRY") {
         await recordStockMovement(tx, {
           tenantId,
@@ -529,7 +581,8 @@ export async function PATCH(req: NextRequest) {
           unit: unit || item.unit,
           reference: notes || "Expired raw materials discarded",
           userId,
-        });
+          idempotencyKey,
+        } as any);
       } else if (action === "ADJUST") {
         const targetStock = parseFloat(quantity || "0");
         if (!Number.isFinite(targetStock) || targetStock < 0) {
@@ -545,32 +598,9 @@ export async function PATCH(req: NextRequest) {
           unit: item.unit,
           reference: notes || `Audit Count Adjustment (${item.currentStock} -> ${targetStock})`,
           userId,
+          idempotencyKey,
           allowNegativeStock: false,
-        });
-      } else if (action === "TRANSFER" && targetOutletId) {
-        if (item.currentStock < qtyNum) {
-          throw httpError(400, "Insufficient stock available for transfer");
-        }
-        await recordStockMovement(tx, {
-          tenantId,
-          outletId: outletId || item.outletId,
-          inventoryItemId: item.id,
-          type: "TRANSFER_OUT",
-          quantity: -qtyNum,
-          unit: item.unit,
-          reference: notes || `Transfer OUT to branch ${targetOutletId}`,
-          userId,
-        });
-        await recordStockMovement(tx, {
-          tenantId,
-          outletId: targetOutletId,
-          inventoryItemId: item.id,
-          type: "TRANSFER_IN",
-          quantity: qtyNum,
-          unit: item.unit,
-          reference: notes || `Transfer IN from branch ${outletId || "Main"}`,
-          userId,
-        });
+        } as any);
       }
 
       const updateData: any = {};
@@ -588,8 +618,27 @@ export async function PATCH(req: NextRequest) {
       if (sellingPricePaise !== undefined) {
         updateData.sellingPricePaise = sellingPricePaise ? parseInt(sellingPricePaise, 10) : null;
       }
-      if (lowStockThreshold !== undefined) updateData.lowStockThreshold = parseFloat(lowStockThreshold);
-      if (reorderLevel !== undefined) updateData.reorderLevel = reorderLevel ? parseFloat(reorderLevel) : null;
+      if (lowStockThreshold !== undefined) {
+        if (lowStockThreshold === null || lowStockThreshold === "") {
+          throw httpError(400, "lowStockThreshold must be a non-negative number");
+        }
+        const parsedLow = Number(lowStockThreshold);
+        if (!Number.isFinite(parsedLow) || parsedLow < 0) {
+          throw httpError(400, "lowStockThreshold must be a non-negative number");
+        }
+        updateData.lowStockThreshold = parsedLow;
+      }
+      if (reorderLevel !== undefined) {
+        if (reorderLevel === null || reorderLevel === "") {
+          updateData.reorderLevel = null;
+        } else {
+          const parsedReorder = Number(reorderLevel);
+          if (!Number.isFinite(parsedReorder) || parsedReorder < 0) {
+            throw httpError(400, "reorderLevel must be a non-negative number");
+          }
+          updateData.reorderLevel = parsedReorder;
+        }
+      }
       if (sku !== undefined) updateData.sku = sku?.trim() || null;
       if (barcode !== undefined) updateData.barcode = barcode?.trim() || null;
       if (category !== undefined) updateData.category = category?.trim() || "General";

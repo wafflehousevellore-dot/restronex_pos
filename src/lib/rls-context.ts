@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 
-function isPostgreSqlBackend(): boolean {
+export function isPostgreSqlBackend(): boolean {
   const url = process.env.DATABASE_URL || "";
   return url.startsWith("postgres://") || url.startsWith("postgresql://");
 }

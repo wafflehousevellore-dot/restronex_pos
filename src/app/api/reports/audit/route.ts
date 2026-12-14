@@ -16,6 +16,10 @@ function sanitizeMetadata(metadataJson: string | null): any {
 
     const sensitivePatterns = [
       "password",
+      "passwd",
+      "pwhash",
+      "hash",
+      "credential",
       "token",
       "secret",
       "authorization",

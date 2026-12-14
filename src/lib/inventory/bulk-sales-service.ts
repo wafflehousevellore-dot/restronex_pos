@@ -211,12 +211,10 @@ export class BulkSalesService {
           const unit = line.sellingUnit || dbItem.sellingUnit || dbItem.unit;
           const qty = Math.abs(Number(line.quantity));
 
-          let baseQtyDeducted = qty;
-          try {
-            baseQtyDeducted = convertToBaseUnit(qty, unit, dbItem);
-          } catch {
-            baseQtyDeducted = qty;
-          }
+          const baseQtyDeducted = convertToBaseUnit(qty, unit, {
+            ...dbItem,
+            baseUnit: dbItem.unit,
+          });
 
           if (!isDraft && dbItem.currentStock < baseQtyDeducted) {
             throw new InsufficientStockError(

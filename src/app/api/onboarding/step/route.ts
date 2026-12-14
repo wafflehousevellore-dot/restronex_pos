@@ -3,12 +3,14 @@ import { getSession, resolveTenantId, setActiveOrgId } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { getPrinterCompatibility } from "@/lib/thermal-printer";
 import { getOrganizationMembership } from "@/lib/server-auth";
+import { ensureSeedPlans } from "@/lib/seed";
+import { ensureTenantDefaults, provisionTenantWithDefaults } from "@/lib/tenant-provisioning";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const { userId, user } = await getSession();
+  const { userId, clerkUserId, user } = await getSession();
   if (!userId || !user) {
     return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
   }
@@ -27,19 +29,22 @@ export async function POST(req: NextRequest) {
 
   const requestedOrgCookie = req.cookies.get("restronex_org")?.value?.trim() || null;
   let tenantId: string | null = null;
+  // A stale restronex_org cookie (tenant switched/deleted/membership removed)
+  // must not permanently 403 onboarding: only honour the cookie when it still
+  // resolves to an ACTIVE OWNER membership, otherwise fall through to the
+  // authoritative resolveTenantId() chain (Clerk org > cookie > paid tenant).
+  // Tenant isolation is preserved either way — the chosen tenant is always
+  // re-verified as an ACTIVE OWNER membership below.
   if (requestedOrgCookie) {
-    const cookieMembership = await getOrganizationMembership(userId, requestedOrgCookie);
-    if (!cookieMembership || cookieMembership.role !== "OWNER") {
-      return NextResponse.json(
-        { error: "Forbidden: only an active organization owner may modify onboarding" },
-        { status: 403 }
-      );
+    const cookieMembership = await getOrganizationMembership(userId, requestedOrgCookie, clerkUserId ?? null);
+    if (cookieMembership?.role === "OWNER") {
+      tenantId = cookieMembership.tenantId;
     }
-    tenantId = cookieMembership.tenantId;
-  } else {
+  }
+  if (!tenantId) {
     tenantId = await resolveTenantId(userId);
     if (tenantId) {
-      const mem = await getOrganizationMembership(userId, tenantId);
+      const mem = await getOrganizationMembership(userId, tenantId, clerkUserId ?? null);
       if (!mem || mem.role !== "OWNER") {
         return NextResponse.json(
           { error: "Forbidden: only an active organization owner may modify onboarding" },
@@ -48,6 +53,21 @@ export async function POST(req: NextRequest) {
       }
       tenantId = mem.tenantId;
     }
+  }
+  if (!tenantId) {
+    // Stale-cookie heal: resolveTenantId intentionally fails closed on an
+    // unresolvable cookie/org. Fall back to the user's earliest ACTIVE OWNER
+    // membership (verified in DB) rather than creating a duplicate tenant.
+    const fallbackMem = await withRlsTransaction(
+      { userId, clerkUserId: clerkUserId ?? null, accessMode: "tenant_discovery" },
+      (tx) =>
+        tx.membership.findFirst({
+          where: { userId, role: "OWNER", status: "ACTIVE", tenant: { status: "ACTIVE" } },
+          orderBy: { createdAt: "asc" },
+          select: { tenantId: true },
+        })
+    ).catch(() => null);
+    if (fallbackMem) tenantId = fallbackMem.tenantId;
   }
 
   if (!tenantId && step !== 1) {
@@ -61,52 +81,66 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Business name and restaurant type are required" }, { status: 400 });
     }
 
+    // Best-effort plan seeding for the canonical PENDING subscription record.
+    await ensureSeedPlans({
+      rlsContext: {
+        userId,
+        clerkUserId: clerkUserId ?? null,
+        userEmail: user.email.toLowerCase(),
+        accessMode: "signup_flow",
+      },
+    }).catch(() => undefined);
+
+    let step1OutletId: string | null = null;
     if (!tenantId) {
+      // Canonical provisioning: Step 1 can never create an incomplete tenant
+      // without an outlet. The tenant is created together with its OWNER
+      // membership, one default ACTIVE outlet, setting, tax configs, and a
+      // non-entitled PENDING subscription (POS still requires paid checkout).
       const newTenantId = `ten_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
       const slug = slugify(name) + "-" + Math.random().toString(36).slice(2, 6);
-      await withRlsTransaction(
+      const provisioned = await withRlsTransaction(
         {
           userId,
+          clerkUserId: clerkUserId ?? null,
           userEmail: user.email.toLowerCase(),
           tenantId: newTenantId,
           accessMode: "signup_flow",
         },
         async (tx) => {
-          const tenant = await tx.tenant.create({
-            data: {
-              id: newTenantId,
-              name,
-              slug,
-              businessType,
-              email: email || user.email,
-              phone: phone || "+91 90000 00000",
-              country: "IN",
-              timeZone: "Asia/Kolkata",
-              currency: "INR",
-              onboardingStep: 1,
-            },
-          });
-          await tx.membership.create({
-            data: { userId, tenantId: tenant.id, role: "OWNER" },
+          const result = await provisionTenantWithDefaults(tx, {
+            tenantId: newTenantId,
+            name,
+            slug,
+            businessType,
+            email: email || user.email,
+            phone: phone || "+91 90000 00000",
+            country: "IN",
+            timeZone: "Asia/Kolkata",
+            currency: "INR",
+            onboardingStep: 1,
+            ownerUserId: userId,
+            ensurePendingSubscription: true,
           });
           await applyTransactionRlsContext(tx, {
             userId,
-            tenantId: tenant.id,
+            clerkUserId: clerkUserId ?? null,
+            tenantId: result.tenant.id,
             accessMode: "tenant_member",
           });
-          await tx.restaurantSetting.create({
-            data: { tenantId: tenant.id, receiptHeader: tenant.name },
-          });
+          return result;
         }
       );
+      step1OutletId = provisioned.outlet?.id ?? null;
       await setActiveOrgId(newTenantId);
       tenantId = newTenantId;
     } else {
-      await withRlsTransaction(
-        { userId, tenantId, accessMode: "tenant_member" },
-        (tx) =>
-          tx.tenant.update({
-            where: { id: tenantId! },
+      const existingTenantId = tenantId;
+      step1OutletId = await withRlsTransaction(
+        { userId, clerkUserId: clerkUserId ?? null, tenantId: existingTenantId, accessMode: "tenant_member" },
+        async (tx) => {
+          await tx.tenant.update({
+            where: { id: existingTenantId },
             data: {
               name,
               businessType,
@@ -114,11 +148,19 @@ export async function POST(req: NextRequest) {
               phone: phone || "+91 90000 00000",
               onboardingStep: Math.max(1, body.currentStep || 1),
             },
-          })
+          });
+          // Idempotent heal: guarantee a default outlet/setting/tax configs
+          // exist without duplicating or overwriting existing data.
+          const defaults = await ensureTenantDefaults(tx, existingTenantId, {
+            ensurePendingSubscription: true,
+          });
+          return defaults.outlet?.id ?? null;
+        }
       );
+      tenantId = existingTenantId;
     }
 
-    return NextResponse.json({ ok: true, step: 1, tenantId, nextStep: 2 });
+    return NextResponse.json({ ok: true, step: 1, tenantId, outletId: step1OutletId, nextStep: 2 });
   }
 
   if (!tenantId) {
@@ -260,8 +302,19 @@ export async function POST(req: NextRequest) {
     const { categories } = body;
     await withRlsTransaction(rlsCtx, async (tx) => {
       if (Array.isArray(categories) && categories.length > 0) {
+        // Idempotent retry safety: categories (case-insensitive by name) that
+        // already exist are skipped entirely — including their items — so a
+        // retried Step 5 save never duplicates menu categories or items.
+        const preExistingCats = await tx.menuCategory.findMany({
+          where: { tenantId },
+          select: { id: true, name: true },
+        });
+        const knownNames = new Set(preExistingCats.map((c) => c.name.trim().toLowerCase()));
         for (const cat of categories) {
           if (!cat.name) continue;
+          const catKey = String(cat.name).trim().toLowerCase();
+          if (knownNames.has(catKey)) continue;
+          knownNames.add(catKey);
           const slug = slugify(cat.name) + "-" + Math.random().toString(36).slice(2, 6);
           const createdCat = await tx.menuCategory.create({
             data: {
@@ -581,6 +634,7 @@ export async function POST(req: NextRequest) {
         return { error: "Please add at least one menu category and item in Step 5", status: 400 as const, updated: null };
       }
 
+      const wasAlreadyComplete = tenant.onboardingComplete;
       const updated = await tx.tenant.update({
         where: { id: tenantId },
         data: {
@@ -589,16 +643,19 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          userId,
-          action: "ONBOARDING_COMPLETED",
-          entity: "Tenant",
-          entityId: tenantId,
-          metadataJson: JSON.stringify({ completedAt: new Date() }),
-        },
-      });
+      // Idempotent: only record the completion audit event on first completion.
+      if (!wasAlreadyComplete) {
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId,
+            action: "ONBOARDING_COMPLETED",
+            entity: "Tenant",
+            entityId: tenantId,
+            metadataJson: JSON.stringify({ completedAt: new Date() }),
+          },
+        });
+      }
 
       return { error: null, status: 200 as const, updated };
     });

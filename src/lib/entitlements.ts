@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { withOptionalRlsTransaction } from "./rls-context";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -23,7 +24,7 @@ export type Entitlements = {
   canUseMultiOutlet: boolean;
 };
 
-export async function getEntitlements(
+async function getEntitlementsUncached(
   tenantId: string,
   options?: {
     tx?: Prisma.TransactionClient;
@@ -108,6 +109,31 @@ export async function getEntitlements(
     canUseWhatsAppInvoices: hasActive && isGrowthOrBusiness,
     canUseMultiOutlet: hasActive && sub.plan.maxOutlets > 1,
   };
+}
+
+/**
+ * Request-scoped memoization for the common no-transaction read path.
+ * Calls that pass an explicit transaction ALWAYS bypass the cache so
+ * in-transaction reads observe uncommitted state correctly.
+ */
+const getEntitlementsCached = cache(
+  async (tenantId: string, userId: string, clerkUserId: string): Promise<Entitlements> =>
+    getEntitlementsUncached(tenantId, {
+      userId: userId || null,
+      clerkUserId: clerkUserId || null,
+    })
+);
+
+export async function getEntitlements(
+  tenantId: string,
+  options?: {
+    tx?: Prisma.TransactionClient;
+    userId?: string | null;
+    clerkUserId?: string | null;
+  }
+): Promise<Entitlements> {
+  if (options?.tx) return getEntitlementsUncached(tenantId, options);
+  return getEntitlementsCached(tenantId, options?.userId ?? "", options?.clerkUserId ?? "");
 }
 
 export async function requireEntitlement(tenantId: string, feature: keyof Entitlements) {

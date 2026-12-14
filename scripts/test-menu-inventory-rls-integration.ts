@@ -637,7 +637,7 @@ async function main() {
           403
         );
 
-        // Owner A receives at outlet_a2 -> balanced (-5 then +5 => back to 20)
+        // Owner A receives at outlet_a2 -> source inv_a1 is 15, destination outlet_a2 item is 5
         setClerk("clk_owner_a", "org_a");
         const recRes = await transfersRoute.PATCH(
           new NextRequest("http://localhost/api/inventory/transfers", {
@@ -649,7 +649,13 @@ async function main() {
         const stockAfterTransfer = await adminPool.query(
           `SELECT "currentStock" FROM "InventoryItem" WHERE "id" = 'inv_a1'`
         );
-        assert.equal(Number(stockAfterTransfer.rows[0].currentStock), 20);
+        assert.equal(Number(stockAfterTransfer.rows[0].currentStock), 15);
+        const destAfterTransfer = await adminPool.query(
+          `SELECT "currentStock" FROM "InventoryItem" WHERE "tenantId" = 'tenant_a' AND "outletId" = 'outlet_a2'`
+        );
+        assert.equal(Number(destAfterTransfer.rows[0]?.currentStock), 5);
+        // Restore inv_a1 to 20 before Scenario 9 concurrency burst
+        await adminPool.query(`UPDATE "InventoryItem" SET "currentStock" = 20 WHERE "id" = 'inv_a1'`);
 
         // SCENARIO 9: Concurrent inventory adjustments preserve exact balance & prevent negative stock
         const [adj1, adj2, adj3] = await Promise.all([

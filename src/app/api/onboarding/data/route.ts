@@ -12,7 +12,7 @@ export async function GET(_req: NextRequest) {
       return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
     }
 
-    const membership = await getOrganizationMembership(user.id, null);
+    const membership = await getOrganizationMembership(user.id, null, user.clerkUserId ?? null);
     if (!membership) {
       const anyMem = await withRlsTransaction(
         { userId: user.id, clerkUserId: user.clerkUserId ?? null, accessMode: "tenant_discovery" },

@@ -14,6 +14,10 @@ function sanitizeMetadata(metadataJson: string | null): any {
     // Keys to strip or redact
     const sensitiveKeys = [
       "password",
+      "passwd",
+      "pwHash",
+      "hash",
+      "credential",
       "token",
       "rawToken",
       "tokenHash",
