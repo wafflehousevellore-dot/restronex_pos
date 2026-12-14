@@ -3,14 +3,14 @@ import { cn } from "@/lib/utils";
 
 export function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-auto rounded-2xl border border-[#E5EBE7] bg-white shadow-2xs">
+    <div className="w-full overflow-auto rounded-2xl border border-border bg-surface shadow-2xs">
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
 }
 
 export function TableHeader({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-[#F8FAF9] border-b border-[#E5EBE7]", className)} {...props} />;
+  return <thead className={cn("bg-surface-secondary border-b border-border", className)} {...props} />;
 }
 
 export function TableBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
@@ -20,7 +20,7 @@ export function TableBody({ className, ...props }: React.HTMLAttributes<HTMLTabl
 export function TableRow({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
   return (
     <tr
-      className={cn("border-b border-[#E5EBE7] transition-colors hover:bg-[#F8FAF9]/70", className)}
+      className={cn("border-b border-border transition-colors hover:bg-surface-secondary/60", className)}
       {...props}
     />
   );
@@ -30,7 +30,7 @@ export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTa
   return (
     <th
       className={cn(
-        "h-11 px-4 text-left align-middle text-xs font-semibold uppercase tracking-wider text-[#718078] whitespace-nowrap",
+        "h-11 px-4 text-left align-middle text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap",
         className
       )}
       {...props}
@@ -39,5 +39,5 @@ export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTa
 }
 
 export function TableCell({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("p-4 align-middle text-sm text-[#172B25]", className)} {...props} />;
+  return <td className={cn("p-4 align-middle text-sm text-foreground", className)} {...props} />;
 }

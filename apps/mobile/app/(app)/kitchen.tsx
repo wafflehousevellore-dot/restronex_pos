@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Pressable, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
@@ -14,7 +15,7 @@ import {
   Screen,
   Skeleton,
 } from "@/components/ui";
-import { colors, formatDateTime, spacing } from "@/theme/tokens";
+import { formatDateTime, spacing } from "@/theme/tokens";
 import { hasMobilePermission } from "@/lib/permissions";
 
 interface KdsOrderItem {
@@ -41,6 +42,7 @@ interface KdsTicket {
 const KDS_FILTERS = ["ACTIVE", "PLACED", "ACCEPTED", "PREPARING", "READY", "COMPLETED"] as const;
 
 export default function KitchenDisplayScreen() {
+  const colors = useThemeColors();
   const qc = useQueryClient();
   const { api, context, activeOutletId, showToast } = useAppSession();
   const [filter, setFilter] = useState<(typeof KDS_FILTERS)[number]>("ACTIVE");

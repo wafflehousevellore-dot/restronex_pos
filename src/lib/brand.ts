@@ -4,19 +4,19 @@ export const brand = {
   description: "The all-in-one restaurant POS platform for billing, KOT/KDS, inventory, and growth — built for restaurants, cafes, QSRs, and cloud kitchens.",
   logoText: "RestroNex",
   colors: {
-    primary: "#16845B",
-    primaryHover: "#116B49",
-    accent: "#E8F5EE",
-    accentHover: "#D5EADA",
-    accentLight: "#F0F9F4",
-    accentText: "#16845B",
-    text: "#172B25",
-    success: "#16845B",
-    warning: "#D97706",
-    destructive: "#DC2626",
-    muted: "#718078",
-    border: "#E5EBE7",
-    background: "#F8FAF9",
+    primary: "#D93627",
+    primaryHover: "#C52F23",
+    accent: "#F2A23A",
+    accentHover: "#E08E26",
+    accentLight: "#FDF2F0",
+    accentText: "#D93627",
+    text: "#202329",
+    success: "#269B62",
+    warning: "#D99527",
+    destructive: "#D94242",
+    muted: "#666B74",
+    border: "#E5E7EA",
+    background: "#F5F6F7",
     card: "#FFFFFF",
   },
   contact: {
@@ -40,6 +40,7 @@ export const brand = {
 } as const;
 
 export const navLinks = [
+  { label: "Product", href: "/poss" },
   {
     label: "Features", href: "/features", children: [
       { label: "POS & Billing", href: "/features/pos" },
@@ -59,24 +60,15 @@ export const navLinks = [
       { label: "Integrations Hub", href: "/features/integrations" },
     ]
   },
+  { label: "Pricing", href: "/pricing" },
   {
-    label: "Solutions", href: "/solutions", children: [
-      { label: "Fine Dine & Bistros", href: "/solutions/fine-dine" },
-      { label: "Cafes & Roasteries", href: "/solutions/cafes" },
-      { label: "Quick Service (QSR)", href: "/solutions/qsr" },
-      { label: "Bakeries & Confectionery", href: "/solutions/bakeries" },
-      { label: "Pizzerias & Italian", href: "/solutions/pizzerias" },
-      { label: "Dessert & Ice Cream", href: "/solutions/dessert-shops" },
-      { label: "Bars & Breweries", href: "/solutions/bars-breweries" },
-      { label: "Food Courts & Malls", href: "/solutions/food-courts" },
-      { label: "Cloud & Ghost Kitchens", href: "/solutions/cloud-kitchens" },
-      { label: "Restaurant Chains", href: "/solutions/chains" },
+    label: "Contact", href: "/contact", children: [
+      { label: "Book a Live Demo", href: "/book-demo" },
+      { label: "Contact Sales & Support", href: "/contact" },
+      { label: "Restaurant Solutions", href: "/solutions" },
+      { label: "Integrations Directory", href: "/integrations" },
     ]
   },
-  { label: "Pricing", href: "/pricing" },
-  { label: "Integrations", href: "/integrations" },
-  { label: "About", href: "/about" },
-  { label: "Contact", href: "/contact" },
 ] as const;
 
 // POS platform editions — device / deployment variants
@@ -174,33 +166,33 @@ export const softwareScreenshots = [
   {
     title: "Fast Touch POS & 80mm Thermal Printing",
     badge: "Billing Terminal",
-    desc: "3-click counter & table billing with modifier selection, CGST/SGST paise precision, and instant 80mm thermal receipt printing.",
-    image: "/images/pos-billing-terminal.jpg",
-    alt: "RestroNex POS tablet billing terminal alongside an 80mm thermal receipt printer on a cafe counter",
+    desc: "3-click counter & table billing with modifier selection, CGST/SGST paise precision, and instant 80mm/58mm thermal receipt printing.",
+    image: "/images/screenshots/pos-desktop-light.png",
+    alt: "RestroNex POS billing terminal displaying product categories, cart summary, and Cash/UPI/Card settlement controls",
     href: "/features/pos",
   },
   {
     title: "Live Kitchen Display (KDS) & KOT Routing",
     badge: "Kitchen Operations",
-    desc: "Color-coded KOT cards, station-wise prep timers, one-tap Mark Ready bump controls, and direct LAN thermal KOT printing.",
-    image: "/images/kitchen-kds-display.jpg",
-    alt: "RestroNex Kitchen Display System monitor showing active KOT order cards in a restaurant kitchen",
+    desc: "Color-coded KOT cards, station-wise prep timers, one-tap Accept/Ready bump controls, and direct LAN thermal KOT printing.",
+    image: "/images/screenshots/kitchen-desktop-dark.png",
+    alt: "RestroNex Kitchen Display System in dark mode showing active KOT cards and station filters",
     href: "/features/kitchen-display",
   },
   {
-    title: "Table QR Ordering & WhatsApp PDF Bills",
-    badge: "Guest Experience",
-    desc: "Scan-to-order contactless table QR standees paired with automatic Meta WhatsApp Cloud API PDF tax invoice delivery.",
-    image: "/images/qr-whatsapp-billing.jpg",
-    alt: "Tabletop QR ordering standee, mobile digital menu, and instant WhatsApp PDF tax invoice receipt",
-    href: "/features/qr-ordering",
+    title: "Inventory, Stock Valuation & Purchases",
+    badge: "Stock & BOM Control",
+    desc: "Real-time stock valuation, low-stock alerts, branch stock transfers, bulk stock sales, and vendor purchase orders.",
+    image: "/images/screenshots/inventory-desktop-light.png",
+    alt: "RestroNex Inventory & Recipe Management screen showing stock valuation, low-stock alerts, and purchase inward controls",
+    href: "/features/inventory",
   },
   {
-    title: "Multi-Outlet Analytics & BOM Inventory",
+    title: "Multi-Outlet Owner Dashboard & Analytics",
     badge: "Owner Dashboard",
-    desc: "Live branch sales comparisons, hourly revenue charts, recipe-level ingredient depletion, and low-stock reorder alerts.",
-    image: "/images/analytics-inventory-dashboard.jpg",
-    alt: "RestroNex Multi-Outlet Analytics and Recipe Inventory dashboard across laptop and tablet screens",
+    desc: "Consolidated or per-outlet revenue tracking, order counts, date-range filters, and day-end settlement visibility.",
+    image: "/images/screenshots/dashboard-desktop-light.png",
+    alt: "RestroNex Owner Dashboard showing consolidated outlet analytics and date-range filters",
     href: "/features/reports",
   },
 ] as const;

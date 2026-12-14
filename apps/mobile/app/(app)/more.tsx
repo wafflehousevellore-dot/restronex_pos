@@ -1,4 +1,5 @@
 import React from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -18,7 +19,6 @@ import {
   UtensilsCrossed,
 } from "lucide-react-native";
 import { useAppSession } from "@/context/AppSessionContext";
-import { useTheme } from "@/context/ThemeContext";
 import { Card, Header, Screen } from "@/components/ui";
 import { spacing } from "@/theme/tokens";
 import { hasMobilePermission, type StaffPermission } from "@/lib/permissions";
@@ -175,9 +175,9 @@ const HUB_SECTIONS: { title: string; items: HubItem[] }[] = [
 ];
 
 export default function MoreHubScreen() {
+  const colors = useThemeColors();
   const router = useRouter();
   const { context, activeOutlet } = useAppSession();
-  const { palette } = useTheme();
   const role = context?.activeRole;
 
   return (
@@ -197,7 +197,7 @@ export default function MoreHubScreen() {
           <View key={section.title} style={{ gap: spacing.xs }}>
             <Text
               style={{
-                color: palette.textMuted,
+                color: colors.textMuted,
                 fontSize: 12,
                 fontWeight: "700",
                 textTransform: "uppercase",
@@ -227,17 +227,17 @@ export default function MoreHubScreen() {
                           width: 40,
                           height: 40,
                           borderRadius: 10,
-                          backgroundColor: palette.primarySoft,
+                          backgroundColor: colors.primarySoft,
                           alignItems: "center",
                           justifyContent: "center",
                         }}
                       >
-                        <Icon size={20} color={palette.primary} />
+                        <Icon size={20} color={colors.primary} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text
                           style={{
-                            color: palette.textPrimary,
+                            color: colors.textPrimary,
                             fontSize: 15,
                             fontWeight: "700",
                           }}
@@ -246,7 +246,7 @@ export default function MoreHubScreen() {
                         </Text>
                         <Text
                           style={{
-                            color: palette.textSecondary,
+                            color: colors.textSecondary,
                             fontSize: 12,
                           }}
                         >

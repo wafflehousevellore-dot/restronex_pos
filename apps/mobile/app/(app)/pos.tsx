@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { FlatList, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShoppingCart } from "lucide-react-native";
@@ -23,7 +24,7 @@ import {
   QuantitySelector,
   Screen,
 } from "@/components/ui";
-import { colors, formatMoney, spacing } from "@/theme/tokens";
+import { formatMoney, spacing } from "@/theme/tokens";
 import { getCachedJson, setCachedJson } from "@/lib/storage";
 import { generateIdempotencyKey } from "@/lib/offline-queue";
 import { normalizeCreatedOrderResponse, type NormalizedOrderReceipt } from "@/lib/order-response";
@@ -44,6 +45,7 @@ const MENU_CACHE_KEY = "restronex_menu_cache_v1";
 const POS_DRAFT_KEY = "restronex_pos_draft_v1";
 
 export default function PosScreen() {
+  const colors = useThemeColors();
   const qc = useQueryClient();
   const { isTablet } = useResponsive();
   const { api, context, activeOutletId, isOnline, showToast } = useAppSession();
@@ -65,7 +67,6 @@ export default function PosScreen() {
   const [lastOrder, setLastOrder] = useState<NormalizedOrderReceipt | null>(null);
   const [printStatusMsg, setPrintStatusMsg] = useState<string | null>(null);
   const canDiscount = hasMobilePermission(context?.activeRole, "pos.apply_discount");
-  const pendingIdempotencyKeyRef = useRef<string | null>(null);
 
   const menuQuery = useQuery({
     queryKey: ["menu", context?.activeTenantId],
@@ -162,10 +163,7 @@ export default function PosScreen() {
       if (!isOnline) {
         throw new Error("Offline: draft saved locally. Reconnect to complete checkout & payment.");
       }
-      if (!pendingIdempotencyKeyRef.current) {
-        pendingIdempotencyKeyRef.current = generateIdempotencyKey("pos");
-      }
-      const idempotencyKey = pendingIdempotencyKeyRef.current;
+      const idempotencyKey = generateIdempotencyKey("pos");
       const discountPaise = canDiscount
         ? Math.max(0, Math.round(Number(discountRupees || 0) * 100))
         : 0;
@@ -209,7 +207,6 @@ export default function PosScreen() {
       return normalizeCreatedOrderResponse(res);
     },
     onSuccess: (order) => {
-      pendingIdempotencyKeyRef.current = null;
       setCart([]);
       setCustomerPhone("");
       setDiscountRupees("");
@@ -245,7 +242,7 @@ export default function PosScreen() {
       ) : (
         cart.map((line, idx) => (
           <View
-            key={`${line.menuItem.id}_${line.variantId || "base"}_${(line.addonIds || []).slice().sort().join("-")}`}
+            key={`${line.menuItem.id}_${line.variantId || "base"}`}
             style={{
               flexDirection: "row",
               alignItems: "center",

@@ -95,16 +95,13 @@ async function runTests() {
   // -----------------------------------------------------------------
   console.log("\n💰 2. Testing Bulk Sales Calculation & Invoice Engine...");
 
-  // Test Invoice Number Generation
+  // Test Invoice Number Generation (canonical UTC YYYYMMDD + 6-char suffix)
   const invoiceNum = generateBulkSaleInvoiceNumber();
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  const expectedPrefix = `BS-${year}${month}${day}-`;
+  const utcDateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const expectedPrefix = `BS-${utcDateStr}-`;
   assert(
     invoiceNum.startsWith(expectedPrefix) && /^BS-\d{8}-[A-Z0-9]{4,8}$/.test(invoiceNum),
-    `Invoice number format is BS-YYYYMMDD-XXXX (${invoiceNum})`
+    `Invoice number format is BS-YYYYMMDD-XXXXXX (${invoiceNum})`
   );
 
   // Test Bulk Sale Financial Breakdown

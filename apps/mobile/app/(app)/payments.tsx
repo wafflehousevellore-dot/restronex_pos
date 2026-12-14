@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
@@ -13,7 +14,7 @@ import {
   Screen,
   Skeleton,
 } from "@/components/ui";
-import { colors, formatDateTime, formatMoney, spacing } from "@/theme/tokens";
+import { formatDateTime, formatMoney, spacing } from "@/theme/tokens";
 import { hasMobilePermission } from "@/lib/permissions";
 
 interface PaymentItem {
@@ -26,6 +27,7 @@ interface PaymentItem {
 }
 
 export default function PaymentsAndRefundsScreen() {
+  const colors = useThemeColors();
   const qc = useQueryClient();
   const { api, context, activeOutletId, showToast } = useAppSession();
   const [filterMethod, setFilterMethod] = useState<string>("ALL");

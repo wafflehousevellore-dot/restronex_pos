@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Pressable, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
@@ -15,7 +16,7 @@ import {
   Screen,
   Skeleton,
 } from "@/components/ui";
-import { colors, formatDateTime, spacing } from "@/theme/tokens";
+import { formatDateTime, spacing } from "@/theme/tokens";
 import { hasMobilePermission } from "@/lib/permissions";
 
 interface TableItem {
@@ -36,6 +37,7 @@ interface ReservationItem {
 }
 
 export default function TablesAndReservationsScreen() {
+  const colors = useThemeColors();
   const qc = useQueryClient();
   const { api, context, activeOutletId, showToast } = useAppSession();
   const [tab, setTab] = useState<"TABLES" | "RESERVATIONS">("TABLES");

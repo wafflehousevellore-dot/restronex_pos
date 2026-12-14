@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Pressable, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
@@ -15,7 +16,7 @@ import {
   Screen,
   Skeleton,
 } from "@/components/ui";
-import { colors, formatDateTime, spacing } from "@/theme/tokens";
+import { formatDateTime, spacing } from "@/theme/tokens";
 import { hasMobilePermission } from "@/lib/permissions";
 
 interface StaffMember {
@@ -35,9 +36,10 @@ interface ShiftItem {
 const INVITE_ROLES = ["MANAGER", "CASHIER", "KITCHEN_STAFF", "WAITER", "INVENTORY_MANAGER"] as const;
 
 export default function StaffAndShiftsScreen() {
+  const colors = useThemeColors();
   const qc = useQueryClient();
   const { api, context, activeOutletId, showToast } = useAppSession();
-  const [tab, setTab] = useState<"TEAM" | "ATTENDANCE" | "SHIFTS" | "ROLES" | "ACTIVITY">("TEAM");
+  const [tab, setTab] = useState<"TEAM" | "ATTENDANCE" | "SHIFTS" | "ROLES">("TEAM");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<string>("CASHIER");
@@ -76,18 +78,10 @@ export default function StaffAndShiftsScreen() {
     enabled: Boolean(context?.activeTenantId) && tab === "ATTENDANCE",
   });
 
-  const canAudit = hasMobilePermission(context?.activeRole, "audit.view");
-
   const rolesQuery = useQuery({
     queryKey: ["staff-roles", context?.activeTenantId],
     queryFn: () => api.get<any>(API_ENDPOINTS.staffRoles),
     enabled: Boolean(context?.activeTenantId) && tab === "ROLES",
-  });
-
-  const activityQuery = useQuery({
-    queryKey: ["staff-activity", context?.activeTenantId],
-    queryFn: () => api.get<{ logs?: any[] }>(`${API_ENDPOINTS.staffActivity}?limit=50`),
-    enabled: Boolean(context?.activeTenantId) && tab === "ACTIVITY" && canAudit,
   });
 
   const inviteMutation = useMutation({
@@ -172,13 +166,13 @@ export default function StaffAndShiftsScreen() {
         }
       />
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {(["TEAM", "ATTENDANCE", "SHIFTS", "ROLES", "ACTIVITY"] as const).map((t) => (
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {(["TEAM", "ATTENDANCE", "SHIFTS", "ROLES"] as const).map((t) => (
           <Pressable
             key={t}
             onPress={() => setTab(t)}
             style={{
-              paddingHorizontal: 10,
+              flex: 1,
               paddingVertical: 9,
               borderRadius: 10,
               alignItems: "center",
@@ -277,39 +271,6 @@ export default function StaffAndShiftsScreen() {
                 </View>
                 <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                   {(r.permissions || []).length} permission(s)
-                </Text>
-              </Card>
-            ))}
-          </View>
-        )
-      ) : tab === "ACTIVITY" ? (
-        !canAudit ? (
-          <Card>
-            <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-              Staff activity history requires audit.view permission.
-            </Text>
-          </Card>
-        ) : activityQuery.isLoading ? (
-          <Skeleton height={90} />
-        ) : activityQuery.isError ? (
-          <ErrorState
-            message={(activityQuery.error as any)?.message || "Failed to load activity"}
-            onRetry={() => void activityQuery.refetch()}
-          />
-        ) : (activityQuery.data?.logs ?? []).length === 0 ? (
-          <EmptyState title="No staff activity yet" description="Audit actions appear here." />
-        ) : (
-          <View style={{ gap: spacing.sm }}>
-            {(activityQuery.data?.logs ?? []).map((log: any) => (
-              <Card key={log.id} style={{ gap: 4 }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 13 }}>
-                    {log.action}
-                  </Text>
-                  <Badge label={log.entity || "STAFF"} tone="neutral" />
-                </View>
-                <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
-                  {log.user?.name || log.user?.email || "System"} · {formatDateTime(log.createdAt)}
                 </Text>
               </Card>
             ))}

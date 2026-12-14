@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Pressable, Share, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
@@ -14,13 +15,14 @@ import {
   Screen,
   Skeleton,
 } from "@/components/ui";
-import { colors, formatDateTime, formatMoney, spacing } from "@/theme/tokens";
+import { formatDateTime, formatMoney, spacing } from "@/theme/tokens";
 import { hasMobilePermission } from "@/lib/permissions";
 
 export default function ReportsAndExpensesScreen() {
+  const colors = useThemeColors();
   const qc = useQueryClient();
   const { api, context, activeOutletId, showToast } = useAppSession();
-  const [tab, setTab] = useState<"SUMMARY" | "SCHEDULES" | "DAY_END" | "AUDIT">("SUMMARY");
+  const [tab, setTab] = useState<"SUMMARY" | "SCHEDULES" | "DAY_END">("SUMMARY");
   const [range, setRange] = useState<"today" | "7d" | "30d">("7d");
 
   // Expense modal
@@ -77,15 +79,6 @@ export default function ReportsAndExpensesScreen() {
     queryFn: () =>
       api.get<any[]>(`${API_ENDPOINTS.dayEnd}?outletId=${activeOutletId || ""}`),
     enabled: Boolean(context?.activeTenantId) && tab === "DAY_END",
-  });
-
-  const auditQuery = useQuery({
-    queryKey: ["audit-logs", activeOutletId],
-    queryFn: () =>
-      api.get<{ logs?: any[] } | any[]>(
-        `${API_ENDPOINTS.reportsAudit}?outletId=${activeOutletId || ""}&limit=40`
-      ),
-    enabled: Boolean(context?.activeTenantId) && tab === "AUDIT" && canFinancial,
   });
 
   const reconQuery = useQuery({
@@ -181,7 +174,7 @@ export default function ReportsAndExpensesScreen() {
       />
 
       <View style={{ flexDirection: "row", gap: 6 }}>
-        {(["SUMMARY", "SCHEDULES", "DAY_END", "AUDIT"] as const).map((t) => (
+        {(["SUMMARY", "SCHEDULES", "DAY_END"] as const).map((t) => (
           <Pressable
             key={t}
             onPress={() => setTab(t)}
@@ -323,7 +316,7 @@ export default function ReportsAndExpensesScreen() {
             </Card>
           ))}
         </View>
-      ) : tab === "DAY_END" ? (
+      ) : (
         <View style={{ gap: spacing.sm }}>
           {canDayEnd ? (
             <Card style={{ gap: spacing.sm }}>
@@ -421,51 +414,6 @@ export default function ReportsAndExpensesScreen() {
               ))}
             </Card>
           ) : null}
-        </View>
-      ) : (
-        <View style={{ gap: spacing.sm }}>
-          <Card style={{ gap: 6 }}>
-            <Text style={{ color: colors.textPrimary, fontWeight: "800", fontSize: 15 }}>
-              Security & Compliance Audit Trail
-            </Text>
-            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-              Live tenant-scoped audit log from PostgreSQL (shared with web).
-            </Text>
-          </Card>
-          {!canFinancial ? (
-            <Card>
-              <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-                Audit logs require financial/owner permissions.
-              </Text>
-            </Card>
-          ) : auditQuery.isLoading ? (
-            <Skeleton height={100} />
-          ) : auditQuery.isError ? (
-            <ErrorState
-              message={(auditQuery.error as any)?.message || "Failed to load audit logs"}
-              onRetry={() => void auditQuery.refetch()}
-            />
-          ) : (
-            (Array.isArray(auditQuery.data)
-              ? auditQuery.data
-              : auditQuery.data?.logs ?? []
-            )
-              .slice(0, 25)
-              .map((log: any) => (
-                <Card key={log.id} style={{ gap: 4 }}>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                    <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 13 }}>
-                      {log.action}
-                    </Text>
-                    <Badge label={log.entity || "SYSTEM"} tone="neutral" />
-                  </View>
-                  <Text style={{ color: colors.textSecondary, fontSize: 11 }}>
-                    {log.createdAt ? formatDateTime(log.createdAt) : ""}
-                    {log.entityId ? ` · ${log.entityId}` : ""}
-                  </Text>
-                </Card>
-              ))
-          )}
         </View>
       )}
 

@@ -7,7 +7,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(({ className
   <input
     type={type}
     className={cn(
-      "flex h-10 w-full rounded-xl border border-[#E5EBE7] bg-white px-3.5 py-2 text-sm text-[#172B25] placeholder-[#A0ACA5] shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16845B]/20 focus-visible:border-[#16845B] disabled:cursor-not-allowed disabled:opacity-50 transition-all",
+      "flex h-10 w-full rounded-xl border border-border bg-surface px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground shadow-3d-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-all",
       className
     )}
     ref={ref}
@@ -19,7 +19,7 @@ Input.displayName = "Input";
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(({ className, ...props }, ref) => (
   <textarea
     className={cn(
-      "flex min-h-[80px] w-full rounded-xl border border-[#E5EBE7] bg-white px-3.5 py-2 text-sm text-[#172B25] placeholder-[#A0ACA5] shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16845B]/20 focus-visible:border-[#16845B] disabled:cursor-not-allowed transition-all",
+      "flex min-h-[80px] w-full rounded-xl border border-border bg-surface px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground shadow-3d-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 transition-all",
       className
     )}
     ref={ref}
@@ -31,7 +31,7 @@ Textarea.displayName = "Textarea";
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
   return (
     <label
-      className={cn("block text-xs font-semibold tracking-wider text-[#172B25] uppercase mb-1.5", className)}
+      className={cn("block text-xs font-semibold tracking-wider text-foreground uppercase mb-1.5", className)}
       {...props}
     />
   );

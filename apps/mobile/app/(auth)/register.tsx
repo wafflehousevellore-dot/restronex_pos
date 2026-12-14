@@ -1,14 +1,16 @@
 import React, { useState } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Linking, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import { pendingRegistrationInputSchema } from "@restronex/validation";
 import { useAppSession } from "@/context/AppSessionContext";
 import { Button, Card, Header, Input, Screen } from "@/components/ui";
-import { colors, spacing } from "@/theme/tokens";
+import { spacing } from "@/theme/tokens";
 import { resolveApiBaseUrl } from "@/lib/api-client";
 
 export default function RegisterScreen() {
+  const colors = useThemeColors();
   const router = useRouter();
   const { api, showToast } = useAppSession();
 

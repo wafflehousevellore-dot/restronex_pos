@@ -7,9 +7,13 @@ import { ui } from "@clerk/ui";
 import JsonLd from "@/components/marketing/JsonLd";
 import { ClerkSessionGuard } from "@/components/auth/ClerkSessionGuard";
 import { PwaProvider } from "@/components/pwa/PwaProvider";
+import { ThemeProvider } from "@/components/theme/ThemeProvider";
 
 export const viewport: Viewport = {
-  themeColor: "#090A0F",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F5F6F7" },
+    { media: "(prefers-color-scheme: dark)", color: "#101216" },
+  ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -90,16 +94,20 @@ export const metadata: Metadata = {
   },
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var k="restronex-theme";var t=localStorage.getItem(k);var d=t==="dark"||((!t||t==="system")&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;if(d){r.classList.add("dark");r.style.colorScheme="dark";}else{r.classList.remove("dark");r.style.colorScheme="light";}}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full dark" style={{ colorScheme: "dark" }}>
+    <html lang="en" className="h-full" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/icon.png" type="image/png" sizes="32x32" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
         <JsonLd />
       </head>
-      <body className="min-h-full flex flex-col antialiased bg-[#090A0F] text-[#F3F4F6]">
+      <body className="min-h-full flex flex-col antialiased bg-background text-foreground">
+        <ThemeProvider>
         <ClerkProvider
           ui={ui}
           afterSignOutUrl="/login?action=signout"
@@ -108,22 +116,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
           appearance={{
             variables: {
-              colorPrimary: "#F97316",
-              colorBackground: "#12141C",
-              colorText: "#F3F4F6",
-              colorTextSecondary: "#9CA3AF",
-              colorInputBackground: "#0E1017",
-              colorInputText: "#F3F4F6",
+              colorPrimary: "var(--primary)",
+              colorBackground: "var(--surface)",
+              colorText: "var(--foreground)",
+              colorTextSecondary: "var(--muted-foreground)",
+              colorInputBackground: "var(--surface-secondary)",
+              colorInputText: "var(--foreground)",
               borderRadius: "0.75rem",
             } as any,
             elements: {
-              card: "bg-[#12141C] border border-[#1F2430] shadow-lg rounded-2xl",
-              headerTitle: "text-[#F3F4F6] font-bold",
-              headerSubtitle: "text-[#9CA3AF]",
-              formButtonPrimary: "bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl font-semibold shadow-xs",
-              socialButtonsBlockButton: "border border-[#1F2430] bg-[#161923] text-[#F3F4F6] hover:bg-[#1F2430] rounded-xl font-medium",
-              formFieldInput: "bg-[#0E1017] border border-[#1F2430] text-[#F3F4F6] rounded-xl focus:border-[#F97316]",
-              footerActionLink: "text-[#F97316] hover:underline font-medium",
+              card: "bg-surface border border-border shadow-3d-lg rounded-2xl",
+              headerTitle: "text-foreground font-bold",
+              headerSubtitle: "text-muted-foreground",
+              formButtonPrimary: "bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl font-semibold shadow-3d-sm",
+              socialButtonsBlockButton: "border border-border bg-surface-secondary text-foreground hover:bg-surface-elevated rounded-xl font-medium",
+              formFieldInput: "bg-surface-secondary border border-border text-foreground rounded-xl focus:border-primary",
+              footerActionLink: "text-primary hover:underline font-medium",
             },
           }}
         >
@@ -131,6 +139,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <ClerkSessionGuard />
           <PwaProvider>{children}</PwaProvider>
         </ClerkProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

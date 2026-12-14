@@ -1,12 +1,14 @@
 import React, { useState } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Text } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import { useAppSession } from "@/context/AppSessionContext";
 import { Button, Card, Header, Input, Screen } from "@/components/ui";
-import { colors, spacing } from "@/theme/tokens";
+import { spacing } from "@/theme/tokens";
 
 export default function AcceptInvitationScreen() {
+  const colors = useThemeColors();
   const router = useRouter();
   const params = useLocalSearchParams<{ token?: string }>();
   const { api, refreshContext, showToast } = useAppSession();

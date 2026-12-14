@@ -1,16 +1,20 @@
 import React from "react";
 import { Image, Text, View } from "react-native";
-import { colors } from "@/theme/tokens";
+import { useThemeColors } from "@/theme/ThemeProvider";
 
 export function BrandLogo({
   size = "default",
   showText = true,
   centered = false,
+  variant = "auto",
 }: {
   size?: "small" | "default" | "large";
   showText?: boolean;
   centered?: boolean;
+  variant?: "auto" | "dark";
 }) {
+  const colors = useThemeColors();
+  const isDarkSurface = variant === "dark";
   const iconDim = size === "large" ? 56 : size === "small" ? 32 : 38;
   const radius = size === "large" ? 14 : 10;
 
@@ -27,10 +31,12 @@ export function BrandLogo({
           width: iconDim,
           height: iconDim,
           borderRadius: radius,
-          backgroundColor: "#020D0B",
+          backgroundColor: colors.sidebar,
           overflow: "hidden",
           alignItems: "center",
           justifyContent: "center",
+          borderWidth: 1,
+          borderColor: colors.border,
         }}
       >
         <Image
@@ -47,7 +53,7 @@ export function BrandLogo({
           <View style={{ flexDirection: "row", alignItems: "baseline" }}>
             <Text
               style={{
-                color: colors.textPrimary,
+                color: isDarkSurface ? "#F4F5F7" : colors.textPrimary,
                 fontSize: size === "large" ? 24 : 18,
                 fontWeight: "900",
                 letterSpacing: -0.4,

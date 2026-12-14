@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Linking, Pressable, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
@@ -20,7 +21,7 @@ import {
   QuantitySelector,
   Screen,
 } from "@/components/ui";
-import { colors, formatDateTime, formatMoney, spacing } from "@/theme/tokens";
+import { formatDateTime, formatMoney, spacing } from "@/theme/tokens";
 import { generateIdempotencyKey } from "@/lib/offline-queue";
 import { shareReceiptText } from "@/lib/printer";
 
@@ -31,6 +32,7 @@ interface WholesaleLine {
 }
 
 export default function WholesaleScreen() {
+  const colors = useThemeColors();
   const qc = useQueryClient();
   const { api, context, activeOutletId, selectOutlet, isOnline, showToast } = useAppSession();
 
@@ -189,7 +191,7 @@ export default function WholesaleScreen() {
       <Input value={search} onChangeText={setSearch} placeholder="Search products to add..." />
 
       <View style={{ gap: 8 }}>
-        {filteredItems.map((item) => (
+        {filteredItems.slice(0, 8).map((item) => (
           <Pressable key={item.id} onPress={() => addItem(item)}>
             <Card style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <View>
@@ -328,12 +330,7 @@ export default function WholesaleScreen() {
                   restaurantName: "RestroNex Wholesale",
                   invoiceNumber: createdInvoice.invoiceNumber,
                   date: new Date(createdInvoice.createdAt).toLocaleString("en-IN"),
-                  items: (((createdInvoice as any).items || []) as any[]).map((it) => ({
-                    name: it.itemName || it.name || "Item",
-                    quantity: it.quantity || 1,
-                    unitPricePaise: it.unitPricePaise || 0,
-                    totalPaise: it.totalPaise || (it.unitPricePaise || 0) * (it.quantity || 1),
-                  })),
+                  items: [],
                   subtotalPaise: createdInvoice.subtotalPaise,
                   taxPaise: createdInvoice.taxPaise,
                   discountPaise: createdInvoice.discountPaise,

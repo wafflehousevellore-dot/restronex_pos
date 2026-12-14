@@ -328,8 +328,8 @@ export function PurchaseOrderManager({
         <div
           className={`p-3 rounded-2xl flex items-center justify-between text-xs font-bold ${
             toast.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-              : "bg-red-50 text-red-800 border border-red-200"
+              ? "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 border border-emerald-500/25"
+              : "bg-red-500/12 text-red-800 dark:text-red-300 border border-red-500/25"
           }`}
         >
           <span>{toast.text}</span>
@@ -340,7 +340,7 @@ export function PurchaseOrderManager({
       )}
 
       {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#12141C] p-3 rounded-2xl border border-[#292E3A] shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-3 rounded-2xl border border-border shadow-xs">
         {/* Status Filter */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {["ALL", "SUBMITTED", "RECEIVED", "DRAFT", "CANCELLED"].map((st) => (
@@ -350,8 +350,8 @@ export function PurchaseOrderManager({
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 statusFilter === st
-                  ? "bg-[#172B25] text-white shadow-xs"
-                  : "bg-[#191D27] text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#232836]"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-surface-secondary text-muted-foreground hover:text-foreground hover:bg-surface-elevated"
               }`}
             >
               {st}
@@ -362,20 +362,20 @@ export function PurchaseOrderManager({
         {/* Search & New PO Button */}
         <div className="flex items-center gap-2">
           <div className="relative min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#9CA3AF]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search PO # or vendor..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-[#191D27] border border-[#292E3A] text-[#F3F4F6] placeholder-[#718078] focus:outline-none focus:border-[#F97316]"
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-surface-secondary border border-border text-foreground placeholder-[#718078] focus:outline-none focus:border-primary"
             />
           </div>
 
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="flex items-center gap-1.5 bg-[#F97316] hover:bg-[#EA580C] text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+            className="flex items-center gap-1.5 bg-primary hover:bg-primary-hover text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>Create Purchase Order</span>
@@ -385,20 +385,20 @@ export function PurchaseOrderManager({
 
       {/* Orders Table */}
       {loading ? (
-        <div className="text-center py-12 text-xs text-[#9CA3AF]">Loading purchase orders...</div>
+        <div className="text-center py-12 text-xs text-muted-foreground">Loading purchase orders...</div>
       ) : filteredOrders.length === 0 ? (
-        <div className="bg-[#12141C] rounded-3xl p-12 text-center border border-[#292E3A] shadow-xs max-w-md mx-auto">
-          <ShoppingBag className="h-10 w-10 text-[#9CA3AF] opacity-30 mx-auto mb-2" />
-          <h3 className="text-sm font-bold text-[#F3F4F6]">No Purchase Orders</h3>
-          <p className="text-xs text-[#9CA3AF] mt-1">
+        <div className="bg-surface rounded-3xl p-12 text-center border border-border shadow-xs max-w-md mx-auto">
+          <ShoppingBag className="h-10 w-10 text-muted-foreground opacity-30 mx-auto mb-2" />
+          <h3 className="text-sm font-bold text-foreground">No Purchase Orders</h3>
+          <p className="text-xs text-muted-foreground mt-1">
             No orders match your filter. Click &quot;Create Purchase Order&quot; above to place vendor orders.
           </p>
         </div>
       ) : (
-        <div className="bg-[#12141C] rounded-2xl border border-[#292E3A] overflow-hidden shadow-xs">
+        <div className="bg-surface rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#191D27] border-b border-[#292E3A] text-[#9CA3AF] uppercase text-[10px] font-black tracking-wider">
+              <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase text-[10px] font-black tracking-wider">
                 <tr>
                   <th className="py-3 px-4">PO Number</th>
                   <th className="py-3 px-4">Supplier / Vendor</th>
@@ -415,11 +415,11 @@ export function PurchaseOrderManager({
                   const isReceived = po.status === "RECEIVED";
 
                   return (
-                    <tr key={po.id} className="hover:bg-[#191D27]/70 transition">
+                    <tr key={po.id} className="hover:bg-surface-secondary/70 transition">
                       <td className="py-3.5 px-4">
-                        <div className="font-extrabold text-[#F3F4F6] text-sm">{po.poNumber}</div>
+                        <div className="font-extrabold text-foreground text-sm">{po.poNumber}</div>
                         {po.expectedDeliveryDate && (
-                          <div className="text-[11px] text-[#9CA3AF] flex items-center gap-1">
+                          <div className="text-[11px] text-muted-foreground flex items-center gap-1">
                             <Clock className="h-3 w-3" />
                             <span>Due: {po.expectedDeliveryDate}</span>
                           </div>
@@ -427,20 +427,20 @@ export function PurchaseOrderManager({
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#F3F4F6]">{po.supplier?.name}</div>
-                        <div className="text-[11px] text-[#9CA3AF]">{po.supplier?.phone || "No phone"}</div>
+                        <div className="font-bold text-foreground">{po.supplier?.name}</div>
+                        <div className="text-[11px] text-muted-foreground">{po.supplier?.phone || "No phone"}</div>
                       </td>
 
                       <td className="py-3.5 px-4">
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
                             isSubmitted
-                              ? "bg-blue-100 text-blue-800"
+                              ? "bg-blue-100 text-blue-800 dark:text-blue-300"
                               : isReceived
-                              ? "bg-emerald-100 text-emerald-800"
+                              ? "bg-emerald-100 text-emerald-800 dark:text-emerald-300"
                               : po.status === "CANCELLED"
-                              ? "bg-rose-100 text-rose-800"
-                              : "bg-[#191D27] text-[#F3F4F6]"
+                              ? "bg-rose-100 text-rose-800 dark:text-rose-300"
+                              : "bg-surface-secondary text-foreground"
                           }`}
                         >
                           {po.status}
@@ -448,21 +448,21 @@ export function PurchaseOrderManager({
                       </td>
 
                       <td className="py-3.5 px-4 max-w-xs">
-                        <div className="text-xs font-semibold text-[#F3F4F6]">
+                        <div className="text-xs font-semibold text-foreground">
                           {(po.items || []).length} items
                         </div>
-                        <div className="text-[11px] text-[#9CA3AF] truncate">
+                        <div className="text-[11px] text-muted-foreground truncate">
                           {(po.items || []).map((i: any) => `${i.name} (${i.quantity} ${i.unit})`).join(", ")}
                         </div>
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span className="font-black text-[#F97316] text-sm">
+                        <span className="font-black text-primary text-sm">
                           {formatINR(po.totalPaise)}
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-4 text-[#9CA3AF]">
+                      <td className="py-3.5 px-4 text-muted-foreground">
                         {new Date(po.createdAt).toLocaleDateString()}
                       </td>
 
@@ -473,7 +473,7 @@ export function PurchaseOrderManager({
                             <button
                               type="button"
                               onClick={() => handleOpenReceive(po)}
-                              className="px-3 py-1.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                              className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs"
                             >
                               <PackageCheck className="h-3.5 w-3.5" />
                               <span>Receive Goods</span>
@@ -484,7 +484,7 @@ export function PurchaseOrderManager({
                           <button
                             type="button"
                             onClick={() => handlePrintPo(po)}
-                            className="p-1.5 hover:bg-[#232836] text-[#9CA3AF] hover:text-[#F3F4F6] rounded-lg transition cursor-pointer"
+                            className="p-1.5 hover:bg-surface-elevated text-muted-foreground hover:text-foreground rounded-lg transition cursor-pointer"
                             title="Print PO"
                           >
                             <Printer className="h-4 w-4" />
@@ -503,23 +503,23 @@ export function PurchaseOrderManager({
       {/* Receive Goods Modal */}
       {receivingPo && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#12141C] rounded-3xl p-5 shadow-2xl border border-[#292E3A] space-y-4">
+          <div className="w-full max-w-md bg-surface rounded-3xl p-5 shadow-2xl border border-border space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-emerald-50 text-[#F97316]">
+                <div className="p-2 rounded-xl bg-emerald-500/12 text-primary">
                   <PackageCheck className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-[#F3F4F6]">
+                  <h3 className="text-sm font-black text-foreground">
                     Receive Goods: {receivingPo.poNumber}
                   </h3>
-                  <p className="text-xs text-[#9CA3AF]">Confirm quantities received into stock</p>
+                  <p className="text-xs text-muted-foreground">Confirm quantities received into stock</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setReceivingPo(null)}
-                className="p-1.5 rounded-full hover:bg-[#232836] text-[#9CA3AF] cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-surface-elevated text-muted-foreground cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -531,17 +531,17 @@ export function PurchaseOrderManager({
                 return (
                 <div
                   key={item.inventoryItemId}
-                  className="bg-[#191D27] p-2.5 rounded-xl border border-[#292E3A] flex items-center justify-between"
+                  className="bg-surface-secondary p-2.5 rounded-xl border border-border flex items-center justify-between"
                 >
                   <div>
-                    <div className="text-xs font-bold text-[#F3F4F6]">{item.productName || item.name}</div>
-                    <div className="text-[11px] text-[#9CA3AF]">
+                    <div className="text-xs font-bold text-foreground">{item.productName || item.name}</div>
+                    <div className="text-[11px] text-muted-foreground">
                       Ordered: {item.quantity} {item.unit} • Rcvd: {item.receivedQty || 0} • Rem: {remaining}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5 w-28">
-                    <span className="text-[11px] text-[#9CA3AF]">Got:</span>
+                    <span className="text-[11px] text-muted-foreground">Got:</span>
                     <input
                       type="number"
                       step="any"
@@ -554,20 +554,20 @@ export function PurchaseOrderManager({
                           [item.inventoryItemId]: e.target.value,
                         })
                       }
-                      className="w-full px-2 py-1 bg-[#12141C] border border-[#292E3A] rounded-lg text-xs font-bold text-[#F3F4F6]"
+                      className="w-full px-2 py-1 bg-surface border border-border rounded-lg text-xs font-bold text-foreground"
                     />
-                    <span className="text-xs font-bold text-[#9CA3AF]">{item.unit}</span>
+                    <span className="text-xs font-bold text-muted-foreground">{item.unit}</span>
                   </div>
                 </div>
                 );
               })}
             </div>
 
-            <div className="flex items-center gap-2 pt-2 border-t border-[#292E3A]">
+            <div className="flex items-center gap-2 pt-2 border-t border-border">
               <button
                 type="button"
                 onClick={() => setReceivingPo(null)}
-                className="flex-1 py-2.5 bg-[#191D27] hover:bg-[#292E3A] text-[#F3F4F6] rounded-xl text-xs font-bold transition cursor-pointer"
+                className="flex-1 py-2.5 bg-surface-secondary hover:bg-surface-elevated text-foreground rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -575,7 +575,7 @@ export function PurchaseOrderManager({
                 type="button"
                 onClick={handleConfirmReceive}
                 disabled={actionLoading}
-                className="flex-1 py-2.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                className="flex-1 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
               >
                 {actionLoading ? "Receiving..." : "Confirm & Update Stock"}
               </button>
@@ -587,21 +587,21 @@ export function PurchaseOrderManager({
       {/* Create PO Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#12141C] rounded-3xl shadow-2xl border border-[#292E3A] overflow-hidden">
-            <div className="p-4 border-b border-[#292E3A] flex items-center justify-between bg-[#191D27]">
+          <div className="w-full max-w-lg bg-surface rounded-3xl shadow-2xl border border-border overflow-hidden">
+            <div className="p-4 border-b border-border flex items-center justify-between bg-surface-secondary">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-[#F97316]/10 text-[#F97316]">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary">
                   <ShoppingBag className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-[#F3F4F6]">New Purchase Order</h3>
-                  <p className="text-xs text-[#9CA3AF]">Order raw ingredients from vendor</p>
+                  <h3 className="text-sm font-black text-foreground">New Purchase Order</h3>
+                  <p className="text-xs text-muted-foreground">Order raw ingredients from vendor</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="p-1.5 rounded-full hover:bg-[#292E3A] text-[#9CA3AF] cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-surface-elevated text-muted-foreground cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -611,13 +611,13 @@ export function PurchaseOrderManager({
               {/* Supplier & Delivery Date */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-[#F3F4F6]">
+                  <label className="text-xs font-bold text-foreground">
                     Supplier / Vendor <span className="text-red-500">*</span>
                   </label>
                   <select
                     value={poSupplierId}
                     onChange={(e) => setPoSupplierId(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-semibold text-[#F3F4F6]"
+                    className="w-full px-3 py-2 bg-surface border border-border rounded-xl text-xs font-semibold text-foreground"
                     required
                   >
                     {suppliers.map((s) => (
@@ -629,12 +629,12 @@ export function PurchaseOrderManager({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-[#F3F4F6]">Expected Delivery</label>
+                  <label className="text-xs font-bold text-foreground">Expected Delivery</label>
                   <input
                     type="date"
                     value={poDeliveryDate}
                     onChange={(e) => setPoDeliveryDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-semibold text-[#F3F4F6]"
+                    className="w-full px-3 py-2 bg-surface border border-border rounded-xl text-xs font-semibold text-foreground"
                   />
                 </div>
               </div>
@@ -642,11 +642,11 @@ export function PurchaseOrderManager({
               {/* Items List */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-[#F3F4F6]">Order Line Items</label>
+                  <label className="text-xs font-bold text-foreground">Order Line Items</label>
                   <button
                     type="button"
                     onClick={handleAddLine}
-                    className="text-xs font-bold text-[#F97316] hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add Item</span>
@@ -660,12 +660,12 @@ export function PurchaseOrderManager({
                     return (
                       <div
                         key={idx}
-                        className="flex items-center gap-2 bg-[#191D27] p-2 rounded-xl border border-[#292E3A]"
+                        className="flex items-center gap-2 bg-surface-secondary p-2 rounded-xl border border-border"
                       >
                         <select
                           value={line.inventoryItemId}
                           onChange={(e) => handleUpdateLine(idx, "inventoryItemId", e.target.value)}
-                          className="flex-1 px-2.5 py-1.5 bg-[#12141C] border border-[#292E3A] rounded-lg text-xs font-semibold text-[#F3F4F6]"
+                          className="flex-1 px-2.5 py-1.5 bg-surface border border-border rounded-lg text-xs font-semibold text-foreground"
                         >
                           {inventoryItems.map((inv) => (
                             <option key={inv.id} value={inv.id}>
@@ -682,7 +682,7 @@ export function PurchaseOrderManager({
                             value={line.quantity}
                             onChange={(e) => handleUpdateLine(idx, "quantity", e.target.value)}
                             placeholder="Qty"
-                            className="w-full px-2 py-1.5 bg-[#12141C] border border-[#292E3A] rounded-lg text-xs font-bold text-[#F3F4F6]"
+                            className="w-full px-2 py-1.5 bg-surface border border-border rounded-lg text-xs font-bold text-foreground"
                           />
                         </div>
 
@@ -694,14 +694,14 @@ export function PurchaseOrderManager({
                             value={line.unitPriceRupees}
                             onChange={(e) => handleUpdateLine(idx, "unitPriceRupees", e.target.value)}
                             placeholder="₹/Unit"
-                            className="w-full px-2 py-1.5 bg-[#12141C] border border-[#292E3A] rounded-lg text-xs font-bold text-[#F3F4F6]"
+                            className="w-full px-2 py-1.5 bg-surface border border-border rounded-lg text-xs font-bold text-foreground"
                           />
                         </div>
 
                         <button
                           type="button"
                           onClick={() => handleRemoveLine(idx)}
-                          className="p-1 hover:bg-red-50 text-gray-400 hover:text-red-600 rounded-lg transition cursor-pointer"
+                          className="p-1 hover:bg-red-500/12 text-gray-400 hover:text-red-600 rounded-lg transition cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -712,36 +712,36 @@ export function PurchaseOrderManager({
               </div>
 
               {/* Total & Notes */}
-              <div className="bg-[#191D27] p-3 rounded-2xl border border-[#292E3A] flex items-center justify-between">
-                <span className="text-xs font-black uppercase text-[#F3F4F6]">Estimated Total:</span>
-                <span className="text-lg font-black text-[#F97316]">
+              <div className="bg-surface-secondary p-3 rounded-2xl border border-border flex items-center justify-between">
+                <span className="text-xs font-black uppercase text-foreground">Estimated Total:</span>
+                <span className="text-lg font-black text-primary">
                   {formatINR(computedPoTotalPaise)}
                 </span>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-[#F3F4F6]">Delivery Instructions / Notes</label>
+                <label className="text-xs font-bold text-foreground">Delivery Instructions / Notes</label>
                 <input
                   type="text"
                   value={poNotes}
                   onChange={(e) => setPoNotes(e.target.value)}
                   placeholder="e.g. Deliver to rear kitchen entrance before 11 AM"
-                  className="w-full px-3.5 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-semibold text-[#F3F4F6]"
+                  className="w-full px-3.5 py-2 bg-surface border border-border rounded-xl text-xs font-semibold text-foreground"
                 />
               </div>
 
-              <div className="flex items-center gap-2 pt-2 border-t border-[#292E3A]">
+              <div className="flex items-center gap-2 pt-2 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="flex-1 py-2.5 bg-[#191D27] hover:bg-[#292E3A] text-[#F3F4F6] rounded-xl text-xs font-bold transition cursor-pointer"
+                  className="flex-1 py-2.5 bg-surface-secondary hover:bg-surface-elevated text-foreground rounded-xl text-xs font-bold transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={actionLoading || poLines.length === 0}
-                  className="flex-1 py-2.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                  className="flex-1 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   {actionLoading ? "Creating..." : "Submit PO"}
                 </button>

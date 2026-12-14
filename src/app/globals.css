@@ -2,157 +2,172 @@
 @import "tw-animate-css";
 @import "@clerk/ui/themes/shadcn.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
+  --color-surface: var(--surface);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-surface-elevated: var(--surface-elevated);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-
-  /* RestroNex Light Theme Brand Tokens */
-  --color-brand-bg: #F8FAF9;
-  --color-brand-surface: #FFFFFF;
-  --color-brand-primary: #16845B;
-  --color-brand-primary-hover: #116B49;
-  --color-brand-accent: #E8F5EE;
-  --color-brand-text: #172B25;
-  --color-brand-secondary: #718078;
-  --color-brand-border: #E5EBE7;
 }
 
-:root {
-  /* Mandatory Light Theme Design Tokens */
-  --background: #F8FAF9;
-  --foreground: #172B25;
+/* ==========================================================================
+ * RESTRO NEX — PHASE 61D STAGE 1: UNIFIED DASHPOS DESIGN TOKENS (LIGHT + DARK)
+ * ========================================================================== */
 
-  --card: #FFFFFF;
-  --card-foreground: #172B25;
-
-  --popover: #FFFFFF;
-  --popover-foreground: #172B25;
-
-  --primary: #16845B;
-  --primary-foreground: #FFFFFF;
-  --primary-hover: #116B49;
-
-  --secondary: #E8F5EE;
-  --secondary-foreground: #16845B;
-
-  --muted: #F0F4F2;
-  --muted-foreground: #718078;
-
-  --accent: #E8F5EE;
-  --accent-foreground: #16845B;
-
-  --destructive: #EF4444;
-  --destructive-foreground: #FFFFFF;
-
-  --border: #E5EBE7;
-  --input: #E5EBE7;
-  --ring: #16845B;
-
-  --success: #16845B;
-  --success-foreground: #FFFFFF;
-  --warning: #F59E0B;
-  --warning-foreground: #78350F;
-  --info: #0284C7;
-  --info-foreground: #FFFFFF;
-}
-
-/* Phase 62: Full Light, Dark, Accent, Density & Text Scale Tokens */
 :root {
   color-scheme: light;
-}
 
-html.dark,
-[data-theme="dark"] {
-  color-scheme: dark;
-  --background: #0B1411;
-  --foreground: #ECF5F0;
+  --background: #F5F6F7;
+  --surface: #FFFFFF;
+  --surface-secondary: #F1F2F3;
+  --surface-elevated: #FFFFFF;
+  --sidebar: #17191D;
+  --sidebar-foreground: #D5D8DD;
 
-  --card: #12201B;
-  --card-foreground: #ECF5F0;
-
-  --popover: #152520;
-  --popover-foreground: #ECF5F0;
-
-  --primary: #1FA371;
+  --primary: #D93627;
+  --primary-hover: #C52F23;
   --primary-foreground: #FFFFFF;
-  --primary-hover: #26B881;
+  --accent: #F2A23A;
+  --accent-foreground: #202329;
 
-  --secondary: #173329;
-  --secondary-foreground: #7CE0B6;
+  --foreground: #202329;
+  --muted-foreground: #666B74;
+  --border: #E5E7EA;
+  --focus-ring: #D93627;
+  --disabled-bg: #EAECEF;
+  --disabled-foreground: #767B84;
 
-  --muted: #182923;
-  --muted-foreground: #96ABA1;
-
-  --accent: #173329;
-  --accent-foreground: #7CE0B6;
-
-  --destructive: #EF4444;
-  --destructive-foreground: #FFFFFF;
-
-  --border: #233830;
-  --input: #233830;
-  --ring: #1FA371;
-
-  --success: #1FA371;
+  --success: #269B62;
   --success-foreground: #FFFFFF;
-  --warning: #F59E0B;
-  --warning-foreground: #FEF3C7;
-  --info: #38BDF8;
-  --info-foreground: #082F49;
+  --success-text: #1B7A4B;
+  --warning: #D99527;
+  --warning-foreground: #202329;
+  --warning-text: #8F5B0C;
+  --destructive: #D94242;
+  --destructive-foreground: #FFFFFF;
+  --destructive-text: #B92D2D;
+  --info: #3986C8;
+  --info-foreground: #FFFFFF;
+  --info-text: #2566A0;
+
+  /* Semantic aliases for UI primitives & Clerk */
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface-elevated);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--surface-secondary);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--surface-secondary);
+  --input: var(--border);
+  --ring: var(--focus-ring);
+
+  /* Surface Depth Tokens (Light) */
+  --shadow-3d-sm-val: 0 1px 2px rgba(16, 18, 22, 0.05), 0 1px 1px rgba(16, 18, 22, 0.03);
+  --shadow-3d-md-val: 0 4px 12px -2px rgba(16, 18, 22, 0.07), 0 2px 4px -1px rgba(16, 18, 22, 0.04);
+  --shadow-3d-lg-val: 0 12px 28px -6px rgba(16, 18, 22, 0.11), 0 4px 10px -2px rgba(16, 18, 22, 0.05);
+  --inner-highlight: rgba(255, 255, 255, 0.85);
 }
 
-[data-accent="TEAL"] {
-  --primary: #0F766E;
-  --primary-hover: #0D9488;
-  --ring: #0F766E;
-}
+.dark {
+  color-scheme: dark;
 
-[data-accent="FOREST"] {
-  --primary: #15803D;
-  --primary-hover: #166534;
-  --ring: #15803D;
-}
+  --background: #101216;
+  --surface: #181B21;
+  --surface-secondary: #20242C;
+  --surface-elevated: #242933;
+  --sidebar: #0B0D10;
+  --sidebar-foreground: #D5D8DD;
 
-[data-accent="AMBER"] {
-  --primary: #B45309;
-  --primary-hover: #D97706;
-  --ring: #B45309;
-}
+  --primary: #FF5542;
+  --primary-hover: #E74635;
+  --primary-foreground: #101216;
+  --accent: #F2A23A;
+  --accent-foreground: #101216;
 
-html[data-text-scale="LARGE"] {
-  font-size: 17px;
-}
+  --foreground: #F4F5F7;
+  --muted-foreground: #A0A5AF;
+  --border: #30343D;
+  --focus-ring: #FF5542;
+  --disabled-bg: #1F232B;
+  --disabled-foreground: #7B818C;
 
-html[data-density="COMPACT"] main {
-  --spacing: 0.22rem;
+  --success: #34B778;
+  --success-foreground: #101216;
+  --success-text: #4CC98B;
+  --warning: #F2B249;
+  --warning-foreground: #101216;
+  --warning-text: #F2B249;
+  --destructive: #FF6B6B;
+  --destructive-foreground: #101216;
+  --destructive-text: #FF7A7A;
+  --info: #5AA5E6;
+  --info-foreground: #101216;
+  --info-text: #6EB4F0;
+
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface-elevated);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--surface-secondary);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--surface-secondary);
+  --input: var(--border);
+  --ring: var(--focus-ring);
+
+  /* Surface Depth Tokens (Dark) */
+  --shadow-3d-sm-val: 0 2px 4px rgba(0, 0, 0, 0.28), 0 1px 1px rgba(0, 0, 0, 0.2);
+  --shadow-3d-md-val: 0 6px 16px -3px rgba(0, 0, 0, 0.42), 0 2px 5px -1px rgba(0, 0, 0, 0.28);
+  --shadow-3d-lg-val: 0 14px 32px -6px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
+  --inner-highlight: rgba(255, 255, 255, 0.05);
 }
 
 * {
   border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--background);
 }
 
 body {
@@ -161,99 +176,138 @@ body {
   font-feature-settings: "rlig" 1, "calt" 1;
 }
 
-html {
-  scroll-behavior: smooth;
-  background-color: var(--background);
+/* ==========================================================================
+ * 3D SAAS SURFACE & DEPTH UTILITIES
+ * ========================================================================== */
+
+.shadow-3d-sm {
+  box-shadow: var(--shadow-3d-sm-val);
 }
 
-/* Ensure existing hardcoded light classes adapt cleanly in Dark Mode */
-html.dark .bg-white,
-html.dark .bg-\[\#FFFFFF\],
-html.dark .bg-\[\#F8FAF9\] {
-  background-color: var(--card) !important;
+.shadow-3d-md,
+.shadow-card {
+  box-shadow: var(--shadow-3d-md-val);
 }
 
-html.dark .bg-\[\#F0F4F2\],
-html.dark .bg-\[\#E8F5EE\] {
-  background-color: var(--muted) !important;
+.shadow-3d-lg,
+.shadow-card-hover {
+  box-shadow: var(--shadow-3d-lg-val);
 }
 
-html.dark .text-\[\#172B25\],
-html.dark .text-slate-900,
-html.dark .text-slate-800 {
-  color: var(--foreground) !important;
+.surface-3d {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-3d-md-val);
 }
 
-html.dark .text-\[\#718078\],
-html.dark .text-slate-600,
-html.dark .text-slate-500 {
-  color: var(--muted-foreground) !important;
+.surface-3d-elevated {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-3d-lg-val);
 }
 
-html.dark .border-\[\#E5EBE7\],
-html.dark .border-slate-200 {
-  border-color: var(--border) !important;
+.surface-3d-interactive {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-3d-sm-val);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease, border-color 150ms ease;
 }
 
-/* Custom scrollbars for clean light theme */
+.surface-3d-interactive:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-3d-md-val);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+}
+
+.surface-3d-interactive:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-3d-sm-val);
+}
+
+.btn-3d-primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--primary) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 120ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.btn-3d-primary:hover {
+  background-color: var(--primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.btn-3d-primary:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .surface-3d-interactive,
+  .btn-3d-primary,
+  .focus-ring {
+    transition: none !important;
+  }
+  .surface-3d-interactive:hover,
+  .btn-3d-primary:hover {
+    transform: none !important;
+  }
+}
+
+/* Custom theme-aware scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #F8FAF9;
+  background: var(--background);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D1DDD6;
+  background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #B4C5BC;
+  background: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
 }
 
-.shadow-card {
-  box-shadow: 0 1px 3px 0 rgba(23, 43, 37, 0.04), 0 2px 8px 0 rgba(23, 43, 37, 0.04);
-}
-
-.shadow-card-hover {
-  box-shadow: 0 4px 16px 0 rgba(23, 43, 37, 0.08), 0 1px 3px 0 rgba(23, 43, 37, 0.04);
-}
-
-/* Thermal 80mm / 58mm POS Print Rules, QR Badge Print Rules & Z-Report Print Rules */
-/* Custom thin scrollbar for dense RestroNex data grids */
 .scrollbar-thin::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-track {
-  background: #F8FAF9;
+  background: var(--surface-secondary);
   border-radius: 9999px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #D1DCD5;
+  background: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
   border-radius: 9999px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: #A0ACA5;
+  background: color-mix(in srgb, var(--muted-foreground) 60%, transparent);
 }
 
-/* Subtle focus ring style for enterprise inputs and buttons */
+/* Accessible focus ring */
 .focus-ring {
   outline: none;
-  transition: all 0.15s ease-in-out;
-}
-.focus-ring:focus-visible {
-  outline: none;
-  border-color: #16845B;
-  box-shadow: 0 0 0 3px rgba(22, 132, 91, 0.18);
+  transition: box-shadow 0.15s ease-in-out, border-color 0.15s ease-in-out;
 }
 
+.focus-ring:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+/* Thermal 80mm / 58mm POS Print Rules, QR Badge Print Rules & Z-Report Print Rules */
 @media print {
   body * {
     visibility: hidden !important;

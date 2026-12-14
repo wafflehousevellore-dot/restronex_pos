@@ -74,40 +74,45 @@ export const navigationGroups: NavGroup[] = [
     ],
   },
   {
-    id: "menu",
-    title: "Menu",
+    id: "catalog",
+    title: "Catalog",
     items: [
       { label: "Products & Pricing", href: "/app/menu", icon: UtensilsCrossed },
     ],
   },
   {
-    id: "channels",
-    title: "Channels",
-    items: [
-      { label: "Swiggy & Zomato", href: "/app/integrations/online", icon: Globe },
-      { label: "QR & Invoices", href: "/app/settings/integrations", icon: MessageSquareShare },
-      { label: "Integrations Hub", href: "/app/integrations", icon: Layers },
-    ],
-  },
-  {
-    id: "operations",
-    title: "Operations",
+    id: "inventory",
+    title: "Inventory",
     items: [
       { label: "Inventory & Stock", href: "/app/inventory", icon: PackageSearch, exact: true },
       { label: "Bulk Stock Sales", href: "/app/inventory?tab=BULK_SALES", icon: Store, badge: "Direct" },
       { label: "Suppliers & Purchases", href: "/app/inventory?tab=PURCHASES", icon: Truck },
+    ],
+  },
+  {
+    id: "finance",
+    title: "Finance & Reports",
+    items: [
+      { label: "Reports & Analytics", href: "/app/reports", icon: BarChart3 },
+      { label: "Payments & Day-End", href: "/app/payments", icon: CreditCard },
+      { label: "Subscription", href: "/app/subscription", icon: MessageSquareShare },
+    ],
+  },
+  {
+    id: "people",
+    title: "People",
+    items: [
       { label: "Customers & CRM", href: "/app/customers", icon: Users },
       { label: "Staff & Team", href: "/app/staff", icon: ShieldUser },
     ],
   },
   {
-    id: "business",
-    title: "Business",
+    id: "settings",
+    title: "Settings",
     items: [
-      { label: "Reports & Analytics", href: "/app/reports", icon: BarChart3 },
+      { label: "Integrations Hub", href: "/app/integrations", icon: Layers },
       { label: "Marketplace", href: "/app/marketplace", icon: Layers, badge: "Add-ons" },
       { label: "Settings", href: "/app/settings", icon: SlidersHorizontal },
-      { label: "Subscription", href: "/app/subscription", icon: CreditCard },
       { label: "Audit Logs", href: "/app/audit-logs", icon: History },
     ],
   },
@@ -168,26 +173,26 @@ export function AppSidebar({
       {/* Sidebar Aside */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[#292E3A] bg-[#12141C] transition-all duration-300 shadow-xs",
+          "fixed inset-y-0 left-0 z-40 flex flex-col border-r border-white/10 bg-sidebar text-sidebar-foreground transition-all duration-300 shadow-3d-md",
           collapsed ? "w-[72px]" : "w-[260px]",
           mobileOpen ? "translate-x-0 !w-[280px]" : "-translate-x-full lg:translate-x-0"
         )}
       >
         {/* Brand & Toggle Header */}
-        <div className="h-[68px] px-4 flex items-center justify-between border-b border-[#292E3A] bg-[#12141C] shrink-0">
+        <div className="h-[68px] px-4 flex items-center justify-between border-b border-white/10 bg-sidebar shrink-0">
           <Link
             href="/app/dashboard"
             onClick={onCloseMobile}
             className="flex items-center gap-2.5 overflow-hidden"
           >
-            <Logo size="small" showText={!collapsed || mobileOpen} />
+            <Logo size="small" variant="dark" showText={!collapsed || mobileOpen} />
           </Link>
 
           {/* Desktop Collapse Toggle */}
           <button
             type="button"
             onClick={onToggleCollapsed}
-            className="hidden lg:flex p-1.5 rounded-xl border border-[#292E3A] text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#090A0F] transition"
+            className="hidden lg:flex p-1.5 rounded-xl border border-white/15 text-sidebar-foreground/75 hover:text-sidebar-foreground hover:bg-white/10 transition"
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
@@ -201,7 +206,7 @@ export function AppSidebar({
           <button
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden p-1.5 rounded-xl border border-[#292E3A] text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#090A0F]"
+            className="lg:hidden p-1.5 rounded-xl border border-white/15 text-sidebar-foreground/75 hover:text-sidebar-foreground hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>
@@ -209,18 +214,18 @@ export function AppSidebar({
 
         {/* Outlet & Business Info Badge (When Expanded) */}
         {!collapsed && tenant && (
-          <div className="p-3 border-b border-[#292E3A] bg-[#090A0F]/50 shrink-0">
-            <div className="rounded-xl bg-[#12141C] border border-[#292E3A] p-2.5 shadow-2xs">
+          <div className="p-3 border-b border-white/10 bg-black/15 shrink-0">
+            <div className="rounded-xl bg-white/8 border border-white/10 p-2.5 shadow-3d-sm">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-bold text-[#F3F4F6] truncate">
+                <span className="text-xs font-bold text-sidebar-foreground truncate">
                   {tenant.name}
                 </span>
-                <span className="rounded-full bg-[#F97316]/15 border border-[#F97316]/20 px-2 py-0.5 text-[9px] font-bold text-[#F97316]">
+                <span className="rounded-full bg-accent/20 border border-accent/35 px-2 py-0.5 text-[9px] font-bold text-accent">
                   LIVE
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-[#9CA3AF] truncate mt-1">
-                <Store className="h-3 w-3 text-[#F97316] shrink-0" />
+              <div className="flex items-center gap-1.5 text-[11px] text-sidebar-foreground/75 truncate mt-1">
+                <Store className="h-3 w-3 text-accent shrink-0" />
                 <span className="truncate">
                   {outlet?.name || `${tenant.outlets?.length || 1} Outlets`}
                 </span>
@@ -241,10 +246,10 @@ export function AppSidebar({
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.id)}
-                    className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold tracking-normal text-[#9CA3AF] hover:text-[#F3F4F6] transition"
+                    className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold tracking-wider uppercase text-sidebar-foreground/55 hover:text-sidebar-foreground transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
                   >
                     <span>{group.title}</span>
-                    <span className="text-[#A0ACA5]">
+                    <span className="text-sidebar-foreground/55">
                       {isGroupCollapsed ? (
                         <ChevronRight className="h-3 w-3" />
                       ) : (
@@ -268,21 +273,21 @@ export function AppSidebar({
                           onClick={onCloseMobile}
                           title={collapsed ? item.label : undefined}
                           className={cn(
-                            "flex items-center rounded-xl text-xs font-semibold transition-all group relative min-h-[44px]",
+                            "flex items-center rounded-xl text-xs font-semibold transition-all group relative min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                             collapsed
                               ? "justify-center p-2.5"
                               : "gap-2.5 px-3 py-2",
                             active
-                              ? "bg-[#F97316]/15 text-[#F97316] font-bold shadow-2xs"
-                              : "text-[#9CA3AF] hover:bg-[#090A0F] hover:text-[#F3F4F6]"
+                              ? "bg-white/12 text-white font-bold border border-white/15 shadow-3d-sm"
+                              : "text-sidebar-foreground/75 hover:bg-white/8 hover:text-white"
                           )}
                         >
                           <Icon
                             className={cn(
                               "h-4 w-4 shrink-0 transition-colors",
                               active
-                                ? "text-[#F97316]"
-                                : "text-[#9CA3AF] group-hover:text-[#F3F4F6]"
+                                ? "text-primary"
+                                : "text-sidebar-foreground/65 group-hover:text-white"
                             )}
                           />
 
@@ -290,7 +295,7 @@ export function AppSidebar({
                             <>
                               <span className="truncate flex-1">{item.label}</span>
                               {item.badge && (
-                                <span className="rounded-full bg-[#F97316]/15 border border-[#F97316]/20 px-1.5 py-0.5 text-[9px] font-bold text-[#F97316]">
+                                <span className="rounded-full bg-primary/20 border border-primary/30 px-1.5 py-0.5 text-[9px] font-bold text-primary">
                                   {item.badge}
                                 </span>
                               )}
@@ -307,17 +312,17 @@ export function AppSidebar({
 
           {/* Platform Admin Link */}
           {user?.isPlatformAdmin && (
-            <div className="pt-2 border-t border-[#292E3A]">
+            <div className="pt-2 border-t border-white/10">
               <Link
                 href="/platform"
                 onClick={onCloseMobile}
                 title={collapsed ? "Platform Admin" : undefined}
                 className={cn(
-                  "flex items-center rounded-xl text-xs font-semibold text-[#F97316] hover:bg-[#F97316]/15 transition",
+                  "flex items-center rounded-xl text-xs font-semibold text-primary hover:bg-primary/15 transition",
                   collapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"
                 )}
               >
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#F97316]" />
+                <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
                 {!collapsed && <span>Platform Admin →</span>}
               </Link>
             </div>

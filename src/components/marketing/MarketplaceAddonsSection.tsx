@@ -29,7 +29,7 @@ export default function MarketplaceAddonsSection() {
         { label: "Pooja Hegde (Silver Tier)", detail: "6 Visits • ₹7,850 spent", points: "150 Pts" },
         { label: "Arjun Nair (Platinum Tier)", detail: "28 Visits • ₹42,100 spent", points: "980 Pts" },
       ],
-      ctaLink: "/features/crm",
+      ctaLink: "/features/crm-loyalty",
       ctaText: "Explore CRM & Loyalty",
     },
     {
@@ -109,16 +109,16 @@ export default function MarketplaceAddonsSection() {
   const activeModule = modules[activeTab];
 
   return (
-    <section className="py-20 bg-[#F8FAF9] border-b border-[#E5EBE7]">
+    <section className="py-20 bg-background border-b border-border">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5EE] text-[#16845B] border border-[#16845B]/20">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-primary/15 text-primary border border-primary/20">
             APP MARKETPLACE & ADD-ONS
           </span>
-          <h2 className="mt-3 text-2xl sm:text-4xl font-black text-[#172B25] tracking-tight">
+          <h2 className="mt-3 text-2xl sm:text-4xl font-black text-foreground tracking-tight">
             Add-ons to Supercharge Your Restaurant POS
           </h2>
-          <p className="mt-3 text-sm sm:text-base text-[#718078] leading-relaxed">
+          <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
             Plug in specialized modules that elevate customer experience, streamline back-of-house operations, and maximize revenue.
           </p>
         </div>
@@ -134,11 +134,11 @@ export default function MarketplaceAddonsSection() {
                 onClick={() => setActiveTab(idx)}
                 className={`inline-flex items-center gap-2 px-5 py-3 rounded-full text-xs sm:text-sm font-bold transition-all duration-200 ${
                   isSelected
-                    ? "bg-[#16845B] text-white shadow-md shadow-[#16845B]/20 scale-[1.02]"
-                    : "bg-white text-[#718078] border border-[#E5EBE7] hover:border-[#16845B]/40 hover:text-[#172B25]"
+                    ? "bg-primary text-white shadow-md shadow-[#16845B]/20 scale-[1.02]"
+                    : "bg-surface text-muted-foreground border border-border hover:border-primary/40 hover:text-foreground"
                 }`}
               >
-                <Icon className={`h-4 w-4 ${isSelected ? "text-white" : "text-[#16845B]"}`} />
+                <Icon className={`h-4 w-4 ${isSelected ? "text-white" : "text-primary"}`} />
                 <span>{mod.tabTitle}</span>
               </button>
             );
@@ -146,24 +146,24 @@ export default function MarketplaceAddonsSection() {
         </div>
 
         {/* Active Content Showcase */}
-        <div className="mt-10 rounded-3xl bg-white border border-[#E5EBE7] p-6 sm:p-10 shadow-xs">
+        <div className="mt-10 rounded-3xl bg-surface border border-border p-6 sm:p-10 shadow-xs">
           <div className="grid lg:grid-cols-2 gap-10 items-center">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5EE] text-[#16845B] mb-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-primary/15 text-primary mb-4">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 <span>{activeModule.badge}</span>
               </div>
-              <h3 className="text-xl sm:text-2xl font-black text-[#172B25] leading-snug">
+              <h3 className="text-xl sm:text-2xl font-black text-foreground leading-snug">
                 {activeModule.title}
               </h3>
-              <p className="mt-4 text-sm text-[#718078] leading-relaxed">
+              <p className="mt-4 text-sm text-muted-foreground leading-relaxed">
                 {activeModule.description}
               </p>
 
               <div className="mt-6 space-y-2.5">
                 {activeModule.features.map((feat, fIdx) => (
-                  <div key={fIdx} className="flex items-start gap-2.5 text-xs font-medium text-[#172B25]">
-                    <CheckCircle2 className="h-4 w-4 text-[#16845B] shrink-0 mt-0.5" />
+                  <div key={fIdx} className="flex items-start gap-2.5 text-xs font-medium text-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                     <span>{feat}</span>
                   </div>
                 ))}
@@ -172,47 +172,47 @@ export default function MarketplaceAddonsSection() {
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <Link
                   href={activeModule.ctaLink}
-                  className="rounded-full bg-[#16845B] px-6 py-3 text-xs sm:text-sm font-bold text-white hover:bg-[#116B49] transition shadow-xs flex items-center gap-2"
+                  className="rounded-full bg-primary px-6 py-3 text-xs sm:text-sm font-bold text-white hover:bg-primary-hover transition shadow-xs flex items-center gap-2"
                 >
                   <span>{activeModule.ctaText}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <div className="text-xs font-bold text-[#16845B] bg-[#E8F5EE] px-3.5 py-2 rounded-full border border-[#16845B]/20">
+                <div className="text-xs font-bold text-primary bg-primary/15 px-3.5 py-2 rounded-full border border-primary/20">
                   ⚡ Impact: {activeModule.metric}
                 </div>
               </div>
             </div>
 
             {/* Interactive Preview Panel */}
-            <div className="rounded-2xl bg-[#F8FAF9] border border-[#E5EBE7] p-5 sm:p-6 shadow-inner">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E5EBE7]">
-                <div className="text-xs font-bold text-[#172B25] flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#16845B] animate-pulse" />
+            <div className="rounded-2xl bg-background border border-border p-5 sm:p-6 shadow-inner">
+              <div className="flex items-center justify-between pb-3 border-b border-border">
+                <div className="text-xs font-bold text-foreground flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-primary animate-pulse" />
                   <span>{activeModule.previewHeadline}</span>
                 </div>
-                <span className="text-[11px] font-mono text-[#718078]">Live System Preview</span>
+                <span className="text-[11px] font-mono text-muted-foreground">Live System Preview</span>
               </div>
 
               <div className="mt-4 space-y-3">
                 {activeModule.previewItems.map((item, pIdx) => (
                   <div
                     key={pIdx}
-                    className="p-3.5 rounded-xl bg-white border border-[#E5EBE7] flex items-center justify-between hover:border-[#16845B]/40 transition-colors shadow-2xs"
+                    className="p-3.5 rounded-xl bg-surface border border-border flex items-center justify-between hover:border-primary/40 transition-colors shadow-2xs"
                   >
                     <div>
-                      <div className="text-xs font-bold text-[#172B25]">{item.label}</div>
-                      <div className="text-[11px] text-[#718078] mt-0.5">{item.detail}</div>
+                      <div className="text-xs font-bold text-foreground">{item.label}</div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5">{item.detail}</div>
                     </div>
-                    <span className="text-xs font-extrabold text-[#16845B] bg-[#E8F5EE] px-3 py-1 rounded-full">
+                    <span className="text-xs font-extrabold text-primary bg-primary/15 px-3 py-1 rounded-full">
                       {item.points}
                     </span>
                   </div>
                 ))}
               </div>
 
-              <div className="mt-4 p-3 rounded-xl bg-[#E8F5EE]/60 border border-[#16845B]/20 text-[11px] text-[#172B25] flex items-center justify-between">
+              <div className="mt-4 p-3 rounded-xl bg-primary/12 border border-primary/20 text-[11px] text-foreground flex items-center justify-between">
                 <span>Enterprise grade module with instant activation</span>
-                <span className="font-bold text-[#16845B]">Plug & Play</span>
+                <span className="font-bold text-primary">Plug & Play</span>
               </div>
             </div>
           </div>

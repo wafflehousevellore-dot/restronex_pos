@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Modal, Pressable, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -19,7 +20,7 @@ import {
   Screen,
   Skeleton,
 } from "@/components/ui";
-import { colors, formatDateTime, formatMoney, spacing } from "@/theme/tokens";
+import { formatDateTime, formatMoney, spacing } from "@/theme/tokens";
 import { enqueueOfflineMutation, generateIdempotencyKey } from "@/lib/offline-queue";
 import { hasMobilePermission } from "@/lib/permissions";
 
@@ -55,6 +56,7 @@ const ACTIONS: Array<{ id: AdjustAction; label: string }> = [
 ];
 
 export default function InventoryScreen() {
+  const colors = useThemeColors();
   const qc = useQueryClient();
   const { api, context, activeOutletId, isOnline, showToast } = useAppSession();
   const [permission, requestPermission] = useCameraPermissions();
@@ -188,7 +190,7 @@ export default function InventoryScreen() {
       }
 
       const payload = {
-        itemId: selectedItem.id,
+        id: selectedItem.id,
         outletId: activeOutletId || selectedItem.outletId,
         action,
         quantity: String(qtyNum),
@@ -538,24 +540,9 @@ export default function InventoryScreen() {
           <CameraView
             style={{ flex: 1 }}
             onBarcodeScanned={(res) => {
-              const code = String(res.data || "").trim();
               setScannerOpen(false);
-              setSearch(code);
-              if (code) {
-                void api
-                  .get<{ found: boolean; item?: InventoryItemDTO }>(
-                    `${API_ENDPOINTS.inventoryBarcode}?code=${encodeURIComponent(code)}`
-                  )
-                  .then((r) => {
-                    if (r?.found && r.item) {
-                      setSelectedItem(r.item);
-                      showToast(`Matched: ${r.item.name}`);
-                    } else {
-                      showToast(`Scanned: ${code}`);
-                    }
-                  })
-                  .catch(() => showToast(`Scanned: ${code}`));
-              }
+              setSearch(res.data);
+              showToast(`Scanned: ${res.data}`);
             }}
           />
           <View style={{ padding: 20, backgroundColor: colors.primarySurface }}>

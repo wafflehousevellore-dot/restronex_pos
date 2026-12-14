@@ -1,4 +1,5 @@
 import React from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Linking, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
@@ -12,10 +13,11 @@ import {
   Screen,
   Skeleton,
 } from "@/components/ui";
-import { colors, formatMoney, spacing } from "@/theme/tokens";
+import { formatMoney, spacing } from "@/theme/tokens";
 import { resolveApiBaseUrl } from "@/lib/api-client";
 
 export default function SubscriptionAndBillingScreen() {
+  const colors = useThemeColors();
   const qc = useQueryClient();
   const { api, context, showToast } = useAppSession();
   const isOwner = (context?.activeRole || "").toUpperCase() === "OWNER";

@@ -22,7 +22,8 @@ import {
   Utensils,
   UtensilsCrossed,
 } from "lucide-react-native";
-import { useTheme } from "@/context/ThemeContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { useResponsive } from "@/hooks/useResponsive";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useAppSession } from "@/context/AppSessionContext";
@@ -77,8 +78,9 @@ const HIDDEN_TAB_SCREENS = [
 ] as const;
 
 export default function AppLayout() {
+  const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
   const { isTablet } = useResponsive();
-  const { palette } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
   const { context } = useAppSession();
@@ -94,18 +96,18 @@ export default function AppLayout() {
       (item) => !item.perm || hasMobilePermission(role, item.perm)
     );
     return (
-      <View style={{ flex: 1, flexDirection: "row", backgroundColor: palette.background }}>
+      <View style={{ flex: 1, flexDirection: "row", backgroundColor: colors.background }}>
         <View
           style={{
             width: 224,
-            backgroundColor: palette.primarySurface,
+            backgroundColor: colors.sidebar,
             borderRightWidth: 1,
-            borderRightColor: palette.border,
-            paddingTop: 44,
+            borderRightColor: "rgba(255,255,255,0.08)",
+            paddingTop: Math.max(24, insets.top + 12),
           }}
         >
           <View style={{ paddingHorizontal: 18, marginBottom: 10 }}>
-            <BrandLogo size="small" />
+            <BrandLogo size="small" variant="dark" />
           </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 24, gap: 4 }}>
             {visibleSidebar.map(({ name, href, label, Icon }) => {
@@ -114,20 +116,22 @@ export default function AppLayout() {
                 <Pressable
                   key={name}
                   onPress={() => router.replace(href as never)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
                   style={{
-                    minHeight: 44,
+                    minHeight: 48,
                     borderRadius: 10,
                     paddingHorizontal: 12,
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 10,
-                    backgroundColor: active ? palette.primarySoft : "transparent",
+                    backgroundColor: active ? colors.primarySoft : "transparent",
                   }}
                 >
-                  <Icon size={17} color={active ? palette.primary : palette.textSecondary} />
+                  <Icon size={17} color={active ? colors.primary : colors.sidebarForeground} />
                   <Text
                     style={{
-                      color: active ? palette.textPrimary : palette.textSecondary,
+                      color: active ? "#FFFFFF" : colors.sidebarForeground,
                       fontWeight: active ? "700" : "600",
                       fontSize: 13,
                     }}
@@ -152,14 +156,14 @@ export default function AppLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: palette.primarySurface,
-          borderTopColor: palette.border,
-          height: 64,
-          paddingBottom: 8,
+          backgroundColor: colors.primarySurface,
+          borderTopColor: colors.border,
+          height: 58 + Math.max(8, insets.bottom),
+          paddingBottom: Math.max(8, insets.bottom),
           paddingTop: 6,
         },
-        tabBarActiveTintColor: palette.primary,
-        tabBarInactiveTintColor: palette.textSecondary,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
         tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
       }}
     >

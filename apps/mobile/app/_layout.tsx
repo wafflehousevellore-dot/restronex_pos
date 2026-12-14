@@ -7,8 +7,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { clerkTokenCache } from "@/lib/storage";
 import { AppSessionProvider } from "@/context/AppSessionContext";
-import { ThemeProvider, useTheme } from "@/context/ThemeContext";
 import { colors } from "@/theme/tokens";
+import { MobileThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { Button, Screen } from "@/components/ui";
 
 const queryClient = new QueryClient({
@@ -56,18 +56,18 @@ class MobileErrorBoundary extends React.Component<
   }
 }
 
-function ThemedNavigator() {
-  const { palette, resolvedScheme } = useTheme();
+function ThemedNavigation() {
+  const { theme, colors: activeColors } = useTheme();
   return (
-    <AppSessionProvider>
-      <StatusBar style={resolvedScheme === "dark" ? "light" : "dark"} />
+    <>
+      <StatusBar style={theme === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: palette.background },
+          contentStyle: { backgroundColor: activeColors.background },
         }}
       />
-    </AppSessionProvider>
+    </>
   );
 }
 
@@ -77,15 +77,17 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <MobileErrorBoundary>
-        <ClerkProvider publishableKey={publishableKey} tokenCache={clerkTokenCache}>
-          <QueryClientProvider client={queryClient}>
-            <ThemeProvider>
-              <ThemedNavigator />
-            </ThemeProvider>
-          </QueryClientProvider>
-        </ClerkProvider>
-      </MobileErrorBoundary>
+      <MobileThemeProvider>
+        <MobileErrorBoundary>
+          <ClerkProvider publishableKey={publishableKey} tokenCache={clerkTokenCache}>
+            <QueryClientProvider client={queryClient}>
+              <AppSessionProvider>
+                <ThemedNavigation />
+              </AppSessionProvider>
+            </QueryClientProvider>
+          </ClerkProvider>
+        </MobileErrorBoundary>
+      </MobileThemeProvider>
     </SafeAreaProvider>
   );
 }

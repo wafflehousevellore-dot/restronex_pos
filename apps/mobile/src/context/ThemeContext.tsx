@@ -9,7 +9,7 @@ import type {
   TextScaleMode,
   UserAppearancePreferences,
 } from "@restronex/shared-types";
-import { buildThemePalette, lightColors } from "@/theme/tokens";
+import { getThemeColors, lightColors } from "@/theme/tokens";
 import type { RestroNexApiClient } from "@/lib/api-client";
 
 const STORAGE_KEY = "restronex_appearance";
@@ -67,8 +67,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [preferences.mode, osScheme]);
 
   const palette = useMemo(
-    () => buildThemePalette(resolvedScheme, preferences.accent),
-    [resolvedScheme, preferences.accent]
+    () => getThemeColors(resolvedScheme),
+    [resolvedScheme]
   );
 
   const syncFromServer = useCallback(async (api: RestroNexApiClient) => {

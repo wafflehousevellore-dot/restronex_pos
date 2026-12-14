@@ -1,12 +1,14 @@
 import React, { useEffect } from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth, useClerk } from "@clerk/clerk-expo";
 import { useAppSession } from "@/context/AppSessionContext";
-import { colors } from "@/theme/tokens";
+
 import { Button, Card, ErrorState, Screen } from "@/components/ui";
 
 export default function IndexGate() {
+  const colors = useThemeColors();
   const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
   const { signOut } = useClerk();
@@ -27,25 +29,6 @@ export default function IndexGate() {
       }
     }
   }, [isLoaded, isSignedIn, loadingContext, context, router]);
-
-  if (!isLoaded || loadingContext) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: colors.background,
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 12,
-        }}
-      >
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
-          Loading RestroNex Workspace...
-        </Text>
-      </View>
-    );
-  }
 
   if (sessionExpired) {
     return (
@@ -79,21 +62,8 @@ export default function IndexGate() {
   if (contextError) {
     return (
       <Screen>
-        <View style={{ paddingTop: 48, gap: 12 }}>
+        <View style={{ paddingTop: 48 }}>
           <ErrorState message={contextError} onRetry={() => void refreshContext()} />
-          {contextErrorCode ? (
-            <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: "center" }}>
-              Diagnostic code: {contextErrorCode}
-            </Text>
-          ) : null}
-          <Button
-            title="Sign Out"
-            variant="ghost"
-            onPress={async () => {
-              await signOut().catch(() => {});
-              router.replace("/(auth)/login");
-            }}
-          />
         </View>
       </Screen>
     );

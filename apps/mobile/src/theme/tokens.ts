@@ -1,157 +1,157 @@
-import type { AccentPreset } from "@restronex/shared-types";
+export type ThemeMode = "light" | "dark";
 
-/**
- * Centralized RestroNex Mobile Design Tokens
- * Single source of truth matching src/app/globals.css Light & Dark variables.
- */
-export const lightColors = {
-  background: "#F8FAF9",
-  surface: "#FFFFFF",
-  surfaceSecondary: "#F0F4F2",
-  primarySurface: "#FFFFFF",
-  cardSurface: "#FFFFFF",
-  elevatedSurface: "#F0F4F2",
+export interface ThemeColors {
+  // Unified Semantic Tokens (Web & Mobile Parity)
+  background: string;
+  surface: string;
+  surfaceSecondary: string;
+  surfaceElevated: string;
+  sidebar: string;
+  sidebarForeground: string;
+  primary: string;
+  primaryHover: string;
+  primaryForeground: string;
+  accent: string;
+  accentForeground: string;
+  foreground: string;
+  mutedForeground: string;
+  border: string;
+  focusRing: string;
+  disabledBg: string;
+  disabledForeground: string;
+  success: string;
+  successText: string;
+  warning: string;
+  warningText: string;
+  destructive: string;
+  destructiveText: string;
+  info: string;
+  infoText: string;
 
-  foreground: "#172B25",
-  textPrimary: "#172B25",
-  textSecondary: "#718078",
-  muted: "#F0F4F2",
-  mutedForeground: "#718078",
-  textMuted: "#718078",
-
-  border: "#E5EBE7",
-  input: "#E5EBE7",
-  divider: "#D1DDD6",
-
-  primary: "#16845B",
-  primaryForeground: "#FFFFFF",
-  primaryHover: "#116B49",
-  primarySoft: "#E8F5EE",
-
-  secondary: "#E8F5EE",
-  secondaryForeground: "#16845B",
-  accent: "#E8F5EE",
-  accentForeground: "#16845B",
-
-  success: "#16845B",
-  successForeground: "#FFFFFF",
-  successSoft: "#E8F5EE",
-
-  warning: "#F59E0B",
-  warningForeground: "#78350F",
-  warningSoft: "#FEF3C7",
-
-  destructive: "#EF4444",
-  destructiveForeground: "#FFFFFF",
-  danger: "#EF4444",
-  dangerSoft: "#FEE2E2",
-
-  info: "#0284C7",
-  infoForeground: "#FFFFFF",
-  infoSoft: "#E0F2FE",
-
-  white: "#FFFFFF",
-  backdrop: "rgba(23, 43, 37, 0.45)",
-};
-
-export const darkColors: typeof lightColors = {
-  background: "#0B1411",
-  surface: "#12201B",
-  surfaceSecondary: "#182923",
-  primarySurface: "#12201B",
-  cardSurface: "#12201B",
-  elevatedSurface: "#182923",
-
-  foreground: "#ECF5F0",
-  textPrimary: "#ECF5F0",
-  textSecondary: "#96ABA1",
-  muted: "#182923",
-  mutedForeground: "#96ABA1",
-  textMuted: "#96ABA1",
-
-  border: "#233830",
-  input: "#233830",
-  divider: "#2A4239",
-
-  primary: "#1FA371",
-  primaryForeground: "#FFFFFF",
-  primaryHover: "#26B881",
-  primarySoft: "#173329",
-
-  secondary: "#173329",
-  secondaryForeground: "#7CE0B6",
-  accent: "#173329",
-  accentForeground: "#7CE0B6",
-
-  success: "#1FA371",
-  successForeground: "#FFFFFF",
-  successSoft: "#173329",
-
-  warning: "#F59E0B",
-  warningForeground: "#FEF3C7",
-  warningSoft: "#3B2809",
-
-  destructive: "#EF4444",
-  destructiveForeground: "#FFFFFF",
-  danger: "#F87171",
-  dangerSoft: "#3B1518",
-
-  info: "#38BDF8",
-  infoForeground: "#082F49",
-  infoSoft: "#0C2D42",
-
-  white: "#FFFFFF",
-  backdrop: "rgba(0, 0, 0, 0.68)",
-};
-
-export const ACCENT_SWATCHES: Record<AccentPreset, { light: string; dark: string; hover: string }> = {
-  EMERALD: { light: "#16845B", dark: "#1FA371", hover: "#116B49" },
-  TEAL: { light: "#0F766E", dark: "#14B8A6", hover: "#0D9488" },
-  FOREST: { light: "#15803D", dark: "#22C55E", hover: "#166534" },
-  AMBER: { light: "#B45309", dark: "#F59E0B", hover: "#D97706" },
-};
-
-export function buildThemePalette(scheme: "light" | "dark", accent: AccentPreset) {
-  const base = scheme === "dark" ? darkColors : lightColors;
-  const sw = ACCENT_SWATCHES[accent] || ACCENT_SWATCHES.EMERALD;
-  const primary = scheme === "dark" ? sw.dark : sw.light;
-  return {
-    ...base,
-    primary,
-    primaryHover: sw.hover,
-    secondaryForeground: primary,
-    accentForeground: primary,
-  };
+  // Backward-compatible Mobile Aliases
+  primarySurface: string;
+  cardSurface: string;
+  elevatedSurface: string;
+  textPrimary: string;
+  textSecondary: string;
+  textMuted: string;
+  primarySoft: string;
+  successSoft: string;
+  warningSoft: string;
+  danger: string;
+  dangerSoft: string;
+  white: string;
 }
 
-export const colors = lightColors;
+export const lightColors: ThemeColors = {
+  background: "#F5F6F7",
+  surface: "#FFFFFF",
+  surfaceSecondary: "#F1F2F3",
+  surfaceElevated: "#FFFFFF",
+  sidebar: "#17191D",
+  sidebarForeground: "#D5D8DD",
+  primary: "#D93627",
+  primaryHover: "#C52F23",
+  primaryForeground: "#FFFFFF",
+  accent: "#F2A23A",
+  accentForeground: "#202329",
+  foreground: "#202329",
+  mutedForeground: "#666B74",
+  border: "#E5E7EA",
+  focusRing: "#D93627",
+  disabledBg: "#EAECEF",
+  disabledForeground: "#767B84",
+  success: "#269B62",
+  successText: "#1B7A4B",
+  warning: "#D99527",
+  warningText: "#8F5B0C",
+  destructive: "#D94242",
+  destructiveText: "#B92D2D",
+  info: "#3986C8",
+  infoText: "#2566A0",
 
-export const typography = {
-  h1: { fontSize: 24, fontWeight: "800" as const, letterSpacing: -0.4 },
-  h2: { fontSize: 20, fontWeight: "800" as const, letterSpacing: -0.3 },
-  h3: { fontSize: 16, fontWeight: "700" as const },
-  body: { fontSize: 15, fontWeight: "400" as const },
-  bodyBold: { fontSize: 15, fontWeight: "700" as const },
-  caption: { fontSize: 12, fontWeight: "600" as const },
-  badge: { fontSize: 11, fontWeight: "700" as const },
-} as const;
+  primarySurface: "#FFFFFF",
+  cardSurface: "#FFFFFF",
+  elevatedSurface: "#F1F2F3",
+  textPrimary: "#202329",
+  textSecondary: "#666B74",
+  textMuted: "#666B74",
+  primarySoft: "rgba(217, 54, 39, 0.12)",
+  successSoft: "rgba(38, 155, 98, 0.12)",
+  warningSoft: "rgba(217, 149, 39, 0.14)",
+  danger: "#D94242",
+  dangerSoft: "rgba(217, 66, 66, 0.12)",
+  white: "#FFFFFF",
+};
 
-export const shadows = {
-  card: {
-    shadowColor: "#172B25",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+export const darkColors: ThemeColors = {
+  background: "#101216",
+  surface: "#181B21",
+  surfaceSecondary: "#20242C",
+  surfaceElevated: "#242933",
+  sidebar: "#0B0D10",
+  sidebarForeground: "#D5D8DD",
+  primary: "#FF5542",
+  primaryHover: "#E74635",
+  primaryForeground: "#101216",
+  accent: "#F2A23A",
+  accentForeground: "#101216",
+  foreground: "#F4F5F7",
+  mutedForeground: "#A0A5AF",
+  border: "#30343D",
+  focusRing: "#FF5542",
+  disabledBg: "#1F232B",
+  disabledForeground: "#7B818C",
+  success: "#34B778",
+  successText: "#4CC98B",
+  warning: "#F2B249",
+  warningText: "#F2B249",
+  destructive: "#FF6B6B",
+  destructiveText: "#FF7A7A",
+  info: "#5AA5E6",
+  infoText: "#6EB4F0",
+
+  primarySurface: "#181B21",
+  cardSurface: "#181B21",
+  elevatedSurface: "#242933",
+  textPrimary: "#F4F5F7",
+  textSecondary: "#A0A5AF",
+  textMuted: "#A0A5AF",
+  primarySoft: "rgba(255, 85, 66, 0.14)",
+  successSoft: "rgba(52, 183, 120, 0.14)",
+  warningSoft: "rgba(242, 178, 73, 0.14)",
+  danger: "#FF6B6B",
+  dangerSoft: "rgba(255, 107, 107, 0.14)",
+  white: "#FFFFFF",
+};
+
+export function getThemeColors(mode: ThemeMode): ThemeColors {
+  return mode === "dark" ? darkColors : lightColors;
+}
+
+const activeThemeState: { mode: ThemeMode; palette: ThemeColors } = {
+  mode: "light",
+  palette: lightColors,
+};
+
+export function setActiveThemeMode(mode: ThemeMode): void {
+  activeThemeState.mode = mode;
+  activeThemeState.palette = getThemeColors(mode);
+}
+
+export function getActiveThemeMode(): ThemeMode {
+  return activeThemeState.mode;
+}
+
+/**
+ * Dynamic proxy preserving existing `colors.xyz` imports across all screens
+ * while returning the active Light or Dark semantic token.
+ */
+export const colors: ThemeColors = new Proxy(lightColors, {
+  get(_target, prop: keyof ThemeColors) {
+    return activeThemeState.palette[prop];
   },
-  elevated: {
-    shadowColor: "#172B25",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.09,
-    shadowRadius: 14,
-    elevation: 4,
-  },
-} as const;
+}) as ThemeColors;
 
 export const spacing = {
   xs: 4,

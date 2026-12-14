@@ -160,14 +160,14 @@ export function KDSTicketCard({
 
   return (
     <div
-      className={`bg-white rounded-2xl border-2 flex flex-col justify-between overflow-hidden shadow-sm transition relative select-none ${
+      className={`bg-surface rounded-2xl border-2 flex flex-col justify-between overflow-hidden shadow-sm transition relative select-none ${
         isRush
           ? "border-rose-500 ring-2 ring-rose-500/30"
           : isDelayed
-          ? "border-rose-400 bg-rose-50/20"
+          ? "border-rose-400 bg-rose-500/12"
           : ticket.status === "READY"
           ? "border-emerald-500"
-          : "border-slate-300"
+          : "border-border"
       }`}
     >
       {/* 1. Header with Status, Order Number, Table & Timer */}
@@ -221,7 +221,7 @@ export function KDSTicketCard({
         <div className="text-right shrink-0">
           <div
             className={`flex items-center gap-1 font-mono font-black text-sm px-2 py-0.5 rounded ${
-              isDelayed ? "bg-white text-rose-700 animate-pulse" : "bg-black/30 text-white"
+              isDelayed ? "bg-surface text-rose-600 dark:text-rose-400 animate-pulse" : "bg-black/30 text-white"
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
@@ -246,8 +246,8 @@ export function KDSTicketCard({
               onClick={() => toggleItemCompleted(item.id)}
               className={`p-2 rounded-xl border transition cursor-pointer flex items-start gap-2.5 ${
                 isDone
-                  ? "bg-slate-100/80 border-slate-200 opacity-60 line-through text-slate-400"
-                  : "bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-900"
+                  ? "bg-surface-secondary/80 border-border opacity-60 line-through text-slate-400"
+                  : "bg-surface-secondary border-border hover:border-border text-foreground"
               }`}
             >
               <input
@@ -263,11 +263,11 @@ export function KDSTicketCard({
                     <span className="w-6 h-6 rounded-md bg-slate-900 text-white font-black text-xs flex items-center justify-center shrink-0">
                       {item.quantity}×
                     </span>
-                    <span className="font-black text-sm text-slate-900 tracking-tight">
+                    <span className="font-black text-sm text-foreground tracking-tight">
                       {item.name}
                     </span>
                     {item.variantName && (
-                      <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-200 text-slate-800">
+                      <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-surface-secondary text-foreground">
                         {item.variantName}
                       </span>
                     )}
@@ -276,9 +276,9 @@ export function KDSTicketCard({
 
                 {/* Modifiers & Addons */}
                 {item.addons && item.addons.length > 0 && (
-                  <div className="text-[11px] font-semibold text-slate-600 pl-4 border-l-2 border-slate-300 space-y-0.5 mt-1">
+                  <div className="text-[11px] font-semibold text-muted-foreground pl-4 border-l-2 border-border space-y-0.5 mt-1">
                     {item.addons.map((a) => (
-                      <p key={a.id} className="text-[#16845B]">
+                      <p key={a.id} className="text-primary">
                         + {a.optionNameSnapshot}
                       </p>
                     ))}
@@ -287,7 +287,7 @@ export function KDSTicketCard({
 
                 {/* Item-level special note */}
                 {item.notes && (
-                  <p className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 mt-1">
+                  <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-500/12 px-2 py-0.5 rounded border border-amber-500/25 mt-1">
                     Special: {item.notes}
                   </p>
                 )}
@@ -299,7 +299,7 @@ export function KDSTicketCard({
         {/* Global Order Special Instructions */}
         {ticket.order.notes && (
           <div className="p-2.5 bg-amber-100/70 border border-amber-300 rounded-xl text-amber-950 font-bold text-xs">
-            <span className="block text-[10px] uppercase tracking-wider text-amber-800">
+            <span className="block text-[10px] uppercase tracking-wider text-amber-800 dark:text-amber-300">
               Kitchen Instructions:
             </span>
             <p>{ticket.order.notes}</p>
@@ -308,16 +308,16 @@ export function KDSTicketCard({
       </div>
 
       {/* 3. Ticket Actions Footer */}
-      <div className="p-2.5 bg-slate-100 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+      <div className="p-2.5 bg-surface-secondary border-t border-border flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1">
           {/* Reprint KOT */}
           <button
             type="button"
             onClick={() => onReprintKot(ticket)}
-            className="p-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition"
+            className="p-2 rounded-lg border border-border bg-surface hover:bg-surface-secondary text-foreground transition"
             title={`Reprint KOT (Reprinted ${ticket.reprintCount} times)`}
           >
-            <Printer className="w-4 h-4 text-slate-600" />
+            <Printer className="w-4 h-4 text-muted-foreground" />
           </button>
 
           {/* Toggle Rush Priority */}
@@ -327,7 +327,7 @@ export function KDSTicketCard({
             className={`p-2 rounded-lg border transition ${
               isRush
                 ? "bg-rose-600 border-rose-600 text-white"
-                : "bg-white border-slate-300 text-slate-600 hover:text-rose-600 hover:bg-rose-50"
+                : "bg-surface border-border text-muted-foreground hover:text-rose-600 hover:bg-rose-500/12"
             }`}
             title="Toggle Rush Priority"
           >

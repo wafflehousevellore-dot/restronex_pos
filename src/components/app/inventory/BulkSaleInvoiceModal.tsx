@@ -39,34 +39,34 @@ export function BulkSaleInvoiceModal({ sale, isOpen, onClose }: BulkSaleInvoiceM
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in overflow-y-auto">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full border border-gray-200 overflow-hidden flex flex-col my-auto max-h-[92vh]">
+      <div className="bg-surface text-foreground rounded-3xl shadow-3d-lg max-w-2xl w-full border border-border overflow-hidden flex flex-col my-auto max-h-[92vh]">
         {/* Top Control Bar (Hidden when printing) */}
-        <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/70 print:hidden">
+        <div className="p-4 border-b border-border flex items-center justify-between bg-surface-secondary print:hidden">
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-success/12 text-[var(--success-text)] border border-success/25">
               Bulk Sales Invoice
             </span>
-            <span className="text-xs font-mono font-bold text-gray-700">{sale.invoiceNumber}</span>
+            <span className="text-xs font-mono font-bold text-foreground">{sale.invoiceNumber}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="px-3.5 py-1.5 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-3d-sm transition flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               Print
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition cursor-pointer"
+              className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-surface-elevated transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Printable Invoice Container */}
-        <div ref={printAreaRef} className="p-6 sm:p-8 flex-1 overflow-y-auto space-y-6 text-[#172B25] print:p-0">
+        {/* Printable Invoice Container (keeps crisp white paper when printing) */}
+        <div ref={printAreaRef} className="p-6 sm:p-8 flex-1 overflow-y-auto space-y-6 text-foreground print:bg-white print:text-black print:p-0">
           {/* Business Header */}
           <div className="flex items-start justify-between border-b border-gray-200 pb-5">
             <div>
@@ -87,7 +87,7 @@ export function BulkSaleInvoiceModal({ sale, isOpen, onClose }: BulkSaleInvoiceM
             </div>
 
             <div className="text-right">
-              <div className="text-xl font-black text-[#16845B]">TAX INVOICE</div>
+              <div className="text-xl font-black text-primary">TAX INVOICE</div>
               <div className="text-xs font-mono font-bold text-gray-800 mt-1">
                 #{sale.invoiceNumber}
               </div>
@@ -139,10 +139,10 @@ export function BulkSaleInvoiceModal({ sale, isOpen, onClose }: BulkSaleInvoiceM
                 <span
                   className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                     sale.status === "CONFIRMED"
-                      ? "bg-emerald-100 text-emerald-800"
+                      ? "bg-emerald-100 text-emerald-800 dark:text-emerald-300"
                       : sale.status === "DRAFT"
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-red-100 text-red-800"
+                      ? "bg-amber-100 text-amber-800 dark:text-amber-300"
+                      : "bg-red-100 text-red-800 dark:text-red-300"
                   }`}
                 >
                   {sale.status} • {sale.paymentStatus || "PAID"}
@@ -200,7 +200,7 @@ export function BulkSaleInvoiceModal({ sale, isOpen, onClose }: BulkSaleInvoiceM
                 <span className="font-mono font-bold">{formatINR(sale.subtotalPaise)}</span>
               </div>
               {sale.discountPaise > 0 && (
-                <div className="flex justify-between text-emerald-700">
+                <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
                   <span>Total Discount:</span>
                   <span className="font-mono font-bold">-{formatINR(sale.discountPaise)}</span>
                 </div>
@@ -213,7 +213,7 @@ export function BulkSaleInvoiceModal({ sale, isOpen, onClose }: BulkSaleInvoiceM
               )}
               <div className="flex justify-between text-sm font-black text-[#172B25] pt-2 border-t border-gray-200">
                 <span>Grand Total:</span>
-                <span className="font-mono text-[#16845B] text-base">{formatINR(sale.totalPaise)}</span>
+                <span className="font-mono text-primary text-base">{formatINR(sale.totalPaise)}</span>
               </div>
             </div>
           </div>

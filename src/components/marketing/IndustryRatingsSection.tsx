@@ -1,159 +1,120 @@
-import React from "react";
-import Image from "next/image";
-import { Star, Award, ShieldCheck, HeartHandshake, Quote } from "lucide-react";
+import Link from "next/link";
+import { CreditCard, MessageSquare, Printer, ShieldCheck, ArrowRight, CheckCircle2 } from "lucide-react";
 
 export default function IndustryRatingsSection() {
-  const reviews = [
+  const integrations = [
     {
-      platform: "Google Customer Reviews",
-      score: "4.8",
-      max: "5.0",
-      count: "12,400+ Restaurateurs",
-      badge: "Highest Customer Satisfaction",
-      icon: Star,
+      name: "Razorpay Checkout & UPI",
+      category: "Payments & Subscriptions",
+      desc: "HMAC-SHA256 verified webhooks, dynamic UPI QR codes, card settlement, and outlet subscription billing.",
+      icon: CreditCard,
     },
     {
-      platform: "SoftwareSuggest Awards",
-      score: "4.9",
-      max: "5.0",
-      count: "Best Support & Usability",
-      badge: "Leader in Restaurant POS",
-      icon: Award,
+      name: "Meta WhatsApp Cloud API",
+      category: "Customer Receipts",
+      desc: "Automated PDF tax invoice delivery after settlement with customer consent and 1-click wa.me fallback.",
+      icon: MessageSquare,
     },
     {
-      platform: "Capterra Hospitality",
-      score: "4.9",
-      max: "5.0",
-      count: "Top Enterprise Reliability",
-      badge: "Zero-Downtime Verified",
+      name: "ESC/POS Thermal Printers",
+      category: "Counter & Kitchen Hardware",
+      desc: "Direct 80mm and 58mm printing over Bluetooth SPP on Android/web, Ethernet LAN port 9100, and USB.",
+      icon: Printer,
+    },
+    {
+      name: "Clerk Organization Auth",
+      category: "Access & Role Security",
+      desc: "Role-scoped portals for Owners, Managers, Cashiers, Waiters, and Kitchen staff with audit logging.",
       icon: ShieldCheck,
-    },
-    {
-      platform: "G2 Crowd Leader",
-      score: "4.8",
-      max: "5.0",
-      count: "Fastest Implementation",
-      badge: "Top Restaurant Software",
-      icon: HeartHandshake,
     },
   ];
 
-  const testimonials = [
+  const operationalHighlights = [
     {
-      quote:
-        "Switching to RestroNex completely transformed our dinner rush. Cashiers punch bills in 3 seconds, KOTs hit the tandoor and curry stations instantaneously, and our raw ingredient inventory variance dropped under 1.5%.",
-      author: "Vikramaditya S.",
-      role: "Director",
-      restaurant: "Spice Odyssey Bistro",
-      location: "Bangalore",
-      tags: ["Fine Dine", "Multi-KOT"],
+      title: "Counter, Table QR & Waiter Ordering in Sync",
+      desc: "Orders from the main POS counter, handheld waiter devices, and contactless table QR menus flow into one unified order queue and Kitchen Display System.",
+      points: ["Dine-In, Takeaway & Delivery", "Split bills & table transfers", "Live KOT station routing"],
     },
     {
-      quote:
-        "Managing 14 outlets across Mumbai used to take half my day. With RestroNex's central cloud dashboard, I can update menu pricing, push seasonal combos, and audit day-end cash drawers across all branches right from my phone.",
-      author: "Ananya Roy",
-      role: "Co-Founder & COO",
-      restaurant: "The Artisan Crust Pizzeria",
-      location: "Mumbai",
-      tags: ["14 Outlets", "Central Menu"],
+      title: "Mobile POS & Android Companion",
+      desc: "Run counter billing, manage stock movements, inspect KDS status, and pair Bluetooth thermal printers directly from Android tablets and phones.",
+      points: ["2-column mobile product grid", "Responsive tablet & phone layouts", "Consistent Light & Dark themes"],
     },
     {
-      quote:
-        "The automated WhatsApp invoice delivery alone saved us ₹18,000 every single month on thermal paper rolls, while our customers love having their itemized GST receipt stored neatly on their phones without paper clutter.",
-      author: "Rohan Deshmukh",
-      role: "Head of Operations",
-      restaurant: "Urban Keventers & Brews",
-      location: "Pune",
-      tags: ["QSR & Cafe", "WhatsApp Invoices"],
+      title: "Centralized Multi-Outlet Oversight",
+      desc: "Switch between individual branches or consolidated multi-outlet views for sales analytics, purchase inwarding, and inter-branch stock transfers.",
+      points: ["Branch-level stock valuation", "Purchase orders & receiving", "Low-stock reorder alerts"],
     },
   ];
 
   return (
-    <section className="py-20 bg-[#F8FAF9] border-b border-[#E5EBE7]">
+    <section className="py-20 bg-background border-b border-border">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5EE] text-[#16845B] border border-[#16845B]/20">
-            INDUSTRY RATINGS & TESTIMONIALS
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-primary/15 text-primary border border-primary/20">
+            VERIFIED PLATFORM INTEGRATIONS
           </span>
-          <h2 className="mt-3 text-2xl sm:text-4xl font-black text-[#172B25] tracking-tight">
-            Loved by 1,00,000+ Restaurateurs Across India
+          <h2 className="mt-3 text-2xl sm:text-4xl font-black text-foreground tracking-tight">
+            Connected to the Tools Your Restaurant Uses Daily
           </h2>
-          <p className="mt-3 text-sm sm:text-base text-[#718078] leading-relaxed">
-            From single-counter street cafes to multi-city hospitality franchises, see why food leaders count on RestroNex every single day.
+          <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
+            Built-in integrations for digital payments, thermal hardware, WhatsApp invoicing, and role-based access control.
           </p>
         </div>
 
-        {/* Rating Badges Grid */}
-        <div className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          {reviews.map((rev, idx) => {
-            const Icon = rev.icon;
+        <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {integrations.map((item, idx) => {
+            const Icon = item.icon;
             return (
               <div
                 key={idx}
-                className="p-5 rounded-2xl bg-white border border-[#E5EBE7] shadow-2xs hover:border-[#16845B]/30 hover:shadow-xs transition text-center flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-surface border border-border shadow-2xs hover:border-primary/30 hover:shadow-xs transition flex flex-col justify-between space-y-4"
               >
                 <div>
-                  <div className="inline-flex p-2.5 rounded-xl bg-[#E8F5EE] text-[#16845B] mb-3">
+                  <div className="h-10 w-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center mb-3">
                     <Icon className="h-5 w-5" />
                   </div>
-                  <div className="flex items-center justify-center gap-1 text-amber-500 mb-1.5">
-                    {[...Array(5)].map((_, sIdx) => (
-                      <Star key={sIdx} className="h-4 w-4 fill-amber-400 text-amber-400" />
-                    ))}
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                    {item.category}
                   </div>
-                  <div className="text-2xl font-black text-[#172B25]">
-                    {rev.score}
-                    <span className="text-xs text-[#718078] font-normal"> / {rev.max}</span>
-                  </div>
-                  <div className="text-xs font-bold text-[#172B25] mt-1">{rev.platform}</div>
-                </div>
-                <div className="mt-3 pt-3 border-t border-[#E5EBE7] text-[11px] text-[#718078]">
-                  {rev.count}
+                  <h3 className="mt-1 text-base font-bold text-foreground">{item.name}</h3>
+                  <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
                 </div>
               </div>
             );
           })}
         </div>
 
-        {/* Client Testimonial Cards */}
-        <div className="mt-12 grid md:grid-cols-3 gap-6">
-          {testimonials.map((t, idx) => (
+        <div className="mt-10 grid lg:grid-cols-3 gap-6">
+          {operationalHighlights.map((item, idx) => (
             <div
               key={idx}
-              className="p-6 rounded-3xl bg-white border border-[#E5EBE7] shadow-2xs hover:border-[#16845B] hover:shadow-sm transition-all duration-300 flex flex-col justify-between"
+              className="p-6 rounded-3xl bg-surface border border-border shadow-xs flex flex-col justify-between space-y-4"
             >
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <Quote className="h-8 w-8 text-[#16845B]/30" />
-                  <div className="flex gap-1.5">
-                    {t.tags.map((tag, tIdx) => (
-                      <span
-                        key={tIdx}
-                        className="text-[10px] font-bold text-[#16845B] bg-[#E8F5EE] px-2 py-0.5 rounded-full"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <p className="text-xs sm:text-[13px] text-[#172B25] leading-relaxed italic">
-                  &ldquo;{t.quote}&rdquo;
-                </p>
+                <h3 className="text-base font-bold text-foreground">{item.title}</h3>
+                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
               </div>
-
-              <div className="mt-6 pt-4 border-t border-[#E5EBE7] flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-bold text-[#172B25]">{t.author}</div>
-                  <div className="text-[11px] text-[#718078]">
-                    {t.role}, <span className="font-semibold text-[#172B25]">{t.restaurant}</span>
+              <div className="pt-3 border-t border-border space-y-2">
+                {item.points.map((pt) => (
+                  <div key={pt} className="flex items-center gap-2 text-xs font-medium text-foreground">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span>{pt}</span>
                   </div>
-                </div>
-                <span className="text-[11px] font-bold text-[#16845B] bg-[#E8F5EE] px-2.5 py-1 rounded-md">
-                  {t.location}
-                </span>
+                ))}
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="mt-10 text-center">
+          <Link
+            href="/integrations"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-6 py-2.5 text-xs font-bold text-foreground hover:border-primary hover:text-primary transition"
+          >
+            <span>Explore All Integrations</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
     </section>

@@ -19,6 +19,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useClerk } from "@clerk/nextjs";
+import { clearRestroNexSessionClient } from "@/lib/client-auth";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 interface StaffShellProps {
   children: React.ReactNode;
@@ -125,35 +127,34 @@ export function StaffShell({
   }
 
   async function handleSignOut() {
-    await signOut();
-    router.push("/staff/login");
-    router.refresh();
+    await clearRestroNexSessionClient();
+    await signOut({ redirectUrl: "/staff/login" });
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAF9] flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#E3EBE6] shadow-xs">
+      <header className="sticky top-0 z-40 bg-surface border-b border-border shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           {/* Brand & Organization */}
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 rounded-xl text-[#4A5D55] hover:bg-[#F0F5F2]"
+              className="lg:hidden p-2 rounded-xl text-muted-foreground hover:bg-surface-secondary"
               aria-label="Toggle Navigation"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
 
             <Link href="/staff/dashboard" className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#16845B] text-white flex items-center justify-center font-bold text-base shadow-xs">
+              <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-base shadow-3d-sm">
                 RN
               </div>
               <div>
-                <span className="font-extrabold text-base tracking-tight text-[#0F1E19] flex items-center gap-1.5">
-                  RestroNex <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#E8F5EE] text-[#16845B]">STAFF</span>
+                <span className="font-extrabold text-base tracking-tight text-foreground flex items-center gap-1.5">
+                  RestroNex <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-primary/15 text-primary">STAFF</span>
                 </span>
-                <p className="text-[11px] text-[#6F8279] truncate max-w-[140px] sm:max-w-[200px]">
+                <p className="text-[11px] text-muted-foreground truncate max-w-[140px] sm:max-w-[200px]">
                   {membership.tenant.name}
                 </p>
               </div>
@@ -162,6 +163,7 @@ export function StaffShell({
 
           {/* Context Switchers & Navigation */}
           <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggle compact />
             {/* Multi-Org Switcher */}
             {allMemberships.length > 1 && (
               <div className="relative">
@@ -169,7 +171,7 @@ export function StaffShell({
                   value={membership.tenant.id}
                   onChange={(e) => handleOrgSwitch(e.target.value)}
                   disabled={switchingOrg}
-                  className="text-xs bg-[#F8FAF9] border border-[#D2DFD8] rounded-xl px-2.5 py-1.5 text-[#0F1E19] font-medium focus:ring-1 focus:ring-[#16845B] outline-none"
+                  className="text-xs bg-background border border-[#D2DFD8] rounded-xl px-2.5 py-1.5 text-foreground font-medium focus:ring-1 focus:ring-primary outline-none"
                 >
                   {allMemberships.map((m) => (
                     <option key={m.tenant.id} value={m.tenant.id}>
@@ -183,12 +185,12 @@ export function StaffShell({
             {/* Authorized Outlet Selector */}
             {membership.authorizedOutlets.length > 1 ? (
               <div className="flex items-center gap-1 bg-[#F0F5F2] rounded-xl px-2.5 py-1.5 border border-[#D2DFD8]">
-                <Store className="w-3.5 h-3.5 text-[#16845B]" />
+                <Store className="w-3.5 h-3.5 text-primary" />
                 <select
                   value={activeOutlet?.id || ""}
                   onChange={(e) => handleOutletSwitch(e.target.value)}
                   disabled={switchingOutlet}
-                  className="text-xs bg-transparent text-[#0F1E19] font-semibold focus:outline-none cursor-pointer"
+                  className="text-xs bg-transparent text-foreground font-semibold focus:outline-none cursor-pointer"
                 >
                   {membership.authorizedOutlets.map((o) => (
                     <option key={o.id} value={o.id}>
@@ -198,22 +200,22 @@ export function StaffShell({
                 </select>
               </div>
             ) : activeOutlet ? (
-              <div className="hidden sm:flex items-center gap-1.5 bg-[#F0F5F2] rounded-xl px-2.5 py-1 text-xs text-[#0F1E19] font-medium border border-[#D2DFD8]">
-                <Store className="w-3.5 h-3.5 text-[#16845B]" />
+              <div className="hidden sm:flex items-center gap-1.5 bg-[#F0F5F2] rounded-xl px-2.5 py-1 text-xs text-foreground font-medium border border-[#D2DFD8]">
+                <Store className="w-3.5 h-3.5 text-primary" />
                 <span>{activeOutlet.name}</span>
               </div>
             ) : null}
 
             {/* Role Badge */}
-            <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E8F5EE] text-[#16845B] border border-[#16845B]/20">
+            <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-primary/15 text-primary border border-primary/20">
               <ShieldCheck className="w-3.5 h-3.5" />
               {membership.role}
             </span>
 
             {/* User Profile & Sign Out */}
-            <div className="flex items-center gap-2 pl-2 border-l border-[#E3EBE6]">
+            <div className="flex items-center gap-2 pl-2 border-l border-border">
               <div className="text-right hidden sm:block">
-                <p className="text-xs font-bold text-[#0F1E19] leading-tight">
+                <p className="text-xs font-bold text-foreground leading-tight">
                   {user.name}
                 </p>
                 <p className="text-[10px] text-[#6F8279]">{user.email}</p>
@@ -231,7 +233,7 @@ export function StaffShell({
         </div>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden lg:flex border-t border-[#E3EBE6] bg-[#FAFCFB]">
+        <nav className="hidden lg:flex border-t border-border bg-[#FAFCFB]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-1 py-1.5 w-full">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -242,8 +244,8 @@ export function StaffShell({
                   href={item.href}
                   className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
                     active
-                      ? "bg-[#16845B] text-white shadow-xs"
-                      : "text-[#4A5D55] hover:bg-[#E8F5EE] hover:text-[#16845B]"
+                      ? "bg-primary text-white shadow-xs"
+                      : "text-muted-foreground hover:bg-primary/15 hover:text-primary"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -256,7 +258,7 @@ export function StaffShell({
 
         {/* Mobile Navigation Dropdown */}
         {mobileMenuOpen && (
-          <nav className="lg:hidden border-t border-[#E3EBE6] bg-white p-4 space-y-1 shadow-lg">
+          <nav className="lg:hidden border-t border-border bg-surface p-4 space-y-1 shadow-lg">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href || pathname.startsWith(item.href + "/");
@@ -267,8 +269,8 @@ export function StaffShell({
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition ${
                     active
-                      ? "bg-[#16845B] text-white"
-                      : "text-[#4A5D55] hover:bg-[#F0F5F2]"
+                      ? "bg-primary text-white"
+                      : "text-muted-foreground hover:bg-[#F0F5F2]"
                   }`}
                 >
                   <Icon className="w-4 h-4" />

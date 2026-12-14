@@ -40,9 +40,9 @@ export function MenuOverviewMetrics({
       label: "Total Products",
       value: metrics.totalProducts,
       icon: Utensils,
-      color: "text-slate-900",
-      bgColor: "bg-slate-50",
-      borderColor: "border-slate-200",
+      color: "text-foreground",
+      bgColor: "bg-surface-secondary",
+      borderColor: "border-border",
       ring: "ring-2 ring-slate-800",
     },
     {
@@ -50,9 +50,9 @@ export function MenuOverviewMetrics({
       label: "Active Products",
       value: metrics.activeProducts,
       icon: CheckCircle2,
-      color: "text-emerald-700",
-      bgColor: "bg-emerald-50/70",
-      borderColor: "border-emerald-200",
+      color: "text-emerald-600 dark:text-emerald-400",
+      bgColor: "bg-emerald-500/12",
+      borderColor: "border-emerald-500/25",
       ring: "ring-2 ring-emerald-600",
     },
     {
@@ -60,9 +60,9 @@ export function MenuOverviewMetrics({
       label: "Out of Stock",
       value: metrics.outOfStockProducts,
       icon: AlertTriangle,
-      color: "text-rose-700",
-      bgColor: "bg-rose-50/70",
-      borderColor: "border-rose-200",
+      color: "text-rose-600 dark:text-rose-400",
+      bgColor: "bg-rose-500/12",
+      borderColor: "border-rose-500/25",
       ring: "ring-2 ring-rose-600",
       highlight: metrics.outOfStockProducts > 0,
     },
@@ -71,9 +71,9 @@ export function MenuOverviewMetrics({
       label: "Categories",
       value: metrics.categoriesCount,
       icon: FolderTree,
-      color: "text-indigo-700",
-      bgColor: "bg-indigo-50/70",
-      borderColor: "border-indigo-200",
+      color: "text-indigo-600 dark:text-indigo-400",
+      bgColor: "bg-indigo-500/12",
+      borderColor: "border-indigo-500/25",
       ring: "ring-2 ring-indigo-600",
       nonFilterable: true,
     },
@@ -82,9 +82,9 @@ export function MenuOverviewMetrics({
       label: "With Modifiers",
       value: metrics.productsWithModifiers,
       icon: Layers,
-      color: "text-purple-700",
-      bgColor: "bg-purple-50/70",
-      borderColor: "border-purple-200",
+      color: "text-purple-600 dark:text-purple-400",
+      bgColor: "bg-purple-500/12",
+      borderColor: "border-purple-500/25",
       ring: "ring-2 ring-purple-600",
     },
     {
@@ -92,9 +92,9 @@ export function MenuOverviewMetrics({
       label: "Pure Veg Items",
       value: metrics.vegCount,
       icon: Leaf,
-      color: "text-emerald-700",
-      bgColor: "bg-emerald-50/40",
-      borderColor: "border-emerald-200",
+      color: "text-emerald-600 dark:text-emerald-400",
+      bgColor: "bg-emerald-500/12",
+      borderColor: "border-emerald-500/25",
       ring: "ring-2 ring-emerald-600",
     },
     {
@@ -102,9 +102,9 @@ export function MenuOverviewMetrics({
       label: "Non-Veg Items",
       value: metrics.nonVegCount,
       icon: Beef,
-      color: "text-red-700",
-      bgColor: "bg-red-50/40",
-      borderColor: "border-red-200",
+      color: "text-red-600 dark:text-red-400",
+      bgColor: "bg-red-500/12",
+      borderColor: "border-red-500/25",
       ring: "ring-2 ring-red-600",
     },
   ];
@@ -143,7 +143,7 @@ export function MenuOverviewMetrics({
             )}
 
             <div className="flex items-center justify-between w-full">
-              <span className="text-[11px] font-semibold text-slate-500 truncate pr-1">
+              <span className="text-[11px] font-semibold text-muted-foreground truncate pr-1">
                 {card.label}
               </span>
               <Icon className={`w-3.5 h-3.5 ${card.color} shrink-0 opacity-80`} />

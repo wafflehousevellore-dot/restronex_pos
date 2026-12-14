@@ -33,15 +33,15 @@ export function Logo({
         <div>
           <div
             className={`text-[17px] font-black tracking-tight leading-none flex ${
-              isLight ? "text-[#172B25]" : "text-white"
+              isLight ? "text-foreground" : "text-white"
             }`}
           >
             <span>Restro</span>
-            <span className="text-[#16845B]">Nex</span>
+            <span className="text-primary">Nex</span>
           </div>
           <div
             className={`text-[10px] font-bold tracking-[0.16em] uppercase leading-none mt-[3px] ${
-              isLight ? "text-[#718078]" : "text-white/60"
+              isLight ? "text-muted-foreground" : "text-white/60"
             }`}
           >
             Restaurant OS

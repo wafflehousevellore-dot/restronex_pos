@@ -86,28 +86,28 @@ function resolveStatusVariant(status: string): { variant: StatusVariant; default
 
 const variantStyles: Record<StatusVariant, { badge: string; dot: string }> = {
   success: {
-    badge: "bg-[#E8F5EE] text-[#16845B] border-[#16845B]/20",
-    dot: "bg-[#16845B]",
+    badge: "bg-success/12 text-[var(--success-text)] border-success/25",
+    dot: "bg-success",
   },
   warning: {
-    badge: "bg-amber-50 text-amber-800 border-amber-200/80",
-    dot: "bg-amber-500",
+    badge: "bg-warning/14 text-[var(--warning-text)] border-warning/30",
+    dot: "bg-warning",
   },
   info: {
-    badge: "bg-sky-50 text-sky-800 border-sky-200/80",
-    dot: "bg-sky-500",
+    badge: "bg-info/12 text-[var(--info-text)] border-info/25",
+    dot: "bg-info",
   },
   destructive: {
-    badge: "bg-red-50 text-red-700 border-red-200/80",
-    dot: "bg-red-500",
+    badge: "bg-destructive/12 text-[var(--destructive-text)] border-destructive/25",
+    dot: "bg-destructive",
   },
   purple: {
-    badge: "bg-purple-50 text-purple-800 border-purple-200/80",
+    badge: "bg-purple-500/12 text-purple-700 dark:text-purple-300 border-purple-500/25",
     dot: "bg-purple-500",
   },
   neutral: {
-    badge: "bg-[#F0F4F2] text-[#718078] border-[#E5EBE7]",
-    dot: "bg-[#A0ACA5]",
+    badge: "bg-surface-secondary text-muted-foreground border-border",
+    dot: "bg-muted-foreground",
   },
 };
 

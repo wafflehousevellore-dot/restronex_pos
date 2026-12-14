@@ -1,94 +1,91 @@
-import { Users, Receipt, ShieldCheck, Clock, Award, Star } from "lucide-react";
+import { Printer, Receipt, ShieldCheck, Layers } from "lucide-react";
 
 export default function TrustMetricsSection() {
-  const metrics = [
+  const pillars = [
     {
-      value: "1,00,000+",
-      label: "Dining Outlets & Counters",
-      sublabel: "Active across India & global markets",
-      icon: Users,
-    },
-    {
-      value: "60 Lakh+",
-      label: "Bills Processed Daily",
-      sublabel: "High-speed counter checkout without lag",
+      value: "100%",
+      label: "Paise-Accurate Ledger",
+      sublabel: "Strict minor-unit integer GST & tax arithmetic with zero rounding drift",
       icon: Receipt,
     },
     {
-      value: "0%",
-      label: "Processing Errors",
-      sublabel: "Exact paise integer tax & ledger math",
+      value: "3-Mode",
+      label: "ESC/POS Thermal Printing",
+      sublabel: "Bluetooth SPP, Ethernet LAN port 9100 & USB across 80mm and 58mm rolls",
+      icon: Printer,
+    },
+    {
+      value: "RLS",
+      label: "Tenant Data Isolation",
+      sublabel: "PostgreSQL Row-Level Security enforced per restaurant organization",
       icon: ShieldCheck,
     },
     {
-      value: "99.99%",
-      label: "Cloud Uptime & Offline",
-      sublabel: "Keep billing even when internet drops",
-      icon: Clock,
+      value: "Real-Time",
+      label: "KDS & BOM Stock Sync",
+      sublabel: "Instant kitchen ticket routing with recipe-level ingredient deduction",
+      icon: Layers,
     },
   ];
 
-  const brandShowcase = [
-    "Haldiram's Style Outlets",
-    "La Pino'z Pizzerias",
-    "Star Biryani Hubs",
-    "Jumboking QSR Chains",
-    "Chai Point Cafes",
-    "Bikanervala Counters",
-    "Naturals Ice Cream Stores",
-    "The Belgian Waffle Counters",
+  const supportedFormats = [
+    "Fine Dine & Bistros",
+    "QSR & Fast-Food Counters",
+    "Cafes & Roasteries",
+    "Pizzerias & Italian",
+    "Bakeries & Dessert Parlors",
+    "Cloud & Ghost Kitchens",
+    "Food Courts",
+    "Multi-Outlet Chains",
   ];
 
   return (
-    <section className="py-14 sm:py-16 bg-[#F8FAF9] border-b border-[#E5EBE7]">
+    <section className="py-14 sm:py-16 bg-background border-b border-border">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
-        {/* Brand Banner */}
         <div className="text-center max-w-xl mx-auto">
-          <span className="text-xs font-bold tracking-widest text-[#16845B] uppercase">
-            HOW WE BUILD TRUST
+          <span className="text-xs font-bold tracking-widest text-primary uppercase">
+            ENGINEERED FOR SERVICE RELIABILITY
           </span>
-          <h2 className="mt-2 text-2xl sm:text-3xl font-black text-[#172B25]">
-            Amplifying The Key Metrics That Matter
+          <h2 className="mt-2 text-2xl sm:text-3xl font-black text-foreground">
+            Built Around Real Restaurant Operations
           </h2>
-          <p className="mt-2 text-xs sm:text-sm text-[#718078]">
-            Built by restaurant technologists for real rush hours, zero tolerance for error, and seamless scale.
+          <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
+            Every workflow is designed for peak-hour speed, audit-ready GST accounting, and multi-branch visibility.
           </p>
         </div>
 
-        {/* 4 Metric Cards */}
         <div className="mt-10 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          {metrics.map((m, idx) => {
-            const Icon = m.icon;
+          {pillars.map((item, idx) => {
+            const Icon = item.icon;
             return (
               <div
                 key={idx}
-                className="p-5 sm:p-6 rounded-3xl bg-white border border-[#E5EBE7] shadow-xs text-center space-y-2 hover:border-[#16845B] transition-colors"
+                className="p-5 sm:p-6 rounded-3xl bg-surface border border-border shadow-xs text-center space-y-2 hover:border-primary transition-colors"
               >
-                <div className="h-10 w-10 rounded-2xl bg-[#E8F5EE] text-[#16845B] mx-auto grid place-items-center">
+                <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary mx-auto grid place-items-center">
                   <Icon className="h-5 w-5" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-[#172B25] tracking-tight">
-                  {m.value}
+                <div className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
+                  {item.value}
                 </div>
-                <div className="text-xs sm:text-sm font-bold text-[#172B25]">{m.label}</div>
-                <div className="text-[11px] text-[#718078] leading-snug">{m.sublabel}</div>
+                <div className="text-xs sm:text-sm font-bold text-foreground">{item.label}</div>
+                <div className="text-[11px] text-muted-foreground leading-snug">{item.sublabel}</div>
               </div>
             );
           })}
         </div>
 
-        {/* Brand Carousel Pill List */}
-        <div className="mt-10 pt-8 border-t border-[#E5EBE7]">
-          <div className="text-center text-xs font-semibold text-[#718078] uppercase tracking-wider mb-4">
-            Trusted by independent dining rooms, QSR leaders & high-volume food franchises
+        <div className="mt-10 pt-8 border-t border-border">
+          <div className="text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">
+            Purpose-built workflows for every hospitality format
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-            {brandShowcase.map((b, idx) => (
+            {supportedFormats.map((format, idx) => (
               <span
                 key={idx}
-                className="px-4 py-2 rounded-full bg-white border border-[#E5EBE7] text-xs font-bold text-[#172B25] shadow-2xs hover:border-[#16845B] transition-colors"
+                className="px-4 py-2 rounded-full bg-surface border border-border text-xs font-bold text-foreground shadow-2xs hover:border-primary transition-colors"
               >
-                ✓ {b}
+                {format}
               </span>
             ))}
           </div>

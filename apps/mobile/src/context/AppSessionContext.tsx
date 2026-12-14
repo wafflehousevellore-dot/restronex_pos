@@ -30,7 +30,7 @@ import {
   setStoredTenantId,
 } from "@/lib/storage";
 import { ToastBanner, NetworkBanner } from "@/components/ui";
-import { useTheme } from "@/context/ThemeContext";
+import { useTheme } from "@/theme/ThemeProvider";
 
 interface AppSessionValue {
   api: RestroNexApiClient;

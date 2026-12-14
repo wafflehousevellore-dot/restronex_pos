@@ -1,12 +1,14 @@
 import React from "react";
+import { useThemeColors } from "@/theme/ThemeProvider";
 import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useClerk } from "@clerk/clerk-expo";
 import { ShieldAlert } from "lucide-react-native";
 import { Button, Card, Header, Screen } from "@/components/ui";
-import { colors, spacing } from "@/theme/tokens";
+import { spacing } from "@/theme/tokens";
 
 export default function NoMembershipScreen() {
+  const colors = useThemeColors();
   const router = useRouter();
   const { signOut } = useClerk();
 

@@ -34,8 +34,8 @@ import type { TrendPoint } from "./DashboardCharts";
 import { cn } from "@/lib/utils";
 
 const ChartSkeleton = () => (
-  <div className="h-[280px] w-full flex items-center justify-center bg-[#090A0F]/50 rounded-2xl animate-pulse">
-    <div className="text-xs text-[#9CA3AF] font-medium">Loading trend chart...</div>
+  <div className="h-[280px] w-full flex items-center justify-center bg-background/50 rounded-2xl animate-pulse">
+    <div className="text-xs text-muted-foreground font-medium">Loading trend chart...</div>
   </div>
 );
 
@@ -217,7 +217,7 @@ export function DashboardClient({
       sortable: true,
       render: (item) => (
         <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-[#12141C] border border-[#292E3A] flex items-center justify-center text-xs font-bold text-[#F97316] overflow-hidden shrink-0">
+          <div className="h-9 w-9 rounded-xl bg-surface border border-border flex items-center justify-center text-xs font-bold text-primary overflow-hidden shrink-0">
             {item.imageUrl ? (
               <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
             ) : (
@@ -225,8 +225,8 @@ export function DashboardClient({
             )}
           </div>
           <div className="min-w-0">
-            <div className="font-bold text-[#F3F4F6] truncate">{item.name}</div>
-            <div className="text-xs text-[#9CA3AF] truncate">{item.categoryName}</div>
+            <div className="font-bold text-foreground truncate">{item.name}</div>
+            <div className="text-xs text-muted-foreground truncate">{item.categoryName}</div>
           </div>
         </div>
       ),
@@ -237,7 +237,7 @@ export function DashboardClient({
       sortable: true,
       align: "center",
       render: (item) => (
-        <span className="font-bold text-[#F3F4F6] bg-[#090A0F] border border-[#292E3A] px-2.5 py-1 rounded-lg text-xs">
+        <span className="font-bold text-foreground bg-background border border-border px-2.5 py-1 rounded-lg text-xs">
           {item.quantitySold} units
         </span>
       ),
@@ -248,14 +248,14 @@ export function DashboardClient({
       sortable: true,
       align: "right",
       render: (item) => (
-        <span className="font-black text-[#F97316]">{formatINR(item.revenuePaise)}</span>
+        <span className="font-black text-primary">{formatINR(item.revenuePaise)}</span>
       ),
     },
     {
       key: "outletName",
       header: "Outlet",
       render: (item) => (
-        <span className="text-xs text-[#9CA3AF] truncate">{item.outletName || "All Outlets"}</span>
+        <span className="text-xs text-muted-foreground truncate">{item.outletName || "All Outlets"}</span>
       ),
     },
   ];
@@ -269,7 +269,7 @@ export function DashboardClient({
       render: (item) => (
         <Link
           href={`/app/orders?search=${encodeURIComponent(item.orderNumber)}`}
-          className="font-bold text-[#F97316] hover:underline flex items-center gap-1 group"
+          className="font-bold text-primary hover:underline flex items-center gap-1 group"
         >
           <span>{item.orderNumber}</span>
           <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -295,20 +295,20 @@ export function DashboardClient({
       header: "Customer",
       render: (item) => (
         <div>
-          <div className="font-semibold text-xs text-[#F3F4F6] truncate">{item.customerName || "Walk-in Customer"}</div>
-          {item.customerPhone && <div className="text-[11px] text-[#9CA3AF]">{item.customerPhone}</div>}
+          <div className="font-semibold text-xs text-foreground truncate">{item.customerName || "Walk-in Customer"}</div>
+          {item.customerPhone && <div className="text-[11px] text-muted-foreground">{item.customerPhone}</div>}
         </div>
       ),
     },
     {
       key: "outletName",
       header: "Outlet",
-      render: (item) => <span className="text-xs text-[#9CA3AF]">{item.outletName}</span>,
+      render: (item) => <span className="text-xs text-muted-foreground">{item.outletName}</span>,
     },
     {
       key: "timeFormatted",
       header: "Time",
-      render: (item) => <span className="text-xs text-[#9CA3AF]">{item.timeFormatted}</span>,
+      render: (item) => <span className="text-xs text-muted-foreground">{item.timeFormatted}</span>,
     },
     {
       key: "totalPaise",
@@ -316,7 +316,7 @@ export function DashboardClient({
       sortable: true,
       align: "right",
       render: (item) => (
-        <span className={cn("font-bold text-sm", item.status === "CANCELLED" ? "line-through text-[#9CA3AF]" : "text-[#F97316]")}>
+        <span className={cn("font-bold text-sm", item.status === "CANCELLED" ? "line-through text-muted-foreground" : "text-primary")}>
           {formatINR(item.totalPaise)}
         </span>
       ),
@@ -342,33 +342,33 @@ export function DashboardClient({
   ];
 
   return (
-    <div className="space-y-6 text-[#F3F4F6]">
+    <div className="space-y-6 text-foreground">
       {/* Top Header Card */}
-      <div className="rounded-3xl border border-[#292E3A] bg-[#12141C] p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+      <div className="rounded-3xl border border-border bg-surface p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 rounded-full bg-[#F97316]/15 border border-[#F97316]/20 px-3 py-1 text-xs font-bold text-[#F97316]">
+          <div className="inline-flex items-center gap-2 rounded-full bg-primary/15 border border-primary/20 px-3 py-1 text-xs font-bold text-primary">
             <Sparkles className="h-3.5 w-3.5" />
             <span>RestroNex Owner Operations</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-black text-[#F3F4F6] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
             {greeting}, {userName}!
           </h1>
 
-          <p className="text-xs sm:text-sm text-[#9CA3AF]">
-            <span className="font-semibold text-[#F3F4F6]">{businessName}</span> • {businessType} • Real-time operational overview ({periodLabel})
+          <p className="text-xs sm:text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">{businessName}</span> • {businessType} • Real-time operational overview ({periodLabel})
           </p>
         </div>
 
         {/* Global Controls: Outlet Switcher & Date Range */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Outlet Selector Dropdown */}
-          <div className="flex items-center gap-1.5 rounded-2xl border border-[#292E3A] bg-[#090A0F] p-1.5 shadow-2xs">
-            <Store className="h-4 w-4 text-[#F97316] ml-2 shrink-0" />
+          <div className="flex items-center gap-1.5 rounded-2xl border border-border bg-background p-1.5 shadow-2xs">
+            <Store className="h-4 w-4 text-primary ml-2 shrink-0" />
             <select
               value={selectedOutletId}
               onChange={(e) => handleOutletChange(e.target.value)}
-              className="bg-transparent text-xs font-bold text-[#F3F4F6] focus:outline-none pr-3 py-1 cursor-pointer"
+              className="bg-transparent text-xs font-bold text-foreground focus:outline-none pr-3 py-1 cursor-pointer"
             >
               <option value="all">🏢 All Outlets (Consolidated)</option>
               {outlets.map((o) => (
@@ -380,8 +380,8 @@ export function DashboardClient({
           </div>
 
           {/* Date Range Presets */}
-          <div className="flex items-center gap-1 rounded-2xl border border-[#292E3A] bg-[#090A0F] p-1.5 shadow-2xs">
-            <Calendar className="h-4 w-4 text-[#9CA3AF] ml-2 shrink-0 hidden sm:block" />
+          <div className="flex flex-wrap items-center gap-1 max-w-full rounded-2xl border border-border bg-background p-1.5 shadow-3d-sm">
+            <Calendar className="h-4 w-4 text-muted-foreground ml-2 shrink-0 hidden sm:block" />
             {[
               { id: "today", label: "Today" },
               { id: "yesterday", label: "Yesterday" },
@@ -395,10 +395,10 @@ export function DashboardClient({
                 type="button"
                 onClick={() => handleRangeChange(p.id)}
                 className={cn(
-                  "rounded-xl px-2.5 py-1 text-xs font-semibold transition-all",
+                  "rounded-xl px-2.5 py-1 text-xs font-semibold transition-all whitespace-nowrap",
                   selectedRange === p.id
-                    ? "bg-[#F97316] text-white shadow-xs"
-                    : "text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#12141C]"
+                    ? "bg-primary text-primary-foreground shadow-3d-sm"
+                    : "text-muted-foreground hover:text-foreground hover:bg-surface"
                 )}
               >
                 {p.label}
@@ -410,7 +410,7 @@ export function DashboardClient({
           <button
             type="button"
             onClick={() => router.refresh()}
-            className="p-2.5 rounded-2xl border border-[#292E3A] bg-[#090A0F] hover:bg-[#12141C] text-[#9CA3AF] hover:text-[#F3F4F6] transition shadow-2xs"
+            className="p-2.5 rounded-2xl border border-border bg-background hover:bg-surface text-muted-foreground hover:text-foreground transition shadow-2xs"
             title="Refresh Dashboard Data"
             aria-label="Refresh Dashboard Data"
           >
@@ -421,27 +421,27 @@ export function DashboardClient({
 
       {/* Custom Date Pickers Drawer / Expandable Bar */}
       {showCustomRange && (
-        <div className="rounded-2xl border border-[#292E3A] bg-[#12141C] p-4 shadow-xs flex flex-wrap items-center gap-3 animate-in fade-in">
-          <span className="text-xs font-bold text-[#F3F4F6]">Custom Range:</span>
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs flex flex-wrap items-center gap-3 animate-in fade-in">
+          <span className="text-xs font-bold text-foreground">Custom Range:</span>
           <div className="flex items-center gap-2">
             <input
               type="date"
               value={customStart}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="rounded-xl border border-[#292E3A] px-3 py-1.5 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#F97316]"
+              className="rounded-xl border border-border px-3 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
             />
-            <span className="text-xs text-[#9CA3AF]">to</span>
+            <span className="text-xs text-muted-foreground">to</span>
             <input
               type="date"
               value={customEnd}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="rounded-xl border border-[#292E3A] px-3 py-1.5 text-xs text-[#F3F4F6] focus:outline-none focus:border-[#F97316]"
+              className="rounded-xl border border-border px-3 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
             />
           </div>
           <button
             type="button"
             onClick={handleApplyCustomDates}
-            className="rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold px-4 py-1.5 shadow-xs transition"
+            className="rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold px-4 py-1.5 shadow-xs transition"
           >
             Apply Dates
           </button>
@@ -460,11 +460,11 @@ export function DashboardClient({
               : undefined
           }
           icon={DollarSign}
-          iconBg="bg-[#F97316]/15 text-[#F97316]"
+          iconBg="bg-primary/15 text-primary"
           action={
             <Link
               href="/app/reports"
-              className="text-xs font-bold text-[#F97316] hover:underline flex items-center justify-between"
+              className="text-xs font-bold text-primary hover:underline flex items-center justify-between"
             >
               <span>View Financial Reports</span>
               <ArrowRight className="h-3 w-3" />
@@ -482,7 +482,7 @@ export function DashboardClient({
               : undefined
           }
           icon={ShoppingCart}
-          iconBg="bg-blue-50 text-blue-600"
+          iconBg="bg-blue-500/12 text-blue-600"
           action={
             <Link
               href="/app/orders"
@@ -504,7 +504,7 @@ export function DashboardClient({
               : undefined
           }
           icon={TrendingUp}
-          iconBg="bg-purple-50 text-purple-600"
+          iconBg="bg-purple-500/12 text-purple-600"
           subtitle={`${kpis.ordersCount > 0 ? "Paise-accurate" : "No orders"}`}
         />
 
@@ -514,11 +514,11 @@ export function DashboardClient({
           value={formatINR(kpis.dineInPaise)}
           subtitle={`${kpis.dineInCount} dine-in tickets`}
           icon={Utensils}
-          iconBg="bg-emerald-50 text-emerald-700"
+          iconBg="bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
           action={
             <Link
               href="/app/tables"
-              className="text-xs font-bold text-emerald-700 hover:underline flex items-center justify-between"
+              className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center justify-between"
             >
               <span>Manage Floor & Tables</span>
               <ArrowRight className="h-3 w-3" />
@@ -532,7 +532,7 @@ export function DashboardClient({
           value={formatINR(kpis.takeawayPaise)}
           subtitle={`${kpis.takeawayCount} counter pickups`}
           icon={ShoppingBag}
-          iconBg="bg-amber-50 text-amber-700"
+          iconBg="bg-amber-500/12 text-amber-600 dark:text-amber-400"
         />
 
         {/* Online & QR Direct */}
@@ -541,11 +541,11 @@ export function DashboardClient({
           value={formatINR(kpis.onlinePaise)}
           subtitle={`${kpis.onlineCount} contactless orders`}
           icon={Globe}
-          iconBg="bg-teal-50 text-teal-700"
+          iconBg="bg-teal-500/12 text-teal-700 dark:text-teal-300"
           action={
             <Link
               href="/app/settings/integrations"
-              className="text-xs font-bold text-teal-700 hover:underline flex items-center justify-between"
+              className="text-xs font-bold text-teal-700 dark:text-teal-300 hover:underline flex items-center justify-between"
             >
               <span>QR & WhatsApp Settings</span>
               <ArrowRight className="h-3 w-3" />
@@ -559,7 +559,7 @@ export function DashboardClient({
           value={formatINR(kpis.swiggyPaise)}
           subtitle={`${kpis.swiggyCount} Swiggy orders`}
           icon={Store}
-          iconBg="bg-orange-50 text-orange-600"
+          iconBg="bg-orange-500/12 text-orange-600"
           action={
             <Link
               href="/app/integrations/online"
@@ -577,7 +577,7 @@ export function DashboardClient({
           value={formatINR(kpis.zomatoPaise)}
           subtitle={`${kpis.zomatoCount} Zomato orders`}
           icon={Store}
-          iconBg="bg-red-50 text-red-600"
+          iconBg="bg-red-500/12 text-red-600"
           action={
             <Link
               href="/app/integrations/online"
@@ -593,25 +593,25 @@ export function DashboardClient({
       {/* Analytics Charts & Channel Breakdown Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Trend Visualizer (2 Cols) */}
-        <Card className="lg:col-span-2 bg-[#12141C] border-[#292E3A] shadow-xs">
+        <Card className="lg:col-span-2 bg-surface border-border shadow-xs">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2 gap-3">
             <div>
-              <CardTitle className="text-base text-[#F3F4F6]">Operational Trends</CardTitle>
-              <CardDescription className="text-xs text-[#9CA3AF]">
+              <CardTitle className="text-base text-foreground">Operational Trends</CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
                 Hourly / daily pacing across selected period ({periodLabel})
               </CardDescription>
             </div>
 
             {/* Chart Metric Selector */}
-            <div className="flex items-center gap-1 bg-[#090A0F] border border-[#292E3A] p-1 rounded-xl">
+            <div className="flex items-center gap-1 bg-background border border-border p-1 rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveChartTab("revenue")}
                 className={cn(
                   "px-3 py-1 rounded-lg text-xs font-bold transition",
                   activeChartTab === "revenue"
-                    ? "bg-[#F97316] text-white shadow-2xs"
-                    : "text-[#9CA3AF] hover:text-[#F3F4F6]"
+                    ? "bg-primary text-white shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 Revenue
@@ -622,8 +622,8 @@ export function DashboardClient({
                 className={cn(
                   "px-3 py-1 rounded-lg text-xs font-bold transition",
                   activeChartTab === "orders"
-                    ? "bg-[#F97316] text-white shadow-2xs"
-                    : "text-[#9CA3AF] hover:text-[#F3F4F6]"
+                    ? "bg-primary text-white shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 Order Volume
@@ -634,8 +634,8 @@ export function DashboardClient({
                 className={cn(
                   "px-3 py-1 rounded-lg text-xs font-bold transition",
                   activeChartTab === "aov"
-                    ? "bg-[#F97316] text-white shadow-2xs"
-                    : "text-[#9CA3AF] hover:text-[#F3F4F6]"
+                    ? "bg-primary text-white shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 AOV
@@ -651,17 +651,17 @@ export function DashboardClient({
         </Card>
 
         {/* Channel Breakdown (1 Col - Distinct, Zero Double Counting) */}
-        <Card className="bg-[#12141C] border-[#292E3A] shadow-xs flex flex-col justify-between">
+        <Card className="bg-surface border-border shadow-xs flex flex-col justify-between">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base text-[#F3F4F6]">Sales by Channel</CardTitle>
-            <CardDescription className="text-xs text-[#9CA3AF]">
+            <CardTitle className="text-base text-foreground">Sales by Channel</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">
               Non-overlapping order channel distribution
             </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-4 pt-1">
             {channelBreakdown.length === 0 || kpis.ordersCount === 0 ? (
-              <div className="py-12 text-center text-xs text-[#9CA3AF] border border-dashed border-[#292E3A] rounded-xl bg-[#090A0F]">
+              <div className="py-12 text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl bg-background">
                 No sales recorded for this period.
               </div>
             ) : (
@@ -669,20 +669,20 @@ export function DashboardClient({
                 {channelBreakdown.map((item) => (
                   <div key={item.channel} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-[#F3F4F6] flex items-center gap-2">
+                      <span className="font-bold text-foreground flex items-center gap-2">
                         <span className={cn("h-2.5 w-2.5 rounded-full shrink-0", item.color)} />
                         <span>{item.label}</span>
                       </span>
-                      <span className="font-bold text-[#F3F4F6]">
+                      <span className="font-bold text-foreground">
                         {formatINR(item.revenuePaise)}{" "}
-                        <span className="text-[#9CA3AF] font-normal text-[11px]">
+                        <span className="text-muted-foreground font-normal text-[11px]">
                           ({item.orderCount} orders)
                         </span>
                       </span>
                     </div>
 
                     {/* Progress Bar */}
-                    <div className="h-2 w-full rounded-full bg-[#12141C] overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-surface overflow-hidden">
                       <div
                         className={cn("h-full transition-all duration-500", item.color)}
                         style={{ width: `${Math.min(100, Math.max(2, item.percentage))}%` }}
@@ -693,9 +693,9 @@ export function DashboardClient({
               </div>
             )}
 
-            <div className="pt-3 border-t border-[#292E3A]/60 text-[11px] text-[#9CA3AF] flex items-center justify-between">
+            <div className="pt-3 border-t border-border/60 text-[11px] text-muted-foreground flex items-center justify-between">
               <span>Total Non-Cancelled Orders</span>
-              <span className="font-bold text-[#F3F4F6]">{kpis.ordersCount}</span>
+              <span className="font-bold text-foreground">{kpis.ordersCount}</span>
             </div>
           </CardContent>
         </Card>
@@ -705,23 +705,23 @@ export function DashboardClient({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Pending & Kitchen Status */}
         <Link href="/app/kitchen" className="block group">
-          <Card className="h-full bg-[#12141C] border-[#292E3A] group-hover:border-[#F97316]/40 shadow-xs transition">
+          <Card className="h-full bg-surface border-border group-hover:border-primary/40 shadow-xs transition">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Live Kitchen Tickets
                 </span>
-                <ChefHat className="h-4 w-4 text-[#F97316]" />
+                <ChefHat className="h-4 w-4 text-primary" />
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#F3F4F6]">
+              <div className="text-2xl font-black text-foreground">
                 {operations.activeKdsTickets} active
               </div>
               <div
                 className={cn(
                   "text-xs font-semibold mt-1",
-                  operations.urgentKdsTickets > 0 ? "text-amber-700" : "text-[#F97316]"
+                  operations.urgentKdsTickets > 0 ? "text-amber-600 dark:text-amber-400" : "text-primary"
                 )}
               >
                 {operations.urgentKdsTickets > 0
@@ -734,20 +734,20 @@ export function DashboardClient({
 
         {/* Order Fulfillment Pipeline */}
         <Link href="/app/orders" className="block group">
-          <Card className="h-full bg-[#12141C] border-[#292E3A] group-hover:border-[#F97316]/40 shadow-xs transition">
+          <Card className="h-full bg-surface border-border group-hover:border-primary/40 shadow-xs transition">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Live Pipeline
                 </span>
                 <Clock className="h-4 w-4 text-blue-600" />
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#F3F4F6]">
+              <div className="text-2xl font-black text-foreground">
                 {operations.preparingOrdersCount + operations.pendingOrdersCount} orders
               </div>
-              <div className="text-xs text-[#9CA3AF] mt-1">
+              <div className="text-xs text-muted-foreground mt-1">
                 {operations.pendingOrdersCount} open • {operations.preparingOrdersCount} cooking • {operations.readyOrdersCount} ready
               </div>
             </CardContent>
@@ -758,22 +758,22 @@ export function DashboardClient({
         <Link href="/app/inventory?tab=LOW_STOCK" className="block group">
           <Card
             className={cn(
-              "h-full border shadow-xs transition group-hover:border-[#F97316]/40",
+              "h-full border shadow-xs transition group-hover:border-primary/40",
               operations.lowStockCount > 0 || operations.outOfStockCount > 0
                 ? "bg-rose-500/10 border-rose-500/30"
-                : "bg-[#12141C] border-[#292E3A]"
+                : "bg-surface border-border"
             )}
           >
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Stock Alerts
                 </span>
                 <PackageSearch className="h-4 w-4 text-rose-400" />
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#F3F4F6]">
+              <div className="text-2xl font-black text-foreground">
                 {operations.lowStockCount + operations.outOfStockCount} items
               </div>
               <div className="text-xs font-semibold text-rose-400 mt-1">
@@ -784,10 +784,10 @@ export function DashboardClient({
                   : "All ingredient levels healthy"}
               </div>
               {operations.criticalStockItems && operations.criticalStockItems.length > 0 && (
-                <div className="mt-2.5 pt-2 border-t border-[#292E3A] space-y-1">
+                <div className="mt-2.5 pt-2 border-t border-border space-y-1">
                   {operations.criticalStockItems.slice(0, 3).map((item) => (
                     <div key={item.id} className="flex items-center justify-between text-[11px]">
-                      <span className="text-[#F3F4F6] truncate pr-2">{item.name}</span>
+                      <span className="text-foreground truncate pr-2">{item.name}</span>
                       <span className="text-rose-400 font-bold whitespace-nowrap">
                         {item.currentStock} {item.unit}
                       </span>
@@ -801,20 +801,20 @@ export function DashboardClient({
 
         {/* Cancellation Rate */}
         <Link href="/app/orders?status=CANCELLED" className="block group">
-          <Card className="h-full bg-[#12141C] border-[#292E3A] group-hover:border-[#F97316]/40 shadow-xs transition">
+          <Card className="h-full bg-surface border-border group-hover:border-primary/40 shadow-xs transition">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Cancelled Orders
                 </span>
-                <XCircle className="h-4 w-4 text-[#9CA3AF]" />
+                <XCircle className="h-4 w-4 text-muted-foreground" />
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#F3F4F6]">
+              <div className="text-2xl font-black text-foreground">
                 {operations.cancelledOrdersCount} cancelled
               </div>
-              <div className="text-xs text-[#9CA3AF] mt-1">
+              <div className="text-xs text-muted-foreground mt-1">
                 {kpis.ordersCount > 0
                   ? `${((operations.cancelledOrdersCount / (kpis.ordersCount + operations.cancelledOrdersCount)) * 100).toFixed(1)}% cancellation rate`
                   : "Zero cancellations"}
@@ -826,17 +826,17 @@ export function DashboardClient({
 
       {/* Multi-Outlet Comparison (When > 1 Outlet Exists) */}
       {outletComparison && outletComparison.length > 1 && (
-        <Card className="bg-[#12141C] border-[#292E3A] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2 gap-2">
             <div>
-              <CardTitle className="text-base text-[#F3F4F6]">Outlet Performance Comparison</CardTitle>
-              <CardDescription className="text-xs text-[#9CA3AF]">
+              <CardTitle className="text-base text-foreground">Outlet Performance Comparison</CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
                 Multi-outlet consolidated benchmark across all authorised locations
               </CardDescription>
             </div>
             <Link
               href="/app/outlets"
-              className="text-xs font-bold text-[#F97316] hover:underline flex items-center gap-1"
+              className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
             >
               <span>Manage Outlets</span>
               <ChevronRight className="h-3 w-3" />
@@ -855,7 +855,7 @@ export function DashboardClient({
             </div>
 
             <div className="space-y-3">
-              <div className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider">
+              <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                 Location Summary
               </div>
               {outletComparison.map((item) => (
@@ -864,29 +864,29 @@ export function DashboardClient({
                   className={cn(
                     "rounded-2xl border p-3 flex items-center justify-between transition",
                     item.isBestPerforming
-                      ? "bg-[#F97316]/15/40 border-[#F97316]/30"
-                      : "bg-[#090A0F] border-[#292E3A]"
+                      ? "bg-primary/15/40 border-primary/30"
+                      : "bg-background border-border"
                   )}
                 >
                   <div>
-                    <div className="text-xs font-bold text-[#F3F4F6] flex items-center gap-1.5">
+                    <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
                       <span>{item.name}</span>
                       {item.isBestPerforming && (
-                        <span className="rounded-full bg-[#F97316] text-white text-[9px] font-bold px-1.5 py-0.2">
+                        <span className="rounded-full bg-primary text-white text-[9px] font-bold px-1.5 py-0.2">
                           Best
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-[#9CA3AF]">
+                    <div className="text-[11px] text-muted-foreground">
                       {item.orders} orders • AOV {formatINR(item.aovPaise)}
                     </div>
                   </div>
 
                   <div className="text-right">
-                    <div className="text-xs font-black text-[#F97316]">
+                    <div className="text-xs font-black text-primary">
                       {formatINR(item.revenuePaise)}
                     </div>
-                    <div className="text-[10px] text-[#9CA3AF]">{item.sharePct}% share</div>
+                    <div className="text-[10px] text-muted-foreground">{item.sharePct}% share</div>
                   </div>
                 </div>
               ))}
@@ -896,17 +896,17 @@ export function DashboardClient({
       )}
 
       {/* Top-Selling Products Grid */}
-      <Card className="bg-[#12141C] border-[#292E3A] shadow-xs">
+      <Card className="bg-surface border-border shadow-xs">
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2 gap-2">
           <div>
-            <CardTitle className="text-base text-[#F3F4F6]">Top-Selling Menu Items</CardTitle>
-            <CardDescription className="text-xs text-[#9CA3AF]">
+            <CardTitle className="text-base text-foreground">Top-Selling Menu Items</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">
               Highest grossing products across all channels in {periodLabel}
             </CardDescription>
           </div>
           <Link
             href="/app/menu"
-            className="text-xs font-bold text-[#F97316] hover:underline flex items-center gap-1"
+            className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
           >
             <span>Universal Menu Catalog</span>
             <ChevronRight className="h-3 w-3" />
@@ -927,17 +927,17 @@ export function DashboardClient({
       </Card>
 
       {/* Recent Orders Stream */}
-      <Card className="bg-[#12141C] border-[#292E3A] shadow-xs">
+      <Card className="bg-surface border-border shadow-xs">
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2 gap-2">
           <div>
-            <CardTitle className="text-base text-[#F3F4F6]">Live Order Feed</CardTitle>
-            <CardDescription className="text-xs text-[#9CA3AF]">
+            <CardTitle className="text-base text-foreground">Live Order Feed</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">
               Most recent restaurant tickets across POS, QR, Delivery & Online
             </CardDescription>
           </div>
           <Link
             href="/app/orders"
-            className="text-xs font-bold text-[#F97316] hover:underline flex items-center gap-1"
+            className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
           >
             <span>Full Order Management</span>
             <ChevronRight className="h-3 w-3" />
