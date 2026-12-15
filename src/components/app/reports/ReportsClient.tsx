@@ -1,21 +1,22 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { apiFetch } from "@/lib/api";
 import { ReportsHeaderBar } from "./ReportsHeaderBar";
 import { ReportsNavigationTabs, ReportsTabKey } from "./ReportsNavigationTabs";
 import { OverviewTab } from "./OverviewTab";
-import { SalesAnalyticsTab } from "./SalesAnalyticsTab";
-import { ProductAnalyticsTab } from "./ProductAnalyticsTab";
-import { InventoryAnalyticsTab } from "./InventoryAnalyticsTab";
-import { FinancialAccountingTab } from "./FinancialAccountingTab";
-import { GstTaxReportsTab } from "./GstTaxReportsTab";
-import { OutletPerformanceTab } from "./OutletPerformanceTab";
-import { StaffAnalyticsTab } from "./StaffAnalyticsTab";
-import { CustomerAnalyticsTab } from "./CustomerAnalyticsTab";
-import { AuditLogsTab } from "./AuditLogsTab";
-import { ExportCenterTab } from "./ExportCenterTab";
-import { ScheduledReportsModal } from "./ScheduledReportsModal";
+const SalesAnalyticsTab = dynamic(() => import("./SalesAnalyticsTab").then((m) => m.SalesAnalyticsTab), { ssr: false });
+const ProductAnalyticsTab = dynamic(() => import("./ProductAnalyticsTab").then((m) => m.ProductAnalyticsTab), { ssr: false });
+const InventoryAnalyticsTab = dynamic(() => import("./InventoryAnalyticsTab").then((m) => m.InventoryAnalyticsTab), { ssr: false });
+const FinancialAccountingTab = dynamic(() => import("./FinancialAccountingTab").then((m) => m.FinancialAccountingTab), { ssr: false });
+const GstTaxReportsTab = dynamic(() => import("./GstTaxReportsTab").then((m) => m.GstTaxReportsTab), { ssr: false });
+const OutletPerformanceTab = dynamic(() => import("./OutletPerformanceTab").then((m) => m.OutletPerformanceTab), { ssr: false });
+const StaffAnalyticsTab = dynamic(() => import("./StaffAnalyticsTab").then((m) => m.StaffAnalyticsTab), { ssr: false });
+const CustomerAnalyticsTab = dynamic(() => import("./CustomerAnalyticsTab").then((m) => m.CustomerAnalyticsTab), { ssr: false });
+const AuditLogsTab = dynamic(() => import("./AuditLogsTab").then((m) => m.AuditLogsTab), { ssr: false });
+const ExportCenterTab = dynamic(() => import("./ExportCenterTab").then((m) => m.ExportCenterTab), { ssr: false });
+const ScheduledReportsModal = dynamic(() => import("./ScheduledReportsModal").then((m) => m.ScheduledReportsModal), { ssr: false });
 import { EnterpriseReportingPayload, ReportFilters } from "@/lib/enterprise-reporting";
 
 export function ReportsClient() {

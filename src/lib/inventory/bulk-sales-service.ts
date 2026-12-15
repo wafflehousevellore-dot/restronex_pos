@@ -209,7 +209,11 @@ export class BulkSalesService {
         const preparedLineItems = items.map((line) => {
           const dbItem = dbItemMap.get(String(line.inventoryItemId))!;
           const unit = line.sellingUnit || dbItem.sellingUnit || dbItem.unit;
-          const qty = Math.abs(Number(line.quantity));
+          const rawQty = Number(line.quantity);
+          if (!Number.isFinite(rawQty) || rawQty <= 0) {
+            throw new Error(`Invalid quantity for ${dbItem.name}: must be positive`);
+          }
+          const qty = rawQty;
 
           const baseQtyDeducted = convertToBaseUnit(qty, unit, {
             ...dbItem,
@@ -226,11 +230,19 @@ export class BulkSalesService {
             );
           }
 
-          const unitPrice = Math.max(0, Number(line.unitPricePaise));
+          const rawUnitPrice = Number(line.unitPricePaise);
+          if (!Number.isFinite(rawUnitPrice) || rawUnitPrice < 0) {
+            throw new Error(`Invalid unitPricePaise for ${dbItem.name}`);
+          }
+          const unitPrice = Math.round(rawUnitPrice);
           const lineSubtotal = Math.round(qty * unitPrice);
           const discount = Math.min(lineSubtotal, Math.max(0, Number(line.discountPaise || 0)));
           const taxable = lineSubtotal - discount;
-          const taxRateBps = line.taxRateBps !== undefined ? Number(line.taxRateBps) : dbItem.taxRateBps || 0;
+          const rawTaxRate = line.taxRateBps !== undefined ? Number(line.taxRateBps) : dbItem.taxRateBps || 0;
+          if (!Number.isFinite(rawTaxRate) || rawTaxRate < 0 || rawTaxRate > 10000) {
+            throw new Error(`Invalid taxRateBps for ${dbItem.name}`);
+          }
+          const taxRateBps = rawTaxRate;
           const taxAmount = Math.round((taxable * taxRateBps) / 10000);
           const lineTotal = taxable + taxAmount;
 

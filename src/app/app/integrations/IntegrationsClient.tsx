@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,8 +11,15 @@ import {
   IntegrationProvider,
   IntegrationStatus,
 } from "@/lib/integrations";
-import IntegrationSetupGuidesModal, { GuideKey } from "@/components/app/integrations/IntegrationSetupGuidesModal";
-import IntegrationConfigModal from "@/components/app/integrations/IntegrationConfigModal";
+import type { GuideKey } from "@/components/app/integrations/IntegrationSetupGuidesModal";
+const IntegrationSetupGuidesModal = dynamic(
+  () => import("@/components/app/integrations/IntegrationSetupGuidesModal"),
+  { ssr: false }
+);
+const IntegrationConfigModal = dynamic(
+  () => import("@/components/app/integrations/IntegrationConfigModal"),
+  { ssr: false }
+);
 import {
   CheckCircle2,
   RefreshCw,

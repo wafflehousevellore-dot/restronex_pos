@@ -317,11 +317,16 @@ export async function checkStockAvailability(
       }> = [];
 
       const requiredByItem = new Map<string, number>();
+      const uniqueIds = Array.from(new Set(items.map((r) => r.inventoryItemId)));
+      const dbItems = uniqueIds.length > 0
+        ? await dbTx.inventoryItem.findMany({
+            where: { id: { in: uniqueIds }, tenantId },
+          })
+        : [];
+      const itemMap = new Map(dbItems.map((it) => [it.id, it]));
 
       for (const req of items) {
-        const item = await dbTx.inventoryItem.findFirst({
-          where: { id: req.inventoryItemId, tenantId },
-        });
+        const item = itemMap.get(req.inventoryItemId);
 
         if (!item) {
           shortages.push({
@@ -345,9 +350,7 @@ export async function checkStockAvailability(
       }
 
       for (const [itemId, totalReq] of requiredByItem.entries()) {
-        const item = await dbTx.inventoryItem.findFirst({
-          where: { id: itemId, tenantId },
-        });
+        const item = itemMap.get(itemId);
         if (item && item.currentStock < totalReq) {
           shortages.push({
             inventoryItemId: item.id,

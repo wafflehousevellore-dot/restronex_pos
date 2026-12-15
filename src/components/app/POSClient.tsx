@@ -326,7 +326,9 @@ export default function POSClient({
     } catch {}
   };
 
-  // Keyboard Shortcuts Handler
+  const holdOrderRef = useRef<() => void>(() => {});
+
+  // Keyboard Shortcuts Handler (attached once on mount)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -356,7 +358,7 @@ export default function POSClient({
           );
         } else if (e.key === "F4") {
           e.preventDefault();
-          handleHoldCurrentOrder();
+          holdOrderRef.current();
         } else if (e.key === "F9") {
           e.preventDefault();
           setPaymentMethod("CASH");
@@ -372,7 +374,7 @@ export default function POSClient({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  });
+  }, []);
 
   // Phone Lookup for Customer CRM & Loyalty Points
   useEffect(() => {
@@ -628,6 +630,10 @@ export default function POSClient({
     setAppliedCoupon(null);
     setMsg({ type: "success", text: `Order parked: "${holdLabel}".` });
   };
+
+  useEffect(() => {
+    holdOrderRef.current = handleHoldCurrentOrder;
+  });
 
   const handleResumeOrder = (held: HeldOrder) => {
     setCart(held.cart);

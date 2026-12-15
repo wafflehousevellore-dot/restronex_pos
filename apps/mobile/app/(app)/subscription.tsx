@@ -65,7 +65,7 @@ export default function SubscriptionAndBillingScreen() {
         <Card style={{ gap: 8 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <Text style={{ color: colors.textPrimary, fontWeight: "800", fontSize: 17 }}>
-              {sub?.planName || context?.entitlements?.planName || "Active Plan"}
+              {sub?.plan?.name || sub?.planName || context?.entitlements?.planName || "Active Plan"}
             </Text>
             <Badge
               label={sub?.status || (context?.entitlements?.hasActiveSubscription ? "ACTIVE" : "INACTIVE")}
@@ -73,7 +73,7 @@ export default function SubscriptionAndBillingScreen() {
             />
           </View>
           <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-            Max Outlets: {context?.entitlements?.maxOutlets ?? sub?.maxOutlets ?? "—"}
+            Max Outlets: {context?.entitlements?.maxOutlets ?? sub?.plan?.maxOutlets ?? sub?.maxOutlets ?? "—"}
           </Text>
           {isOwner ? (
             <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
@@ -115,7 +115,7 @@ export default function SubscriptionAndBillingScreen() {
               </Text>
             </View>
             <Text style={{ color: colors.primary, fontWeight: "800" }}>
-              {formatMoney(p.monthlyPricePaise ?? p.pricePaise ?? 0)}/mo
+              {formatMoney(p.priceMonthlyPaise ?? p.monthlyPricePaise ?? p.pricePaise ?? 0)}/mo
             </Text>
           </View>
         ))}

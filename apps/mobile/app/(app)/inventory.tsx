@@ -191,7 +191,7 @@ export default function InventoryScreen() {
 
       const payload = {
         id: selectedItem.id,
-        outletId: activeOutletId || selectedItem.outletId,
+        outletId: selectedItem.outletId ?? undefined,
         action,
         quantity: String(qtyNum),
         notes: notes.trim(),

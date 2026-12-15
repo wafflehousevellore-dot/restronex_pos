@@ -189,6 +189,7 @@ const getOrganizationMembershipCached = cache(
         where: {
           ...membershipWhere,
           status: "ACTIVE",
+          tenant: { status: "ACTIVE" },
         },
         include: {
           tenant: {

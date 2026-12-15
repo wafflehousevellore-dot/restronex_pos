@@ -91,6 +91,9 @@ export async function validateAndPriceCartItems(params: {
         tenantId,
       },
       include: {
+        variants: {
+          where: { isActive: true },
+        },
         addonLinks: {
           where: {
             isActive: true,
@@ -135,7 +138,24 @@ export async function validateAndPriceCartItems(params: {
     }
 
     const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
-    const basePricePaise = product.pricePaise;
+    let basePricePaise = product.pricePaise;
+    let resolvedVariantName = item.variantName;
+    if (item.variantName && item.variantName.trim().length > 0) {
+      const requestedVariant = item.variantName.trim().toLowerCase();
+      const matchedVariant = product.variants.find(
+        (v) => v.name.trim().toLowerCase() === requestedVariant
+      );
+      if (!matchedVariant) {
+        return {
+          ok: false,
+          error: `Variant "${item.variantName}" is invalid or unavailable for "${product.name}"`,
+          items: [],
+          subtotalPaise: 0,
+        };
+      }
+      basePricePaise = matchedVariant.pricePaise;
+      resolvedVariantName = matchedVariant.name;
+    }
 
     // Collect active add-on groups for this product
     const activeGroups = product.addonLinks
@@ -265,7 +285,7 @@ export async function validateAndPriceCartItems(params: {
       addonsPricePaise,
       effectiveUnitPricePaise,
       lineTotalPaise,
-      variantName: item.variantName || null,
+      variantName: resolvedVariantName || null,
       notes: item.notes || null,
       addons: itemAddons,
       modifiersJson: JSON.stringify(

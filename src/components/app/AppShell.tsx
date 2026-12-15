@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { MobileBottomNav } from "./MobileBottomNav";
-import { PwaProvider } from "@/components/pwa/PwaProvider";
 import { ToastProvider } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +45,6 @@ export default function AppShell({
   };
 
   return (
-    <PwaProvider>
       <ToastProvider>
         <div className="min-h-screen bg-[#F8FAF9] text-[#172B25] flex flex-col antialiased">
           {/* Reusable Grouped Sidebar for Desktop & Compact Mobile Drawer */}
@@ -114,6 +112,5 @@ export default function AppShell({
           </div>
         </div>
       </ToastProvider>
-    </PwaProvider>
   );
 }

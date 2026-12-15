@@ -191,11 +191,16 @@ export async function POST(req: NextRequest) {
   try {
     const outcome = await withRlsTransaction(systemRlsCtx, async (tx) => {
       const existingEvent = await tx.webhookEvent.findUnique({ where: { eventId } });
-      if (existingEvent) {
+      if (existingEvent && (existingEvent.processed || existingEvent.status === "PROCESSED" || existingEvent.status === "DEDUPED")) {
         return { deduped: true as const, processed: existingEvent.processed };
       }
 
-      const webhookRecord = await tx.webhookEvent.create({
+      const webhookRecord = existingEvent
+        ? await tx.webhookEvent.update({
+            where: { id: existingEvent.id },
+            data: { status: "PENDING", attempts: { increment: 1 }, payloadJson: bodyText },
+          })
+        : await tx.webhookEvent.create({
         data: {
           provider: "RAZORPAY",
           eventId,

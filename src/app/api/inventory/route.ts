@@ -471,11 +471,13 @@ export async function PATCH(req: NextRequest) {
       });
       if (!item) throw httpError(404, "Item not found");
 
+      if (item.outletId) {
+        await requireOutletAccess(membership, item.outletId, tx);
+      }
+
       if (outletId) {
         await assertOutletOwnedByTenant(String(outletId), tenantId, { tx });
         await requireOutletAccess(membership, String(outletId), tx);
-      } else if (item.outletId) {
-        await requireOutletAccess(membership, item.outletId, tx);
       }
 
       if (targetOutletId) {
@@ -491,9 +493,10 @@ export async function PATCH(req: NextRequest) {
         if (!sup) throw httpError(403, "Invalid supplier for organization");
       }
 
-      const qtyNum = Math.abs(parseFloat(quantity || "0"));
+      const rawQty = quantity === undefined || quantity === null || quantity === "" ? NaN : Number(quantity);
+      const qtyNum = Number.isFinite(rawQty) ? rawQty : 0;
       if (action && ["RESTOCK", "SUPPLIER_DELIVERY", "SUPPLIER_RETURN", "CUSTOMER_RETURN", "WASTE", "DAMAGE", "EXPIRY"].includes(action)) {
-        if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+        if (!Number.isFinite(rawQty) || rawQty <= 0) {
           throw httpError(400, "Quantity must be a positive number");
         }
       }
@@ -584,7 +587,10 @@ export async function PATCH(req: NextRequest) {
           idempotencyKey,
         } as any);
       } else if (action === "ADJUST") {
-        const targetStock = parseFloat(quantity || "0");
+        if (quantity === undefined || quantity === null || quantity === "") {
+          throw httpError(400, "Target stock quantity is required for ADJUST");
+        }
+        const targetStock = Number(quantity);
         if (!Number.isFinite(targetStock) || targetStock < 0) {
           throw httpError(400, "Target stock cannot be negative");
         }
@@ -611,12 +617,24 @@ export async function PATCH(req: NextRequest) {
       if (sellingUnit !== undefined) updateData.sellingUnit = sellingUnit ? sellingUnit.toUpperCase() : null;
       if (conversionRatio !== undefined) updateData.conversionRatio = Math.max(0.000001, parseFloat(conversionRatio) || 1);
       if (costPerUnitPaise !== undefined || purchasePricePaise !== undefined) {
-        const cost = parseInt(costPerUnitPaise || purchasePricePaise, 10);
+        const rawCost = costPerUnitPaise ?? purchasePricePaise;
+        const cost = Number(rawCost);
+        if (!Number.isFinite(cost) || !Number.isInteger(cost) || cost < 0) {
+          throw httpError(400, "costPerUnitPaise must be a non-negative integer");
+        }
         updateData.costPerUnitPaise = cost;
         updateData.purchasePricePaise = cost;
       }
       if (sellingPricePaise !== undefined) {
-        updateData.sellingPricePaise = sellingPricePaise ? parseInt(sellingPricePaise, 10) : null;
+        if (sellingPricePaise === null || sellingPricePaise === "") {
+          updateData.sellingPricePaise = null;
+        } else {
+          const sp = Number(sellingPricePaise);
+          if (!Number.isFinite(sp) || !Number.isInteger(sp) || sp < 0) {
+            throw httpError(400, "sellingPricePaise must be a non-negative integer");
+          }
+          updateData.sellingPricePaise = sp;
+        }
       }
       if (lowStockThreshold !== undefined) {
         if (lowStockThreshold === null || lowStockThreshold === "") {
@@ -644,8 +662,18 @@ export async function PATCH(req: NextRequest) {
       if (category !== undefined) updateData.category = category?.trim() || "General";
       if (description !== undefined) updateData.description = description?.trim() || null;
       if (supplierId !== undefined) updateData.supplierId = supplierId || null;
-      if (outletId !== undefined) updateData.outletId = outletId || null;
-      if (expiryDate !== undefined) updateData.expiryDate = expiryDate ? new Date(expiryDate) : null;
+      if (outletId !== undefined && !action) updateData.outletId = outletId || null;
+      if (expiryDate !== undefined) {
+        if (!expiryDate) {
+          updateData.expiryDate = null;
+        } else {
+          const parsedExpiry = new Date(expiryDate);
+          if (Number.isNaN(parsedExpiry.getTime())) {
+            throw httpError(400, "Invalid expiryDate");
+          }
+          updateData.expiryDate = parsedExpiry;
+        }
+      }
       if (batchNumber !== undefined) updateData.batchNumber = batchNumber?.trim() || null;
       if (isActive !== undefined) updateData.isActive = Boolean(isActive);
 

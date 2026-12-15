@@ -55,13 +55,15 @@ export default function WholesaleScreen() {
   const salesQuery = useQuery({
     queryKey: ["bulk-sales-history", activeOutletId],
     queryFn: () =>
-      api.get<{ bulkSales?: BulkSaleDTO[] }>(
+      api.get<BulkSaleDTO[] | { bulkSales?: BulkSaleDTO[] }>(
         `${API_ENDPOINTS.bulkSales}?outletId=${activeOutletId || ""}`
       ),
     enabled: Boolean(activeOutletId),
   });
 
-  const recentSales = salesQuery.data?.bulkSales ?? [];
+  const recentSales = Array.isArray(salesQuery.data)
+    ? salesQuery.data
+    : salesQuery.data?.bulkSales ?? [];
 
   const items: InventoryItemDTO[] = Array.isArray(invQuery.data)
     ? invQuery.data

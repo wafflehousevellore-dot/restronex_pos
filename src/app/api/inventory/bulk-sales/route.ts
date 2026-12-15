@@ -46,7 +46,8 @@ export async function GET(req: NextRequest) {
     const search = req.nextUrl.searchParams.get("search") || undefined;
     const startDate = req.nextUrl.searchParams.get("startDate") || undefined;
     const endDate = req.nextUrl.searchParams.get("endDate") || undefined;
-    const limit = parseInt(req.nextUrl.searchParams.get("limit") || "50", 10);
+    const rawLimit = parseInt(req.nextUrl.searchParams.get("limit") || "50", 10);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
     const cursor = req.nextUrl.searchParams.get("cursor") || undefined;
 
     const filteredSales = await withRlsTransaction(rlsCtx, async (tx) => {

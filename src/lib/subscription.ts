@@ -86,23 +86,28 @@ export async function getTenantSubscriptionEntitlements(
   const graceMsRemaining = gracePeriodEnd.getTime() - now.getTime();
   const graceDaysRemaining = Math.max(0, Math.ceil(graceMsRemaining / (1000 * 60 * 60 * 24)));
 
+  const rawStatus = subscription.status as SubscriptionEntitlements["status"];
+  const isGraceEligible =
+    (rawStatus === "ACTIVE" && !subscription.cancelAtPeriodEnd) ||
+    rawStatus === "PAST_DUE";
+
   const isPastPeriod = now > periodEnd;
-  const isGracePeriod = isPastPeriod && now <= gracePeriodEnd;
+  const isGracePeriod = isGraceEligible && isPastPeriod && now <= gracePeriodEnd;
   const isTrial = false; // Free trials completely removed across platform
 
-  let effectiveStatus = subscription.status as SubscriptionEntitlements["status"];
+  let effectiveStatus = rawStatus;
   if (isPastPeriod) {
-    if (isGracePeriod) {
+    if (isGraceEligible && isGracePeriod) {
       effectiveStatus = "PAST_DUE";
-    } else {
+    } else if (rawStatus === "ACTIVE" || rawStatus === "TRIALING" || rawStatus === "PAST_DUE") {
       effectiveStatus = "EXPIRED";
     }
   }
 
-  // Access is granted exclusively if active paid or within grace period
+  // Access is granted exclusively if active paid or eligible within grace period
   const hasAccess =
     effectiveStatus === "ACTIVE" ||
-    (effectiveStatus === "PAST_DUE" && isGracePeriod);
+    (isGraceEligible && effectiveStatus === "PAST_DUE" && isGracePeriod);
 
   let features: string[] = [];
   try {

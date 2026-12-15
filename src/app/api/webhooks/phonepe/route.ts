@@ -128,10 +128,15 @@ export async function POST(req: NextRequest) {
   try {
     const claimedWebhook = await withRlsTransaction(systemRlsCtx, async (tx) => {
       const existingWebhook = await tx.webhookEvent.findUnique({ where: { eventId } });
-      if (existingWebhook) {
+      if (existingWebhook && (existingWebhook.processed || existingWebhook.status === "PROCESSED" || existingWebhook.status === "DEDUPED")) {
         return { deduped: true as const, id: existingWebhook.id };
       }
-      const created = await tx.webhookEvent.create({
+      const created = existingWebhook
+        ? await tx.webhookEvent.update({
+            where: { id: existingWebhook.id },
+            data: { status: "PENDING", attempts: { increment: 1 }, payloadJson: JSON.stringify(decoded) },
+          })
+        : await tx.webhookEvent.create({
         data: {
           provider: "PHONEPE",
           eventId,

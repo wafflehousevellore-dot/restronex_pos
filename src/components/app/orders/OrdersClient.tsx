@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { apiFetch } from "@/lib/api";
 import { orderAudio } from "@/lib/audio-engine";
 import { dispatchClientPrintJob } from "@/lib/client-print";
@@ -8,8 +9,14 @@ import { OrderMetricsCards, OrderMetrics } from "./OrderMetricsCards";
 import { OrderTabsNav } from "./OrderTabsNav";
 import { OrderFilterBar, OrderFilterState } from "./OrderFilterBar";
 import { OrderTable, OrderRecord } from "./OrderTable";
-import { OrderDetailsDrawer } from "./OrderDetailsDrawer";
-import { OrderCancelModal } from "./OrderCancelModal";
+const OrderDetailsDrawer = dynamic(
+  () => import("./OrderDetailsDrawer").then((m) => m.OrderDetailsDrawer),
+  { ssr: false }
+);
+const OrderCancelModal = dynamic(
+  () => import("./OrderCancelModal").then((m) => m.OrderCancelModal),
+  { ssr: false }
+);
 import { ShoppingBag, AlertCircle, CheckCircle } from "lucide-react";
 
 interface OrdersClientProps {
@@ -112,13 +119,11 @@ export function OrdersClient({
         const data = await res.json();
         if (Array.isArray(data)) {
           setOrders(data);
-          // If details drawer is open, keep selected order synchronized
-          if (selectedOrder) {
-            const updatedSelected = data.find((o) => o.id === selectedOrder.id);
-            if (updatedSelected) {
-              setSelectedOrder(updatedSelected);
-            }
-          }
+          // If details drawer is open, keep selected order synchronized without refetching on click
+          setSelectedOrder((prev) => {
+            if (!prev) return prev;
+            return data.find((o) => o.id === prev.id) ?? prev;
+          });
         }
       }
     } catch (err) {
@@ -127,7 +132,7 @@ export function OrdersClient({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [filters, selectedOrder]);
+  }, [filters]);
 
   // Initial load & filter change reload
   useEffect(() => {

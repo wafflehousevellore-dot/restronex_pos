@@ -2,6 +2,7 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextFetchEvent, NextRequest, NextResponse } from "next/server";
 import { enforcePreviewReadOnlyGate } from "@/lib/preview-guard";
 import { enforceCsrf } from "@/lib/security/csrf";
+import { verifyLegacySession } from "@/lib/security/jwt";
 
 // "/checkout" is intentionally NOT protected: unauthenticated visitors must be
 // able to view the plan summary and sign-up/sign-in CTAs (CheckoutClient itself
@@ -13,8 +14,14 @@ const PUBLIC_OWNER_ROUTES = ["/owner/login", "/owner/signup", "/login"];
 
 const clerkHandler = clerkMiddleware(async (auth, req) => {
   const session = req.cookies.get("restronex_session")?.value;
-  const tokenParam = req.nextUrl.searchParams.get("token") || req.headers.get("x-auth-token");
-  const isJWTAuth = !!session || !!tokenParam;
+  let isJWTAuth = false;
+  if (session) {
+    try {
+      isJWTAuth = Boolean(verifyLegacySession(session));
+    } catch {
+      isJWTAuth = false;
+    }
+  }
   const pathname = req.nextUrl.pathname;
 
   // Public staff and owner authentication entry points

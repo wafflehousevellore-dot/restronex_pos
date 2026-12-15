@@ -85,16 +85,34 @@ export function InventoryClient() {
     }, 4000);
   };
 
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      apiFetch("/api/suppliers").then((r) => r.json()).catch(() => []),
+      apiFetch("/api/outlets").then((r) => r.json()).catch(() => []),
+    ]).then(([supRes, outRes]) => {
+      if (!active) return;
+      if (Array.isArray(supRes)) setSuppliers(supRes);
+      if (Array.isArray(outRes)) {
+        setOutlets(outRes);
+        if (outRes.length > 0) {
+          setSelectedOutlet((prev) => prev || outRes[0].id);
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const loadData = useCallback(async () => {
     try {
       const q = new URLSearchParams();
       if (selectedOutlet) q.set("outletId", selectedOutlet);
 
-      const [invRes, supRes, outRes] = await Promise.all([
-        apiFetch(`/api/inventory?${q.toString()}`).then((r) => r.json()).catch(() => ({})),
-        apiFetch("/api/suppliers").then((r) => r.json()).catch(() => []),
-        apiFetch("/api/outlets").then((r) => r.json()).catch(() => []),
-      ]);
+      const invRes = await apiFetch(`/api/inventory?${q.toString()}`)
+        .then((r) => r.json())
+        .catch(() => ({}));
 
       if (invRes.items && Array.isArray(invRes.items)) {
         setItems(invRes.items);
@@ -104,15 +122,6 @@ export function InventoryClient() {
       }
       if (invRes.metrics) {
         setMetrics(invRes.metrics);
-      }
-      if (Array.isArray(supRes)) {
-        setSuppliers(supRes);
-      }
-      if (Array.isArray(outRes)) {
-        setOutlets(outRes);
-        if (outRes.length > 0 && !selectedOutlet) {
-          setSelectedOutlet(outRes[0].id);
-        }
       }
     } catch {
       showToast("error", "Failed to sync inventory data");

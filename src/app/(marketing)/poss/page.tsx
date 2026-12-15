@@ -35,7 +35,7 @@ export default function PossPage() {
         "Paise-accurate integer GST math",
       ],
       link: "/features/pos",
-      image: "/images/pos-billing-terminal.jpg",
+      image: "/images/pos-billing-terminal.webp",
       alt: "RestroNex touch POS billing terminal and thermal receipt printer",
     },
     {
@@ -48,7 +48,7 @@ export default function PossPage() {
         "Central commissary & kitchen transfers",
       ],
       link: "/features/inventory",
-      image: "/images/analytics-inventory-dashboard.jpg",
+      image: "/images/analytics-inventory-dashboard.webp",
       alt: "RestroNex inventory and recipe analytics dashboard",
     },
     {
@@ -61,7 +61,7 @@ export default function PossPage() {
         "Immutable void & discount audit logs",
       ],
       link: "/features/reports",
-      image: "/images/kitchen-kds-display.jpg",
+      image: "/images/kitchen-kds-display.webp",
       alt: "RestroNex live Kitchen Display System monitoring active tickets",
     },
     {
@@ -74,7 +74,7 @@ export default function PossPage() {
         "Centralized menu dispatch & item toggles",
       ],
       link: "/solutions",
-      image: "/images/qr-whatsapp-billing.jpg",
+      image: "/images/qr-whatsapp-billing.webp",
       alt: "RestroNex contactless table QR ordering menu and WhatsApp PDF invoice delivery",
     },
   ];

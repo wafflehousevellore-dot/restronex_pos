@@ -312,10 +312,19 @@ export async function POST(req: NextRequest) {
             throw httpError(400, pricingResult.error || "Order validation failed");
           }
 
+          const activeTaxes = await tx.taxConfig.findMany({
+            where: { tenantId, isActive: true },
+            select: { rateBps: true },
+          });
+          const effectiveTaxRateBps =
+            activeTaxes.length > 0
+              ? activeTaxes.reduce((sum, t) => sum + t.rateBps, 0)
+              : 1800;
+
           const totals = calcOrderTotals({
             lineTotalsPaise: pricingResult.items.map((it) => it.lineTotalPaise),
             discountPaise: d.discountPaise || 0,
-            taxRateBps: 1800,
+            taxRateBps: effectiveTaxRateBps,
             serviceChargeBps: 0,
           });
           const effectiveDiscountPaise = Math.min(Math.max(0, d.discountPaise || 0), totals.subtotal);
@@ -364,36 +373,37 @@ export async function POST(req: NextRequest) {
             },
           });
 
-          // 5. Create OrderItems & immutable add-on snapshots
-          for (const it of pricingResult.items) {
-            const orderItem = await tx.orderItem.create({
-              data: {
-                orderId: o.id,
-                menuItemId: it.menuItemId,
-                name: it.name,
-                quantity: it.quantity,
-                unitPricePaise: it.unitPricePaise,
-                variantName: it.variantName || null,
-                modifiersJson: it.modifiersJson || null,
-                notes: it.notes || null,
-                totalPaise: it.lineTotalPaise,
-                kotStatus: "SENT",
-              },
-            });
+          // 5. Create OrderItems & immutable add-on snapshots (batched)
+          const createdOrderItems = await tx.orderItem.createManyAndReturn({
+            data: pricingResult.items.map((it) => ({
+              orderId: o.id,
+              menuItemId: it.menuItemId,
+              name: it.name,
+              quantity: it.quantity,
+              unitPricePaise: it.unitPricePaise,
+              variantName: it.variantName || null,
+              modifiersJson: it.modifiersJson || null,
+              notes: it.notes || null,
+              totalPaise: it.lineTotalPaise,
+              kotStatus: "SENT",
+            })),
+          });
 
-            if (it.addons && it.addons.length > 0) {
-              await tx.orderItemAddon.createMany({
-                data: it.addons.map((a) => ({
-                  orderItemId: orderItem.id,
-                  addonGroupId: a.groupId,
-                  addonOptionId: a.optionId,
-                  groupNameSnapshot: a.groupName,
-                  optionNameSnapshot: a.name,
-                  pricePaiseSnapshot: a.pricePaise,
-                  quantity: a.quantity || 1,
-                })),
-              });
-            }
+          const addonRowsToCreate = createdOrderItems.flatMap((orderItem, idx) => {
+            const it = pricingResult.items[idx];
+            if (!it?.addons || it.addons.length === 0) return [];
+            return it.addons.map((a) => ({
+              orderItemId: orderItem.id,
+              addonGroupId: a.groupId,
+              addonOptionId: a.optionId,
+              groupNameSnapshot: a.groupName,
+              optionNameSnapshot: a.name,
+              pricePaiseSnapshot: a.pricePaise,
+              quantity: a.quantity || 1,
+            }));
+          });
+          if (addonRowsToCreate.length > 0) {
+            await tx.orderItemAddon.createMany({ data: addonRowsToCreate });
           }
 
           // 6. Create Kitchen Ticket (KOT)

@@ -250,11 +250,12 @@ export async function POST(req: NextRequest) {
           };
         }
 
-        // Create delivery logs sequentially inside tx (no Promise.all over tx)
+        // Batch-create delivery logs inside tx
         const now = new Date();
-        for (const c of targetCustomers.slice(0, 50)) {
-          await tx.whatsAppDeliveryLog.create({
-            data: {
+        const campaignSlice = targetCustomers.slice(0, 50);
+        if (campaignSlice.length > 0) {
+          await tx.whatsAppDeliveryLog.createMany({
+            data: campaignSlice.map((c) => ({
               tenantId,
               recipientPhone: c.phone.slice(0, 32),
               templateName: `promo_${campaign.type.toLowerCase()}`,
@@ -265,7 +266,7 @@ export async function POST(req: NextRequest) {
                 customerName: c.name,
                 couponCode: campaign.couponCode || null,
               }),
-            },
+            })),
           });
         }
 
