@@ -291,15 +291,16 @@ export async function POST(req: NextRequest) {
 
   // Automated post-payment workflows (Invoice PDF, WhatsApp, Thermal Receipt Print)
   const origin = req.nextUrl.origin;
-  generateAndPersistInvoicePdf(result.order.id, origin).catch((e) =>
+  const postRlsCtx = { ...rlsCtx, outletId: result.order.outletId };
+  generateAndPersistInvoicePdf(result.order.id, origin, { rlsContext: postRlsCtx }).catch((e) =>
     console.error("[Razorpay Verify] PDF error:", e)
   );
   if (result.order.customerPhone) {
-    queueAndSendWhatsAppInvoice(result.order.id, { baseUrl: origin }).catch((e) =>
+    queueAndSendWhatsAppInvoice(result.order.id, { baseUrl: origin, rlsContext: postRlsCtx }).catch((e) =>
       console.error("[Razorpay Verify] WhatsApp error:", e)
     );
   }
-  queueAndDispatchBillPrintJob(result.order.id, { baseUrl: origin }).catch((e) =>
+  queueAndDispatchBillPrintJob(result.order.id, { baseUrl: origin, rlsContext: postRlsCtx }).catch((e) =>
     console.error("[Razorpay Verify] Thermal print error:", e)
   );
 

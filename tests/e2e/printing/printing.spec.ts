@@ -359,16 +359,18 @@ test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
         expect(line.length).toBeLessThanOrEqual(32);
       }
 
-      // Verify generated A4 PDF has >= 2 pages & valid EOF
+      // Verify generated A4 PDF has >= 2 pages, valid EOF & bundled NotoSans font
       const pdfRes = await ownerPage.request.get(
         `/api/invoices/${encodeURIComponent(multiOrder.json.invoiceNumber)}/pdf`
       );
       expect(pdfRes.status()).toBe(200);
       expect(pdfRes.headers()["content-type"] || "").toContain("application/pdf");
+      expect(["storage", "generated"]).toContain(pdfRes.headers()["x-invoice-source"]);
       const pdfBuf = await pdfRes.body();
       const pdfLatin = pdfBuf.toString("latin1");
       expect(pdfLatin).toContain("%PDF-");
       expect(pdfLatin).toContain("%%EOF");
+      expect(pdfLatin).toContain("NotoSans");
       const pageCount = (pdfLatin.match(/\/Type\s*\/Page\b/g) || []).length;
       expect(pageCount).toBeGreaterThanOrEqual(2);
 

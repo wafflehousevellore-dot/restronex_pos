@@ -298,7 +298,9 @@ export async function POST(req: NextRequest) {
 
     // Dispatch background tasks outside DB tx
     const origin = req.nextUrl.origin;
-    generateAndPersistInvoicePdf(settled.id, origin).catch((e) =>
+    generateAndPersistInvoicePdf(settled.id, origin, {
+      rlsContext: { tenantId: settled.tenantId, outletId: settled.outletId, accessMode: "cron_system" },
+    }).catch((e) =>
       console.error("[PhonePe Webhook] PDF error:", e)
     );
     if (settled.customerPhone) {

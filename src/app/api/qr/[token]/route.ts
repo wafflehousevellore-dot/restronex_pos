@@ -720,7 +720,9 @@ export async function PATCH(
   appCache.delPrefix(`report_${table.tenantId}`);
 
   const origin = req.nextUrl.origin;
-  generateAndPersistInvoicePdf(updatedOrder.id, origin).catch((e) =>
+  generateAndPersistInvoicePdf(updatedOrder.id, origin, {
+    rlsContext: { tenantId: updatedOrder.tenantId, outletId: updatedOrder.outletId, accessMode: "cron_system" },
+  }).catch((e) =>
     console.error("[QR Settle Bill] PDF generation error:", e)
   );
   if (phone) {

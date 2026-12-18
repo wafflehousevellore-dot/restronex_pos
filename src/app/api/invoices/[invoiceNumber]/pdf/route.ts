@@ -154,6 +154,7 @@ export async function GET(
     }
 
     let pdfBuffer: Buffer | null = null;
+    let pdfSource: "storage" | "generated" = "generated";
 
     // Attempt read from private Supabase Storage bucket first if path recorded
     if (
@@ -168,12 +169,24 @@ export async function GET(
           .download(payload.invoice.pdfStoragePath);
         if (!error && blob) {
           pdfBuffer = Buffer.from(await blob.arrayBuffer());
+          pdfSource = "storage";
+        } else if (error) {
+          console.warn("[InvoicePDF] Storage download fallback to on-demand render:", {
+            invoiceNumber: payload.invoice.invoiceNumber,
+            error: error.message,
+          });
         }
-      } catch {}
+      } catch (storageReadErr: any) {
+        console.warn("[InvoicePDF] Storage read exception fallback:", {
+          invoiceNumber: payload.invoice.invoiceNumber,
+          error: storageReadErr?.message || String(storageReadErr),
+        });
+      }
     }
 
     if (!pdfBuffer) {
       pdfBuffer = await generateInvoicePDF(payload.pdfData);
+      pdfSource = "generated";
     }
 
     const filename = `Invoice-${payload.invoice.invoiceNumber || invoiceNumber}.pdf`;
@@ -183,6 +196,7 @@ export async function GET(
         "Content-Disposition": `inline; filename="${filename}"`,
         "Content-Length": String(pdfBuffer.length),
         "Cache-Control": "private, no-store",
+        "X-Invoice-Source": pdfSource,
       },
     });
   } catch (err: any) {

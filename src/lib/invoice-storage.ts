@@ -218,20 +218,86 @@ export async function loadInvoicePdfPayload(
   return { invoice, pdfData };
 }
 
-/**
- * Generates invoice PDF and persists to Supabase Storage private bucket `restaurant-documents`
- * under tenant-isolated path `${tenantId}/invoices/${invoiceNumber}.pdf`.
- */
-export async function generateAndPersistInvoicePdf(
-  orderId: string,
-  baseUrl?: string,
-  options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
-): Promise<{
+export interface InvoiceStorageBucketHandle {
+  upload: (
+    path: string,
+    fileBody: Buffer | Uint8Array,
+    fileOptions?: { contentType?: string; upsert?: boolean }
+  ) => Promise<{ data: { path: string } | null; error: { message?: string } | null }>;
+}
+
+export interface InvoiceStorageAdminClient {
+  storage: {
+    from: (bucket: string) => InvoiceStorageBucketHandle;
+  };
+}
+
+export interface PersistedInvoicePdfResult {
   invoiceNumber: string;
   pdfBuffer: Buffer;
   pdfStoragePath: string | null;
   signedPdfUrl: string;
-} | null> {
+  storagePersisted: boolean;
+  storageSkippedReason: string | null;
+  storageError: string | null;
+  storageAttempts: number;
+  metadataUpdated: boolean;
+}
+
+export interface PersistInvoicePdfOptions {
+  tx?: Prisma.TransactionClient;
+  rlsContext?: RlsContextParams;
+  storageClient?: InvoiceStorageAdminClient;
+  maxUploadAttempts?: number;
+  retryDelayMs?: number;
+  skipIfAlreadyStored?: boolean;
+}
+
+async function uploadPdfWithRetry(params: {
+  storageClient: InvoiceStorageAdminClient;
+  targetPath: string;
+  pdfBuffer: Buffer;
+  maxAttempts: number;
+  retryDelayMs: number;
+}): Promise<{ path: string | null; error: string | null; attempts: number }> {
+  let attempts = 0;
+  let lastError: string | null = null;
+
+  for (let attempt = 1; attempt <= params.maxAttempts; attempt++) {
+    attempts = attempt;
+    try {
+      const { data, error } = await params.storageClient.storage
+        .from(STORAGE_BUCKETS.PRIVATE_DOCS)
+        .upload(params.targetPath, params.pdfBuffer, {
+          contentType: "application/pdf",
+          upsert: true,
+        });
+
+      if (!error && data?.path) {
+        return { path: data.path, error: null, attempts };
+      }
+      lastError = error?.message || "Unknown Supabase Storage upload error";
+    } catch (err: any) {
+      lastError = err?.message || String(err);
+    }
+
+    if (attempt < params.maxAttempts && params.retryDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, params.retryDelayMs * attempt));
+    }
+  }
+
+  return { path: null, error: lastError, attempts };
+}
+
+/**
+ * Generates invoice PDF and persists to Supabase Storage private bucket `restaurant-documents`
+ * under tenant-isolated path `${tenantId}/receipts/${invoiceNumber}.pdf`.
+ */
+export async function generateAndPersistInvoicePdf(
+  orderId: string,
+  baseUrl?: string,
+  options?: PersistInvoicePdfOptions
+): Promise<PersistedInvoicePdfResult | null> {
   const runScoped = async <T>(fn: (db: Prisma.TransactionClient | typeof prisma) => Promise<T>): Promise<T> => {
     if (options?.tx || options?.rlsContext) {
       return withOptionalRlsTransaction(
@@ -253,46 +319,104 @@ export async function generateAndPersistInvoicePdf(
     return { inv, payload };
   });
 
-  if (!loaded) return null;
+  if (!loaded) {
+    console.warn("[InvoiceStorage] Skipped PDF generation: invoice record not found", {
+      orderId,
+      hasRlsContext: Boolean(options?.rlsContext),
+    });
+    return null;
+  }
   const { inv, payload } = loaded;
 
   const pdfBuffer = await generateInvoicePDF(payload.pdfData);
-  const signedPdfUrl = buildSignedInvoicePdfUrl(inv.tenantId, inv.invoiceNumber, baseUrl);
+  const signedPdfUrl =
+    options?.skipIfAlreadyStored && inv.fileUrl && inv.pdfStoragePath
+      ? inv.fileUrl
+      : buildSignedInvoicePdfUrl(inv.tenantId, inv.invoiceNumber, baseUrl);
   const targetPath = `${inv.tenantId}/receipts/${inv.invoiceNumber}.pdf`;
   let storedPath: string | null = inv.pdfStoragePath || null;
+  let storagePersisted = Boolean(inv.pdfStoragePath);
+  let storageSkippedReason: string | null = null;
+  let storageError: string | null = null;
+  let storageAttempts = 0;
 
-  try {
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-      const admin = createSupabaseAdminClient();
-      const { data, error } = await admin.storage
-        .from(STORAGE_BUCKETS.PRIVATE_DOCS)
-        .upload(targetPath, pdfBuffer, {
-          contentType: "application/pdf",
-          upsert: true,
-        });
-      if (!error && data?.path) {
-        storedPath = data.path;
-      }
+  const hasEnvStorageConfig = Boolean(
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() && process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+  );
+  const storageClient =
+    options?.storageClient || (hasEnvStorageConfig ? createSupabaseAdminClient() : null);
+
+  if (options?.skipIfAlreadyStored && inv.pdfStoragePath) {
+    storageSkippedReason = "ALREADY_PERSISTED";
+  } else if (!storageClient) {
+    storagePersisted = false;
+    storageSkippedReason = "MISSING_SUPABASE_STORAGE_CONFIG";
+    console.warn("[InvoiceStorage] Storage upload skipped: missing Supabase configuration", {
+      tenantId: inv.tenantId,
+      invoiceNumber: inv.invoiceNumber,
+      orderId,
+    });
+  } else {
+    const maxAttempts = Math.max(1, options?.maxUploadAttempts ?? 2);
+    const retryDelayMs = Math.max(0, options?.retryDelayMs ?? 150);
+    const uploadRes = await uploadPdfWithRetry({
+      storageClient,
+      targetPath,
+      pdfBuffer,
+      maxAttempts,
+      retryDelayMs,
+    });
+    storageAttempts = uploadRes.attempts;
+
+    if (uploadRes.path) {
+      storedPath = uploadRes.path;
+      storagePersisted = true;
+    } else {
+      storagePersisted = false;
+      storageError = uploadRes.error || "Storage upload failed";
+      console.error("[InvoiceStorage] Private Supabase Storage upload failed after retries:", {
+        tenantId: inv.tenantId,
+        invoiceNumber: inv.invoiceNumber,
+        orderId,
+        attempts: storageAttempts,
+        error: storageError,
+      });
     }
-  } catch (err) {
-    console.warn("[InvoiceStorage] Private Supabase Storage upload skipped:", err);
   }
 
-  await runScoped((db) =>
-    db.invoiceRecord.update({
-      where: { id: inv.id },
-      data: {
-        pdfStoragePath: storedPath,
-        fileUrl: signedPdfUrl,
-      },
-    })
-  ).catch(() => {});
+  let metadataUpdated = false;
+  if (!(options?.skipIfAlreadyStored && inv.pdfStoragePath && inv.fileUrl)) {
+    try {
+      await runScoped((db) =>
+        db.invoiceRecord.update({
+          where: { id: inv.id },
+          data: {
+            pdfStoragePath: storedPath,
+            fileUrl: signedPdfUrl,
+          },
+        })
+      );
+      metadataUpdated = true;
+    } catch (updateErr: any) {
+      console.warn("[InvoiceStorage] Failed to update InvoiceRecord metadata:", {
+        tenantId: inv.tenantId,
+        invoiceNumber: inv.invoiceNumber,
+        orderId,
+        error: updateErr?.message || String(updateErr),
+      });
+    }
+  }
 
   return {
     invoiceNumber: inv.invoiceNumber,
     pdfBuffer,
     pdfStoragePath: storedPath,
     signedPdfUrl,
+    storagePersisted,
+    storageSkippedReason,
+    storageError,
+    storageAttempts,
+    metadataUpdated,
   };
 }
 

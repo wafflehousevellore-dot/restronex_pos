@@ -152,6 +152,29 @@ function twoColLine(left: string, right: string, width: number): string {
   return `${l}${" ".repeat(gap)}${r}`;
 }
 
+function wrapPlainLines(prefix: string, text: string, width: number, continuationPrefix = "    "): string[] {
+  const full = `${prefix}${text.trim()}`;
+  if (full.length <= width) return [full];
+  const lines: string[] = [];
+  let first = true;
+  let remaining = text.trim();
+  while (remaining.length > 0) {
+    const activePrefix = first ? prefix : continuationPrefix;
+    const avail = Math.max(4, width - activePrefix.length);
+    if (remaining.length <= avail) {
+      lines.push(`${activePrefix}${remaining}`);
+      break;
+    }
+    const slice = remaining.slice(0, avail);
+    const br = slice.lastIndexOf(" ");
+    const splitAt = br > 3 ? br : avail;
+    lines.push(`${activePrefix}${remaining.slice(0, splitAt).trimEnd()}`);
+    remaining = remaining.slice(splitAt).trimStart();
+    first = false;
+  }
+  return lines;
+}
+
 function wrapTwoColLines(left: string, right: string, width: number): string[] {
   const cleanLeft = left.trim();
   const r = right.trim();
@@ -379,12 +402,15 @@ export function formatThermalReceipt(
     lines.push(...wrapTwoColLines(label, formatReceiptMoney(it.totalPaise), cols));
     if (it.modifiers && it.modifiers.length > 0) {
       for (const m of it.modifiers) {
-        const modPrice = m.pricePaise ? ` (+${formatReceiptMoney(m.pricePaise)})` : "";
-        lines.push(`  + ${m.name}${modPrice}`);
+        if (m.pricePaise) {
+          lines.push(...wrapTwoColLines(`  + ${m.name}`, `+${formatReceiptMoney(m.pricePaise)}`, cols));
+        } else {
+          lines.push(...wrapPlainLines("  + ", m.name, cols));
+        }
       }
     }
     if (it.notes) {
-      lines.push(`  Note: ${it.notes}`);
+      lines.push(...wrapPlainLines("  Note: ", it.notes, cols));
     }
   }
 
@@ -452,8 +478,13 @@ export function formatThermalReceipt(
     postQrLines.push(centerLine(`UPI ID: ${extractedUpiVpa}`, cols));
     postQrLines.push(dash);
   }
-  postQrLines.push(centerLine(input.footerText || "Thank you for dining with us!", cols));
-  postQrLines.push(centerLine("Powered by RestroNex - Restaurant OS", cols));
+  postQrLines.push(...wrapPlainLines("", input.footerText || "Thank you for dining with us!", cols, ""));
+  postQrLines.push(
+    centerLine(
+      cols >= 36 ? "Powered by RestroNex - Restaurant OS" : "Powered by RestroNex POS",
+      cols
+    )
+  );
 
   // Full human-readable textLines array
   const fullTextLines = [...preQrLines, ...qrLines, ...postQrLines];

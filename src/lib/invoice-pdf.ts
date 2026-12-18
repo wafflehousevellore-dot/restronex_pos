@@ -1,21 +1,190 @@
 import fs from "fs";
+import path from "path";
 import PDFDocument from "pdfkit";
 import { formatINR, formatTaxRateLabel } from "./money";
 
-const UNICODE_PDF_FONT_CANDIDATES = [
-  "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-  "/Library/Fonts/Arial Unicode.ttf",
-  "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-];
+export interface BundledInvoiceFonts {
+  fontsDir: string;
+  sansRegularPath: string;
+  sansBoldPath: string;
+  tamilRegularPath: string | null;
+  tamilBoldPath: string | null;
+}
 
-function resolveUnicodePdfFontPath(): string | null {
-  for (const p of UNICODE_PDF_FONT_CANDIDATES) {
+const FONT_FILE_NAMES = {
+  sansRegular: "NotoSans-Regular.ttf",
+  sansBold: "NotoSans-Bold.ttf",
+  tamilRegular: "NotoSansTamil-Regular.ttf",
+  tamilBold: "NotoSansTamil-Bold.ttf",
+} as const;
+
+let cachedBundledFonts: BundledInvoiceFonts | null = null;
+
+function resolveExistingFontFile(candidateDirs: string[], filename: string): string | null {
+  for (const dir of candidateDirs) {
+    const fullPath = path.join(dir, filename);
     try {
-      if (fs.existsSync(p)) return p;
+      if (fs.existsSync(fullPath)) {
+        return fullPath;
+      }
     } catch {}
   }
   return null;
+}
+
+/**
+ * Resolves project-bundled SIL Open Font License 1.1 fonts without relying
+ * on undocumented OS system font directories.
+ */
+export function resolveBundledInvoiceFonts(): BundledInvoiceFonts {
+  if (cachedBundledFonts) {
+    return cachedBundledFonts;
+  }
+
+  const candidateDirs = [
+    path.join(process.cwd(), "assets", "fonts"),
+    path.resolve(__dirname, "../../assets/fonts"),
+    path.resolve(__dirname, "../../../assets/fonts"),
+  ];
+
+  const sansRegularPath = resolveExistingFontFile(candidateDirs, FONT_FILE_NAMES.sansRegular);
+  const sansBoldPath =
+    resolveExistingFontFile(candidateDirs, FONT_FILE_NAMES.sansBold) || sansRegularPath;
+  if (!sansRegularPath || !sansBoldPath) {
+    throw new Error(
+      `PDF_BUNDLED_FONT_MISSING: Expected ${FONT_FILE_NAMES.sansRegular} under assets/fonts (checked: ${candidateDirs.join(", ")})`
+    );
+  }
+
+  const tamilRegularPath = resolveExistingFontFile(candidateDirs, FONT_FILE_NAMES.tamilRegular);
+  const tamilBoldPath =
+    resolveExistingFontFile(candidateDirs, FONT_FILE_NAMES.tamilBold) || tamilRegularPath;
+
+  cachedBundledFonts = {
+    fontsDir: path.dirname(sansRegularPath),
+    sansRegularPath,
+    sansBoldPath,
+    tamilRegularPath,
+    tamilBoldPath,
+  };
+  return cachedBundledFonts;
+}
+
+export function resetBundledInvoiceFontsCache(): void {
+  cachedBundledFonts = null;
+}
+
+const TAMIL_RUN_REGEX = /([\u0B80-\u0BFF]+(?:[ \t]+[\u0B80-\u0BFF]+)*)/g;
+
+interface TextScriptRun {
+  text: string;
+  isTamil: boolean;
+}
+
+export function splitUnicodeScriptRuns(text: string, hasTamilFont: boolean): TextScriptRun[] {
+  if (!text) return [{ text: "", isTamil: false }];
+  if (!hasTamilFont || !/[\u0B80-\u0BFF]/.test(text)) {
+    return [{ text, isTamil: false }];
+  }
+
+  const runs: TextScriptRun[] = [];
+  let lastIndex = 0;
+  for (const match of text.matchAll(TAMIL_RUN_REGEX)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIndex) {
+      runs.push({ text: text.slice(lastIndex, idx), isTamil: false });
+    }
+    runs.push({ text: match[0], isTamil: true });
+    lastIndex = idx + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    runs.push({ text: text.slice(lastIndex), isTamil: false });
+  }
+  return runs.length > 0 ? runs : [{ text, isTamil: false }];
+}
+
+function getRunFontName(isTamil: boolean, bold: boolean, hasTamilFont: boolean): string {
+  if (isTamil && hasTamilFont) {
+    return bold ? "RestroTamilBold" : "RestroTamil";
+  }
+  return bold ? "RestroSansBold" : "RestroSans";
+}
+
+function measureMixedTextHeight(
+  doc: PDFKit.PDFDocument,
+  text: string,
+  fontSize: number,
+  bold: boolean,
+  width: number,
+  hasTamilFont: boolean
+): number {
+  const runs = splitUnicodeScriptRuns(text, hasTamilFont);
+  if (runs.length === 1) {
+    doc.font(getRunFontName(runs[0].isTamil, bold, hasTamilFont)).fontSize(fontSize);
+    return doc.heightOfString(runs[0].text, { width });
+  }
+
+  // Compute combined width across Tamil & Latin runs so wrapped line counts remain accurate
+  let totalWidth = 0;
+  let maxSingleRunHeight = 0;
+  for (const run of runs) {
+    doc.font(getRunFontName(run.isTamil, bold, hasTamilFont)).fontSize(fontSize);
+    totalWidth += doc.widthOfString(run.text);
+    maxSingleRunHeight = Math.max(maxSingleRunHeight, doc.currentLineHeight());
+  }
+  const estimatedLines = Math.max(1, Math.ceil(totalWidth / Math.max(width - 4, 1)));
+  return estimatedLines * maxSingleRunHeight;
+}
+
+function drawMixedText(
+  doc: PDFKit.PDFDocument,
+  text: string,
+  x: number,
+  y: number,
+  options: {
+    width?: number;
+    align?: "left" | "center" | "right" | "justify";
+    ellipsis?: boolean;
+    bold?: boolean;
+    fontSize?: number;
+    hasTamilFont: boolean;
+  }
+): void {
+  const bold = options.bold ?? false;
+  const fontSize = options.fontSize;
+  if (fontSize) doc.fontSize(fontSize);
+
+  const runs = splitUnicodeScriptRuns(text, options.hasTamilFont);
+  const textOpts: PDFKit.Mixins.TextOptions = {};
+  if (options.width !== undefined) textOpts.width = options.width;
+  if (options.align) textOpts.align = options.align;
+  if (options.ellipsis) textOpts.ellipsis = true;
+
+  if (runs.length === 1) {
+    doc.font(getRunFontName(runs[0].isTamil, bold, options.hasTamilFont));
+    doc.text(runs[0].text, x, y, textOpts);
+    return;
+  }
+
+  runs.forEach((run, index) => {
+    const isFirst = index === 0;
+    const isLast = index === runs.length - 1;
+    doc.font(getRunFontName(run.isTamil, bold, options.hasTamilFont));
+    const runOpts: PDFKit.Mixins.TextOptions = {
+      ...textOpts,
+      continued: !isLast,
+    };
+    if (isLast && options.ellipsis) {
+      runOpts.ellipsis = true;
+    } else {
+      delete runOpts.ellipsis;
+    }
+    if (isFirst) {
+      doc.text(run.text, x, y, runOpts);
+    } else {
+      doc.text(run.text, runOpts);
+    }
+  });
 }
 
 export interface InvoicePDFItem {
@@ -60,11 +229,15 @@ export interface InvoicePDFData {
 }
 
 export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> {
+  const fonts = resolveBundledInvoiceFonts();
+
   return new Promise((resolve, reject) => {
     try {
+      // Pass bundled TTF path as initial font so PDFDocument never triggers #standard-fonts/Helvetica
       const doc = new PDFDocument({
         size: "A4",
         margin: 36,
+        font: fonts.sansRegularPath,
         info: {
           Title: `Tax Invoice - ${data.invoiceNumber}`,
           Author: data.restaurantName || "RestroNex Restaurant OS",
@@ -77,15 +250,17 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
       doc.on("end", () => resolve(Buffer.concat(buffers)));
       doc.on("error", (err) => reject(err));
 
-      const unicodeFontPath = resolveUnicodePdfFontPath();
-      const useUnicodeFont = Boolean(unicodeFontPath);
-      if (unicodeFontPath) {
-        doc.registerFont("RestroUnicode", unicodeFontPath);
+      doc.registerFont("RestroSans", fonts.sansRegularPath);
+      doc.registerFont("RestroSansBold", fonts.sansBoldPath);
+
+      const hasTamilFont = Boolean(fonts.tamilRegularPath && fonts.tamilBoldPath);
+      if (fonts.tamilRegularPath && fonts.tamilBoldPath) {
+        doc.registerFont("RestroTamil", fonts.tamilRegularPath);
+        doc.registerFont("RestroTamilBold", fonts.tamilBoldPath);
       }
-      const fontName = (bold = false) =>
-        useUnicodeFont ? "RestroUnicode" : bold ? "Helvetica-Bold" : "Helvetica";
-      const fmtPdfINR = (paise: number) =>
-        useUnicodeFont ? formatINR(paise) : formatINR(paise).replace(/₹/g, "Rs.");
+
+      const fontName = (bold = false) => (bold ? "RestroSansBold" : "RestroSans");
+      const fmtPdfINR = (paise: number) => formatINR(paise);
 
       const primaryColor = "#16845B";
       const textColor = "#172B25";
@@ -96,16 +271,36 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
       // 1. Top Brand Header
       doc.rect(36, 36, 523, 72).fill(primaryColor);
 
-      doc.fillColor("#FFFFFF").fontSize(18).font(fontName(true));
-      doc.text(data.restaurantName || "RESTRONEX RESTAURANT", 50, 48, { width: 320, ellipsis: true });
+      doc.fillColor("#FFFFFF");
+      drawMixedText(doc, data.restaurantName || "RESTRONEX RESTAURANT", 50, 48, {
+        width: 320,
+        ellipsis: true,
+        bold: true,
+        fontSize: 18,
+        hasTamilFont,
+      });
 
-      doc.fillColor("#E8F5EE").fontSize(9).font(fontName(false));
+      doc.fillColor("#E8F5EE");
       const outletLine = [data.outletName, data.outletAddress, data.outletCity].filter(Boolean).join(", ");
-      doc.text(outletLine || "Modern Dining Experience", 50, 72, { width: 340, ellipsis: true });
+      drawMixedText(doc, outletLine || "Modern Dining Experience", 50, 72, {
+        width: 340,
+        ellipsis: true,
+        bold: false,
+        fontSize: 9,
+        hasTamilFont,
+      });
 
-      const taxRegLine = [data.gstin ? `GSTIN: ${data.gstin}` : null, data.fssai ? `FSSAI: ${data.fssai}` : null].filter(Boolean).join(" • ");
+      const taxRegLine = [data.gstin ? `GSTIN: ${data.gstin}` : null, data.fssai ? `FSSAI: ${data.fssai}` : null]
+        .filter(Boolean)
+        .join(" • ");
       if (taxRegLine) {
-        doc.text(taxRegLine, 50, 86, { width: 340, ellipsis: true });
+        drawMixedText(doc, taxRegLine, 50, 86, {
+          width: 340,
+          ellipsis: true,
+          bold: false,
+          fontSize: 9,
+          hasTamilFont,
+        });
       }
 
       // TAX INVOICE title on top-right
@@ -133,10 +328,25 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
       doc.text("Served By:", 48, currentY + 65);
 
       doc.fillColor(textColor).font(fontName(true));
-      doc.text(data.orderNumber, 105, currentY + 26);
-      doc.text((data.orderType || "DINE_IN").replace("_", " "), 105, currentY + 39);
-      doc.text(data.tableName || "Counter / Takeaway", 105, currentY + 52);
-      doc.text(data.staffName || "Staff POS", 105, currentY + 65);
+      doc.text(data.orderNumber, 105, currentY + 26, { width: 190, ellipsis: true });
+      doc.text((data.orderType || "DINE_IN").replace("_", " "), 105, currentY + 39, {
+        width: 190,
+        ellipsis: true,
+      });
+      drawMixedText(doc, data.tableName || "Counter / Takeaway", 105, currentY + 52, {
+        width: 190,
+        ellipsis: true,
+        bold: true,
+        fontSize: 8,
+        hasTamilFont,
+      });
+      drawMixedText(doc, data.staffName || "Staff POS", 105, currentY + 65, {
+        width: 190,
+        ellipsis: true,
+        bold: true,
+        fontSize: 8,
+        hasTamilFont,
+      });
 
       // Right Column: Customer & Payment Details
       doc.fillColor(primaryColor).fontSize(8).font(fontName(true));
@@ -148,12 +358,18 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
       doc.text("Payment:", 310, currentY + 52);
       doc.text("Status:", 310, currentY + 65);
 
-      doc.fillColor(textColor).font(fontName(true));
-      doc.text(data.customerName || "Walk-in Guest", 370, currentY + 26);
-      doc.text(data.customerPhone || "N/A", 370, currentY + 39);
-      doc.text(data.paymentMethod || "UPI / CASH", 370, currentY + 52);
+      doc.fillColor(textColor);
+      drawMixedText(doc, data.customerName || "Walk-in Guest", 370, currentY + 26, {
+        width: 180,
+        ellipsis: true,
+        bold: true,
+        fontSize: 8,
+        hasTamilFont,
+      });
+      doc.font(fontName(true)).fontSize(8);
+      doc.text(data.customerPhone || "N/A", 370, currentY + 39, { width: 180, ellipsis: true });
+      doc.text(data.paymentMethod || "UPI / CASH", 370, currentY + 52, { width: 180, ellipsis: true });
 
-      // Status Badge
       const isPaid = data.paymentStatus === "PAID";
       doc.fillColor(isPaid ? "#16845B" : "#DC2626").font(fontName(true));
       doc.text(data.paymentStatus, 370, currentY + 65);
@@ -173,11 +389,9 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
       renderTableHeader(currentY);
 
       currentY += 22;
-      doc.font(fontName(false)).fontSize(8.5);
 
       data.items.forEach((item, index) => {
-        doc.font(fontName(true)).fontSize(8.5);
-        const nameHeight = doc.heightOfString(item.name, { width: 245 });
+        const nameHeight = measureMixedTextHeight(doc, item.name, 8.5, true, 245, hasTamilFont);
         const extraLines = (item.modifiers?.length || 0) + (item.notes ? 1 : 0);
         const rowHeight = Math.max(20, Math.ceil(nameHeight) + 10) + extraLines * 11;
 
@@ -192,23 +406,47 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
         doc.rect(36, currentY, 523, rowHeight).fillAndStroke(rowBg, borderColor);
 
         doc.fillColor(mutedColor).fontSize(8).font(fontName(false)).text(String(index + 1), 45, currentY + 6);
-        doc.fillColor(textColor).fontSize(8.5).font(fontName(true)).text(item.name, 75, currentY + 6, { width: 245 });
-        doc.font(fontName(false)).text(String(item.quantity), 330, currentY + 6, { width: 40, align: "center" });
+        doc.fillColor(textColor);
+        drawMixedText(doc, item.name, 75, currentY + 6, {
+          width: 245,
+          bold: true,
+          fontSize: 8.5,
+          hasTamilFont,
+        });
+        doc.font(fontName(false)).fontSize(8.5).text(String(item.quantity), 330, currentY + 6, {
+          width: 40,
+          align: "center",
+        });
         doc.text(fmtPdfINR(item.unitPricePaise), 380, currentY + 6, { width: 75, align: "right" });
-        doc.font(fontName(true)).text(fmtPdfINR(item.totalPaise), 465, currentY + 6, { width: 80, align: "right" });
+        doc.font(fontName(true)).text(fmtPdfINR(item.totalPaise), 465, currentY + 6, {
+          width: 80,
+          align: "right",
+        });
 
         let subLineY = currentY + Math.max(18, Math.ceil(nameHeight) + 8);
         if (item.modifiers && item.modifiers.length > 0) {
-          doc.fillColor(primaryColor).fontSize(7).font(fontName(false));
+          doc.fillColor(primaryColor);
           item.modifiers.forEach((m) => {
             const modPriceStr = m.pricePaise ? ` (+${fmtPdfINR(m.pricePaise)})` : "";
-            doc.text(`+ ${m.name}${modPriceStr}`, 85, subLineY, { width: 235, ellipsis: true });
+            drawMixedText(doc, `+ ${m.name}${modPriceStr}`, 85, subLineY, {
+              width: 235,
+              ellipsis: true,
+              bold: false,
+              fontSize: 7,
+              hasTamilFont,
+            });
             subLineY += 11;
           });
         }
         if (item.notes) {
-          doc.fillColor(mutedColor).fontSize(7).font(fontName(false));
-          doc.text(`Note: ${item.notes}`, 85, subLineY, { width: 235, ellipsis: true });
+          doc.fillColor(mutedColor);
+          drawMixedText(doc, `Note: ${item.notes}`, 85, subLineY, {
+            width: 235,
+            ellipsis: true,
+            bold: false,
+            fontSize: 7,
+            hasTamilFont,
+          });
           subLineY += 11;
         }
 
@@ -229,17 +467,32 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
       doc.text("PAYMENT ACKNOWLEDGEMENT", 48, totalsBoxY + 12);
 
       doc.fillColor(textColor).fontSize(8).font(fontName(false));
-      doc.text(`Transaction Reference: ${data.transactionId || data.orderNumber}`, 48, totalsBoxY + 28);
-      doc.text(`Payment Method: ${data.paymentMethod}`, 48, totalsBoxY + 42);
-      doc.text(`Payment State: ${data.paymentStatus}`, 48, totalsBoxY + 56);
+      doc.text(`Transaction Reference: ${data.transactionId || data.orderNumber}`, 48, totalsBoxY + 28, {
+        width: 236,
+        ellipsis: true,
+      });
+      doc.text(`Payment Method: ${data.paymentMethod}`, 48, totalsBoxY + 42, { width: 236, ellipsis: true });
+      doc.text(`Payment State: ${data.paymentStatus}`, 48, totalsBoxY + 56, { width: 236, ellipsis: true });
       doc.fillColor(mutedColor).fontSize(7.5);
-      doc.text("Thank you for choosing us! Keep this tax invoice for warranty, expense claims, or dining history.", 48, totalsBoxY + 74, { width: 236 });
+      doc.text(
+        "Thank you for choosing us! Keep this tax invoice for warranty, expense claims, or dining history.",
+        48,
+        totalsBoxY + 74,
+        { width: 236 }
+      );
 
       // Right side: Minor-Unit Breakdown Table
       doc.rect(306, totalsBoxY, 253, 110).fillAndStroke("#FFFFFF", borderColor);
 
-      const renderTotalRow = (label: string, value: string, yPos: number, isBold: boolean = false, isAccent: boolean = false) => {
-        doc.fillColor(isAccent ? primaryColor : isBold ? textColor : mutedColor)
+      const renderTotalRow = (
+        label: string,
+        value: string,
+        yPos: number,
+        isBold: boolean = false,
+        isAccent: boolean = false
+      ) => {
+        doc
+          .fillColor(isAccent ? primaryColor : isBold ? textColor : mutedColor)
           .font(fontName(isBold))
           .fontSize(isBold ? 9.5 : 8);
         doc.text(label, 318, yPos);
@@ -280,16 +533,21 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
       doc.strokeColor(borderColor).lineWidth(1).moveTo(36, footerY).lineTo(559, footerY).stroke();
 
       doc.fillColor(primaryColor).fontSize(9).font(fontName(true));
-      doc.text(
-        useUnicodeFont ? "Thank you for choosing us! ❤️" : "Thank you for choosing us!",
-        36,
-        footerY + 10,
-        { width: 523, align: "center" }
-      );
+      doc.text("Thank you for choosing us!", 36, footerY + 10, { width: 523, align: "center" });
 
       doc.fillColor(mutedColor).fontSize(7.5).font(fontName(false));
-      doc.text("This is an official computer-generated tax invoice verified by RestroNex Restaurant OS. No physical signature required.", 36, footerY + 24, { width: 523, align: "center" });
-      doc.text("Powered by RestroNex – Universal Restaurant Operating System • Enterprise Multi-Tenant Billing", 36, footerY + 36, { width: 523, align: "center" });
+      doc.text(
+        "This is an official computer-generated tax invoice verified by RestroNex Restaurant OS. No physical signature required.",
+        36,
+        footerY + 24,
+        { width: 523, align: "center" }
+      );
+      doc.text(
+        "Powered by RestroNex – Universal Restaurant Operating System • Enterprise Multi-Tenant Billing",
+        36,
+        footerY + 36,
+        { width: 523, align: "center" }
+      );
 
       doc.end();
     } catch (err) {

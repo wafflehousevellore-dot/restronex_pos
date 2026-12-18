@@ -45,6 +45,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   devIndicators: false,
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: {
+    "/api/**/*": ["./assets/fonts/**/*"],
+    "/invoice/**/*": ["./assets/fonts/**/*"],
+  },
   turbopack: { root: __dirname },
   experimental: {
     optimizePackageImports: [

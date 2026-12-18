@@ -251,7 +251,9 @@ export async function GET(req: NextRequest) {
 
       // Dispatch non-blocking workflows
       const origin = req.nextUrl.origin;
-      generateAndPersistInvoicePdf(settled.id, origin).catch((e) =>
+      generateAndPersistInvoicePdf(settled.id, origin, {
+        rlsContext: { tenantId: settled.tenantId, outletId: settled.outletId, accessMode: "cron_system" },
+      }).catch((e) =>
         console.error("[PhonePe Status] PDF error:", e)
       );
       if (settled.customerPhone) {

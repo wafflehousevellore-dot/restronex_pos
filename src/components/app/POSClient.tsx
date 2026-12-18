@@ -2215,9 +2215,9 @@ export default function POSClient({
                 {it.modifiers && it.modifiers.length > 0 && (
                   <div className="text-[9px] text-gray-700 pl-2">
                     {it.modifiers.map((m, mIdx) => (
-                      <div key={mIdx} className="flex justify-between">
-                        <span>+ {m.name}</span>
-                        {m.pricePaise > 0 && <span>{formatINR(m.pricePaise)}</span>}
+                      <div key={mIdx} className="flex justify-between gap-1 items-start">
+                        <span className="min-w-0 break-words">+ {m.name}</span>
+                        {m.pricePaise > 0 && <span className="shrink-0">{formatINR(m.pricePaise)}</span>}
                       </div>
                     ))}
                   </div>
