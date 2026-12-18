@@ -85,6 +85,7 @@ interface StaffDirectoryProps {
   onRemoveMember: (membershipId: string, name: string) => void;
   onResendInvite: (id: string, email: string) => void;
   onRevokeInvite: (id: string, email: string) => void;
+  onCopyInviteLink?: (id: string) => Promise<string | null>;
   resendingId?: string | null;
 }
 
@@ -111,6 +112,7 @@ export function StaffDirectoryTable({
   onRemoveMember,
   onResendInvite,
   onRevokeInvite,
+  onCopyInviteLink,
   resendingId,
 }: StaffDirectoryProps) {
   const [search, setSearch] = useState("");
@@ -156,10 +158,25 @@ export function StaffDirectoryTable({
     return searchMatch && roleMatch && outletMatch;
   });
 
-  function copyInviteLink(rawToken: string, id: string) {
-    const url = `https://www.restronexpos.com/staff/accept-invitation?token=${rawToken}`;
-    navigator.clipboard.writeText(url);
-    setCopiedId(id);
+  const [copyingId, setCopyingId] = useState<string | null>(null);
+  const canManageInvites =
+    currentRole === "OWNER" || currentRole === "MANAGER" || currentRole === "HEAD_OFFICE";
+
+  async function copyInviteLink(inv: PendingInvitationData) {
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "https://www.restronexpos.com";
+    let url = inv.rawToken ? `${origin}/staff/accept-invitation/${inv.rawToken}` : null;
+    if (!url && onCopyInviteLink) {
+      setCopyingId(inv.id);
+      try {
+        url = await onCopyInviteLink(inv.id);
+      } finally {
+        setCopyingId(null);
+      }
+    }
+    if (!url) return;
+    await navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedId(inv.id);
     setTimeout(() => setCopiedId(null), 2500);
   }
 
@@ -512,10 +529,12 @@ export function StaffDirectoryTable({
                         </td>
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            {inv.rawToken && (
+                            {(inv.rawToken || (canManageInvites && onCopyInviteLink)) && (
                               <button
-                                onClick={() => copyInviteLink(inv.rawToken!, inv.id)}
-                                className="flex items-center gap-1 rounded border border-[#E5EBE7] bg-white px-2 py-1 text-[11px] font-semibold text-[#172B25] hover:bg-[#F2F5F3]"
+                                type="button"
+                                onClick={() => void copyInviteLink(inv)}
+                                disabled={copyingId === inv.id}
+                                className="flex items-center gap-1 rounded border border-[#E5EBE7] bg-white px-2 py-1 text-[11px] font-semibold text-[#172B25] hover:bg-[#F2F5F3] disabled:opacity-50"
                                 title="Copy invitation link"
                               >
                                 {copiedId === inv.id ? (
@@ -526,7 +545,7 @@ export function StaffDirectoryTable({
                                 ) : (
                                   <>
                                     <Copy className="h-3 w-3 text-[#718078]" />
-                                    <span>Copy Link</span>
+                                    <span>{copyingId === inv.id ? "Copying..." : "Copy Link"}</span>
                                   </>
                                 )}
                               </button>

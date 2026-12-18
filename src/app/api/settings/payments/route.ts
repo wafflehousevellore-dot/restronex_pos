@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 import { encryptSecret, decryptSecret, maskCredential } from "@/lib/encryption";
 import { withRlsTransaction } from "@/lib/rls-context";
+import { normalizeValidUpiVpa } from "@/lib/upi";
 import Razorpay from "razorpay";
 
 export async function GET(req: NextRequest) {
@@ -29,20 +30,22 @@ export async function GET(req: NextRequest) {
     );
 
   const isPhonePe = config?.provider === "PHONEPE";
-  const phonepeMid = isPhonePe ? config?.keyId : (process.env.PHONEPE_MERCHANT_ID || "PGTESTPAYUAT86");
+  const phonepeMid = isPhonePe ? (config?.keyId || "") : "";
   const phonepeSaltIndex = isPhonePe ? (decryptSecret(config?.webhookSecretEncrypted) || "1") : "1";
-  const hasPhonepeSecret = isPhonePe ? !!config?.keySecretEncrypted : true;
+  const hasPhonepeSecret = isPhonePe ? !!config?.keySecretEncrypted : false;
+  const directUpiId =
+    config?.provider === "DIRECT_UPI" ? (normalizeValidUpiVpa(config?.keyId) || "") : "";
 
   return NextResponse.json({
     tenantId,
-    provider: config?.provider || "PHONEPE",
-    isEnabled: config?.isEnabled ?? true,
+    provider: config?.provider || null,
+    isEnabled: config?.isEnabled ?? false,
     keyId: config?.keyId || "",
-    keyIdMasked: config?.provider === "DIRECT_UPI" ? config?.keyId || "" : maskCredential(config?.keyId),
+    keyIdMasked: config?.provider === "DIRECT_UPI" ? directUpiId : maskCredential(config?.keyId),
     hasSecret: !!config?.keySecretEncrypted,
-    merchantName: config?.merchantName || tenant?.name || "WAFFLE PLUM HOUSE",
-    upiId: config?.provider === "DIRECT_UPI" ? config?.keyId || "ajaydpi2005@ptyes" : "ajaydpi2005@ptyes",
-    phonepeMid: phonepeMid || "PGTESTPAYUAT86",
+    merchantName: config?.merchantName || tenant?.name || "",
+    upiId: directUpiId,
+    phonepeMid,
     phonepeSaltIndex: phonepeSaltIndex || "1",
     hasPhonepeSecret,
     autoCapture: config?.autoCapture ?? true,
@@ -100,18 +103,32 @@ export async function POST(req: NextRequest) {
       return { tenant: t, existing: ex };
     });
 
-  const finalMerchantName = merchantName?.trim() || tenant?.name || "WAFFLE PLUM HOUSE";
+  const finalMerchantName = merchantName?.trim() || tenant?.name || "Restaurant";
 
   // Handle Option 1: Official PhonePe Payment Gateway (0% Fee, Auto-Verified)
   if (provider === "PHONEPE") {
-    const finalMid = String(body.phonepeMid || body.merchantId || body.keyId || "PGTESTPAYUAT86").trim();
-    const finalSaltIndex = String(body.phonepeSaltIndex || body.saltIndex || "1").trim();
+    const finalMid = String(body.phonepeMid || body.merchantId || body.keyId || "").trim();
+    const finalSaltIndex = String(body.phonepeSaltIndex || body.saltIndex || "1").trim() || "1";
 
-    let encryptedSecret = existing?.keySecretEncrypted;
-    if (body.phonepeSaltKey && typeof body.phonepeSaltKey === "string" && body.phonepeSaltKey.trim()) {
-      encryptedSecret = encryptSecret(body.phonepeSaltKey.trim());
+    if (!finalMid) {
+      return NextResponse.json(
+        { error: "PhonePe Merchant ID (MID) is required." },
+        { status: 400 }
+      );
+    }
+
+    const rawPhonePeSalt =
+      typeof body.phonepeSaltKey === "string" ? body.phonepeSaltKey.trim() : "";
+    let encryptedSecret =
+      existing?.provider === "PHONEPE" ? existing.keySecretEncrypted : null;
+
+    if (rawPhonePeSalt) {
+      encryptedSecret = encryptSecret(rawPhonePeSalt);
     } else if (!encryptedSecret) {
-      encryptedSecret = encryptSecret("96434309-7796-489d-8924-ab56988a6076");
+      return NextResponse.json(
+        { error: "PhonePe Salt Key is required." },
+        { status: 400 }
+      );
     }
     const encryptedSaltIndex = encryptSecret(finalSaltIndex);
 
@@ -182,7 +199,14 @@ export async function POST(req: NextRequest) {
 
   // Handle Option 2: Direct Dynamic UPI QR (0% Gateway Fee)
   if (provider === "DIRECT_UPI" || (provider !== "RAZORPAY" && upiId)) {
-    const rawUpi = String(upiId || keyId || "ajaydpi2005@ptyes").trim();
+    const rawUpiInput = String(upiId || keyId || "").trim();
+    const validUpi = normalizeValidUpiVpa(rawUpiInput);
+    if (!validUpi) {
+      return NextResponse.json(
+        { error: "Please enter a valid UPI ID / VPA (e.g. business@bankhandle)." },
+        { status: 400 }
+      );
+    }
 
     const updated = await withRlsTransaction(rlsCtx, async (tx) => {
       const up = await tx.tenantPaymentGatewayConfig.upsert({
@@ -191,7 +215,9 @@ export async function POST(req: NextRequest) {
           tenantId,
           provider: "DIRECT_UPI",
           isEnabled: true,
-          keyId: rawUpi,
+          keyId: validUpi,
+          keySecretEncrypted: null,
+          webhookSecretEncrypted: null,
           merchantName: finalMerchantName,
           autoCapture: true,
           cashEnabled: Boolean(cashEnabled),
@@ -201,7 +227,9 @@ export async function POST(req: NextRequest) {
         update: {
           provider: "DIRECT_UPI",
           isEnabled: true,
-          keyId: rawUpi,
+          keyId: validUpi,
+          keySecretEncrypted: null,
+          webhookSecretEncrypted: null,
           merchantName: finalMerchantName,
           autoCapture: true,
           cashEnabled: Boolean(cashEnabled),
@@ -219,7 +247,7 @@ export async function POST(req: NextRequest) {
           entityId: up.id,
           metadataJson: JSON.stringify({
             provider: "DIRECT_UPI",
-            upiId: rawUpi,
+            upiId: validUpi,
             merchantName: finalMerchantName,
           }),
         },
@@ -233,8 +261,8 @@ export async function POST(req: NextRequest) {
       config: {
         provider: "DIRECT_UPI",
         isEnabled: true,
-        upiId: rawUpi,
-        keyId: rawUpi,
+        upiId: validUpi,
+        keyId: validUpi,
         merchantName: finalMerchantName,
         cashEnabled: updated.cashEnabled,
         cardTerminalEnabled: updated.cardTerminalEnabled,

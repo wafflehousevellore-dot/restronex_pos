@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 import { signLegacySession, verifyLegacySession } from "@/lib/security/jwt";
 import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 
@@ -34,36 +34,53 @@ export async function GET(req: NextRequest) {
         const name = clerkUser?.fullName || (email ? email.split("@")[0] : "Staff Member");
         const normalizedEmail = email ? email.toLowerCase() : "";
 
-        let dbUser = await prisma.user.findFirst({
-          where: {
-            OR: [
-              { clerkId: clerkUserId },
-              ...(normalizedEmail ? [{ email: normalizedEmail }] : []),
-            ],
+        const foundUser = await withRlsTransaction(
+          {
+            clerkUserId,
+            userEmail: normalizedEmail || null,
+            accessMode: "invitation_flow",
           },
-        });
+          async (tx) => {
+            let dbUser = await tx.user.findFirst({
+              where: {
+                OR: [
+                  { clerkId: clerkUserId },
+                  ...(normalizedEmail ? [{ email: normalizedEmail }] : []),
+                ],
+              },
+            });
 
-        if (!dbUser && normalizedEmail) {
-          dbUser = await prisma.user.create({
-            data: {
-              clerkId: clerkUserId,
-              email: normalizedEmail,
-              name,
-              role: "STAFF",
-            },
-          });
-        } else if (dbUser && !dbUser.clerkId) {
-          dbUser = await prisma.user.update({
-            where: { id: dbUser.id },
-            data: { clerkId: clerkUserId },
-          });
-        }
+            if (!dbUser && normalizedEmail) {
+              dbUser = await tx.user.create({
+                data: {
+                  clerkId: clerkUserId,
+                  email: normalizedEmail,
+                  name,
+                  role: "STAFF",
+                  isPlatformAdmin: false,
+                },
+              });
+            } else if (dbUser && !dbUser.clerkId) {
+              await applyTransactionRlsContext(tx, {
+                userId: dbUser.id,
+                clerkUserId: null,
+                userEmail: normalizedEmail || dbUser.email.toLowerCase(),
+                accessMode: "invitation_flow",
+              });
+              dbUser = await tx.user.update({
+                where: { id: dbUser.id },
+                data: { clerkId: clerkUserId },
+              });
+            }
+            return dbUser;
+          }
+        );
 
-        if (dbUser) {
-          userId = dbUser.id;
-          userEmail = dbUser.email;
-          userName = dbUser.name;
-          isPlatformAdmin = Boolean(dbUser.isPlatformAdmin);
+        if (foundUser) {
+          userId = foundUser.id;
+          userEmail = foundUser.email;
+          userName = foundUser.name;
+          isPlatformAdmin = Boolean(foundUser.isPlatformAdmin);
         }
       }
     } catch (clerkErr) {
@@ -77,7 +94,10 @@ export async function GET(req: NextRequest) {
         try {
           const decoded = verifyLegacySession(existingToken);
           if (decoded?.sub) {
-            const dbUser = await prisma.user.findUnique({ where: { id: decoded.sub } });
+            const dbUser = await withRlsTransaction(
+              { userId: decoded.sub, accessMode: "tenant_discovery" },
+              (tx) => tx.user.findUnique({ where: { id: decoded.sub } })
+            );
             if (dbUser) {
               userId = dbUser.id;
               userEmail = dbUser.email;
@@ -96,66 +116,68 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
-    // 3. Fetch all active memberships for this authenticated user
-    let allActiveMemberships = await prisma.membership.findMany({
-      where: { userId, status: "ACTIVE" },
-      include: {
-        tenant: { select: { id: true, name: true, slug: true, clerkOrgId: true, status: true } },
+    const normalizedUserEmail = userEmail ? userEmail.toLowerCase() : null;
+
+    // 3. Fetch all active memberships for this authenticated user via tenant_discovery RLS
+    const discoveryResult = await withRlsTransaction(
+      {
+        userId,
+        clerkUserId: clerkUserId ?? null,
+        userEmail: normalizedUserEmail,
+        accessMode: "tenant_discovery",
       },
-      orderBy: { createdAt: "asc" },
-    });
+      async (tx) => {
+        const activeMemberships = await tx.membership.findMany({
+          where: {
+            userId,
+            status: "ACTIVE",
+            tenant: { status: "ACTIVE" },
+          },
+          include: {
+            tenant: { select: { id: true, name: true, slug: true, clerkOrgId: true, status: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        });
 
-    // 4. If no active memberships found by userId, check by user email to link pre-created invitations
-    if (allActiveMemberships.length === 0 && userEmail) {
-      const normalizedEmail = userEmail.toLowerCase();
-      const emailMembership = await prisma.membership.findFirst({
-        where: {
-          user: { email: normalizedEmail },
-          status: "ACTIVE",
-        },
-        include: {
-          tenant: { select: { id: true, name: true, slug: true, clerkOrgId: true, status: true } },
-        },
-      });
-
-      if (emailMembership) {
-        if (emailMembership.userId !== userId) {
-          const existingForUser = await prisma.membership.findUnique({
-            where: {
-              userId_tenantId: { userId, tenantId: emailMembership.tenantId },
-            },
-          }).catch(() => null);
-
-          if (!existingForUser) {
-            await prisma.membership.update({
-              where: { id: emailMembership.id },
-              data: { userId },
-            }).catch(() => null);
-          }
+        let ownerMembership: { id: string } | null = null;
+        if (activeMemberships.length === 0) {
+          ownerMembership = await tx.membership.findFirst({
+            where: { userId, role: "OWNER" },
+            select: { id: true },
+          });
         }
-        allActiveMemberships = [emailMembership];
-      }
-    }
 
-    // 5. Handle zero active memberships
+        return { activeMemberships, ownerMembership };
+      }
+    );
+
+    const allActiveMemberships = discoveryResult.activeMemberships;
+
+    // 4. Handle zero active memberships
     if (allActiveMemberships.length === 0) {
-      const ownerMembership = await prisma.membership.findFirst({
-        where: { userId, role: "OWNER" },
-      });
-      if (ownerMembership || isPlatformAdmin) {
+      if (discoveryResult.ownerMembership || isPlatformAdmin) {
         return NextResponse.redirect(new URL("/app/auth-callback", req.url));
       }
 
-      if (userEmail) {
-        const pendingInvite = await prisma.staffInvitation.findFirst({
-          where: {
-            email: userEmail.toLowerCase(),
-            acceptedAt: null,
-            revokedAt: null,
-            expiresAt: { gt: new Date() },
+      if (normalizedUserEmail) {
+        const pendingInvite = await withRlsTransaction(
+          {
+            userId,
+            clerkUserId: clerkUserId ?? null,
+            userEmail: normalizedUserEmail,
+            accessMode: "invitation_flow",
           },
-          orderBy: { createdAt: "desc" },
-        });
+          (tx) =>
+            tx.staffInvitation.findFirst({
+              where: {
+                email: normalizedUserEmail,
+                acceptedAt: null,
+                revokedAt: null,
+                expiresAt: { gt: new Date() },
+              },
+              orderBy: { createdAt: "desc" },
+            })
+        );
         if (pendingInvite) {
           return NextResponse.redirect(new URL(`/staff/accept-invitation?token=${pendingInvite.rawToken || ""}`, req.url));
         }

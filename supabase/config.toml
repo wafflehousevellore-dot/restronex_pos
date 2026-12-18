@@ -30,12 +30,14 @@ file_size_limit = "50MiB"
 [auth]
 enabled = true
 site_url = "http://localhost:3000"
-additional_redirect_urls = ["https://restronex.app", "https://restronex.vercel.app"]
+additional_redirect_urls = ["https://restronex.app", "https://restronex.vercel.app", "https://restronex-staging.vercel.app", "https://www.restronexpos.com"]
 jwt_expiry = 3600
 
 # Clerk Native Third-Party Auth Integration
+# Keep disabled in config.toml unless domain = "env(CLERK_JWKS_DOMAIN)" is explicitly configured;
+# RestroNex verifies Clerk sessions in Next.js proxy/API routes and enforces RLS via restronex_app_login.
 [auth.third_party.clerk]
-enabled = true
-# In production, paste your Clerk JWKS domain e.g. https://<your-clerk-frontend-api>/.well-known/jwks.json
+enabled = false
+# In production, set enabled = true and configure domain = "env(CLERK_JWKS_DOMAIN)"
 # or configure in Supabase Dashboard -> Project Settings -> Authentication -> Third Party Auth
 

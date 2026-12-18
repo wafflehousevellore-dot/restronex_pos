@@ -1,7 +1,13 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef } from "react";
-import { formatINR } from "@/lib/money";
+import {
+  calcTaxBreakdown,
+  formatINR,
+  formatTaxRateLabel,
+  resolveTenantTaxRates,
+  type ResolvedTaxRates,
+} from "@/lib/money";
 import { apiFetch } from "@/lib/api";
 import {
   dispatchClientPrintJob,
@@ -40,6 +46,11 @@ import { QRCodeSVG } from "qrcode.react";
 import Link from "next/link";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
+import {
+  RECEIPT_POWERED_BY_FOOTER,
+  resolvePrintableReceiptHeader,
+} from "@/lib/receipt-display";
+import { normalizeValidUpiVpa } from "@/lib/upi";
 import { POSCategoryNav } from "./pos/POSCategoryNav";
 import { POSProductGrid } from "./pos/POSProductGrid";
 import { POSCustomiseModal } from "./pos/POSCustomiseModal";
@@ -124,10 +135,24 @@ export type Table = {
 
 export type Outlet = { id: string; name: string };
 
+export type POSBrandSettings = {
+  restaurantName?: string | null;
+  gstin?: string | null;
+  fssai?: string | null;
+};
+
+export type POSPaymentSettings = {
+  upiId?: string | null;
+  merchantName?: string | null;
+};
+
 export type ReceiptData = {
   orderNumber: string;
   invoiceNumber: string;
+  restaurantName?: string | null;
   outletName: string;
+  gstin?: string | null;
+  fssai?: string | null;
   date: string;
   orderType: string;
   tableName?: string;
@@ -148,6 +173,10 @@ export type ReceiptData = {
   discountPaise: number;
   cgstPaise: number;
   sgstPaise: number;
+  otherTaxPaise?: number;
+  cgstBps?: number;
+  sgstBps?: number;
+  otherTaxBps?: number;
   totalPaise: number;
   orderId?: string;
   invoicePdfUrl?: string | null;
@@ -176,15 +205,45 @@ export default function POSClient({
   initialItems,
   initialTables,
   initialOutlets,
+  initialBrandSettings,
+  initialPaymentSettings,
+  initialTaxRates,
+  initialSelectedOutletId,
 }: {
   initialItems: MenuItem[];
   initialTables: Table[];
   initialOutlets: Outlet[];
+  initialBrandSettings?: POSBrandSettings;
+  initialPaymentSettings?: POSPaymentSettings;
+  initialTaxRates?: ResolvedTaxRates;
+  initialSelectedOutletId?: string;
 }) {
+  const taxRates = useMemo(
+    () => initialTaxRates ?? resolveTenantTaxRates([]),
+    [initialTaxRates]
+  );
+  const taxSummaryLabel = useMemo(() => {
+    if (taxRates.totalBps === 0) return "Taxes (0%)";
+    const parts: string[] = [];
+    if (taxRates.cgstBps > 0) parts.push(`CGST ${formatTaxRateLabel(taxRates.cgstBps)}`);
+    if (taxRates.sgstBps > 0) parts.push(`SGST ${formatTaxRateLabel(taxRates.sgstBps)}`);
+    if (taxRates.otherTaxBps > 0) {
+      parts.push(
+        parts.length > 0
+          ? `Other ${formatTaxRateLabel(taxRates.otherTaxBps)}`
+          : `GST ${formatTaxRateLabel(taxRates.otherTaxBps)}`
+      );
+    }
+    return `Taxes (${parts.join(" + ")})`;
+  }, [taxRates]);
   const [items] = useState<MenuItem[]>(initialItems);
   const [tables] = useState<Table[]>(initialTables);
   const [outlets] = useState<Outlet[]>(initialOutlets);
-  const [selectedOutlet, setSelectedOutlet] = useState<string>(initialOutlets[0]?.id || "");
+  const [selectedOutlet, setSelectedOutlet] = useState<string>(
+    initialSelectedOutletId && initialOutlets.some((o) => o.id === initialSelectedOutletId)
+      ? initialSelectedOutletId
+      : initialOutlets[0]?.id || ""
+  );
   const [selectedTable, setSelectedTable] = useState<string>("");
   const [orderType, setOrderType] = useState<"DINE_IN" | "TAKEAWAY" | "DELIVERY">("DINE_IN");
   const [cart, setCart] = useState<POSCartItem[]>([]);
@@ -228,8 +287,12 @@ export default function POSClient({
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "CARD" | "SPLIT">("UPI");
   const [splitResult, setSplitResult] = useState<SplitPaymentResult | null>(null);
   const [cashTendered, setCashTendered] = useState<number>(0);
-  const [activeUpiId, setActiveUpiId] = useState("9513008467@upi");
-  const [activeMerchantName, setActiveMerchantName] = useState("WAFFLE PLUM HOUSE");
+  const [activeUpiId, setActiveUpiId] = useState(
+    () => normalizeValidUpiVpa(initialPaymentSettings?.upiId) || ""
+  );
+  const [activeMerchantName, setActiveMerchantName] = useState(
+    () => initialPaymentSettings?.merchantName || initialBrandSettings?.restaurantName || ""
+  );
   const [showUpiFullscreen, setShowUpiFullscreen] = useState(false);
 
   // Discount & Coupon State
@@ -663,10 +726,14 @@ export default function POSClient({
   const totalDiscountPaise = couponDiscountPaise + loyaltyDiscountPaise;
 
   const taxablePaise = Math.max(0, subtotalPaise - totalDiscountPaise);
-  // GST 5% standard restaurant tax (2.5% CGST + 2.5% SGST)
-  const cgstPaise = Math.round(taxablePaise * 0.025);
-  const sgstPaise = Math.round(taxablePaise * 0.025);
-  const taxPaise = cgstPaise + sgstPaise;
+  const taxBreakdown = useMemo(
+    () => calcTaxBreakdown(taxablePaise, taxRates),
+    [taxablePaise, taxRates]
+  );
+  const cgstPaise = taxBreakdown.cgstPaise;
+  const sgstPaise = taxBreakdown.sgstPaise;
+  const otherTaxPaise = taxBreakdown.otherTaxPaise;
+  const taxPaise = taxBreakdown.totalTaxPaise;
 
   const grandTotalPaise = taxablePaise + taxPaise;
 
@@ -687,8 +754,12 @@ export default function POSClient({
   };
 
   // Checkout Execution
-  const handleCheckout = async (targetPaymentMethod?: "CASH" | "UPI" | "CARD" | "SPLIT") => {
+  const handleCheckout = async (
+    targetPaymentMethod?: "CASH" | "UPI" | "CARD" | "SPLIT",
+    splitOverride?: SplitPaymentResult
+  ) => {
     const finalMethod = targetPaymentMethod || paymentMethod;
+    const activeSplit = finalMethod === "SPLIT" ? (splitOverride ?? splitResult) : null;
 
     if (cart.length === 0) {
       setMsg({ type: "error", text: "Cart is empty. Add products to bill." });
@@ -697,6 +768,28 @@ export default function POSClient({
 
     if (orderType === "DINE_IN" && !selectedTable) {
       setMsg({ type: "error", text: "Please select a dining table for Dine-in orders." });
+      return;
+    }
+
+    const splitPaymentsPayload = activeSplit
+      ? ([
+          activeSplit.cashPaise > 0
+            ? { method: "CASH" as const, amountPaise: activeSplit.cashPaise }
+            : null,
+          activeSplit.upiPaise > 0
+            ? { method: "UPI" as const, amountPaise: activeSplit.upiPaise }
+            : null,
+          activeSplit.cardPaise > 0
+            ? { method: "CARD" as const, amountPaise: activeSplit.cardPaise }
+            : null,
+        ].filter(Boolean) as Array<{ method: "CASH" | "UPI" | "CARD"; amountPaise: number }>)
+      : undefined;
+
+    if (
+      finalMethod === "SPLIT" &&
+      (!splitPaymentsPayload || splitPaymentsPayload.length === 0)
+    ) {
+      setShowSplitModal(true);
       return;
     }
 
@@ -740,6 +833,7 @@ export default function POSClient({
           })),
           discountPaise: totalDiscountPaise,
           paymentMethod: finalMethod,
+          splitPayments: splitPaymentsPayload,
         }),
       });
 
@@ -756,36 +850,70 @@ export default function POSClient({
       const outletObj = outlets.find((o) => o.id === selectedOutlet);
       const tableObj = tables.find((t) => t.id === selectedTable);
 
-      const receiptPayments = splitResult
-        ? [
-            splitResult.cashPaise > 0
-              ? { method: "CASH", amountPaise: splitResult.cashPaise, status: "COMPLETED" }
-              : null,
-            splitResult.upiPaise > 0
-              ? { method: "UPI", amountPaise: splitResult.upiPaise, status: "COMPLETED" }
-              : null,
-            splitResult.cardPaise > 0
-              ? { method: "CARD", amountPaise: splitResult.cardPaise, status: "COMPLETED" }
-              : null,
-          ].filter(Boolean) as Array<{
-            method: string;
-            amountPaise: number;
-            status: string;
-            reference?: string | null;
-          }>
-        : [
-            {
-              method: finalMethod,
-              amountPaise: grandTotalPaise,
-              status: "COMPLETED",
-              reference: finalMethod === "CASH" ? "Cash at Counter" : undefined,
-            },
-          ];
+      const serverSubtotalPaise =
+        typeof data.totals?.subtotal === "number" ? data.totals.subtotal : subtotalPaise;
+      const serverDiscountPaise =
+        typeof data.discountPaise === "number"
+          ? data.discountPaise
+          : typeof data.totals?.subtotal === "number" && typeof data.totals?.afterDiscount === "number"
+          ? Math.max(0, data.totals.subtotal - data.totals.afterDiscount)
+          : totalDiscountPaise;
+      const serverTotalPaise =
+        typeof data.totals?.total === "number" ? data.totals.total : grandTotalPaise;
+      const serverCgstPaise =
+        typeof data.taxBreakdown?.cgstPaise === "number"
+          ? data.taxBreakdown.cgstPaise
+          : cgstPaise;
+      const serverSgstPaise =
+        typeof data.taxBreakdown?.sgstPaise === "number"
+          ? data.taxBreakdown.sgstPaise
+          : sgstPaise;
+      const serverOtherTaxPaise =
+        typeof data.taxBreakdown?.otherTaxPaise === "number"
+          ? data.taxBreakdown.otherTaxPaise
+          : otherTaxPaise;
+
+      const receiptPayments =
+        finalMethod === "SPLIT" && activeSplit
+          ? ([
+              activeSplit.cashPaise > 0
+                ? { method: "CASH", amountPaise: activeSplit.cashPaise, status: "COMPLETED" }
+                : null,
+              activeSplit.upiPaise > 0
+                ? { method: "UPI", amountPaise: activeSplit.upiPaise, status: "COMPLETED" }
+                : null,
+              activeSplit.cardPaise > 0
+                ? { method: "CARD", amountPaise: activeSplit.cardPaise, status: "COMPLETED" }
+                : null,
+            ].filter(Boolean) as Array<{
+              method: string;
+              amountPaise: number;
+              status: string;
+              reference?: string | null;
+            }>)
+          : [
+              {
+                method: finalMethod,
+                amountPaise: serverTotalPaise,
+                status: "COMPLETED",
+                reference: finalMethod === "CASH" ? "Cash at Counter" : undefined,
+              },
+            ];
 
       const receipt: ReceiptData = {
         orderNumber,
         invoiceNumber,
-        outletName: outletObj?.name || "RestroNex Restaurant",
+        restaurantName:
+          data.receiptMeta?.restaurantName ?? initialBrandSettings?.restaurantName ?? null,
+        outletName: data.receiptMeta?.outletName || outletObj?.name || "",
+        gstin:
+          data.receiptMeta?.gstin !== undefined
+            ? data.receiptMeta.gstin
+            : (initialBrandSettings?.gstin ?? null),
+        fssai:
+          data.receiptMeta?.fssai !== undefined
+            ? data.receiptMeta.fssai
+            : (initialBrandSettings?.fssai ?? null),
         date: new Date().toLocaleString("en-IN"),
         orderType,
         tableName: tableObj?.number,
@@ -794,7 +922,7 @@ export default function POSClient({
         paymentMethod: finalMethod,
         paymentStatus: "PAID",
         payments: receiptPayments,
-        paidPaise: grandTotalPaise,
+        paidPaise: serverTotalPaise,
         balanceDuePaise: 0,
         items: cart.map((c) => ({
           name: c.name,
@@ -802,11 +930,15 @@ export default function POSClient({
           unitPricePaise: c.unitPricePaise,
           modifiers: c.selectedAddons.map((a) => ({ name: a.name, pricePaise: a.pricePaise })),
         })),
-        subtotalPaise,
-        discountPaise: totalDiscountPaise,
-        cgstPaise,
-        sgstPaise,
-        totalPaise: grandTotalPaise,
+        subtotalPaise: serverSubtotalPaise,
+        discountPaise: serverDiscountPaise,
+        cgstPaise: serverCgstPaise,
+        sgstPaise: serverSgstPaise,
+        otherTaxPaise: serverOtherTaxPaise,
+        cgstBps: data.taxBreakdown?.cgstBps ?? taxRates.cgstBps,
+        sgstBps: data.taxBreakdown?.sgstBps ?? taxRates.sgstBps,
+        otherTaxBps: data.taxBreakdown?.otherTaxBps ?? taxRates.otherTaxBps,
+        totalPaise: serverTotalPaise,
         orderId: data.orderId,
         invoicePdfUrl: data.invoicePdfUrl,
         publicToken: data.publicToken,
@@ -820,7 +952,7 @@ export default function POSClient({
       };
 
       setActiveReceipt(receipt);
-      setLastOrder({ orderNumber, total: grandTotalPaise });
+      setLastOrder({ orderNumber, total: serverTotalPaise });
       setShowReceipt(true);
 
       // Auto-dispatch thermal print job
@@ -849,7 +981,7 @@ export default function POSClient({
         tableName: tableObj?.number,
         customerName: customerName.trim() || undefined,
         customerPhone: normalizedSubmitPhone,
-        totalPaise: grandTotalPaise,
+        totalPaise: serverTotalPaise,
         isPaid: true,
         status: "COMPLETED",
         items: cart.map((c) => ({ name: c.name, quantity: c.quantity })),
@@ -1027,7 +1159,10 @@ export default function POSClient({
     setActiveReceipt({
       orderNumber: o.orderNumber,
       invoiceNumber: o.invoiceNumber || `INV-${o.orderNumber.replace("ORD-", "")}`,
-      outletName: outlets.find((x) => x.id === selectedOutlet)?.name || "RestroNex Restaurant",
+      restaurantName: initialBrandSettings?.restaurantName ?? null,
+      outletName: outlets.find((x) => x.id === selectedOutlet)?.name || "",
+      gstin: initialBrandSettings?.gstin ?? null,
+      fssai: initialBrandSettings?.fssai ?? null,
       date: new Date().toLocaleString("en-IN"),
       orderType: o.orderType,
       tableName: o.tableName,
@@ -1086,18 +1221,18 @@ export default function POSClient({
   };
 
   return (
-    <div className="space-y-4 text-[#172B25]">
+    <div className="space-y-4 text-[#172B25] min-w-0 max-w-full overflow-x-hidden">
       {/* Top POS Action & Status Bar */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-[#E5EBE7] bg-white p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 min-w-0">
         {/* Left: Outlet & Table Context */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="flex items-center gap-1.5 font-bold text-sm text-[#172B25]">
-            <span>Terminal</span>
-            <span className="text-xs text-[#718078]">•</span>
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0 max-w-full">
+          <div className="flex items-center gap-1.5 font-bold text-sm text-[#172B25] min-w-0 max-w-full">
+            <span className="shrink-0">Terminal</span>
+            <span className="text-xs text-[#718078] shrink-0">•</span>
             <select
               value={selectedOutlet}
               onChange={(e) => setSelectedOutlet(e.target.value)}
-              className="bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-2.5 py-1 text-xs font-bold text-[#172B25] focus:outline-none focus:border-[#16845B]"
+              className="bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-2.5 py-1 text-xs font-bold text-[#172B25] focus:outline-none focus:border-[#16845B] min-w-0 max-w-full flex-1 sm:flex-initial sm:max-w-[320px] truncate"
             >
               {outlets.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -1440,7 +1575,7 @@ export default function POSClient({
               )}
 
               <div className="flex justify-between text-[11px]">
-                <span>Taxes (CGST 2.5% + SGST 2.5%)</span>
+                <span>{taxSummaryLabel}</span>
                 <span>{formatINR(taxPaise)}</span>
               </div>
             </div>
@@ -1731,7 +1866,7 @@ export default function POSClient({
                   </div>
                 )}
                 <div className="flex justify-between text-[11px]">
-                  <span>Taxes (CGST 2.5% + SGST 2.5%)</span>
+                  <span>{taxSummaryLabel}</span>
                   <span>{formatINR(taxPaise)}</span>
                 </div>
                 <div className="pt-2 border-t border-[#E5EBE7] flex items-center justify-between">
@@ -1826,7 +1961,7 @@ export default function POSClient({
         totalPaise={grandTotalPaise}
         onConfirmSplit={(res) => {
           setSplitResult(res);
-          handleCheckout("SPLIT");
+          handleCheckout("SPLIT", res);
         }}
       />
 
@@ -2014,7 +2149,14 @@ export default function POSClient({
       )}
 
       {/* Hidden Thermal Receipt for Native Browser/OS & ESC/POS Printing */}
-      {activeReceipt && (
+      {activeReceipt && (() => {
+        const printableHeader = resolvePrintableReceiptHeader({
+          restaurantName: activeReceipt.restaurantName,
+          outletName: activeReceipt.outletName,
+          gstin: activeReceipt.gstin,
+          fssai: activeReceipt.fssai,
+        });
+        return (
         <div
           id="thermal-receipt-printable"
           data-paper={activeReceipt.paperWidth || "58mm"}
@@ -2023,10 +2165,15 @@ export default function POSClient({
           {/* Outlet Header */}
           <div className="text-center pb-2 border-b border-dashed border-black">
             <div className="font-bold text-sm tracking-wide uppercase">
-              {activeReceipt.outletName || "WAFFLE PLUM HOUSE"}
+              {printableHeader.heading}
             </div>
+            {printableHeader.outletSubline && (
+              <div className="text-[10px] mt-0.5 font-medium">{printableHeader.outletSubline}</div>
+            )}
             <div className="text-[10px] mt-0.5">TAX INVOICE / CASH BILL</div>
-            <div className="text-[10px] mt-0.5">GSTIN: 33AAACW1234F1Z5 • FSSAI: 12423008000123</div>
+            {printableHeader.registrationSummary && (
+              <div className="text-[10px] mt-0.5">{printableHeader.registrationSummary}</div>
+            )}
           </div>
 
           {/* Metadata */}
@@ -2093,14 +2240,20 @@ export default function POSClient({
             )}
             {activeReceipt.cgstPaise > 0 && (
               <div className="flex justify-between text-[10px]">
-                <span>CGST (2.5%)</span>
+                <span>CGST ({formatTaxRateLabel(activeReceipt.cgstBps ?? taxRates.cgstBps)})</span>
                 <span>{formatINR(activeReceipt.cgstPaise)}</span>
               </div>
             )}
             {activeReceipt.sgstPaise > 0 && (
               <div className="flex justify-between text-[10px]">
-                <span>SGST (2.5%)</span>
+                <span>SGST ({formatTaxRateLabel(activeReceipt.sgstBps ?? taxRates.sgstBps)})</span>
                 <span>{formatINR(activeReceipt.sgstPaise)}</span>
+              </div>
+            )}
+            {(activeReceipt.otherTaxPaise ?? 0) > 0 && (
+              <div className="flex justify-between text-[10px]">
+                <span>Other Tax ({formatTaxRateLabel(activeReceipt.otherTaxBps ?? taxRates.otherTaxBps)})</span>
+                <span>{formatINR(activeReceipt.otherTaxPaise ?? 0)}</span>
               </div>
             )}
             <div className="flex justify-between font-bold text-xs pt-1 border-t border-dashed border-black">
@@ -2141,10 +2294,11 @@ export default function POSClient({
               </div>
             )}
             <div className="font-medium text-[9px] mt-1">Thank you for dining with us!</div>
-            <div className="text-[8px] text-gray-600">RestroNex Restaurant OS • Powered by Waffle Plum House</div>
+            <div className="text-[8px] text-gray-600">{RECEIPT_POWERED_BY_FOOTER}</div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

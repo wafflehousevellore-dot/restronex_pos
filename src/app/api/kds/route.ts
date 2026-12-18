@@ -142,13 +142,14 @@ export async function PATCH(req: NextRequest) {
     const tenantId = membership.tenantId;
     const userName = user?.name || "Kitchen Staff";
 
-    const { ticketId, status, action } = body;
+    const { ticketId, status, action, priority } = body;
     if (!ticketId) {
       return NextResponse.json({ error: "ticketId is required" }, { status: 400 });
     }
     const isAck = action === "ACKNOWLEDGE" || action === "ACK";
     const isReprint = action === "REPRINT_KOT";
-    if (!isAck && !isReprint && !status) {
+    const isSetPriority = action === "SET_PRIORITY" || typeof priority === "number";
+    if (!isAck && !isReprint && !isSetPriority && !status) {
       return NextResponse.json({ error: "Invalid action or status parameter" }, { status: 400 });
     }
     if (isReprint) requirePermission(membership, "kitchen.manage_orders");
@@ -174,6 +175,32 @@ export async function PATCH(req: NextRequest) {
 
         if (isAck) {
           return acknowledgeKitchenTicket(tx, { ticketId: ownedTicket.id, tenantId, outletId, userName });
+        }
+
+        if (isSetPriority) {
+          const nextPriority = Math.max(0, Math.min(1, Math.round(Number(priority) || 0)));
+          await tx.kitchenTicket.updateMany({
+            where: { id: ownedTicket.id, tenantId, outletId },
+            data: { priority: nextPriority },
+          });
+          const updated = await tx.kitchenTicket.findFirst({
+            where: { id: ownedTicket.id, tenantId, outletId },
+          });
+          await tx.auditLog.create({
+            data: {
+              tenantId,
+              userId: user.id,
+              action: nextPriority > 0 ? "KDS_PRIORITY_RUSH_SET" : "KDS_PRIORITY_CLEARED",
+              entity: "KitchenTicket",
+              entityId: ownedTicket.id,
+              metadataJson: JSON.stringify({ outletId, priority: nextPriority, by: userName }),
+            },
+          });
+          return {
+            ok: true,
+            ticket: updated,
+            message: nextPriority > 0 ? "Ticket marked RUSH" : "Rush priority cleared",
+          };
         }
 
         if (isReprint) {
@@ -256,7 +283,7 @@ export async function PATCH(req: NextRequest) {
     if (outcome.event) broadcastKdsEvent(outcome.event);
     appCache.delPrefix(`kds_${tenantId}`);
 
-    if (isReprint) {
+    if (isReprint || isSetPriority) {
       return NextResponse.json({ ok: true, ticket: outcome.ticket, message: outcome.message });
     }
     return NextResponse.json(outcome.ticket);

@@ -1,0 +1,200 @@
+name: Staging Infrastructure & Validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging_ref:
+        description: "Must match Staging Supabase project ref (qzfqkhceqzebbzigsxbw)"
+        required: true
+        type: string
+        default: "qzfqkhceqzebbzigsxbw"
+      apply_migrations:
+        description: "Apply reviewed schema & RLS migrations to Staging (qzfqkhceqzebbzigsxbw)"
+        required: true
+        type: boolean
+        default: false
+      seed_plans:
+        description: "Run idempotent ensureSeedPlans() on Staging"
+        required: true
+        type: boolean
+        default: false
+      deploy_vercel_staging:
+        description: "Deploy to isolated Vercel Staging project (restronex-staging)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  staging-verify-and-provision:
+    name: Verify Staging Isolation, Migrate & Validate
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: restronex-staging
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout audited branch/commit
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: "npm"
+
+      - name: Install dependencies (without printing secrets)
+        run: npm ci
+
+      - name: Setup PostgreSQL client (psql) & Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Fail-closed Staging ref & secret gate
+        env:
+          STAGING_PROJECT_REF: ${{ secrets.SUPABASE_STAGING_PROJECT_REF }}
+          STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          STAGING_DIRECT_URL: ${{ secrets.STAGING_DIRECT_URL }}
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.confirm_staging_ref }}" != "qzfqkhceqzebbzigsxbw" ]; then
+            echo "FAIL_CLOSED: confirm_staging_ref mismatch."
+            exit 1
+          fi
+          if [ "${STAGING_PROJECT_REF:-}" != "qzfqkhceqzebbzigsxbw" ]; then
+            echo "FAIL_CLOSED: SUPABASE_STAGING_PROJECT_REF must equal qzfqkhceqzebbzigsxbw."
+            exit 1
+          fi
+          if [ -z "${STAGING_SUPABASE_URL:-}" ] || [ -z "${STAGING_DIRECT_URL:-}" ] || [ -z "${STAGING_DATABASE_URL:-}" ]; then
+            echo "FAIL_CLOSED: Required Staging Supabase secrets are missing."
+            exit 1
+          fi
+          node -e '
+            const forbidden = "lyazkknncizzhqzamqmd";
+            const expected = "qzfqkhceqzebbzigsxbw";
+            for (const key of ["STAGING_PROJECT_REF", "STAGING_SUPABASE_URL", "STAGING_DIRECT_URL", "STAGING_DATABASE_URL"]) {
+              const v = process.env[key] || "";
+              if (v.includes(forbidden)) throw new Error("Forbidden Production ref detected in " + key);
+              if (!v.includes(expected)) throw new Error("Staging ref missing in " + key);
+            }
+            console.log("STAGING_TARGET_GATE_PASSED");
+          '
+
+      - name: Link Supabase CLI strictly to qzfqkhceqzebbzigsxbw
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          supabase projects list --output json | node -e '
+            const list = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            if (!Array.isArray(list) || !list.some((p) => p && p.id === "qzfqkhceqzebbzigsxbw")) {
+              throw new Error("FAIL_CLOSED: Staging project qzfqkhceqzebbzigsxbw not visible in Supabase account.");
+            }
+          '
+          supabase link --project-ref qzfqkhceqzebbzigsxbw
+
+      - name: TypeScript, ESLint & Prisma Schema Validation
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          npx tsc --noEmit
+          npm run lint
+          npx prisma validate --config=prisma7.config.ts
+          npx prisma generate --config=prisma7.config.ts
+
+      - name: Generate & Diff Supabase TypeScript Types (Non-Destructive)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/staging-report
+          supabase gen types typescript --project-id qzfqkhceqzebbzigsxbw > /tmp/staging-report/supabase.generated.types.ts
+          wc -l /tmp/staging-report/supabase.generated.types.ts
+
+      - name: Apply Reviewed Staging Migrations & Verify RLS
+        if: ${{ inputs.apply_migrations == true }}
+        env:
+          SUPABASE_STAGING_PROJECT_REF: ${{ secrets.SUPABASE_STAGING_PROJECT_REF }}
+          STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          STAGING_DIRECT_URL: ${{ secrets.STAGING_DIRECT_URL }}
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_APP_LOGIN_PASSWORD: ${{ secrets.STAGING_APP_LOGIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/staging-report
+          node scripts/staging/apply-and-verify-staging.mjs > /tmp/staging-report/db-verification.json
+          cat /tmp/staging-report/db-verification.json
+
+      - name: Seed Subscription Plans Idempotently (ensureSeedPlans only)
+        if: ${{ inputs.seed_plans == true }}
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.STAGING_DIRECT_URL }}
+        run: |
+          set -euo pipefail
+          npx tsx -e 'import { ensureSeedPlans } from "./src/lib/seed"; (async () => { await ensureSeedPlans({ rlsContext: { accessMode: "signup_flow" } }); console.log("PLANS_SEEDED_OK"); })();'
+
+      - name: Run Phase 56 Security Unit Checks & Staging Config Tests
+        env:
+          NEXT_PUBLIC_APP_ENV: staging
+        run: npx tsx scripts/test-phase56-security.ts
+
+      - name: Optional Deploy to Isolated Vercel Staging Project (restronex-staging)
+        if: ${{ inputs.deploy_vercel_staging == true }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_STAGING_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_STAGING_PROJECT_ID }}
+          PRODUCTION_PROJECT_ID: ${{ secrets.VERCEL_PRODUCTION_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          EXPECTED_STAGING_VERCEL_PROJECT="prj_EvMOjikA0v9NFDWInsJE24kFAxac"
+          if [ -z "${VERCEL_TOKEN:-}" ] || [ -z "${VERCEL_ORG_ID:-}" ] || [ -z "${VERCEL_PROJECT_ID:-}" ] || [ -z "${PRODUCTION_PROJECT_ID:-}" ]; then
+            echo "FAIL_CLOSED: Vercel Staging and Production guard secrets are incomplete."
+            exit 1
+          fi
+          if [ "${VERCEL_PROJECT_ID}" != "${EXPECTED_STAGING_VERCEL_PROJECT}" ]; then
+            echo "FAIL_CLOSED: VERCEL_STAGING_PROJECT_ID does not match restronex-staging."
+            exit 1
+          fi
+          if [ "${VERCEL_PROJECT_ID}" = "${PRODUCTION_PROJECT_ID}" ]; then
+            echo "FAIL_CLOSED: VERCEL_PROJECT_ID matches Production project."
+            exit 1
+          fi
+          rm -rf .vercel
+          npx vercel link --yes --project="$VERCEL_PROJECT_ID" --token="$VERCEL_TOKEN" >/dev/null
+          node -e '
+            const link = JSON.parse(require("fs").readFileSync(".vercel/project.json", "utf8"));
+            if (link.projectId !== "prj_EvMOjikA0v9NFDWInsJE24kFAxac") {
+              throw new Error("FAIL_CLOSED: .vercel/project.json mismatch: " + link.projectId);
+            }
+          '
+          npx vercel deploy --prod --yes --token="$VERCEL_TOKEN" > /tmp/staging-report/vercel-url.txt
+          cat /tmp/staging-report/vercel-url.txt
+
+      - name: Fail-Closed Secret Scan on Validation Artifacts
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -d /tmp/staging-report ]; then
+            if grep -Ein '(postgres(ql)?://|sbp_|eyJ[A-Za-z0-9_-]{10,}|sk_live_|sk_test_|rk_live_|rk_test_|whsec_|password\s*=|secret\s*=)' /tmp/staging-report/* 2>/dev/null; then
+              echo "FAIL_CLOSED: Potential secret detected in /tmp/staging-report/; removing directory before artifact upload."
+              rm -rf /tmp/staging-report/
+              exit 1
+            fi
+          fi
+
+      - name: Upload Redacted Staging Validation Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-validation-report
+          path: /tmp/staging-report/
+          retention-days: 14

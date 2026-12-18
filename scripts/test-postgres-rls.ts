@@ -29,6 +29,10 @@ const COUPONS_RLS_MIGRATION_PATH = path.join(
   ROOT_DIR,
   "supabase/migrations/20261205000001_platform_coupons_rls.sql"
 );
+const OUTLET_RLS_FIX_MIGRATION_PATH = path.join(
+  ROOT_DIR,
+  "supabase/migrations/20261218000001_outlet_insert_returning_rls_fix.sql"
+);
 
 function findPgBin(tool: string): string {
   const p = path.join(PG_BIN, tool);
@@ -192,6 +196,8 @@ async function main() {
       await adminPool.query(migrationSql);
       const couponsMigrationSql = fs.readFileSync(COUPONS_RLS_MIGRATION_PATH, "utf8");
       await adminPool.query(couponsMigrationSql);
+      const outletRlsFixSql = fs.readFileSync(OUTLET_RLS_FIX_MIGRATION_PATH, "utf8");
+      await adminPool.query(outletRlsFixSql);
 
       // Grant LOGIN + password to restronex_app ONLY inside ephemeral test DB
       await adminPool.query(`ALTER ROLE restronex_app WITH LOGIN PASSWORD 'isolated_rls_pass';`);
@@ -526,9 +532,40 @@ async function main() {
           // Bare Prisma query outside transaction sees ZERO rows (fail closed)
           const bareOrders = await appPrisma.order.findMany({ select: { id: true } });
           assert.equal(bareOrders.length, 0, "Bare Prisma query without GUC transaction fails closed under restronex_app");
+
+          // Test 14: Outlet INSERT ... RETURNING * succeeds for tenant_a OWNER and remains isolated from tenant_b / scoped staff
+          const createdOutlet = await appPrisma.$transaction(async (tx) => {
+            await tx.$executeRaw`
+              SELECT
+                pg_catalog.set_config('app.current_user_id', 'u_owner_a', true),
+                pg_catalog.set_config('app.current_tenant_id', 'tenant_a', true),
+                pg_catalog.set_config('app.access_mode', 'tenant_member', true)
+            `;
+            return tx.outlet.create({
+              data: {
+                id: "outlet_a_new",
+                tenantId: "tenant_a",
+                name: "Alpha New Branch",
+                slug: "alpha-new-branch",
+                address: "100 Indiranagar",
+                city: "Bengaluru",
+                phone: "119",
+                status: "ACTIVE",
+              },
+            });
+          });
+          assert.equal(createdOutlet.id, "outlet_a_new");
         } finally {
           await appPrisma.$disconnect();
         }
+        await inTx(appPool, { userId: "u_owner_b", tenantId: "tenant_b" }, async (c) => {
+          const cross = await c.query(`SELECT "id" FROM "Outlet" WHERE "id" = 'outlet_a_new'`);
+          assert.equal(cross.rowCount, 0, "Cross-tenant Owner B cannot read tenant_a newly inserted outlet");
+        });
+        await inTx(appPool, { userId: "u_staff_a1", tenantId: "tenant_a" }, async (c) => {
+          const scopedStaff = await c.query(`SELECT "id" FROM "Outlet" WHERE "id" = 'outlet_a_new'`);
+          assert.equal(scopedStaff.rowCount, 0, "Outlet-scoped Cashier A1 cannot read secondary outlet_a_new");
+        });
       } finally {
         if (!(appPool as unknown as { ending?: boolean; ended?: boolean }).ending && !(appPool as unknown as { ended?: boolean }).ended) {
           await appPool.end();

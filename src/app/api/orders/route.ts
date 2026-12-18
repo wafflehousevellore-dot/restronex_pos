@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { orderCreateSchema } from "@/lib/validators";
-import { calcOrderTotals } from "@/lib/money";
+import { calcOrderTotals, calcTaxBreakdown, resolveTenantTaxRates, type TaxConfigLike } from "@/lib/money";
 import { validateAndPriceCartItems } from "@/lib/addon-pricing";
 import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
 import { generateUnguessableToken } from "@/lib/messaging/invoice-token-service";
@@ -22,6 +22,25 @@ function httpError(status: number, message: string): Error & { status: number } 
   const err = new Error(message) as Error & { status: number };
   err.status = status;
   return err;
+}
+
+function safeResolveInvoicePdfUrl(
+  tenantId: string,
+  invoiceNumber: string,
+  origin: string,
+  publicToken?: string | null
+): string | null {
+  try {
+    return buildSignedInvoicePdfUrl(tenantId, invoiceNumber, origin);
+  } catch (err) {
+    console.warn(
+      "[Orders] Signed invoice PDF URL unavailable; using publicToken URL:",
+      err instanceof Error ? err.message : err
+    );
+    return publicToken
+      ? `${origin}/api/invoices/${encodeURIComponent(invoiceNumber)}/pdf?token=${encodeURIComponent(publicToken)}`
+      : null;
+  }
 }
 
 export async function GET(req: NextRequest) {
@@ -181,14 +200,72 @@ export async function GET(req: NextRequest) {
   }
 }
 
-function buildReplayedOrderPayload(existing: any) {
+function buildReplayedOrderPayload(
+  existing: any,
+  taxConfigs: TaxConfigLike[] = [],
+  origin = ""
+) {
+  const afterDiscount = Math.max(0, (existing.subtotalPaise || 0) - (existing.discountPaise || 0));
+  const taxRates = resolveTenantTaxRates(taxConfigs);
+  const computedBreakdown = calcTaxBreakdown(afterDiscount, taxRates);
+  const existingTaxPaise = existing.taxPaise || 0;
+  const taxBreakdown =
+    computedBreakdown.totalTaxPaise === existingTaxPaise
+      ? computedBreakdown
+      : (() => {
+          const cgstPaise =
+            existingTaxPaise > 0 && taxRates.totalBps > 0
+              ? Math.round((existingTaxPaise * taxRates.cgstBps) / taxRates.totalBps)
+              : 0;
+          const sgstPaise =
+            existingTaxPaise > 0 && taxRates.totalBps > 0
+              ? Math.min(
+                  existingTaxPaise - cgstPaise,
+                  Math.round((existingTaxPaise * taxRates.sgstBps) / taxRates.totalBps)
+                )
+              : 0;
+          return {
+            ...taxRates,
+            totalTaxPaise: existingTaxPaise,
+            cgstPaise,
+            sgstPaise,
+            otherTaxPaise: Math.max(0, existingTaxPaise - cgstPaise - sgstPaise),
+          };
+        })();
+  const publicToken = existing.invoice?.publicToken || null;
+  const invoiceNumber = existing.invoice?.invoiceNumber;
+  const invoicePdfUrl =
+    existing.invoice?.fileUrl ||
+    (invoiceNumber && origin
+      ? safeResolveInvoicePdfUrl(existing.tenantId, invoiceNumber, origin, publicToken)
+      : null);
+
   return {
     ...existing,
     ok: true,
     orderId: existing.id,
     orderNumber: existing.orderNumber,
-    invoiceNumber: existing.invoice?.invoiceNumber,
-    invoicePdfUrl: existing.invoice?.fileUrl || null,
+    invoiceNumber,
+    invoicePdfUrl,
+    publicToken,
+    digitalInvoiceUrl: publicToken && origin ? `${origin}/invoice/${publicToken}` : null,
+    receiptMeta: {
+      restaurantName:
+        existing.tenant?.settings?.receiptHeader?.trim() ||
+        existing.tenant?.name?.trim() ||
+        null,
+      outletName: existing.outlet?.name || null,
+      gstin: existing.tenant?.settings?.gstNumber?.trim() || null,
+      fssai: existing.tenant?.settings?.fssaiNumber?.trim() || null,
+    },
+    totals: {
+      subtotal: existing.subtotalPaise,
+      afterDiscount,
+      tax: existing.taxPaise,
+      service: existing.serviceChargePaise ?? 0,
+      total: existing.totalPaise,
+    },
+    taxBreakdown,
     whatsapp: existing.whatsAppQueue?.[0]
       ? { queued: true, queueId: existing.whatsAppQueue[0].id, status: existing.whatsAppQueue[0].status }
       : { queued: false, status: existing.whatsappStatus || "NOT_CONFIGURED" },
@@ -239,8 +316,21 @@ export async function POST(req: NextRequest) {
     const tokenExpiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000); // 90 days retention
 
     let txOutcome:
-      | { kind: "replayed"; existing: any }
-      | { kind: "created"; order: any; totals: ReturnType<typeof calcOrderTotals>; pricedItems: any[] };
+      | { kind: "replayed"; existing: any; taxConfigs: TaxConfigLike[] }
+      | {
+          kind: "created";
+          order: any;
+          totals: ReturnType<typeof calcOrderTotals>;
+          taxBreakdown: ReturnType<typeof calcTaxBreakdown>;
+          effectiveDiscountPaise: number;
+          pricedItems: any[];
+          receiptMeta: {
+            restaurantName: string | null;
+            outletName: string | null;
+            gstin: string | null;
+            fssai: string | null;
+          };
+        };
 
     try {
       txOutcome = await withRlsTransaction(
@@ -259,18 +349,39 @@ export async function POST(req: NextRequest) {
                 items: true,
                 payments: true,
                 invoice: true,
+                outlet: { select: { name: true } },
+                tenant: {
+                  select: {
+                    name: true,
+                    settings: { select: { receiptHeader: true, gstNumber: true, fssaiNumber: true } },
+                  },
+                },
                 table: { select: { id: true, number: true, area: true } },
                 whatsAppQueue: { orderBy: { createdAt: "desc" }, take: 1 },
                 printJobs: { where: { jobType: "BILL" }, orderBy: { createdAt: "desc" }, take: 1 },
               },
             });
             if (existing) {
-              return { kind: "replayed" as const, existing };
+              const taxConfigs = await tx.taxConfig.findMany({
+                where: { tenantId },
+                select: { name: true, rateBps: true, isActive: true },
+              });
+              return { kind: "replayed" as const, existing, taxConfigs };
             }
           }
 
           // 2. Verify outlet, optional table, and optional customer belong to tenant/outlet
-          const outlet = await tx.outlet.findFirst({ where: { id: d.outletId, tenantId, status: "ACTIVE" } });
+          const [outlet, setting, tenantRecord] = await Promise.all([
+            tx.outlet.findFirst({ where: { id: d.outletId, tenantId, status: "ACTIVE" } }),
+            tx.restaurantSetting.findUnique({
+              where: { tenantId },
+              select: { receiptHeader: true, gstNumber: true, fssaiNumber: true },
+            }),
+            tx.tenant.findUnique({
+              where: { id: tenantId },
+              select: { name: true },
+            }),
+          ]);
           if (!outlet) throw httpError(400, "Invalid outlet for tenant");
 
           if (d.tableId) {
@@ -312,22 +423,27 @@ export async function POST(req: NextRequest) {
             throw httpError(400, pricingResult.error || "Order validation failed");
           }
 
-          const activeTaxes = await tx.taxConfig.findMany({
-            where: { tenantId, isActive: true },
-            select: { rateBps: true },
+          const taxConfigs = await tx.taxConfig.findMany({
+            where: { tenantId },
+            select: { name: true, rateBps: true, isActive: true },
           });
-          const effectiveTaxRateBps =
-            activeTaxes.length > 0
-              ? activeTaxes.reduce((sum, t) => sum + t.rateBps, 0)
-              : 1800;
+          const taxRates = resolveTenantTaxRates(taxConfigs);
 
           const totals = calcOrderTotals({
             lineTotalsPaise: pricingResult.items.map((it) => it.lineTotalPaise),
             discountPaise: d.discountPaise || 0,
-            taxRateBps: effectiveTaxRateBps,
+            taxRateBps: taxRates.totalBps,
             serviceChargeBps: 0,
           });
+          const taxBreakdown = calcTaxBreakdown(totals.afterDiscount, taxRates);
           const effectiveDiscountPaise = Math.min(Math.max(0, d.discountPaise || 0), totals.subtotal);
+
+          if (d.paymentMethod === "SPLIT" && (!d.splitPayments || d.splitPayments.length === 0)) {
+            throw httpError(
+              400,
+              "Split payment breakdown is required when payment method is SPLIT"
+            );
+          }
 
           if (d.splitPayments && d.splitPayments.length > 0) {
             const invalidSplit = d.splitPayments.some(
@@ -663,7 +779,16 @@ export async function POST(req: NextRequest) {
             kind: "created" as const,
             order: o,
             totals,
+            taxBreakdown,
+            effectiveDiscountPaise,
             pricedItems: pricingResult.items,
+            receiptMeta: {
+              restaurantName:
+                setting?.receiptHeader?.trim() || tenantRecord?.name?.trim() || null,
+              outletName: outlet.name,
+              gstin: setting?.gstNumber?.trim() || null,
+              fssai: setting?.fssaiNumber?.trim() || null,
+            },
           };
         },
         {
@@ -673,34 +798,52 @@ export async function POST(req: NextRequest) {
       );
     } catch (txErr: any) {
       if (txErr?.code === "P2002" && idempotencyKey) {
-        const raced = await withRlsTransaction(rlsCtx, (tx) =>
-          tx.order.findUnique({
-            where: { tenantId_idempotencyKey: { tenantId, idempotencyKey } },
-            include: {
-              items: true,
-              payments: true,
-              invoice: true,
-              whatsAppQueue: { orderBy: { createdAt: "desc" }, take: 1 },
-              printJobs: { where: { jobType: "BILL" }, orderBy: { createdAt: "desc" }, take: 1 },
-            },
-          })
-        );
+        const raced = await withRlsTransaction(rlsCtx, async (tx) => {
+          const [existing, taxConfigs] = await Promise.all([
+            tx.order.findUnique({
+              where: { tenantId_idempotencyKey: { tenantId, idempotencyKey } },
+              include: {
+                items: true,
+                payments: true,
+                invoice: true,
+                outlet: { select: { name: true } },
+                tenant: {
+                  select: {
+                    name: true,
+                    settings: { select: { receiptHeader: true, gstNumber: true, fssaiNumber: true } },
+                  },
+                },
+                whatsAppQueue: { orderBy: { createdAt: "desc" }, take: 1 },
+                printJobs: { where: { jobType: "BILL" }, orderBy: { createdAt: "desc" }, take: 1 },
+              },
+            }),
+            tx.taxConfig.findMany({
+              where: { tenantId },
+              select: { name: true, rateBps: true, isActive: true },
+            }),
+          ]);
+          return existing ? { existing, taxConfigs } : null;
+        });
         if (raced) {
-          return NextResponse.json(buildReplayedOrderPayload(raced));
+          return NextResponse.json(
+            buildReplayedOrderPayload(raced.existing, raced.taxConfigs, req.nextUrl.origin)
+          );
         }
       }
       throw txErr;
     }
 
     if (txOutcome.kind === "replayed") {
-      return NextResponse.json(buildReplayedOrderPayload(txOutcome.existing));
+      return NextResponse.json(
+        buildReplayedOrderPayload(txOutcome.existing, txOutcome.taxConfigs, req.nextUrl.origin)
+      );
     }
 
-    const { order, totals, pricedItems } = txOutcome;
+    const { order, totals, taxBreakdown, effectiveDiscountPaise, pricedItems, receiptMeta } = txOutcome;
 
     // Post-commit non-blocking PDF/Messaging/Print execution with scoped RLS contexts
     const origin = req.nextUrl.origin;
-    const invoicePdfUrl = buildSignedInvoicePdfUrl(order.tenantId, invoiceNumber, origin);
+    const invoicePdfUrl = safeResolveInvoicePdfUrl(order.tenantId, invoiceNumber, origin, publicToken);
 
     await generateAndPersistInvoicePdf(order.id, origin, { rlsContext: rlsCtx }).catch((pdfErr) => {
       console.warn("[Orders] Non-fatal PDF persistence notice:", pdfErr);
@@ -765,7 +908,10 @@ export async function POST(req: NextRequest) {
       invoicePdfUrl,
       publicToken: messagingResult.publicToken || publicToken,
       digitalInvoiceUrl: messagingResult.invoiceUrl || `${origin}/invoice/${publicToken}`,
+      receiptMeta,
+      discountPaise: effectiveDiscountPaise,
       totals,
+      taxBreakdown,
       whatsapp: messagingResult.whatsapp,
       sms: messagingResult.sms,
       printJob: printResult,

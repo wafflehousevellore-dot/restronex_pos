@@ -3,19 +3,18 @@ import { getSession } from "@/lib/auth";
 import { slugify } from "@/lib/utils";
 import { ensureSeedPlans } from "@/lib/seed";
 import { provisionTenantWithDefaults } from "@/lib/tenant-provisioning";
+import { listActiveOrganizationsForUser } from "@/lib/organization-discovery";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 
 export async function GET(){
-  const { userId } = await getSession();
+  const { userId, clerkUserId, user } = await getSession();
   if(!userId) return NextResponse.json({error:"Unauthenticated"},{status:401});
-  const memberships = await withRlsTransaction(
-    { userId, accessMode: "tenant_discovery" },
-    (tx) =>
-      tx.membership.findMany({
-        where: { userId, status: "ACTIVE", tenant: { status: "ACTIVE" } },
-        include: { tenant: true, outlet: true },
-      })
-  );
+  const memberships = await listActiveOrganizationsForUser({
+    userId,
+    clerkUserId: clerkUserId ?? null,
+    userEmail: user?.email?.toLowerCase() ?? null,
+    includeOutlet: true,
+  });
   return NextResponse.json(memberships);
 }
 

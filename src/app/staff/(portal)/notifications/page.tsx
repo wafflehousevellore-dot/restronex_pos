@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { requireStaffContext } from "@/lib/server-auth";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { Bell, CheckCircle2, Clock, ChefHat, ShoppingCart } from "lucide-react";
 
 export const metadata = {
@@ -9,13 +9,24 @@ export const metadata = {
 };
 
 export default async function StaffNotificationsPage() {
-  const { membership } = await requireStaffContext();
+  const { user, membership } = await requireStaffContext();
 
-  const auditLogs = await prisma.auditLog.findMany({
-    where: { tenantId: membership.tenantId },
-    orderBy: { createdAt: "desc" },
-    take: 20,
-  });
+  const auditLogs = await withRlsTransaction(
+    {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email?.toLowerCase() ?? null,
+      tenantId: membership.tenantId,
+      outletId: membership.outletId ?? null,
+      accessMode: "tenant_member",
+    },
+    (tx) =>
+      tx.auditLog.findMany({
+        where: { tenantId: membership.tenantId },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      })
+  );
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">

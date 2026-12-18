@@ -33,6 +33,11 @@ yarn-error.log*
 .DS_Store
 .agents/
 .e2e/
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+tests/e2e/.auth/
 
 # Internal audit reports
 PETPOOJA_BRANDING_REMOVAL_REPORT.md

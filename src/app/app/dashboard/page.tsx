@@ -1,9 +1,9 @@
 export const dynamic = "force-dynamic";
 
-import { getSession, getActiveOrgId } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { getSession, resolveTenantId } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getEntitlements } from "@/lib/entitlements";
+import { withRlsTransaction } from "@/lib/rls-context";
 import {
   getTimeZoneDateString,
   getTimeZoneDayBoundsUtc,
@@ -18,7 +18,7 @@ export default async function Dashboard({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { user, userId } = await getSession();
+  const { user, userId, clerkUserId } = await getSession();
   if (!userId || !user) {
     return (
       <div className="max-w-3xl mx-auto py-12">
@@ -46,11 +46,7 @@ export default async function Dashboard({
     );
   }
 
-  let tenantId = await getActiveOrgId();
-  if (!tenantId) {
-    const mem = await prisma.membership.findFirst({ where: { userId } });
-    tenantId = mem?.tenantId || null;
-  }
+  const tenantId = await resolveTenantId(userId);
 
   if (!tenantId) {
     return (
@@ -71,16 +67,329 @@ export default async function Dashboard({
     );
   }
 
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId },
-    include: { outlets: { orderBy: { createdAt: "asc" } } },
-  });
-  if (!tenant) redirect("/app/organization");
+  // Parse search params for outlet and date range filters
+  const sp = (await searchParams) || {};
+  const selectedOutletId = typeof sp.outletId === "string" ? sp.outletId : "all";
+  const selectedRange = typeof sp.range === "string" ? sp.range : "today";
+  const customFrom = typeof sp.from === "string" ? sp.from : undefined;
+  const customTo = typeof sp.to === "string" ? sp.to : undefined;
 
-  const ent = await getEntitlements(tenantId);
+  const rlsCtx = {
+    userId,
+    clerkUserId: clerkUserId ?? null,
+    userEmail: user.email?.toLowerCase() ?? null,
+    tenantId,
+    accessMode: "tenant_member" as const,
+  };
+
+  // Single transaction-scoped RLS read block for tenant, entitlements, and KPIs
+  const dashboardResult = await withRlsTransaction(rlsCtx, async (tx) => {
+    const tenant = await tx.tenant.findUnique({
+      where: { id: tenantId },
+      include: { outlets: { orderBy: { createdAt: "asc" } } },
+    });
+    if (!tenant) return { status: "no_tenant" as const };
+
+    const ent = await getEntitlements(tenantId, {
+      tx,
+      userId,
+      clerkUserId: clerkUserId ?? null,
+    });
+
+    if (!tenant.onboardingComplete) {
+      return { status: "onboarding" as const, tenant, ent };
+    }
+
+    if (!ent.hasActiveSubscription) {
+      return { status: "no_subscription" as const };
+    }
+
+    const tz = normalizeTimeZone(tenant.timeZone);
+    const now = new Date();
+
+    // Compute Current Period & Equivalent Prior Period Bounds
+    let periodStart: Date;
+    let periodEnd: Date;
+    let priorStart: Date;
+    let priorEnd: Date;
+    let periodLabel = "Today";
+    let isHourly = false;
+
+    const todayBounds = getTimeZoneDayBoundsUtc(undefined, tz, now);
+    const yesterdayDateStr = getTimeZoneDateString(new Date(now.getTime() - 86400000), tz);
+    const yesterdayBounds = getTimeZoneDayBoundsUtc(yesterdayDateStr, tz, now);
+
+    if (selectedRange === "yesterday") {
+      periodStart = yesterdayBounds.startOfDay;
+      periodEnd = yesterdayBounds.endOfDay;
+      const dayBeforeYesterdayStr = getTimeZoneDateString(new Date(now.getTime() - 2 * 86400000), tz);
+      const dayBeforeYesterdayBounds = getTimeZoneDayBoundsUtc(dayBeforeYesterdayStr, tz, now);
+      priorStart = dayBeforeYesterdayBounds.startOfDay;
+      priorEnd = dayBeforeYesterdayBounds.endOfDay;
+      periodLabel = "Yesterday";
+      isHourly = true;
+    } else if (selectedRange === "7d") {
+      periodStart = new Date(now.getTime() - 7 * 86400000);
+      periodEnd = now;
+      priorStart = new Date(now.getTime() - 14 * 86400000);
+      priorEnd = periodStart;
+      periodLabel = "Last 7 Days";
+    } else if (selectedRange === "30d") {
+      periodStart = new Date(now.getTime() - 30 * 86400000);
+      periodEnd = now;
+      priorStart = new Date(now.getTime() - 60 * 86400000);
+      priorEnd = periodStart;
+      periodLabel = "Last 30 Days";
+    } else if (selectedRange === "this_month") {
+      const todayStr = getTimeZoneDateString(now, tz);
+      const [y, m] = todayStr.split("-").map(Number);
+      const firstOfMonthBounds = getTimeZoneDayBoundsUtc(`${y}-${String(m).padStart(2, "0")}-01`, tz, now);
+      periodStart = firstOfMonthBounds.startOfDay;
+      periodEnd = now;
+      const duration = periodEnd.getTime() - periodStart.getTime();
+      priorEnd = periodStart;
+      priorStart = new Date(priorEnd.getTime() - duration);
+      periodLabel = "This Month";
+    } else if (selectedRange === "custom" && customFrom && customTo) {
+      const startBounds = getTimeZoneDayBoundsUtc(customFrom, tz, now);
+      const endBounds = getTimeZoneDayBoundsUtc(customTo, tz, now);
+      periodStart = startBounds.startOfDay;
+      periodEnd = endBounds.endOfDay;
+      const duration = periodEnd.getTime() - periodStart.getTime();
+      priorEnd = periodStart;
+      priorStart = new Date(priorEnd.getTime() - duration);
+      periodLabel = `${customFrom} to ${customTo}`;
+    } else {
+      // Default: Today
+      periodStart = todayBounds.startOfDay;
+      periodEnd = todayBounds.endOfDay;
+      priorStart = yesterdayBounds.startOfDay;
+      priorEnd = yesterdayBounds.endOfDay;
+      periodLabel = "Today";
+      isHourly = true;
+    }
+
+    // Construct base order filter (respecting outlet selection)
+    const baseOrderWhere: any = {
+      tenantId,
+      status: { not: "CANCELLED" },
+      createdAt: { gte: periodStart, lte: periodEnd },
+    };
+
+    const priorOrderWhere: any = {
+      tenantId,
+      status: { not: "CANCELLED" },
+      createdAt: { gte: priorStart, lte: priorEnd },
+    };
+
+    if (selectedOutletId !== "all") {
+      baseOrderWhere.outletId = selectedOutletId;
+      priorOrderWhere.outletId = selectedOutletId;
+    }
+
+    const urgentCutoff = new Date(now.getTime() - 15 * 60 * 1000);
+
+    const [
+      currentAgg,
+      priorAgg,
+      channelOrders,
+      periodOrdersList,
+      recentOrdersList,
+      activeKdsTickets,
+      urgentKdsTickets,
+      openOrdersCount,
+      preparingOrdersCount,
+      readyOrdersCount,
+      cancelledOrdersCount,
+      inventoryItems,
+      topSellingOrderItems,
+      salesByOutletGroup,
+    ] = await Promise.all([
+      // 1. Current period total
+      tx.order.aggregate({
+        where: baseOrderWhere,
+        _sum: { totalPaise: true },
+        _count: true,
+      }),
+
+      // 2. Prior period total
+      tx.order.aggregate({
+        where: priorOrderWhere,
+        _sum: { totalPaise: true },
+        _count: true,
+      }),
+
+      // 3. Orders grouped by channel and serviceMode
+      tx.order.findMany({
+        where: baseOrderWhere,
+        select: {
+          id: true,
+          type: true,
+          serviceMode: true,
+          channel: true,
+          totalPaise: true,
+        },
+      }),
+
+      // 4. Period orders list for trend grouping
+      tx.order.findMany({
+        where: baseOrderWhere,
+        select: {
+          createdAt: true,
+          totalPaise: true,
+        },
+        orderBy: { createdAt: "asc" },
+      }),
+
+      // 5. Recent 10 orders for live feed
+      tx.order.findMany({
+        where: selectedOutletId === "all" ? { tenantId } : { tenantId, outletId: selectedOutletId },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        include: {
+          outlet: { select: { name: true } },
+        },
+      }),
+
+      // 6. Active KDS tickets
+      tx.kitchenTicket.count({
+        where: {
+          tenantId,
+          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
+          status: { in: ["NEW", "PREPARING", "RECEIVED"] },
+        },
+      }),
+
+      // 7. Urgent KDS tickets (>15 mins)
+      tx.kitchenTicket.count({
+        where: {
+          tenantId,
+          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
+          status: { in: ["NEW", "PREPARING", "RECEIVED"] },
+          createdAt: { lte: urgentCutoff },
+        },
+      }),
+
+      // 8. Open orders
+      tx.order.count({
+        where: {
+          tenantId,
+          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
+          status: { in: ["OPEN", "PENDING"] },
+        },
+      }),
+
+      // 9. Preparing orders
+      tx.order.count({
+        where: {
+          tenantId,
+          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
+          status: "PREPARING",
+        },
+      }),
+
+      // 10. Ready orders
+      tx.order.count({
+        where: {
+          tenantId,
+          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
+          status: "READY",
+        },
+      }),
+
+      // 11. Cancelled orders in period
+      tx.order.count({
+        where: {
+          tenantId,
+          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
+          status: "CANCELLED",
+          createdAt: { gte: periodStart, lte: periodEnd },
+        },
+      }),
+
+      // 12. Inventory items for stock health
+      tx.inventoryItem.findMany({
+        where: { tenantId },
+        select: {
+          id: true,
+          name: true,
+          currentStock: true,
+          lowStockThreshold: true,
+          unit: true,
+        },
+      }),
+
+      // 13. Top-selling products in period
+      tx.orderItem.groupBy({
+        by: ["menuItemId"],
+        where: {
+          order: baseOrderWhere,
+        },
+        _sum: { quantity: true, totalPaise: true },
+        orderBy: { _sum: { totalPaise: "desc" } },
+        take: 10,
+      }),
+
+      // 14. Sales by outlet group
+      tenant.outlets.length > 1
+        ? tx.order.groupBy({
+            by: ["outletId"],
+            where: {
+              tenantId,
+              status: { not: "CANCELLED" },
+              createdAt: { gte: periodStart, lte: periodEnd },
+            },
+            _sum: { totalPaise: true },
+            _count: true,
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const menuItemIds = topSellingOrderItems.map((item) => item.menuItemId);
+    const menuItems =
+      menuItemIds.length > 0
+        ? await tx.menuItem.findMany({
+            where: { tenantId, id: { in: menuItemIds } },
+            select: {
+              id: true,
+              name: true,
+              imageUrl: true,
+              category: { select: { name: true } },
+            },
+          })
+        : [];
+
+    return {
+      status: "ok" as const,
+      tenant,
+      tz,
+      periodLabel,
+      isHourly,
+      currentAgg,
+      priorAgg,
+      channelOrders,
+      periodOrdersList,
+      recentOrdersList,
+      activeKdsTickets,
+      urgentKdsTickets,
+      openOrdersCount,
+      preparingOrdersCount,
+      readyOrdersCount,
+      cancelledOrdersCount,
+      inventoryItems,
+      topSellingOrderItems,
+      salesByOutletGroup,
+      menuItems,
+    };
+  });
+
+  if (dashboardResult.status === "no_tenant") {
+    redirect("/app/organization");
+  }
 
   // If onboarding is not completed, display the onboarding wizard card
-  if (!tenant.onboardingComplete) {
+  if (dashboardResult.status === "onboarding") {
+    const { tenant, ent } = dashboardResult;
     const stepNames = [
       "Business",
       "Address",
@@ -144,104 +453,15 @@ export default async function Dashboard({
     );
   }
 
-  if (!ent.hasActiveSubscription) {
+  if (dashboardResult.status === "no_subscription") {
     redirect("/checkout?reason=subscription_required");
   }
 
-  // Parse search params for outlet and date range filters
-  const sp = (await searchParams) || {};
-  const selectedOutletId = typeof sp.outletId === "string" ? sp.outletId : "all";
-  const selectedRange = typeof sp.range === "string" ? sp.range : "today";
-  const customFrom = typeof sp.from === "string" ? sp.from : undefined;
-  const customTo = typeof sp.to === "string" ? sp.to : undefined;
-
-  const tz = normalizeTimeZone(tenant.timeZone);
-  const now = new Date();
-
-  // Compute Current Period & Equivalent Prior Period Bounds
-  let periodStart: Date;
-  let periodEnd: Date;
-  let priorStart: Date;
-  let priorEnd: Date;
-  let periodLabel = "Today";
-  let isHourly = false;
-
-  const todayBounds = getTimeZoneDayBoundsUtc(undefined, tz, now);
-  const yesterdayDateStr = getTimeZoneDateString(new Date(now.getTime() - 86400000), tz);
-  const yesterdayBounds = getTimeZoneDayBoundsUtc(yesterdayDateStr, tz, now);
-
-  if (selectedRange === "yesterday") {
-    periodStart = yesterdayBounds.startOfDay;
-    periodEnd = yesterdayBounds.endOfDay;
-    const dayBeforeYesterdayStr = getTimeZoneDateString(new Date(now.getTime() - 2 * 86400000), tz);
-    const dayBeforeYesterdayBounds = getTimeZoneDayBoundsUtc(dayBeforeYesterdayStr, tz, now);
-    priorStart = dayBeforeYesterdayBounds.startOfDay;
-    priorEnd = dayBeforeYesterdayBounds.endOfDay;
-    periodLabel = "Yesterday";
-    isHourly = true;
-  } else if (selectedRange === "7d") {
-    periodStart = new Date(now.getTime() - 7 * 86400000);
-    periodEnd = now;
-    priorStart = new Date(now.getTime() - 14 * 86400000);
-    priorEnd = periodStart;
-    periodLabel = "Last 7 Days";
-  } else if (selectedRange === "30d") {
-    periodStart = new Date(now.getTime() - 30 * 86400000);
-    periodEnd = now;
-    priorStart = new Date(now.getTime() - 60 * 86400000);
-    priorEnd = periodStart;
-    periodLabel = "Last 30 Days";
-  } else if (selectedRange === "this_month") {
-    const todayStr = getTimeZoneDateString(now, tz);
-    const [y, m] = todayStr.split("-").map(Number);
-    const firstOfMonthBounds = getTimeZoneDayBoundsUtc(`${y}-${String(m).padStart(2, "0")}-01`, tz, now);
-    periodStart = firstOfMonthBounds.startOfDay;
-    periodEnd = now;
-    const duration = periodEnd.getTime() - periodStart.getTime();
-    priorEnd = periodStart;
-    priorStart = new Date(priorEnd.getTime() - duration);
-    periodLabel = "This Month";
-  } else if (selectedRange === "custom" && customFrom && customTo) {
-    const startBounds = getTimeZoneDayBoundsUtc(customFrom, tz, now);
-    const endBounds = getTimeZoneDayBoundsUtc(customTo, tz, now);
-    periodStart = startBounds.startOfDay;
-    periodEnd = endBounds.endOfDay;
-    const duration = periodEnd.getTime() - periodStart.getTime();
-    priorEnd = periodStart;
-    priorStart = new Date(priorEnd.getTime() - duration);
-    periodLabel = `${customFrom} to ${customTo}`;
-  } else {
-    // Default: Today
-    periodStart = todayBounds.startOfDay;
-    periodEnd = todayBounds.endOfDay;
-    priorStart = yesterdayBounds.startOfDay;
-    priorEnd = yesterdayBounds.endOfDay;
-    periodLabel = "Today";
-    isHourly = true;
-  }
-
-  // Construct base order filter (respecting outlet selection)
-  const baseOrderWhere: any = {
-    tenantId,
-    status: { not: "CANCELLED" },
-    createdAt: { gte: periodStart, lte: periodEnd },
-  };
-
-  const priorOrderWhere: any = {
-    tenantId,
-    status: { not: "CANCELLED" },
-    createdAt: { gte: priorStart, lte: priorEnd },
-  };
-
-  if (selectedOutletId !== "all") {
-    baseOrderWhere.outletId = selectedOutletId;
-    priorOrderWhere.outletId = selectedOutletId;
-  }
-
-  const urgentCutoff = new Date(now.getTime() - 15 * 60 * 1000);
-
-  // Execute Parallel Aggregations & Queries
-  const [
+  const {
+    tenant,
+    tz,
+    periodLabel,
+    isHourly,
     currentAgg,
     priorAgg,
     channelOrders,
@@ -256,146 +476,8 @@ export default async function Dashboard({
     inventoryItems,
     topSellingOrderItems,
     salesByOutletGroup,
-  ] = await Promise.all([
-    // 1. Current period total
-    prisma.order.aggregate({
-      where: baseOrderWhere,
-      _sum: { totalPaise: true },
-      _count: true,
-    }),
-
-    // 2. Prior period total
-    prisma.order.aggregate({
-      where: priorOrderWhere,
-      _sum: { totalPaise: true },
-      _count: true,
-    }),
-
-    // 3. Orders grouped by channel and serviceMode
-    prisma.order.findMany({
-      where: baseOrderWhere,
-      select: {
-        id: true,
-        type: true,
-        serviceMode: true,
-        channel: true,
-        totalPaise: true,
-      },
-    }),
-
-    // 4. Period orders list for trend grouping
-    prisma.order.findMany({
-      where: baseOrderWhere,
-      select: {
-        createdAt: true,
-        totalPaise: true,
-      },
-      orderBy: { createdAt: "asc" },
-    }),
-
-    // 5. Recent 10 orders for live feed
-    prisma.order.findMany({
-      where: selectedOutletId === "all" ? { tenantId } : { tenantId, outletId: selectedOutletId },
-      orderBy: { createdAt: "desc" },
-      take: 10,
-      include: {
-        outlet: { select: { name: true } },
-      },
-    }),
-
-    // 6. Active KDS tickets
-    prisma.kitchenTicket.count({
-      where: {
-        tenantId,
-        ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-        status: { in: ["NEW", "PREPARING", "RECEIVED"] },
-      },
-    }),
-
-    // 7. Urgent KDS tickets (>15 mins)
-    prisma.kitchenTicket.count({
-      where: {
-        tenantId,
-        ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-        status: { in: ["NEW", "PREPARING", "RECEIVED"] },
-        createdAt: { lte: urgentCutoff },
-      },
-    }),
-
-    // 8. Open orders
-    prisma.order.count({
-      where: {
-        tenantId,
-        ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-        status: { in: ["OPEN", "PENDING"] },
-      },
-    }),
-
-    // 9. Preparing orders
-    prisma.order.count({
-      where: {
-        tenantId,
-        ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-        status: "PREPARING",
-      },
-    }),
-
-    // 10. Ready orders
-    prisma.order.count({
-      where: {
-        tenantId,
-        ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-        status: "READY",
-      },
-    }),
-
-    // 11. Cancelled orders in period
-    prisma.order.count({
-      where: {
-        tenantId,
-        ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-        status: "CANCELLED",
-        createdAt: { gte: periodStart, lte: periodEnd },
-      },
-    }),
-
-    // 12. Inventory items for stock health
-    prisma.inventoryItem.findMany({
-      where: { tenantId },
-      select: {
-        id: true,
-        name: true,
-        currentStock: true,
-        lowStockThreshold: true,
-        unit: true,
-      },
-    }),
-
-    // 13. Top-selling products in period
-    prisma.orderItem.groupBy({
-      by: ["menuItemId"],
-      where: {
-        order: baseOrderWhere,
-      },
-      _sum: { quantity: true, totalPaise: true },
-      orderBy: { _sum: { totalPaise: "desc" } },
-      take: 10,
-    }),
-
-    // 14. Sales by outlet group
-    tenant.outlets.length > 1
-      ? prisma.order.groupBy({
-          by: ["outletId"],
-          where: {
-            tenantId,
-            status: { not: "CANCELLED" },
-            createdAt: { gte: periodStart, lte: periodEnd },
-          },
-          _sum: { totalPaise: true },
-          _count: true,
-        })
-      : Promise.resolve([]),
-  ]);
+    menuItems,
+  } = dashboardResult;
 
   // Compute KPIs & Deltas
   const currRevenue = currentAgg._sum.totalPaise || 0;
@@ -539,17 +621,7 @@ export default async function Dashboard({
     aovPaise: b.orders > 0 ? Math.round(b.revenuePaise / b.orders) : 0,
   }));
 
-  // Fetch Metadata for Top Selling Products
-  const menuItemIds = topSellingOrderItems.map((item) => item.menuItemId);
-  const menuItems = await prisma.menuItem.findMany({
-    where: { id: { in: menuItemIds } },
-    select: {
-      id: true,
-      name: true,
-      imageUrl: true,
-      category: { select: { name: true } },
-    },
-  });
+  // Map Top Selling Products metadata (already fetched inside transaction)
   const menuItemMap = Object.fromEntries(menuItems.map((m) => [m.id, m]));
 
   const topSellingProducts = topSellingOrderItems.map((item) => {

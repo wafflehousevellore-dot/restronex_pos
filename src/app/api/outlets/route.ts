@@ -190,6 +190,18 @@ export async function GET(req: NextRequest) {
   }
 }
 
+function normalizeServiceModes(raw: unknown): string | undefined {
+  if (Array.isArray(raw)) {
+    const joined = raw.map((m) => String(m).trim()).filter(Boolean).join(",");
+    return joined || undefined;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed || undefined;
+  }
+  return undefined;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -198,6 +210,10 @@ export async function POST(req: NextRequest) {
       roles: ["OWNER", "HEAD_OFFICE"],
       requireSubscription: true,
     });
+    const branchName = typeof body.name === "string" ? body.name.trim() : "";
+    if (!branchName) {
+      return NextResponse.json({ error: "Branch name is required" }, { status: 400 });
+    }
     const tenantId = membership.tenantId;
     const userId = user.id;
 
@@ -223,24 +239,29 @@ export async function POST(req: NextRequest) {
         };
       }
 
+      const rawSlug = typeof body.slug === "string" && body.slug.trim() ? body.slug.trim() : "";
       const slug =
-        body.slug ||
-        body.name
+        rawSlug ||
+        branchName
           .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-") +
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") +
           "-" +
           Math.random().toString(36).slice(2, 5);
 
       const created = await tx.outlet.create({
         data: {
           tenantId,
-          name: body.name.trim(),
-          slug,
-          address: body.address?.trim() || "",
-          city: body.city?.trim() || "Bengaluru",
-          phone: body.phone?.trim() || "",
-          serviceModes: body.serviceModes || "DINE_IN,TAKEAWAY,DELIVERY",
-          openingHours: body.openingHours?.trim() || "11:00 AM - 11:00 PM",
+          name: branchName,
+          slug: slug || `branch-${Math.random().toString(36).slice(2, 6)}`,
+          address: typeof body.address === "string" ? body.address.trim() : "",
+          city: typeof body.city === "string" && body.city.trim() ? body.city.trim() : "Bengaluru",
+          phone: typeof body.phone === "string" ? body.phone.trim() : "",
+          serviceModes: normalizeServiceModes(body.serviceModes) || "DINE_IN,TAKEAWAY,DELIVERY",
+          openingHours:
+            typeof body.openingHours === "string" && body.openingHours.trim()
+              ? body.openingHours.trim()
+              : "11:00 AM - 11:00 PM",
           status: "ACTIVE",
         },
       });
@@ -282,8 +303,27 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const { outletId, name, address, city, phone, serviceModes, openingHours, status } = body;
+    const {
+      outletId: rawOutletId,
+      id: rawId,
+      name,
+      address,
+      city,
+      phone,
+      serviceModes,
+      openingHours,
+      status,
+    } = body;
+    const outletId =
+      typeof rawOutletId === "string" && rawOutletId.trim()
+        ? rawOutletId.trim()
+        : typeof rawId === "string" && rawId.trim()
+        ? rawId.trim()
+        : "";
     if (!outletId) return NextResponse.json({ error: "outletId required" }, { status: 400 });
+    if (status !== undefined && status !== "ACTIVE" && status !== "INACTIVE") {
+      return NextResponse.json({ error: "Invalid outlet status" }, { status: 400 });
+    }
 
     const { user, membership } = await requireStaffContext({
       tenantId: typeof body.tenantId === "string" && body.tenantId.trim() ? body.tenantId.trim() : undefined,
@@ -326,7 +366,10 @@ export async function PATCH(req: NextRequest) {
       if (address !== undefined) updateData.address = address.trim();
       if (city !== undefined) updateData.city = city.trim();
       if (phone !== undefined) updateData.phone = phone.trim();
-      if (serviceModes !== undefined) updateData.serviceModes = serviceModes;
+      if (serviceModes !== undefined) {
+        const normalizedModes = normalizeServiceModes(serviceModes);
+        if (normalizedModes) updateData.serviceModes = normalizedModes;
+      }
       if (openingHours !== undefined) updateData.openingHours = openingHours.trim();
       if (status !== undefined) updateData.status = status;
 

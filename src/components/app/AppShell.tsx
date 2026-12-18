@@ -6,6 +6,7 @@ import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { ToastProvider } from "@/components/ui/toast-notification";
+import { RestroNexThemeProvider } from "@/components/ThemeProvider";
 import { cn } from "@/lib/utils";
 
 export interface AppShellProps {
@@ -45,6 +46,7 @@ export default function AppShell({
   };
 
   return (
+    <RestroNexThemeProvider>
       <ToastProvider>
         <div className="min-h-screen bg-[#F8FAF9] text-[#172B25] flex flex-col antialiased">
           {/* Reusable Grouped Sidebar for Desktop & Compact Mobile Drawer */}
@@ -112,5 +114,6 @@ export default function AppShell({
           </div>
         </div>
       </ToastProvider>
+    </RestroNexThemeProvider>
   );
 }

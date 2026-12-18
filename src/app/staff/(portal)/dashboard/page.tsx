@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext } from "@/lib/server-auth";
 import {
   ShoppingCart,
@@ -19,43 +19,72 @@ export default async function StaffDashboardPage() {
   const role = membership.role.toUpperCase();
   const permissions = membership.permissions || [];
   const isOwner = role === "OWNER";
-  const outletId = membership.outletId || membership.authorizedOutlets[0]?.id;
+  const authorizedOutletIds = membership.authorizedOutlets.map((o) => o.id);
+  const scopedOutletId =
+    membership.outletId || (authorizedOutletIds.length === 1 ? authorizedOutletIds[0] : null);
+  const outletFilter = membership.outletId
+    ? { outletId: membership.outletId }
+    : { outletId: { in: authorizedOutletIds } };
 
-  const outletFilter = outletId ? { outletId } : {};
-
-  // Fetch live stats based on permissions
+  // Fetch live stats based on permissions strictly inside RLS transaction
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
-  const [ordersTodayCount, openTablesCount, activeTicketsCount, lowStockCount] = await Promise.all([
-    prisma.order.count({
-      where: {
+  const canOrders = isOwner || permissions.includes("orders.view");
+  const canTables = isOwner || permissions.includes("tables.view");
+  const canKitchen = isOwner || permissions.includes("kitchen.view");
+  const canInventory = isOwner || permissions.includes("inventory.view");
+
+  const [ordersTodayCount, openTablesCount, activeTicketsCount, lowStockCount] =
+    await withRlsTransaction(
+      {
+        userId: user.id,
+        clerkUserId: user.clerkUserId ?? null,
+        userEmail: user.email?.toLowerCase() ?? null,
         tenantId: membership.tenantId,
-        ...outletFilter,
-        createdAt: { gte: todayStart },
+        outletId: scopedOutletId,
+        accessMode: "tenant_member",
       },
-    }),
-    prisma.table.count({
-      where: {
-        tenantId: membership.tenantId,
-        ...outletFilter,
-        status: "OCCUPIED",
-      },
-    }),
-    prisma.kitchenTicket.count({
-      where: {
-        tenantId: membership.tenantId,
-        ...outletFilter,
-        status: { in: ["RECEIVED", "PREPARING"] },
-      },
-    }),
-    prisma.inventoryItem.count({
-      where: {
-        tenantId: membership.tenantId,
-        currentStock: { lte: 5 }, // Low stock threshold
-      },
-    }),
-  ]);
+      (tx) =>
+        Promise.all([
+          canOrders
+            ? tx.order.count({
+                where: {
+                  tenantId: membership.tenantId,
+                  ...outletFilter,
+                  createdAt: { gte: todayStart },
+                },
+              })
+            : Promise.resolve(0),
+          canTables
+            ? tx.table.count({
+                where: {
+                  tenantId: membership.tenantId,
+                  ...outletFilter,
+                  status: "OCCUPIED",
+                },
+              })
+            : Promise.resolve(0),
+          canKitchen
+            ? tx.kitchenTicket.count({
+                where: {
+                  tenantId: membership.tenantId,
+                  ...outletFilter,
+                  status: { in: ["RECEIVED", "PREPARING"] },
+                },
+              })
+            : Promise.resolve(0),
+          canInventory
+            ? tx.inventoryItem.count({
+                where: {
+                  tenantId: membership.tenantId,
+                  OR: [{ outletId: null }, outletFilter],
+                  currentStock: { lte: 5 }, // Low stock threshold
+                },
+              })
+            : Promise.resolve(0),
+        ])
+    );
 
   return (
     <div className="space-y-6">

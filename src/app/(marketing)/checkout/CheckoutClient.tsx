@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -91,39 +91,35 @@ export default function CheckoutClient({
     } catch(e:any){ setMsg({type:"error", text: e.message }); }
   }, [plan, cycle, outlets, coupon, planPricingMap]);
 
-  const ensureOrder = useCallback(async (): Promise<string | null> => {
-    if (activeOrderId) return activeOrderId;
-    try {
-      const res = await fetch("/api/checkout/create-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ planSlug: plan, billingCycle: cycle, outletCount: outlets, coupon: coupon || undefined }),
-      });
-      const j = await res.json();
-      if (res.ok && j.orderId) {
-        setActiveOrderId(j.orderId);
-        return j.orderId;
-      }
-    } catch {}
-    return null;
-  }, [activeOrderId, plan, cycle, outlets, coupon]);
+  useEffect(() => {
+    setActiveOrderId(null);
+  }, [plan, cycle, outlets, coupon]);
 
   useEffect(() => {
-    if (!isAuthenticated || step === "success") return;
-    ensureOrder();
+    if (!isAuthenticated || !activeOrderId || step === "success") return;
 
+    let stopped = false;
     const interval = setInterval(async () => {
+      if (stopped) return;
       try {
-        const checkRes = await fetch("/api/checkout/check-status", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ planSlug: plan, billingCycle: cycle, outletCount: outlets }),
-        });
-        const cj = await checkRes.json();
-        if (checkRes.ok && cj.paid) {
+        const checkRes = await fetch(
+          `/api/checkout/check-status?orderId=${encodeURIComponent(activeOrderId)}`,
+          {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+          }
+        );
+        if (checkRes.status === 400 || checkRes.status === 401 || checkRes.status === 403 || checkRes.status === 404) {
+          stopped = true;
           clearInterval(interval);
-          setPaymentId(cj.paymentId);
+          return;
+        }
+        const cj = await checkRes.json().catch(() => null);
+        if (checkRes.ok && cj?.paid) {
+          stopped = true;
+          clearInterval(interval);
+          setPaymentId(cj.paymentId || activeOrderId);
           setMsg({ type: "success", text: "✓ Payment detected & verified on Razorpay! Activating your subscription..." });
           setStep("success");
           setTimeout(() => { router.push(cj.next || "/app/onboarding"); }, 1500);
@@ -131,8 +127,11 @@ export default function CheckoutClient({
       } catch {}
     }, 4000);
 
-    return () => clearInterval(interval);
-  }, [isAuthenticated, plan, cycle, outlets, step, ensureOrder, router]);
+    return () => {
+      stopped = true;
+      clearInterval(interval);
+    };
+  }, [isAuthenticated, activeOrderId, step, router]);
 
   function applyCouponCode() {
     const raw = couponInput.trim();
@@ -168,6 +167,9 @@ export default function CheckoutClient({
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || `Order failed ${res.status}`);
 
+      if (j.orderId) {
+        setActiveOrderId(j.orderId);
+      }
       setMsg({type:"info", text: `Order ${j.orderId} created — amount ${formatINR(j.amountPaise)}. Opening Razorpay...`});
 
       if (!j.keyId) {

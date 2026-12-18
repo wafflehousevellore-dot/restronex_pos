@@ -12,6 +12,9 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   try {
     const user = await getAuthenticatedUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+    }
     const userId = user.id;
 
     const requestedTenantId = req.nextUrl.searchParams.get("tenantId");

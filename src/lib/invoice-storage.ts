@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
 import { withOptionalRlsTransaction, type RlsContextParams } from "./rls-context";
 import { generateInvoicePDF, InvoicePDFData } from "./invoice-pdf";
+import { resolveInvoiceTaxBreakdown } from "./money";
 import { createSupabaseAdminClient } from "./supabase";
 import { STORAGE_BUCKETS } from "./supabase-storage";
 
@@ -86,9 +87,16 @@ export async function loadInvoicePdfPayload(
   tenantId?: string,
   options?: { tx?: Prisma.TransactionClient; rlsContext?: RlsContextParams }
 ) {
-  const runQuery = (db: Prisma.TransactionClient | typeof prisma) =>
-    db.invoiceRecord.findFirst({
-      where: tenantId ? { tenantId, invoiceNumber } : { invoiceNumber },
+  const runQuery = async (db: Prisma.TransactionClient | typeof prisma) => {
+    const inv = await db.invoiceRecord.findFirst({
+      where: tenantId
+        ? {
+            tenantId,
+            OR: [{ invoiceNumber }, { order: { orderNumber: invoiceNumber } }],
+          }
+        : {
+            OR: [{ invoiceNumber }, { order: { orderNumber: invoiceNumber } }],
+          },
       include: {
         tenant: { include: { settings: true } },
         order: {
@@ -105,8 +113,17 @@ export async function loadInvoicePdfPayload(
         },
       },
     });
+    if (!inv) return null;
+    const taxConfigs = await db.taxConfig
+      .findMany({
+        where: { tenantId: inv.tenantId },
+        select: { name: true, rateBps: true, isActive: true },
+      })
+      .catch(() => []);
+    return { inv, taxConfigs };
+  };
 
-  const invoice =
+  const loaded =
     options?.tx || options?.rlsContext
       ? await withOptionalRlsTransaction(
           options.rlsContext || { tenantId: tenantId ?? null, accessMode: "tenant_member" },
@@ -115,7 +132,8 @@ export async function loadInvoicePdfPayload(
         )
       : await runQuery(prisma);
 
-  if (!invoice || !invoice.order) return null;
+  if (!loaded || !loaded.inv || !loaded.inv.order) return null;
+  const { inv: invoice, taxConfigs } = loaded;
 
   const order = invoice.order;
   const tenant = invoice.tenant;
@@ -136,6 +154,13 @@ export async function loadInvoicePdfPayload(
   });
 
   const isPaid = order.isPaid || payment?.status === "COMPLETED";
+
+  const taxablePaise = Math.max(0, invoice.subtotalPaise - invoice.discountPaise);
+  const taxBreakdown = resolveInvoiceTaxBreakdown({
+    taxConfigs,
+    taxablePaise,
+    recordedTaxPaise: invoice.taxPaise,
+  });
 
   const pdfData: InvoicePDFData = {
     restaurantName: setting?.receiptHeader || tenant.name || "RestroNex Restaurant",
@@ -178,9 +203,12 @@ export async function loadInvoicePdfPayload(
     }),
     subtotalPaise: invoice.subtotalPaise,
     discountPaise: invoice.discountPaise,
-    cgstPaise: Math.floor(invoice.taxPaise / 2),
-    sgstPaise: invoice.taxPaise - Math.floor(invoice.taxPaise / 2),
-    otherTaxesPaise: order.serviceChargePaise || 0,
+    cgstPaise: taxBreakdown.cgstPaise,
+    sgstPaise: taxBreakdown.sgstPaise,
+    otherTaxesPaise: (order.serviceChargePaise || 0) + taxBreakdown.otherTaxPaise,
+    cgstRateBps: taxBreakdown.cgstBps,
+    sgstRateBps: taxBreakdown.sgstBps,
+    otherTaxRateBps: taxBreakdown.otherTaxBps,
     totalPaise: invoice.totalPaise,
     paymentMethod: payment?.method || (order.isPaid ? "UPI" : "UNPAID"),
     paymentStatus: isPaid ? "PAID" : "UNPAID",

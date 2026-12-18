@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { calcOrderTotals } from "@/lib/money";
+import { calcOrderTotals, resolveTenantTaxRates } from "@/lib/money";
 import { appCache, getOrSetCache } from "@/lib/cache";
 import { validateAndPriceCartItems } from "@/lib/addon-pricing";
 import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
@@ -10,6 +10,7 @@ import { verifyOrderPaymentViaRazorpayApi, verifyPaymentSignature } from "@/lib/
 import { checkPhonePeStatus } from "@/lib/phonepe";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { isPhonePeEnvConfigured, normalizeValidUpiVpa } from "@/lib/upi";
 
 export async function GET(
   _req: NextRequest,
@@ -75,11 +76,27 @@ export async function GET(
 
           const enabledKeyId = gatewayConfig?.isEnabled ? gatewayConfig.keyId : null;
           const upiId =
-            (gatewayConfig?.provider === "DIRECT_UPI" ? enabledKeyId : null) ||
-            (enabledKeyId && enabledKeyId.includes("@") ? enabledKeyId : null) ||
-            null;
+            gatewayConfig?.isEnabled && gatewayConfig?.upiManualEnabled !== false
+              ? normalizeValidUpiVpa(enabledKeyId)
+              : null;
           const merchantName = gatewayConfig?.merchantName || table.tenant.name;
-          const provider = gatewayConfig?.provider || (enabledKeyId ? "RAZORPAY" : "PHONEPE");
+          const provider = gatewayConfig?.isEnabled ? gatewayConfig.provider : null;
+          const phonepeEnabled = Boolean(
+            (gatewayConfig?.isEnabled &&
+              gatewayConfig.provider === "PHONEPE" &&
+              gatewayConfig.keyId) ||
+              isPhonePeEnvConfigured()
+          );
+          const razorpayKeyId =
+            enabledKeyId && provider !== "PHONEPE" && provider !== "DIRECT_UPI"
+              ? enabledKeyId
+              : null;
+
+          const taxConfigs = await tx.taxConfig.findMany({
+            where: { tenantId: table.tenantId },
+            select: { name: true, rateBps: true, isActive: true },
+          });
+          const taxRates = resolveTenantTaxRates(taxConfigs);
 
           return {
             table: {
@@ -98,14 +115,16 @@ export async function GET(
               currency: table.tenant.currency,
               logoUrl: table.tenant.logoUrl,
             },
+            taxRates,
             paymentConfig: {
-              isOnlinePaymentEnabled: Boolean(enabledKeyId || provider === "PHONEPE"),
-              provider,
+              isOnlinePaymentEnabled: Boolean(phonepeEnabled || razorpayKeyId || upiId),
+              provider: provider || (phonepeEnabled ? "PHONEPE" : null),
               upiId,
               merchantName,
-              phonepeEnabled: provider === "PHONEPE",
-              razorpayKeyId: enabledKeyId || null,
+              phonepeEnabled,
+              razorpayKeyId,
               cashEnabled: gatewayConfig?.cashEnabled ?? true,
+              upiManualEnabled: gatewayConfig?.upiManualEnabled ?? Boolean(upiId),
             },
             activeOrder,
           };
@@ -177,6 +196,7 @@ export async function GET(
     table: cachedTableData.table,
     outlet: cachedTableData.outlet,
     restaurant: cachedTableData.restaurant,
+    taxRates: cachedTableData.taxRates,
     paymentConfig: cachedTableData.paymentConfig,
     categories: categories || [],
     activeOrder: cachedTableData.activeOrder,
@@ -302,14 +322,17 @@ export async function POST(
   }
 
   const taxConfigs = await withRlsTransaction(qrRlsCtx, (tx) =>
-    tx.taxConfig.findMany({ where: { tenantId } })
+    tx.taxConfig.findMany({
+      where: { tenantId },
+      select: { name: true, rateBps: true, isActive: true },
+    })
   );
-  const taxRateBps = taxConfigs.length > 0 ? taxConfigs.reduce((s, t) => s + t.rateBps, 0) : 1800;
+  const taxRates = resolveTenantTaxRates(taxConfigs);
 
   const totals = calcOrderTotals({
     lineTotalsPaise: pricingResult.items.map((it) => it.lineTotalPaise),
     discountPaise: 0,
-    taxRateBps,
+    taxRateBps: taxRates.totalBps,
     serviceChargeBps: 0,
   });
 

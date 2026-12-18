@@ -65,12 +65,15 @@ export function AppHeader({
     await signOut({ redirectUrl: "/login" });
   }
 
-  const outlets: OutletItem[] = (tenant?.outlets || []).map((o: any) => ({
-    id: o.id,
-    name: o.name,
-    code: o.code,
-    address: o.address,
-  }));
+  const outlets: OutletItem[] = (tenant?.outlets || [])
+    .filter((o: any) => o.status !== "INACTIVE")
+    .map((o: any) => ({
+      id: o.id,
+      name: o.name,
+      code: o.code,
+      address: o.address,
+      status: o.status,
+    }));
 
   return (
     <header className="sticky top-0 z-20 h-[68px] flex items-center justify-between gap-3 border-b border-border bg-surface/95 backdrop-blur-md px-4 sm:px-6 shadow-3d-sm">

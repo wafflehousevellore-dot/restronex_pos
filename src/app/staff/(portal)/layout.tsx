@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { prisma } from "@/lib/db";
+import { listActiveOrganizationsForUser } from "@/lib/organization-discovery";
 import { getAuthenticatedUser, getOrganizationMembership } from "@/lib/server-auth";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { ClerkActiveOrgSync } from "@/components/staff/ClerkActiveOrgSync";
@@ -31,13 +31,11 @@ export default async function StaffLayout({
     redirect("/staff/login?error=suspended");
   }
 
-  // Fetch all user's active memberships for multi-org switcher
-  const allMemberships = await prisma.membership.findMany({
-    where: { userId: user.id, status: "ACTIVE" },
-    include: {
-      tenant: { select: { id: true, name: true } },
-    },
-    orderBy: { createdAt: "asc" },
+  // Fetch all user's active memberships strictly via tenant_discovery RLS helper
+  const allMemberships = await listActiveOrganizationsForUser({
+    userId: user.id,
+    clerkUserId: user.clerkUserId ?? null,
+    userEmail: user.email?.toLowerCase() ?? null,
   });
 
   const c = await cookies();

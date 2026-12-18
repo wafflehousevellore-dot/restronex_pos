@@ -101,7 +101,13 @@ export async function GET(req: NextRequest) {
 
     const enrichedOrders = orders.map((o) => {
       const meta = metaMap.get(o.id) || {};
-      const items = o.items.length > 0 ? o.items : meta.items || [];
+      const rawItems = o.items.length > 0 ? o.items : meta.items || [];
+      const items = rawItems.map((it: any) => ({
+        ...it,
+        name: it.productName || it.name || it.inventoryItem?.name || "Item",
+        productName: it.productName || it.name || it.inventoryItem?.name || "Item",
+        unit: it.unit || it.inventoryItem?.unit || "",
+      }));
       return {
         ...o,
         items,

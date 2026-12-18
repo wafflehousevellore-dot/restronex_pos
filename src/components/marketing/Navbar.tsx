@@ -31,7 +31,7 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop nav — centered */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-1">
             {(navLinks as any).map((link: any) =>
               link.children ? (
                 <div
@@ -78,7 +78,7 @@ export default function Navbar() {
           </nav>
 
           {/* Desktop CTAs */}
-          <div className="hidden lg:flex items-center gap-2 shrink-0">
+          <div className="hidden xl:flex items-center gap-2 shrink-0">
             <ThemeToggle compact />
             <InstallAppButton variant="navbar" />
 
@@ -161,8 +161,8 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* Mobile actions & toggle */}
-          <div className="flex lg:hidden items-center gap-2">
+          {/* Mobile & Tablet actions & toggle */}
+          <div className="flex xl:hidden items-center gap-2">
             <ThemeToggle compact />
             <InstallAppButton variant="mobile-bar" />
             <button
@@ -178,7 +178,7 @@ export default function Navbar() {
 
       {/* Mobile drawer */}
       {open && (
-        <div className="lg:hidden bg-surface border-t border-border shadow-lg">
+        <div className="xl:hidden bg-surface border-t border-border shadow-lg">
           <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 py-6">
             <nav className="flex flex-col divide-y divide-border">
               {mobileLinks.map((l) => (

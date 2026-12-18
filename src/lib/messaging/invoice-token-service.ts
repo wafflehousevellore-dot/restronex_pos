@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { withOptionalRlsTransaction, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
+import { resolveInvoiceTaxBreakdown } from "@/lib/money";
 
 export interface PublicInvoiceVerificationResult {
   ok: boolean;
@@ -37,6 +38,10 @@ export interface PublicInvoiceVerificationResult {
     taxPaise: number;
     cgstPaise: number;
     sgstPaise: number;
+    otherTaxesPaise?: number;
+    cgstRateBps?: number;
+    sgstRateBps?: number;
+    otherTaxRateBps?: number;
     totalPaise: number;
     paidPaise: number;
     balanceDuePaise: number;
@@ -159,7 +164,14 @@ export async function verifyInvoicePublicToken(
         where: { id: invoice.outletId },
       });
 
-      return { invoice, outlet };
+      const taxConfigs = await tx.taxConfig
+        .findMany({
+          where: { tenantId: invoice.tenantId },
+          select: { name: true, rateBps: true, isActive: true },
+        })
+        .catch(() => []);
+
+      return { invoice, outlet, taxConfigs };
     }
   );
 
@@ -167,7 +179,7 @@ export async function verifyInvoicePublicToken(
     return { ok: false, error: "NOT_FOUND" };
   }
 
-  const { invoice, outlet } = loaded;
+  const { invoice, outlet, taxConfigs } = loaded;
 
   if (invoice.tokenRevoked) {
     return { ok: false, error: "REVOKED" };
@@ -237,7 +249,14 @@ export async function verifyInvoicePublicToken(
   });
 
   const base = origin || "";
-  const pdfDownloadUrl = `${base}/api/invoices/${encodeURIComponent(invoice.invoiceNumber)}/pdf?tenantId=${encodeURIComponent(invoice.tenantId)}`;
+  const pdfDownloadUrl = `${base}/api/invoices/${encodeURIComponent(invoice.invoiceNumber)}/pdf?token=${encodeURIComponent(invoice.publicToken!)}`;
+
+  const taxablePaise = Math.max(0, invoice.subtotalPaise - invoice.discountPaise);
+  const taxBreakdown = resolveInvoiceTaxBreakdown({
+    taxConfigs,
+    taxablePaise,
+    recordedTaxPaise: invoice.taxPaise,
+  });
 
   return {
     ok: true,
@@ -264,8 +283,12 @@ export async function verifyInvoicePublicToken(
       subtotalPaise: invoice.subtotalPaise,
       discountPaise: invoice.discountPaise,
       taxPaise: invoice.taxPaise,
-      cgstPaise: Math.floor(invoice.taxPaise / 2),
-      sgstPaise: invoice.taxPaise - Math.floor(invoice.taxPaise / 2),
+      cgstPaise: taxBreakdown.cgstPaise,
+      sgstPaise: taxBreakdown.sgstPaise,
+      otherTaxesPaise: taxBreakdown.otherTaxPaise,
+      cgstRateBps: taxBreakdown.cgstBps,
+      sgstRateBps: taxBreakdown.sgstBps,
+      otherTaxRateBps: taxBreakdown.otherTaxBps,
       totalPaise: invoice.totalPaise,
       paidPaise,
       balanceDuePaise,

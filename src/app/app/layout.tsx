@@ -39,10 +39,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Session and active-org resolution are independent (org lookup only needs
   // Clerk claims/cookies), so start both in parallel instead of sequentially.
   // Both are React.cache()-deduped against the child page's identical calls.
-  const [session, activeOrgId] = await Promise.all([
+  const [session, activeOrgId, cookieStore] = await Promise.all([
     getSessionWithTokenFallback(),
     getActiveOrgId(),
+    cookies(),
   ]);
+  const preferredOutletId = cookieStore.get("restronex_outlet")?.value;
   const { user, userId } = session;
   if (!userId || !user) redirect("/sign-in");
   const resolvedWorkspace = await withRlsTransaction(
@@ -59,7 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         include: {
           tenant: {
             include: {
-              outlets: true,
+              outlets: { orderBy: { createdAt: "asc" } },
               subscriptions: { select: { status: true, currentPeriodEnd: true } },
             },
           },
@@ -83,7 +85,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         memberships[0] ||
         null;
       const tenant = mem?.tenant ?? null;
-      const outlet = tenant ? ((tenant as unknown as { outlets: unknown[] }).outlets[0] || null) : null;
+      const tenantOutlets = ((tenant as unknown as { outlets?: Array<{ id: string; status?: string }> })?.outlets ?? []);
+      const activeOutlets = tenantOutlets.filter((o) => o.status !== "INACTIVE");
+      const outletPool = activeOutlets.length > 0 ? activeOutlets : tenantOutlets;
+      const outlet =
+        (preferredOutletId ? outletPool.find((o) => o.id === preferredOutletId) : undefined) ||
+        outletPool[0] ||
+        null;
       return { tenant, outlet };
     }
   );

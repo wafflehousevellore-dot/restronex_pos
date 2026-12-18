@@ -4,6 +4,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
 import { withOptionalRlsTransaction, type RlsContextParams } from "./rls-context";
 import { buildSignedInvoicePdfUrl } from "./invoice-storage";
+import { buildUpiDeepLink, normalizeValidUpiVpa } from "./upi";
+import { formatTaxRateLabel, resolveInvoiceTaxBreakdown } from "./money";
 
 export type PrinterProtocol =
   | "USB_THERMAL"
@@ -118,6 +120,9 @@ export interface ThermalReceiptInput {
   cgstPaise: number;
   sgstPaise: number;
   otherTaxesPaise: number;
+  cgstRateBps?: number;
+  sgstRateBps?: number;
+  otherTaxRateBps?: number;
   totalPaise: number;
   paymentMethod: string;
   paymentStatus: "PAID" | "UNPAID" | "REFUNDED" | "PARTIALLY_PAID" | string;
@@ -145,6 +150,33 @@ function twoColLine(left: string, right: string, width: number): string {
   const l = left.trim().slice(0, maxLeft);
   const gap = Math.max(1, width - l.length - r.length);
   return `${l}${" ".repeat(gap)}${r}`;
+}
+
+function wrapTwoColLines(left: string, right: string, width: number): string[] {
+  const cleanLeft = left.trim();
+  const r = right.trim();
+  const maxFirst = Math.max(4, width - r.length - 1);
+  if (cleanLeft.length <= maxFirst) {
+    return [twoColLine(cleanLeft, r, width)];
+  }
+  const firstSlice = cleanLeft.slice(0, maxFirst);
+  const breakIdx = firstSlice.lastIndexOf(" ");
+  const splitAt = breakIdx > 4 ? breakIdx : maxFirst;
+  const lines = [twoColLine(cleanLeft.slice(0, splitAt), r, width)];
+  let rest = cleanLeft.slice(splitAt).trim();
+  while (rest.length > 0) {
+    const chunkMax = Math.max(4, width - 2);
+    if (rest.length <= chunkMax) {
+      lines.push(`  ${rest}`);
+      break;
+    }
+    const subSlice = rest.slice(0, chunkMax);
+    const subBreak = subSlice.lastIndexOf(" ");
+    const subSplit = subBreak > 4 ? subBreak : chunkMax;
+    lines.push(`  ${rest.slice(0, subSplit).trim()}`);
+    rest = rest.slice(subSplit).trim();
+  }
+  return lines;
 }
 
 export function buildEscPosQrRasterCentered(text: string, is58mm = true): Buffer {
@@ -344,7 +376,7 @@ export function formatThermalReceipt(
 
   for (const it of input.items) {
     const label = `${it.quantity}x ${it.name}`;
-    lines.push(twoColLine(label, formatReceiptMoney(it.totalPaise), cols));
+    lines.push(...wrapTwoColLines(label, formatReceiptMoney(it.totalPaise), cols));
     if (it.modifiers && it.modifiers.length > 0) {
       for (const m of it.modifiers) {
         const modPrice = m.pricePaise ? ` (+${formatReceiptMoney(m.pricePaise)})` : "";
@@ -361,10 +393,32 @@ export function formatThermalReceipt(
   if (input.discountPaise > 0) {
     lines.push(twoColLine("Discount", `-${formatReceiptMoney(input.discountPaise)}`, cols));
   }
-  lines.push(twoColLine("CGST (9%)", formatReceiptMoney(input.cgstPaise), cols));
-  lines.push(twoColLine("SGST (9%)", formatReceiptMoney(input.sgstPaise), cols));
+  if (input.cgstPaise > 0) {
+    lines.push(
+      twoColLine(
+        `CGST (${formatTaxRateLabel(input.cgstRateBps ?? 900)})`,
+        formatReceiptMoney(input.cgstPaise),
+        cols
+      )
+    );
+  }
+  if (input.sgstPaise > 0) {
+    lines.push(
+      twoColLine(
+        `SGST (${formatTaxRateLabel(input.sgstRateBps ?? 900)})`,
+        formatReceiptMoney(input.sgstPaise),
+        cols
+      )
+    );
+  }
   if (input.otherTaxesPaise > 0) {
-    lines.push(twoColLine("Other Taxes", formatReceiptMoney(input.otherTaxesPaise), cols));
+    const otherLabel = input.otherTaxRateBps
+      ? `Other Tax (${formatTaxRateLabel(input.otherTaxRateBps)})`
+      : "Other Taxes";
+    lines.push(twoColLine(otherLabel, formatReceiptMoney(input.otherTaxesPaise), cols));
+  }
+  if (input.cgstPaise === 0 && input.sgstPaise === 0 && input.otherTaxesPaise === 0) {
+    lines.push(twoColLine("Taxes (0%)", formatReceiptMoney(0), cols));
   }
   lines.push(eq);
   lines.push(twoColLine("TOTAL AMOUNT", formatReceiptMoney(input.totalPaise), cols));
@@ -409,17 +463,17 @@ export function formatThermalReceipt(
     Buffer.from([0x1b, 0x40]), // ESC @ Initialize printer
     Buffer.from([0x1b, 0x61, 0x01]), // Center align
     Buffer.from([0x1b, 0x45, 0x01]), // Bold ON
-    Buffer.from(`${input.restaurantName.toUpperCase()}\n`, "ascii"),
+    Buffer.from(`${input.restaurantName.toUpperCase()}\n`, "utf8"),
     Buffer.from([0x1b, 0x45, 0x00]), // Bold OFF
     Buffer.from([0x1b, 0x61, 0x00]), // Left align
-    Buffer.from(preQrLines.slice(1).join("\n") + "\n", "ascii"),
+    Buffer.from(preQrLines.slice(1).join("\n") + "\n", "utf8"),
   ];
 
   if (input.qrData) {
     // 1. Text header above QR
     chunks.push(
       Buffer.from([0x1b, 0x61, 0x01]), // Center
-      Buffer.from(qrLines.join("\n") + "\n", "ascii")
+      Buffer.from(qrLines.join("\n") + "\n", "utf8")
     );
 
     // 2. Universal Raster Bitmap QR (GS v 0) - supported by 100% of 58mm & 80mm printers
@@ -432,7 +486,7 @@ export function formatThermalReceipt(
   // Footer & Cut
   chunks.push(
     Buffer.from([0x1b, 0x61, 0x01]), // Center
-    Buffer.from(postQrLines.join("\n") + "\n\n\n", "ascii"),
+    Buffer.from(postQrLines.join("\n") + "\n\n\n", "utf8"),
     Buffer.from([0x1d, 0x56, 0x42, 0x00]) // GS V 66 0 Partial Cut
   );
 
@@ -593,6 +647,7 @@ export async function queueAndDispatchBillPrintJob(
     baseUrl?: string;
     transport?: PrintTransportOverride;
     rlsContext?: RlsContextParams;
+    isReprint?: boolean;
   }
 ): Promise<{
   jobId: string | null;
@@ -602,6 +657,7 @@ export async function queueAndDispatchBillPrintJob(
   printerName: string | null;
   printerType: string | null;
   requiresClientDispatch: boolean;
+  deduplicated?: boolean;
   escPosBase64?: string;
   textLines?: string[];
   qrData?: string | null;
@@ -675,14 +731,31 @@ export async function queueAndDispatchBillPrintJob(
       const paperWidth: "58mm" | "80mm" =
         options?.forcePaperWidth || (printer?.paperWidth === "58mm" ? "58mm" : "80mm");
 
-      const idempotencyKey = `bill_print_${order.id}`;
-      const existingJob = await db.printJob.findUnique({
-        where: {
-          tenantId_idempotencyKey: {
-            tenantId: order.tenantId,
-            idempotencyKey,
-          },
-        },
+      const idempotencyKey = options?.isReprint
+        ? `bill_reprint_${order.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+        : `bill_print_${order.id}`;
+      const existingJob = options?.isReprint
+        ? null
+        : await db.printJob.findUnique({
+            where: {
+              tenantId_idempotencyKey: {
+                tenantId: order.tenantId,
+                idempotencyKey,
+              },
+            },
+          });
+
+      const taxConfigs = await db.taxConfig
+        .findMany({
+          where: { tenantId: order.tenantId },
+          select: { name: true, rateBps: true, isActive: true },
+        })
+        .catch(() => []);
+      const taxablePaise = Math.max(0, order.subtotalPaise - order.discountPaise);
+      const taxBreakdown = resolveInvoiceTaxBreakdown({
+        taxConfigs,
+        taxablePaise,
+        recordedTaxPaise: order.taxPaise,
       });
 
       const invoiceNumber =
@@ -696,17 +769,17 @@ export async function queueAndDispatchBillPrintJob(
         where: { tenantId: order.tenantId },
       });
       const upiVpa =
-        (paymentGateway?.provider === "DIRECT_UPI" ? paymentGateway.keyId : null) ||
-        (paymentGateway?.keyId && paymentGateway.keyId.includes("@") ? paymentGateway.keyId : null) ||
-        process.env.RESTAURANT_UPI_VPA ||
-        null;
+        paymentGateway?.isEnabled !== false && paymentGateway?.upiManualEnabled !== false
+          ? normalizeValidUpiVpa(paymentGateway?.keyId)
+          : null;
       const merchantName =
         paymentGateway?.merchantName || setting?.receiptHeader || order.tenant.name || "Restaurant";
-      const upiQrString = upiVpa
-        ? `upi://pay?pa=${encodeURIComponent(upiVpa)}&pn=${encodeURIComponent(
-            merchantName
-          )}&am=${(order.totalPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Bill for ${invoiceNumber}`)}`
-        : null;
+      const upiQrString = buildUpiDeepLink({
+        upiId: upiVpa,
+        merchantName,
+        amountPaise: order.totalPaise,
+        transactionNote: `Bill for ${invoiceNumber}`,
+      });
 
       const qrData =
         (printer ? printer.qrEnabled : true) && setting?.qrFooterEnabled !== false
@@ -727,6 +800,7 @@ export async function queueAndDispatchBillPrintJob(
             printerName: printer?.name || effectivePrinterName,
             printerType: printer?.type || effectivePrinterType,
             requiresClientDispatch: existingJob.status === "QUEUED",
+            deduplicated: true,
             escPosBase64: parsed.escPosBase64,
             textLines: parsed.textLines,
             qrData: parsed.qrData || qrData,
@@ -784,9 +858,12 @@ export async function queueAndDispatchBillPrintJob(
         }),
         subtotalPaise: order.subtotalPaise,
         discountPaise: order.discountPaise,
-        cgstPaise: Math.floor(order.taxPaise / 2),
-        sgstPaise: order.taxPaise - Math.floor(order.taxPaise / 2),
-        otherTaxesPaise: order.serviceChargePaise || 0,
+        cgstPaise: taxBreakdown.cgstPaise,
+        sgstPaise: taxBreakdown.sgstPaise,
+        otherTaxesPaise: (order.serviceChargePaise || 0) + taxBreakdown.otherTaxPaise,
+        cgstRateBps: taxBreakdown.cgstBps,
+        sgstRateBps: taxBreakdown.sgstBps,
+        otherTaxRateBps: taxBreakdown.otherTaxBps,
         totalPaise: order.totalPaise,
         payments: (order.payments || []).map((p: any) => ({
           method: p.method,

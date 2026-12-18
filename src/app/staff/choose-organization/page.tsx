@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getAuthenticatedUser } from "@/lib/server-auth";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { Utensils, Building2, ArrowRight, ShieldCheck, User } from "lucide-react";
 
 export default async function ChooseOrganizationPage() {
@@ -12,17 +12,26 @@ export default async function ChooseOrganizationPage() {
     redirect("/staff/login");
   }
 
-  const memberships = await prisma.membership.findMany({
-    where: { userId: user.id, status: "ACTIVE" },
-    include: {
-      tenant: { select: { id: true, name: true, slug: true, status: true } },
-      outletMembers: {
-        where: { status: "ACTIVE" },
-        include: { outlet: { select: { name: true } } },
-      },
+  const memberships = await withRlsTransaction(
+    {
+      userId: user.id,
+      clerkUserId: user.clerkUserId ?? null,
+      userEmail: user.email?.toLowerCase() ?? null,
+      accessMode: "tenant_discovery",
     },
-    orderBy: { createdAt: "asc" },
-  });
+    (tx) =>
+      tx.membership.findMany({
+        where: { userId: user.id, status: "ACTIVE", tenant: { status: "ACTIVE" } },
+        include: {
+          tenant: { select: { id: true, name: true, slug: true, status: true } },
+          outletMembers: {
+            where: { status: "ACTIVE", outlet: { status: "ACTIVE" } },
+            include: { outlet: { select: { name: true } } },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+      })
+  );
 
   if (memberships.length === 0) {
     redirect("/staff/auth-callback");

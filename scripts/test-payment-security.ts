@@ -57,6 +57,8 @@ const authState: AuthState = {
   cookies: {},
 };
 
+const mockedRazorpayOrders = new Map<string, any>();
+
 // Mock Next.js headers/cookies, Clerk server SDK, and Razorpay SDK cleanly before loading app modules
 const originalLoad = (Module as any)._load;
 (Module as any)._load = function patchedLoad(request: string, parent: any, isMain: boolean) {
@@ -93,12 +95,23 @@ const originalLoad = (Module as any)._load;
     return function MockRazorpay() {
       return {
         orders: {
-          create: async (opts: any) => ({
-            id: "order_created_srv",
-            amount: opts.amount,
-            currency: opts.currency || "INR",
-            receipt: opts.receipt || "rcpt_srv",
-          }),
+          create: async (opts: any) => {
+            const created = {
+              id: "order_created_srv",
+              amount: opts.amount,
+              currency: opts.currency || "INR",
+              receipt: opts.receipt || "rcpt_srv",
+              status: "created",
+              notes: opts.notes || {},
+            };
+            mockedRazorpayOrders.set(created.id, created);
+            return created;
+          },
+          fetch: async (orderId: string) => {
+            const found = mockedRazorpayOrders.get(orderId);
+            if (!found) throw new Error(`Razorpay order not found: ${orderId}`);
+            return found;
+          },
         },
       };
     };
@@ -165,6 +178,9 @@ async function main() {
     printJobs: [] as any[],
     whatsAppLogs: [] as any[],
     whatsAppQueue: [] as any[],
+    platformCoupons: new Map<string, any>(),
+    platformCouponRedemptions: [] as any[],
+    rateLimitBuckets: new Map<string, { count: number; resetAt: Date }>(),
   };
 
   function cloneValue<T>(v: T): T {
@@ -175,6 +191,7 @@ async function main() {
     return {
       tenants: cloneValue(store.tenants),
       memberships: cloneValue(store.memberships),
+      outlets: cloneValue(store.outlets),
       orders: cloneValue(store.orders),
       tables: cloneValue(store.tables),
       paymentAttempts: cloneValue(store.paymentAttempts),
@@ -191,6 +208,7 @@ async function main() {
   function restoreStore(snap: ReturnType<typeof snapshotStore>) {
     store.tenants = snap.tenants;
     store.memberships = snap.memberships;
+    store.outlets = snap.outlets;
     store.orders = snap.orders;
     store.tables = snap.tables;
     store.paymentAttempts = snap.paymentAttempts;
@@ -286,6 +304,16 @@ async function main() {
         ) || null,
       findUnique: async ({ where }: any) =>
         store.outlets.find((o) => o.id === where.id) || null,
+      createMany: async ({ data }: any) => {
+        const items = Array.isArray(data) ? data : [data];
+        for (const item of items) {
+          store.outlets.push({
+            id: item.id || `out_${store.outlets.length + 1}`,
+            ...item,
+          });
+        }
+        return { count: items.length };
+      },
     },
     subscriptionPlan: {
       findMany: async () => [...store.plans.values()],
@@ -383,8 +411,16 @@ async function main() {
         return pj || { id: where.id, ...data };
       },
     },
-    taxConfig: { findMany: async () => [{ rateBps: 900 }, { rateBps: 900 }], createMany: async () => ({ count: 2 }) },
-    restaurantSetting: { create: async ({ data }: any) => data, findUnique: async () => null },
+    taxConfig: {
+      findMany: async () => [{ rateBps: 900 }, { rateBps: 900 }],
+      count: async () => 2,
+      createMany: async () => ({ count: 2 }),
+    },
+    restaurantSetting: {
+      create: async ({ data }: any) => data,
+      createMany: async ({ data }: any) => ({ count: Array.isArray(data) ? data.length : 1 }),
+      findUnique: async () => null,
+    },
     menuCategory: { findMany: async () => [] },
     menuItem: {
       findMany: async ({ where }: any) =>
@@ -590,6 +626,43 @@ async function main() {
     },
     customerConsent: { findUnique: async () => null },
     invoiceRecord: { findUnique: async () => null, findFirst: async () => null },
+    platformCoupon: {
+      findUnique: async ({ where }: any) =>
+        (where?.code ? store.platformCoupons.get(String(where.code).toUpperCase()) : null) || null,
+      update: async ({ where, data }: any) => {
+        for (const c of store.platformCoupons.values()) {
+          if (c.id === where.id) {
+            if (data?.redeemedCount?.increment) {
+              c.redeemedCount = (c.redeemedCount || 0) + data.redeemedCount.increment;
+            }
+            return c;
+          }
+        }
+        return null;
+      },
+    },
+    platformCouponRedemption: {
+      count: async ({ where }: any) =>
+        store.platformCouponRedemptions.filter(
+          (r) =>
+            (!where?.couponId || r.couponId === where.couponId) &&
+            (!where?.tenantId || r.tenantId === where.tenantId)
+        ).length,
+      findUnique: async ({ where }: any) => {
+        const comp = where?.couponId_razorpayOrderId;
+        if (!comp) return null;
+        return (
+          store.platformCouponRedemptions.find(
+            (r) => r.couponId === comp.couponId && r.razorpayOrderId === comp.razorpayOrderId
+          ) || null
+        );
+      },
+      create: async ({ data }: any) => {
+        const rec = { id: `credem_${store.platformCouponRedemptions.length + 1}`, ...data };
+        store.platformCouponRedemptions.push(rec);
+        return rec;
+      },
+    },
   };
 
   let strictPrisma: any;
@@ -616,7 +689,10 @@ async function main() {
         if (inTx && prop === "$executeRaw") {
           return async (strings: TemplateStringsArray) => {
             const sqlText = Array.isArray(strings) ? strings.join("") : String(strings);
-            if (!sqlText.includes("pg_catalog.set_config")) {
+            if (
+              !sqlText.includes("pg_catalog.set_config") &&
+              !sqlText.includes("pg_catalog.pg_advisory_xact_lock")
+            ) {
               const errMsg = `Unexpected raw SQL inside tx: ${sqlText}`;
               unexpectedErrors.push(errMsg);
               throw new Error(errMsg);
@@ -624,10 +700,23 @@ async function main() {
             return 1;
           };
         }
-        if (inTx && prop === "$queryRaw") {
+        if (prop === "$queryRaw") {
           return async (strings: TemplateStringsArray, ...values: any[]) => {
             const sqlText = Array.isArray(strings) ? strings.join("") : String(strings);
-            if (sqlText.includes("get_public_qr_gateway_summary")) {
+            if (sqlText.includes("security.rate_limit_bucket")) {
+              const bucketKey = String(values[0] ?? "");
+              const windowSeconds = Math.max(1, Number(values[1] ?? 60));
+              const nowMs = Date.now();
+              const existing = store.rateLimitBuckets.get(bucketKey);
+              if (!existing || existing.resetAt.getTime() <= nowMs) {
+                const fresh = { count: 1, resetAt: new Date(nowMs + windowSeconds * 1000) };
+                store.rateLimitBuckets.set(bucketKey, fresh);
+                return [fresh];
+              }
+              existing.count += 1;
+              return [{ count: existing.count, resetAt: existing.resetAt }];
+            }
+            if (inTx && sqlText.includes("get_public_qr_gateway_summary")) {
               const tenantId = values[0];
               const cfg = store.gatewayConfigs.get(tenantId);
               return cfg
@@ -644,7 +733,7 @@ async function main() {
                   ]
                 : [];
             }
-            const errMsg = `Unexpected raw SQL query inside tx: ${sqlText}`;
+            const errMsg = `Unexpected raw SQL query inside mock (${inTx ? "tx" : "root"}): ${sqlText}`;
             unexpectedErrors.push(errMsg);
             throw new Error(errMsg);
           };
@@ -938,11 +1027,14 @@ async function main() {
   res = await createOrderPOST(new NextRequest("http://localhost/api/create-order", { method: "POST", body: JSON.stringify({ amount: 100 }) }));
   assert.equal(res.status, 400, "Arbitrary client amount on /api/create-order must be rejected");
 
-  // 5c. Authenticated /api/create-order with planSlug=growth & coupon=PAY1 ignores PAY1 (uses server total 23482 paise)
+  // 5c. Authenticated /api/create-order rejects bypass coupon PAY1 (400) & enforces DB total (23482 paise) even when client tampers amount
   res = await createOrderPOST(new NextRequest("http://localhost/api/create-order", { method: "POST", body: JSON.stringify({ planSlug: "growth", billingCycle: "MONTHLY", outletCount: 1, coupon: "PAY1" }) }));
+  assert.equal(res.status, 400, "Removed bypass coupon PAY1 must be rejected with 400");
+
+  res = await createOrderPOST(new NextRequest("http://localhost/api/create-order", { method: "POST", body: JSON.stringify({ planSlug: "growth", billingCycle: "MONTHLY", outletCount: 1, amount: 100 }) }));
   assert.equal(res.status, 200);
   const createdOrderJson = await res.json();
-  assert.equal(createdOrderJson.amount, 23482, "Growth plan (19900 + 18% GST = 23482) must ignore PAY1");
+  assert.equal(createdOrderJson.amount, 23482, "Growth plan (19900 + 18% GST = 23482) must ignore tampered client amount");
 
   // 5d. /api/checkout/check-status & /api/checkout/verify caller identity, tenant ownership & simulate bypass prevention
   signInAs(null);
@@ -1156,6 +1248,7 @@ async function main() {
 
   // --- TEST 8: Standard Checkout Demo Compatibility (/checkout/standard -> /api/create-order + /api/verify-payment) ---
   resetState();
+  mockedRazorpayOrders.clear();
   signInAs("user_a");
   res = await createOrderPOST(new NextRequest("http://localhost/api/create-order", {
     method: "POST",
@@ -1166,6 +1259,17 @@ async function main() {
   assert.equal(demoOrder.amount, 11682, "Starter Monthly server total (9900 + 18% GST = 11682) must match");
 
   const demoSig = signRazorpayCheckout(demoOrder.order_id, "pay_demo_1");
+  mockRazorpayOrderResp = { id: demoOrder.order_id, amount: 11682, currency: "INR", status: "paid", notes: { userId: "user_a" } };
+  mockRazorpayPaymentResp = { id: "pay_demo_1", order_id: demoOrder.order_id, amount: 11682, currency: "INR", status: "captured" };
+
+  signInAs("user_b");
+  res = await verifyPaymentDemoPOST(new NextRequest("http://localhost/api/verify-payment", {
+    method: "POST",
+    body: JSON.stringify({ razorpay_order_id: demoOrder.order_id, razorpay_payment_id: "pay_demo_1", razorpay_signature: demoSig }),
+  }));
+  assert.equal(res.status, 403, "Standard checkout demo verify must reject foreign account with 403");
+
+  signInAs("user_a");
   res = await verifyPaymentDemoPOST(new NextRequest("http://localhost/api/verify-payment", {
     method: "POST",
     body: JSON.stringify({ razorpay_order_id: demoOrder.order_id, razorpay_payment_id: "pay_demo_1", razorpay_signature: demoSig }),

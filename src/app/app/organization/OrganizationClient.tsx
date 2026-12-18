@@ -19,8 +19,18 @@ export default function OrganizationClient({ initialOrgs }: { initialOrgs: any[]
   }
 
   async function selectOrg(tenantId: string){
-    await fetch("/api/tenants/select", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ tenantId }), credentials:"same-origin" });
-    document.cookie = `restronex_org=${tenantId}; Path=/; Max-Age=${60*60*24*30}; SameSite=Lax`;
+    setMsg(null);
+    const res = await fetch("/api/tenants/select", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tenantId }),
+      credentials: "same-origin",
+    });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      setMsg(errBody.error || "Not authorized to switch to this organization.");
+      return;
+    }
     router.push("/app/dashboard");
   }
 
@@ -124,8 +134,12 @@ export default function OrganizationClient({ initialOrgs }: { initialOrgs: any[]
                 <Input name="address" defaultValue="Koramangala, Bengaluru" className="mt-1 bg-white border-[#E5EBE7] text-[#172B25] text-sm" />
               </div>
               <div>
-                <Label className="text-[#718078] text-xs font-semibold">GSTIN</Label>
-                <Input name="gstNumber" placeholder="29ABCDE1234F1Z5" defaultValue="29ABCDE1234F1Z5" className="mt-1 bg-white border-[#E5EBE7] text-[#172B25] text-sm" />
+                <Label className="text-[#718078] text-xs font-semibold">GSTIN (Optional)</Label>
+                <Input
+                  name="gstNumber"
+                  placeholder="Optional (15-character GSTIN)"
+                  className="mt-1 bg-white border-[#E5EBE7] text-[#172B25] text-sm"
+                />
               </div>
               <Button
                 type="submit"

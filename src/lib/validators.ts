@@ -52,15 +52,28 @@ export const orderCreateSchema = z.object({
     name: z.string(),
     quantity: z.number().int().min(1),
     unitPricePaise: z.number().int().min(0),
-    modifiers: z.array(z.object({ name: z.string(), pricePaise: z.number() })).optional(),
+    selectedAddons: z.array(z.object({
+      optionId: z.string().optional(),
+      groupId: z.string().optional(),
+      name: z.string().optional(),
+      pricePaise: z.number().optional(),
+    })).optional(),
+    modifiers: z.array(z.object({
+      optionId: z.string().optional(),
+      groupId: z.string().optional(),
+      name: z.string(),
+      pricePaise: z.number(),
+    })).optional(),
     variantName: z.string().optional(),
     notes: z.string().optional(),
   })).min(1),
   discountPaise: z.number().int().min(0).default(0),
   discountReason: z.string().optional(),
   loyaltyPointsRedeemed: z.number().int().min(0).optional().default(0),
+  idempotencyKey: z.string().optional(),
+  customerId: z.string().optional(),
   paymentMethod: z.enum(["CASH", "UPI", "CARD", "SPLIT", "RAZORPAY_ONLINE"]).optional().default("CASH"),
-  splitPayments: z.array(z.object({ method: z.string(), amountPaise: z.number().int(), reference: z.string().optional() })).optional(),
+  splitPayments: z.array(z.object({ method: z.string().min(1), amountPaise: z.number().int().positive(), reference: z.string().optional() })).optional(),
 });
 
 export const menuItemSchema = z.object({

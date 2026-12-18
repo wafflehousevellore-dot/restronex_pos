@@ -19,6 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { buildUpiDeepLink, normalizeValidUpiVpa } from "@/lib/upi";
 
 export default function PaymentsClient() {
   const [activeTab, setActiveTab] = useState<"TRANSACTIONS" | "GATEWAY_CONFIG">("TRANSACTIONS");
@@ -42,13 +43,13 @@ export default function PaymentsClient() {
 
   // PhonePe Gateway state (Option 1)
   const [gatewaySubTab, setGatewaySubTab] = useState<"PHONEPE" | "DIRECT_UPI" | "RAZORPAY">("PHONEPE");
-  const [phonepeMid, setPhonepeMid] = useState("PGTESTPAYUAT86");
+  const [phonepeMid, setPhonepeMid] = useState("");
   const [phonepeSaltKey, setPhonepeSaltKey] = useState("");
   const [phonepeSaltIndex, setPhonepeSaltIndex] = useState("1");
   const [savingPhonePe, setSavingPhonePe] = useState(false);
 
   // Direct Dynamic UPI QR state (Option 2)
-  const [upiId, setUpiId] = useState("ajaydpi2005@ptyes");
+  const [upiId, setUpiId] = useState("");
   const [savingUpi, setSavingUpi] = useState(false);
 
   // Refund modal state
@@ -77,11 +78,11 @@ export default function PaymentsClient() {
         setGatewaySubTab(
           prov === "RAZORPAY" ? "RAZORPAY" : prov === "DIRECT_UPI" ? "DIRECT_UPI" : "PHONEPE"
         );
-        setPhonepeMid(c.phonepeMid || "PGTESTPAYUAT86");
+        setPhonepeMid(c.phonepeMid || "");
         setPhonepeSaltIndex(c.phonepeSaltIndex || "1");
-        setUpiId(c.upiId || c.keyId || "ajaydpi2005@ptyes");
+        setUpiId(c.upiId || (c.provider === "DIRECT_UPI" ? c.keyId : "") || "");
         setKeyId(c.keyId || "");
-        setMerchantName(c.merchantName || "WAFFLE PLUM HOUSE");
+        setMerchantName(c.merchantName || "");
         setIsGatewayEnabled(c.isEnabled || false);
         setCashEnabled(c.cashEnabled ?? true);
         setCardTerminalEnabled(c.cardTerminalEnabled ?? true);
@@ -100,6 +101,12 @@ export default function PaymentsClient() {
 
   async function handleSavePhonePe(e: React.FormEvent) {
     e.preventDefault();
+    if (!phonepeMid.trim()) {
+      return setGatewayMsg({ type: "error", text: "Please enter your PhonePe Merchant ID (MID)." });
+    }
+    if (!phonepeSaltKey.trim() && !gatewayConfig?.hasPhonepeSecret) {
+      return setGatewayMsg({ type: "error", text: "Please enter your PhonePe Salt Key." });
+    }
     setSavingPhonePe(true);
     setGatewayMsg(null);
 
@@ -109,10 +116,10 @@ export default function PaymentsClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           provider: "PHONEPE",
-          phonepeMid: phonepeMid.trim() || "PGTESTPAYUAT86",
+          phonepeMid: phonepeMid.trim(),
           phonepeSaltKey: phonepeSaltKey.trim() || undefined,
           phonepeSaltIndex: phonepeSaltIndex.trim() || "1",
-          merchantName: merchantName.trim() || "WAFFLE PLUM HOUSE",
+          merchantName: merchantName.trim() || undefined,
           isEnabled: true,
           cashEnabled,
           cardTerminalEnabled,
@@ -138,8 +145,12 @@ export default function PaymentsClient() {
 
   async function handleSaveDirectUpi(e: React.FormEvent) {
     e.preventDefault();
-    if (!upiId.trim()) {
-      return setGatewayMsg({ type: "error", text: "Please enter your UPI ID (VPA)." });
+    const validUpi = normalizeValidUpiVpa(upiId);
+    if (!validUpi) {
+      return setGatewayMsg({
+        type: "error",
+        text: "Please enter a valid Business UPI ID / VPA (e.g. yourbusiness@okicici).",
+      });
     }
     setSavingUpi(true);
     setGatewayMsg(null);
@@ -150,8 +161,8 @@ export default function PaymentsClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           provider: "DIRECT_UPI",
-          upiId: upiId.trim(),
-          merchantName: merchantName.trim() || "WAFFLE PLUM HOUSE",
+          upiId: validUpi,
+          merchantName: merchantName.trim() || undefined,
           isEnabled: true,
           cashEnabled,
           cardTerminalEnabled,
@@ -582,10 +593,16 @@ export default function PaymentsClient() {
                 </p>
               </CardHeader>
               <CardContent className="pt-6 space-y-5">
-                <div className="p-3 bg-[#E8F5EE] border border-[#16845B]/30 rounded-xl text-xs text-[#16845B] font-bold flex items-center justify-between">
-                  <span>🟢 Table Ordering & Online Billing: AUTO-VERIFY ACTIVE</span>
-                  <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30">PhonePe PG v1</span>
-                </div>
+                {gatewayConfig?.provider === "PHONEPE" && gatewayConfig?.isEnabled ? (
+                  <div className="p-3 bg-[#E8F5EE] border border-[#16845B]/30 rounded-xl text-xs text-[#16845B] font-bold flex items-center justify-between">
+                    <span>🟢 Table Ordering &amp; Online Billing: AUTO-VERIFY ACTIVE</span>
+                    <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30">PhonePe PG v1</span>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-semibold flex items-center justify-between">
+                    <span>PhonePe PG v1 not activated yet. Enter your Business MID and Salt Key below to enable.</span>
+                  </div>
+                )}
 
                 <form onSubmit={handleSavePhonePe} className="space-y-4">
                   <div className="space-y-1.5">
@@ -709,17 +726,23 @@ export default function PaymentsClient() {
                 </p>
               </CardHeader>
               <CardContent className="pt-6 space-y-5">
-                <div className="p-3 bg-[#E8F5EE] border border-[#16845B]/30 rounded-xl text-xs text-[#16845B] font-bold flex items-center justify-between">
-                  <span>🟢 Table QR Ordering & Dining Online Payment: ACTIVE</span>
-                  <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30">GPay • PhonePe • Paytm</span>
-                </div>
+                {gatewayConfig?.provider === "DIRECT_UPI" && gatewayConfig?.isEnabled && gatewayConfig?.upiId ? (
+                  <div className="p-3 bg-[#E8F5EE] border border-[#16845B]/30 rounded-xl text-xs text-[#16845B] font-bold flex items-center justify-between">
+                    <span>🟢 Table QR Ordering &amp; Direct UPI QR: ACTIVE ({gatewayConfig.upiId})</span>
+                    <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30">GPay • PhonePe • Paytm</span>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-semibold">
+                    Direct Dynamic UPI QR is not configured yet. Enter a valid UPI ID below to enable it for your outlet.
+                  </div>
+                )}
                 <form onSubmit={handleSaveDirectUpi} className="space-y-4">
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold text-[#172B25]">
                       Business UPI ID / VPA <span className="text-red-500">*</span>
                     </Label>
                     <Input
-                      placeholder="e.g. 9513008467@upi or wafflehouse@okhdfcbank"
+                      placeholder="e.g. yourbusiness@okhdfcbank"
                       value={upiId}
                       onChange={(e) => setUpiId(e.target.value)}
                       required
@@ -733,7 +756,7 @@ export default function PaymentsClient() {
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold text-[#172B25]">Merchant Payee Display Name</Label>
                     <Input
-                      placeholder="WAFFLE PLUM HOUSE"
+                      placeholder="Your Restaurant Name"
                       value={merchantName}
                       onChange={(e) => setMerchantName(e.target.value)}
                       className="bg-white border-[#E5EBE7] text-xs h-9 font-bold"
@@ -743,31 +766,43 @@ export default function PaymentsClient() {
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-[#E5EBE7] flex flex-col sm:flex-row items-center gap-4">
-                    <div className="bg-white p-2 rounded-xl border border-[#E5EBE7] shrink-0 shadow-xs">
-                      <QRCodeSVG
-                        value={`upi://pay?pa=${upiId || "ajaydpi2005@ptyes"}&pn=${encodeURIComponent(
-                          merchantName || "WAFFLE PLUM HOUSE"
-                        )}&am=100.00&cu=INR&tn=Sample%20Bill`}
-                        size={112}
-                        level="M"
-                        includeMargin={false}
-                        className="mx-auto"
-                      />
-                    </div>
-                    <div className="text-xs text-[#718078] space-y-1">
-                      <div className="font-bold text-[#172B25] flex items-center gap-1.5 text-xs">
-                        <CheckCircle2 className="h-4 w-4 text-[#16845B]" />
-                        Live Test QR Code Preview
+                  {(() => {
+                    const previewUpiUrl = buildUpiDeepLink({
+                      upiId,
+                      merchantName: merchantName || "Restaurant",
+                      amountPaise: 10000,
+                      transactionNote: "Sample Bill",
+                    });
+                    return previewUpiUrl ? (
+                      <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-[#E5EBE7] flex flex-col sm:flex-row items-center gap-4">
+                        <div className="bg-white p-2 rounded-xl border border-[#E5EBE7] shrink-0 shadow-xs">
+                          <QRCodeSVG
+                            value={previewUpiUrl}
+                            size={112}
+                            level="M"
+                            includeMargin={false}
+                            className="mx-auto"
+                          />
+                        </div>
+                        <div className="text-xs text-[#718078] space-y-1">
+                          <div className="font-bold text-[#172B25] flex items-center gap-1.5 text-xs">
+                            <CheckCircle2 className="h-4 w-4 text-[#16845B]" />
+                            Live Test QR Code Preview
+                          </div>
+                          <p className="text-[11px] leading-relaxed">
+                            Scan with your PhonePe, Google Pay, or Paytm app right now to test. The payment will route directly to <b>{upiId.trim()}</b>.
+                          </p>
+                          <div className="text-[10px] font-mono text-[#16845B] pt-0.5">
+                            Amount: ₹100.00 (Test) • Direct Bank Settlement
+                          </div>
+                        </div>
                       </div>
-                      <p className="text-[11px] leading-relaxed">
-                        Scan with your PhonePe, Google Pay, or Paytm app right now to test. The payment will route directly to <b>{upiId || "your UPI ID"}</b>.
-                      </p>
-                      <div className="text-[10px] font-mono text-[#16845B] pt-0.5">
-                        Amount: ₹100.00 (Test) • Direct Bank Settlement
+                    ) : (
+                      <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-dashed border-[#E5EBE7] text-xs text-[#718078] text-center">
+                        Enter a valid Business UPI ID above (for example, <code>restaurant@okicici</code>) to preview your live payment QR code.
                       </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   <div className="pt-2 border-t border-[#E5EBE7] space-y-2.5">
                     <div className="text-xs font-bold text-[#172B25]">Supported In-Person Tender Methods</div>

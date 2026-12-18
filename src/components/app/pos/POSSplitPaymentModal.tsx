@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { X, Banknote, QrCode, CreditCard, Check, AlertCircle } from "lucide-react";
+import { X, Banknote, QrCode, CreditCard } from "lucide-react";
 import { formatINR } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -18,53 +18,76 @@ export interface POSSplitPaymentModalProps {
   onConfirmSplit: (split: SplitPaymentResult) => void;
 }
 
+function formatPaiseForInput(paise: number): string {
+  if (paise <= 0) return "";
+  if (paise % 100 === 0) return String(paise / 100);
+  return (paise / 100).toFixed(2);
+}
+
+function parseRupeesInputToPaise(raw: string): { valid: boolean; paise: number } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { valid: true, paise: 0 };
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return { valid: false, paise: 0 };
+  }
+  return { valid: true, paise: Math.round(parsed * 100) };
+}
+
 export function POSSplitPaymentModal({
   open,
   onClose,
   totalPaise,
   onConfirmSplit,
 }: POSSplitPaymentModalProps) {
-  const [cashAmount, setCashAmount] = React.useState<number>(0);
-  const [upiAmount, setUpiAmount] = React.useState<number>(0);
-  const [cardAmount, setCardAmount] = React.useState<number>(0);
+  const [cashInput, setCashInput] = React.useState<string>("");
+  const [upiInput, setUpiInput] = React.useState<string>("");
+  const [cardInput, setCardInput] = React.useState<string>("");
 
   React.useEffect(() => {
     if (open) {
-      // Default: 50% Cash, 50% UPI
-      const halfRupees = Math.floor(totalPaise / 200);
-      setCashAmount(halfRupees);
-      setUpiAmount(Math.round((totalPaise - halfRupees * 100) / 100));
-      setCardAmount(0);
+      // Exact minor-unit 50/50 split: remainder 1 paisa allocated deterministically to UPI
+      const halfPaise = Math.floor(totalPaise / 2);
+      const remainderPaise = totalPaise - halfPaise;
+      setCashInput(formatPaiseForInput(halfPaise));
+      setUpiInput(formatPaiseForInput(remainderPaise));
+      setCardInput("");
     }
   }, [open, totalPaise]);
 
   if (!open) return null;
 
-  const totalPaidPaise = (cashAmount + upiAmount + cardAmount) * 100;
+  const cashParsed = parseRupeesInputToPaise(cashInput);
+  const upiParsed = parseRupeesInputToPaise(upiInput);
+  const cardParsed = parseRupeesInputToPaise(cardInput);
+
+  const hasInvalid = !cashParsed.valid || !upiParsed.valid || !cardParsed.valid;
+  const totalPaidPaise = cashParsed.paise + upiParsed.paise + cardParsed.paise;
   const remainingPaise = totalPaise - totalPaidPaise;
-  const isExact = remainingPaise === 0;
+  const isExact = !hasInvalid && totalPaise > 0 && remainingPaise === 0;
 
   const handleFillRemaining = (method: "cash" | "upi" | "card") => {
-    const currentOthers =
+    const othersPaise =
       method === "cash"
-        ? (upiAmount + cardAmount) * 100
+        ? upiParsed.paise + cardParsed.paise
         : method === "upi"
-        ? (cashAmount + cardAmount) * 100
-        : (cashAmount + upiAmount) * 100;
+        ? cashParsed.paise + cardParsed.paise
+        : cashParsed.paise + upiParsed.paise;
 
-    const remainingForMethod = Math.max(0, Math.round((totalPaise - currentOthers) / 100));
+    const remainingForMethod = Math.max(0, totalPaise - othersPaise);
+    const formatted = formatPaiseForInput(remainingForMethod);
 
-    if (method === "cash") setCashAmount(remainingForMethod);
-    else if (method === "upi") setUpiAmount(remainingForMethod);
-    else if (method === "card") setCardAmount(remainingForMethod);
+    if (method === "cash") setCashInput(formatted);
+    else if (method === "upi") setUpiInput(formatted);
+    else if (method === "card") setCardInput(formatted);
   };
 
   const handleConfirm = () => {
     if (!isExact) return;
     onConfirmSplit({
-      cashPaise: cashAmount * 100,
-      upiPaise: upiAmount * 100,
-      cardPaise: cardAmount * 100,
+      cashPaise: cashParsed.paise,
+      upiPaise: upiParsed.paise,
+      cardPaise: cardParsed.paise,
     });
     onClose();
   };
@@ -119,9 +142,10 @@ export function POSSplitPaymentModal({
             <input
               type="number"
               min="0"
-              value={cashAmount || ""}
-              onChange={(e) => setCashAmount(Math.max(0, Number(e.target.value) || 0))}
-              placeholder="0"
+              step="0.01"
+              value={cashInput}
+              onChange={(e) => setCashInput(e.target.value)}
+              placeholder="0.00"
               className="w-full h-10 rounded-xl border border-[#E5EBE7] bg-white px-3 font-bold text-base text-[#172B25] focus:outline-none focus:border-[#16845B]"
             />
           </div>
@@ -144,9 +168,10 @@ export function POSSplitPaymentModal({
             <input
               type="number"
               min="0"
-              value={upiAmount || ""}
-              onChange={(e) => setUpiAmount(Math.max(0, Number(e.target.value) || 0))}
-              placeholder="0"
+              step="0.01"
+              value={upiInput}
+              onChange={(e) => setUpiInput(e.target.value)}
+              placeholder="0.00"
               className="w-full h-10 rounded-xl border border-[#E5EBE7] bg-white px-3 font-bold text-base text-[#172B25] focus:outline-none focus:border-[#16845B]"
             />
           </div>
@@ -169,9 +194,10 @@ export function POSSplitPaymentModal({
             <input
               type="number"
               min="0"
-              value={cardAmount || ""}
-              onChange={(e) => setCardAmount(Math.max(0, Number(e.target.value) || 0))}
-              placeholder="0"
+              step="0.01"
+              value={cardInput}
+              onChange={(e) => setCardInput(e.target.value)}
+              placeholder="0.00"
               className="w-full h-10 rounded-xl border border-[#E5EBE7] bg-white px-3 font-bold text-base text-[#172B25] focus:outline-none focus:border-[#16845B]"
             />
           </div>
@@ -207,7 +233,7 @@ export function POSSplitPaymentModal({
             onClick={handleConfirm}
             className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white px-5 py-2 text-xs font-bold shadow-xs transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Confirm Split & Pay
+            Confirm Split &amp; Pay
           </button>
         </div>
       </div>

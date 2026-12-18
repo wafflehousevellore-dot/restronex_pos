@@ -253,6 +253,7 @@ export function KDSTicketCard({
               <input
                 type="checkbox"
                 checked={isDone}
+                onClick={(e) => e.stopPropagation()}
                 onChange={() => toggleItemCompleted(item.id)}
                 className="accent-[#16845B] w-4 h-4 rounded mt-0.5 cursor-pointer shrink-0"
               />

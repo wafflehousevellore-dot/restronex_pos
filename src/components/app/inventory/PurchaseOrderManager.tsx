@@ -452,7 +452,12 @@ export function PurchaseOrderManager({
                           {(po.items || []).length} items
                         </div>
                         <div className="text-[11px] text-muted-foreground truncate">
-                          {(po.items || []).map((i: any) => `${i.name} (${i.quantity} ${i.unit})`).join(", ")}
+                          {(po.items || [])
+                            .map(
+                              (i: any) =>
+                                `${i.productName || i.name || i.inventoryItem?.name || "Item"} (${i.quantity} ${i.unit || i.inventoryItem?.unit || ""})`
+                            )
+                            .join(", ")}
                         </div>
                       </td>
 

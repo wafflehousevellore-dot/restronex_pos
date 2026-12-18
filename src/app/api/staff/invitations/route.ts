@@ -298,16 +298,16 @@ export async function POST(req: NextRequest) {
     };
 
     const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "www.restronexpos.com";
-    const proto = req.headers.get("x-forwarded-proto") || "https";
+    const proto = req.headers.get("x-forwarded-proto") || (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
 
-    // Handle RESEND action
-    if (action === "resend") {
+    // Handle COPY_LINK or RESEND action (never returns rawToken separately; requires staff.invite)
+    if (action === "resend" || action === "copy_link") {
       const invitationId = body.id || req.nextUrl.searchParams.get("id");
       if (!invitationId) {
-        return NextResponse.json({ error: "Invitation ID required to resend" }, { status: 400 });
+        return NextResponse.json({ error: "Invitation ID required" }, { status: 400 });
       }
 
-      const resendData = await withRlsTransaction(rlsContext, async (tx) => {
+      const inviteLookup = await withRlsTransaction(rlsContext, async (tx) => {
         const inv = await tx.staffInvitation.findFirst({
           where: { id: invitationId, tenantId: membership.tenantId, acceptedAt: null, revokedAt: null },
         });
@@ -316,7 +316,6 @@ export async function POST(req: NextRequest) {
           return null;
         }
 
-        // Generate a fresh raw token if none exists
         let tokenToUse = inv.rawToken;
         if (!tokenToUse) {
           tokenToUse = crypto.randomBytes(32).toString("hex");
@@ -330,17 +329,24 @@ export async function POST(req: NextRequest) {
         return { email: inv.email, tokenToUse };
       });
 
-      if (!resendData) {
+      if (!inviteLookup) {
         return NextResponse.json({ error: "Active invitation not found" }, { status: 404 });
       }
 
-      const inviteUrl = `${proto}://${host}/staff/accept-invitation/${resendData.tokenToUse}`;
+      const inviteUrl = `${proto}://${host}/staff/accept-invitation/${inviteLookup.tokenToUse}`;
+
+      if (action === "copy_link") {
+        return NextResponse.json({
+          ok: true,
+          inviteUrl,
+        });
+      }
 
       let emailSent = false;
       try {
         const client = await clerkClient();
         await client.invitations.createInvitation({
-          emailAddress: resendData.email,
+          emailAddress: inviteLookup.email,
           redirectUrl: inviteUrl,
           ignoreExisting: true,
         });
@@ -354,7 +360,7 @@ export async function POST(req: NextRequest) {
           const client = await clerkClient();
           await client.organizations.createOrganizationInvitation({
             organizationId: membership.tenant.clerkOrgId,
-            emailAddress: resendData.email,
+            emailAddress: inviteLookup.email,
             role: "org:member",
             redirectUrl: inviteUrl,
           });
@@ -368,8 +374,8 @@ export async function POST(req: NextRequest) {
         emailSent,
         inviteUrl,
         message: emailSent
-          ? `Invitation email successfully resent to ${resendData.email}`
-          : `Invitation link regenerated for ${resendData.email}`,
+          ? `Invitation email successfully resent to ${inviteLookup.email}`
+          : `Invitation link regenerated for ${inviteLookup.email}`,
       });
     }
 

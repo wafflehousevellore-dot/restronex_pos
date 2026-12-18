@@ -280,11 +280,20 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      const resolvedCgst =
+        cgstRate !== undefined && cgstRate !== null && Number.isFinite(Number(cgstRate))
+          ? Math.max(0, Math.round(Number(cgstRate)))
+          : 900;
+      const resolvedSgst =
+        sgstRate !== undefined && sgstRate !== null && Number.isFinite(Number(sgstRate))
+          ? Math.max(0, Math.round(Number(sgstRate)))
+          : 900;
+
       await tx.taxConfig.deleteMany({ where: { tenantId } });
       await tx.taxConfig.createMany({
         data: [
-          { tenantId, name: "CGST", rateBps: Number(cgstRate) || 900 },
-          { tenantId, name: "SGST", rateBps: Number(sgstRate) || 900 },
+          { tenantId, name: "CGST", rateBps: resolvedCgst, isActive: true },
+          { tenantId, name: "SGST", rateBps: resolvedSgst, isActive: true },
         ],
       });
 

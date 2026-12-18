@@ -287,11 +287,32 @@ export function KitchenClient({
 
   // Toggle Rush Priority
   const handleTogglePriority = async (ticket: KitchenTicketRecord) => {
-    const nextPriority = ticket.priority > 0 ? 0 : 1;
+    const previousPriority = ticket.priority;
+    const nextPriority = previousPriority > 0 ? 0 : 1;
     setTickets((prev) =>
       prev.map((t) => (t.id === ticket.id ? { ...t, priority: nextPriority } : t))
     );
     orderAudio.playActionTone();
+    try {
+      const res = await apiFetch("/api/kds", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId: ticket.id,
+          action: "SET_PRIORITY",
+          priority: nextPriority,
+        }),
+      });
+      if (!res.ok) {
+        setTickets((prev) =>
+          prev.map((t) => (t.id === ticket.id ? { ...t, priority: previousPriority } : t))
+        );
+      }
+    } catch {
+      setTickets((prev) =>
+        prev.map((t) => (t.id === ticket.id ? { ...t, priority: previousPriority } : t))
+      );
+    }
   };
 
   // Compute Metrics

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, use } from "react";
-import { formatINR } from "@/lib/money";
+import { calcTaxBreakdown, formatINR, formatTaxRateLabel, resolveTenantTaxRates } from "@/lib/money";
 import {
   Check,
   ShoppingBag,
@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { buildUpiDeepLink, normalizeValidUpiVpa } from "@/lib/upi";
 
 export type QRCartAddon = {
   groupId: string;
@@ -86,6 +87,9 @@ export default function GuestQRTableOrderPage({
         setError(j.error || "Failed to load table menu");
       } else {
         setData(j);
+        if (!j.paymentConfig?.phonepeEnabled && j.paymentConfig?.cashEnabled !== false) {
+          setPayOnline(false);
+        }
         if (j.activeOrder?.customerPhone && !customerPhone) {
           setCustomerPhone(j.activeOrder.customerPhone);
           setSettlePhone(j.activeOrder.customerPhone);
@@ -349,8 +353,8 @@ export default function GuestQRTableOrderPage({
         throw new Error(orderData.error || "Failed to place order");
       }
 
-      // If customer chose "Pay Later at Counter", finish immediately
-      if (!payOnline) {
+      // If customer chose "Pay Later at Counter" or PhonePe is disabled, finish without gateway redirect
+      if (!payOnline || !data?.paymentConfig?.phonepeEnabled) {
         setPlacedOrder({
           ...orderData,
           isPaid: false,
@@ -420,9 +424,22 @@ export default function GuestQRTableOrderPage({
     }
   }
 
+  const qrTaxRates = resolveTenantTaxRates(null);
+  const effectiveTaxRates = data?.taxRates ?? qrTaxRates;
   const cartTotalPaise = cart.reduce((s, i) => s + i.pricePaise * i.quantity, 0);
-  const cartTaxPaise = Math.round(cartTotalPaise * 0.18);
+  const cartTaxBreakdown = calcTaxBreakdown(cartTotalPaise, effectiveTaxRates);
+  const cartTaxPaise = cartTaxBreakdown.totalTaxPaise;
   const cartGrandTotalPaise = cartTotalPaise + cartTaxPaise;
+  const cartTaxLabel =
+    effectiveTaxRates.totalBps === 0
+      ? "Taxes (0%)"
+      : `Taxes (${[
+          effectiveTaxRates.cgstBps > 0 ? `CGST ${formatTaxRateLabel(effectiveTaxRates.cgstBps)}` : null,
+          effectiveTaxRates.sgstBps > 0 ? `SGST ${formatTaxRateLabel(effectiveTaxRates.sgstBps)}` : null,
+          effectiveTaxRates.otherTaxBps > 0 ? `GST ${formatTaxRateLabel(effectiveTaxRates.otherTaxBps)}` : null,
+        ]
+          .filter(Boolean)
+          .join(" + ")})`;
   const cartItemCount = cart.reduce((s, i) => s + i.quantity, 0);
 
   if (loading) {
@@ -460,25 +477,30 @@ export default function GuestQRTableOrderPage({
 
   const { table, outlet, restaurant, categories, activeOrder, paymentConfig } = data;
 
-  const upiId = paymentConfig?.upiId || "ajaydpi2005@ptyes";
-  const merchantName = paymentConfig?.merchantName || restaurant?.name || "WAFFLE PLUM HOUSE";
+  const phonepeEnabled = Boolean(paymentConfig?.phonepeEnabled);
+  const upiId = normalizeValidUpiVpa(paymentConfig?.upiId) || "";
+  const merchantName =
+    paymentConfig?.merchantName || restaurant?.name || outlet?.name || "Restaurant";
+  const hasDirectUpi = Boolean(upiId);
 
-  // Manual fallback UPI link
-  const cartUpiAmount = (cartGrandTotalPaise / 100).toFixed(2);
-  const cartUpiLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
-    merchantName
-  )}&am=${cartUpiAmount}&cu=INR&tn=${encodeURIComponent(
-    `Table-${table.number}-Order`
-  )}`;
-
-  const activeOrderAmount = activeOrder ? (activeOrder.totalPaise / 100).toFixed(2) : "0.00";
-  const activeOrderUpiLink = activeOrder
-    ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
-        merchantName
-      )}&am=${activeOrderAmount}&cu=INR&tn=${encodeURIComponent(
-        `Table-${table.number}-Bill-${activeOrder.orderNumber}`
-      )}`
+  const cartUpiLink = hasDirectUpi
+    ? buildUpiDeepLink({
+        upiId,
+        merchantName,
+        amountPaise: cartGrandTotalPaise,
+        transactionNote: `Table-${table.number}-Order`,
+      }) || ""
     : "";
+
+  const activeOrderUpiLink =
+    hasDirectUpi && activeOrder
+      ? buildUpiDeepLink({
+          upiId,
+          merchantName,
+          amountPaise: activeOrder.totalPaise,
+          transactionNote: `Table-${table.number}-Bill-${activeOrder.orderNumber}`,
+        }) || ""
+      : "";
 
   const allItems = categories.flatMap((c: any) =>
     c.items.map((it: any) => ({ ...it, categoryName: c.name }))
@@ -555,19 +577,25 @@ export default function GuestQRTableOrderPage({
                 Settle your bill online with <b>instant automatic verification</b> via PhonePe, Google Pay, Paytm, or Cards!
               </p>
               <div className="flex items-center gap-2 pt-0.5">
+                {phonepeEnabled && (
+                  <button
+                    onClick={() => setIsSettleModalOpen(true)}
+                    className="flex-1 rounded-xl bg-[#5f259f] hover:bg-[#4d1d82] text-white py-2.5 px-3 text-xs font-extrabold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    ⚡ Pay via PhonePe (Auto-Verified)
+                  </button>
+                )}
                 <button
                   onClick={() => setIsSettleModalOpen(true)}
-                  className="flex-1 rounded-xl bg-[#5f259f] hover:bg-[#4d1d82] text-white py-2.5 px-3 text-xs font-extrabold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  ⚡ Pay via PhonePe (Auto-Verified)
-                </button>
-                <button
-                  onClick={() => setIsSettleModalOpen(true)}
-                  className="rounded-xl border border-amber-300 bg-white/80 hover:bg-white text-amber-950 py-2 px-3 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                  className={`${
+                    phonepeEnabled
+                      ? "rounded-xl border border-amber-300 bg-white/80 hover:bg-white text-amber-950"
+                      : "flex-1 rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white"
+                  } py-2 px-3 text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer`}
                 >
                   <Receipt className="h-3.5 w-3.5" />
-                  View Bill
+                  {hasDirectUpi && !phonepeEnabled ? "View Bill & UPI QR" : "View Bill"}
                 </button>
               </div>
             </div>
@@ -934,7 +962,7 @@ export default function GuestQRTableOrderPage({
                 <span className="font-bold text-[#172B25]">{formatINR(cartTotalPaise)}</span>
               </div>
               <div className="flex justify-between text-[#718078]">
-                <span>Taxes (CGST 9% + SGST 9%)</span>
+                <span>{cartTaxLabel}</span>
                 <span className="font-bold text-[#172B25]">{formatINR(cartTaxPaise)}</span>
               </div>
               <div className="flex justify-between text-sm font-extrabold text-[#172B25] pt-1 border-t border-[#E5EBE7]">
@@ -948,31 +976,33 @@ export default function GuestQRTableOrderPage({
               <label className="block text-[11px] font-bold text-[#172B25] uppercase tracking-wide">
                 Choose Payment Method
               </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPayOnline(true)}
-                  className={`p-3 rounded-2xl border text-left transition cursor-pointer relative ${
-                    payOnline
-                      ? "border-[#5f259f] bg-[#5f259f]/10 text-[#172B25] ring-2 ring-[#5f259f]/20"
-                      : "border-[#E5EBE7] bg-white text-[#718078] hover:bg-[#F8FAF9]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <ShieldCheck className="h-4 w-4 text-[#5f259f]" />
-                    <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-[#5f259f] text-white">
-                      0% Fee
-                    </span>
-                  </div>
-                  <div className="text-xs font-black text-[#172B25]">⚡ Pay with PhonePe</div>
-                  <div className="text-[10px] text-[#718078]">Auto-Verified UPI & Cards</div>
-                </button>
+              <div className={`grid ${phonepeEnabled ? "grid-cols-2" : "grid-cols-1"} gap-2`}>
+                {phonepeEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => setPayOnline(true)}
+                    className={`p-3 rounded-2xl border text-left transition cursor-pointer relative ${
+                      payOnline
+                        ? "border-[#5f259f] bg-[#5f259f]/10 text-[#172B25] ring-2 ring-[#5f259f]/20"
+                        : "border-[#E5EBE7] bg-white text-[#718078] hover:bg-[#F8FAF9]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <ShieldCheck className="h-4 w-4 text-[#5f259f]" />
+                      <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-[#5f259f] text-white">
+                        0% Fee
+                      </span>
+                    </div>
+                    <div className="text-xs font-black text-[#172B25]">⚡ Pay with PhonePe</div>
+                    <div className="text-[10px] text-[#718078]">Auto-Verified UPI & Cards</div>
+                  </button>
+                )}
 
                 <button
                   type="button"
                   onClick={() => setPayOnline(false)}
                   className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                    !payOnline
+                    !payOnline || !phonepeEnabled
                       ? "border-[#16845B] bg-[#E8F5EE]/60 text-[#172B25] ring-2 ring-[#16845B]/20"
                       : "border-[#E5EBE7] bg-white text-[#718078] hover:bg-[#F8FAF9]"
                   }`}
@@ -980,12 +1010,12 @@ export default function GuestQRTableOrderPage({
                   <div className="flex items-center justify-between mb-1">
                     <Receipt className="h-4 w-4 text-[#718078]" />
                   </div>
-                  <div className="text-xs font-black">💵 Pay Later</div>
-                  <div className="text-[10px] text-[#718078]">Cash / Card at counter</div>
+                  <div className="text-xs font-black">💵 Pay at Counter</div>
+                  <div className="text-[10px] text-[#718078]">Cash / Card / UPI at counter</div>
                 </button>
               </div>
 
-              {payOnline && (
+              {payOnline && phonepeEnabled && (
                 <div className="p-3 rounded-2xl bg-[#5f259f]/10 border border-[#5f259f]/20 text-[11px] text-[#5f259f] flex items-center justify-between">
                   <div className="flex items-center gap-1.5 font-bold">
                     <Sparkles className="h-3.5 w-3.5 shrink-0" />
@@ -997,8 +1027,8 @@ export default function GuestQRTableOrderPage({
                 </div>
               )}
 
-              {/* Fallback Manual QR accordion */}
-              {payOnline && (
+              {/* Direct Restaurant UPI QR (only shown when tenant configured a valid UPI ID) */}
+              {hasDirectUpi && cartUpiLink && (
                 <div className="pt-1 text-center">
                   <button
                     type="button"
@@ -1006,7 +1036,7 @@ export default function GuestQRTableOrderPage({
                     className="text-[10px] text-[#718078] hover:text-[#172B25] underline cursor-pointer inline-flex items-center gap-1"
                   >
                     <QrCode className="h-3 w-3" />
-                    {showManualCartUpi ? "Hide Staff QR" : "Alternative: Scan Direct Staff UPI QR"}
+                    {showManualCartUpi ? "Hide Direct UPI QR" : "Scan Direct Restaurant UPI QR"}
                   </button>
                   {showManualCartUpi && (
                     <div className="mt-2 p-3 bg-white border border-[#E5EBE7] rounded-xl flex flex-col items-center gap-2">
@@ -1022,6 +1052,9 @@ export default function GuestQRTableOrderPage({
                       <p className="text-[10px] text-[#718078]">
                         UPI: <b>{upiId}</b> ({merchantName})
                       </p>
+                      <p className="text-[10px] text-[#718078]">
+                        After sending via UPI, confirm payment with your steward or counter staff.
+                      </p>
                     </div>
                   )}
                 </div>
@@ -1033,15 +1066,15 @@ export default function GuestQRTableOrderPage({
               onClick={submitOrder}
               disabled={submitting}
               className={`w-full rounded-full text-white py-3.5 text-sm font-black shadow-sm transition disabled:opacity-50 cursor-pointer active:scale-98 flex items-center justify-center gap-2 ${
-                payOnline ? "bg-[#5f259f] hover:bg-[#4d1d82]" : "bg-[#16845B] hover:bg-[#116B49]"
+                payOnline && phonepeEnabled ? "bg-[#5f259f] hover:bg-[#4d1d82]" : "bg-[#16845B] hover:bg-[#116B49]"
               }`}
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Opening PhonePe Gateway…
+                  {payOnline && phonepeEnabled ? "Opening PhonePe Gateway…" : "Sending Order…"}
                 </>
-              ) : payOnline ? (
+              ) : payOnline && phonepeEnabled ? (
                 `🚀 Pay ${formatINR(cartGrandTotalPaise)} via PhonePe & Order →`
               ) : (
                 `Send Table ${table.number} Order to Kitchen →`
@@ -1136,57 +1169,67 @@ export default function GuestQRTableOrderPage({
                 </div>
 
                 {/* PhonePe Automated Payment Gateway Button */}
-                <button
-                  onClick={handleSettleActiveBill}
-                  disabled={settlingBill}
-                  className="w-full rounded-2xl bg-[#5f259f] hover:bg-[#4d1d82] text-white py-3.5 px-4 text-xs font-black flex items-center justify-center gap-2 shadow-md transition active:scale-98 cursor-pointer disabled:opacity-50"
-                >
-                  {settlingBill ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Opening PhonePe Gateway…
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="h-4 w-4" />
-                      🚀 Pay {formatINR(activeOrder.totalPaise)} via PhonePe (Auto-Verified)
-                    </>
-                  )}
-                </button>
-
-                {/* Manual UPI fallback toggle */}
-                <div className="pt-1 text-center">
+                {phonepeEnabled ? (
                   <button
-                    type="button"
-                    onClick={() => setShowManualSettleUpi(!showManualSettleUpi)}
-                    className="text-[10px] text-[#718078] hover:text-[#172B25] underline cursor-pointer inline-flex items-center gap-1"
+                    onClick={handleSettleActiveBill}
+                    disabled={settlingBill}
+                    className="w-full rounded-2xl bg-[#5f259f] hover:bg-[#4d1d82] text-white py-3.5 px-4 text-xs font-black flex items-center justify-center gap-2 shadow-md transition active:scale-98 cursor-pointer disabled:opacity-50"
                   >
-                    <QrCode className="h-3 w-3" />
-                    {showManualSettleUpi ? "Hide Staff QR" : "Having issues? Show Direct Staff UPI QR"}
+                    {settlingBill ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Opening PhonePe Gateway…
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="h-4 w-4" />
+                        🚀 Pay {formatINR(activeOrder.totalPaise)} via PhonePe (Auto-Verified)
+                      </>
+                    )}
                   </button>
-                  {showManualSettleUpi && (
-                    <div className="mt-2 p-3 bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl flex flex-col items-center gap-2">
-                      <a
-                        href={activeOrderUpiLink}
-                        className="text-xs font-bold text-[#16845B] underline"
-                      >
-                        Click to Launch Direct UPI App
-                      </a>
-                      <div className="p-1.5 bg-white border border-[#E5EBE7] rounded-lg shadow-2xs">
-                        <QRCodeSVG
-                          value={activeOrderUpiLink}
-                          size={140}
-                          level="M"
-                          includeMargin={false}
-                          className="mx-auto"
-                        />
+                ) : !hasDirectUpi ? (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold text-center">
+                    Online payment is not configured for this outlet. Please settle your bill at the counter.
+                  </div>
+                ) : null}
+
+                {/* Direct Restaurant UPI QR (only shown when tenant configured a valid UPI ID) */}
+                {hasDirectUpi && activeOrderUpiLink && (
+                  <div className="pt-1 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowManualSettleUpi(!showManualSettleUpi)}
+                      className="text-[10px] text-[#718078] hover:text-[#172B25] underline cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <QrCode className="h-3 w-3" />
+                      {showManualSettleUpi || !phonepeEnabled
+                        ? "Direct Restaurant UPI QR"
+                        : "Having issues? Show Direct Staff UPI QR"}
+                    </button>
+                    {(showManualSettleUpi || !phonepeEnabled) && (
+                      <div className="mt-2 p-3 bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl flex flex-col items-center gap-2">
+                        <a
+                          href={activeOrderUpiLink}
+                          className="text-xs font-bold text-[#16845B] underline"
+                        >
+                          Click to Launch Direct UPI App
+                        </a>
+                        <div className="p-1.5 bg-white border border-[#E5EBE7] rounded-lg shadow-2xs">
+                          <QRCodeSVG
+                            value={activeOrderUpiLink}
+                            size={140}
+                            level="M"
+                            includeMargin={false}
+                            className="mx-auto"
+                          />
+                        </div>
+                        <p className="text-[10px] text-[#718078]">
+                          Pay to: <b>{upiId}</b> ({merchantName})
+                        </p>
                       </div>
-                      <p className="text-[10px] text-[#718078]">
-                        Pay to: <b>{upiId}</b> ({merchantName})
-                      </p>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </>
             )}
           </div>

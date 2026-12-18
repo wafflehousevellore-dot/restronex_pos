@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { WifiOff, RefreshCw, Download, X } from "lucide-react";
 
 interface PwaContextType {
@@ -30,6 +30,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   const [updateAvailable, setUpdateAvailable] = useState<boolean>(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [dismissUpdate, setDismissUpdate] = useState<boolean>(false);
+  const userRequestedUpdateRef = useRef<boolean>(false);
 
   useEffect(() => {
     // Initial online state
@@ -52,6 +53,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
       // Register Service Worker in production or localhost
       if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker
           .register("/sw.js")
           .then((registration) => {
@@ -73,12 +75,14 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
           });
 
         let refreshing = false;
-        navigator.serviceWorker.addEventListener("controllerchange", () => {
-          if (!refreshing) {
+        const handleControllerChange = () => {
+          // Reload only when upgrading an already-controlled page at user request
+          if ((hadController || userRequestedUpdateRef.current) && userRequestedUpdateRef.current && !refreshing) {
             refreshing = true;
             window.location.reload();
           }
-        });
+        };
+        navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
       }
 
       return () => {
@@ -100,6 +104,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   };
 
   const applyUpdate = () => {
+    userRequestedUpdateRef.current = true;
     if (waitingWorker) {
       waitingWorker.postMessage({ type: "SKIP_WAITING" });
     } else {

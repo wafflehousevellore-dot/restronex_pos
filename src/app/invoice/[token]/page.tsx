@@ -2,6 +2,7 @@ import React from "react";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { verifyInvoicePublicToken } from "@/lib/messaging/invoice-token-service";
+import { RECEIPT_POWERED_BY_FOOTER } from "@/lib/receipt-display";
 import { formatINR } from "@/lib/money";
 import {
   Printer,
@@ -207,14 +208,32 @@ export default async function PublicDigitalInvoicePage({ params }: PageProps) {
               )}
               {inv.cgstPaise > 0 && (
                 <div className="flex justify-between text-[#718078]">
-                  <span>CGST (2.5%)</span>
+                  <span>
+                    CGST (
+                    {Number.isInteger(((inv.cgstRateBps ?? 250) / 100))
+                      ? `${(inv.cgstRateBps ?? 250) / 100}%`
+                      : `${Number(((inv.cgstRateBps ?? 250) / 100).toFixed(2))}%`}
+                    )
+                  </span>
                   <span className="font-mono">{formatINR(inv.cgstPaise)}</span>
                 </div>
               )}
               {inv.sgstPaise > 0 && (
                 <div className="flex justify-between text-[#718078]">
-                  <span>SGST (2.5%)</span>
+                  <span>
+                    SGST (
+                    {Number.isInteger(((inv.sgstRateBps ?? 250) / 100))
+                      ? `${(inv.sgstRateBps ?? 250) / 100}%`
+                      : `${Number(((inv.sgstRateBps ?? 250) / 100).toFixed(2))}%`}
+                    )
+                  </span>
                   <span className="font-mono">{formatINR(inv.sgstPaise)}</span>
+                </div>
+              )}
+              {(inv.otherTaxesPaise ?? 0) > 0 && (
+                <div className="flex justify-between text-[#718078]">
+                  <span>Other Taxes</span>
+                  <span className="font-mono">{formatINR(inv.otherTaxesPaise ?? 0)}</span>
                 </div>
               )}
 
@@ -282,7 +301,7 @@ export default async function PublicDigitalInvoicePage({ params }: PageProps) {
             {/* Footer */}
             <div className="text-center pt-4 border-t border-[#E5EBE7] space-y-1 text-xs text-[#718078]">
               <p className="font-medium">Thank you for dining with us!</p>
-              <p className="text-[10px]">RestroNex Restaurant OS • Powered by Waffle Plum House</p>
+              <p className="text-[10px]">{RECEIPT_POWERED_BY_FOOTER}</p>
             </div>
           </div>
         </div>

@@ -34,3 +34,166 @@ export function calcOrderTotals(params: {
   const total = afterDiscount + tax + service;
   return { subtotal, afterDiscount, tax, service, total };
 }
+
+export interface TaxConfigLike {
+  name?: string | null;
+  rateBps: number;
+  isActive?: boolean;
+}
+
+export interface ResolvedTaxRates {
+  cgstBps: number;
+  sgstBps: number;
+  otherTaxBps: number;
+  totalBps: number;
+}
+
+export interface TaxBreakdown extends ResolvedTaxRates {
+  totalTaxPaise: number;
+  cgstPaise: number;
+  sgstPaise: number;
+  otherTaxPaise: number;
+}
+
+export function resolveTenantTaxRates(
+  taxConfigs: TaxConfigLike[] | null | undefined,
+  defaultTotalBps = 1800
+): ResolvedTaxRates {
+  if (!taxConfigs || taxConfigs.length === 0) {
+    const half = Math.floor(defaultTotalBps / 2);
+    return {
+      cgstBps: half,
+      sgstBps: defaultTotalBps - half,
+      otherTaxBps: 0,
+      totalBps: defaultTotalBps,
+    };
+  }
+
+  let cgstBps = 0;
+  let sgstBps = 0;
+  let otherTaxBps = 0;
+  for (const t of taxConfigs) {
+    if (t.isActive === false) continue;
+    const bps = Math.max(0, Math.round(Number(t.rateBps) || 0));
+    const upper = (t.name || "").trim().toUpperCase();
+    if (upper.startsWith("CGST")) cgstBps += bps;
+    else if (upper.startsWith("SGST")) sgstBps += bps;
+    else otherTaxBps += bps;
+  }
+
+  return {
+    cgstBps,
+    sgstBps,
+    otherTaxBps,
+    totalBps: cgstBps + sgstBps + otherTaxBps,
+  };
+}
+
+export function formatTaxRateLabel(rateBps: number): string {
+  const pct = (Math.max(0, rateBps) / 100);
+  return Number.isInteger(pct) ? `${pct}%` : `${Number(pct.toFixed(2))}%`;
+}
+
+export function calcTaxBreakdown(
+  afterDiscountPaise: number,
+  rates: ResolvedTaxRates
+): TaxBreakdown {
+  const totalTaxPaise = calcTaxPaise(afterDiscountPaise, rates.totalBps);
+  if (rates.totalBps <= 0 || totalTaxPaise <= 0) {
+    return {
+      ...rates,
+      totalTaxPaise: 0,
+      cgstPaise: 0,
+      sgstPaise: 0,
+      otherTaxPaise: 0,
+    };
+  }
+
+  if (rates.otherTaxBps === 0 && rates.cgstBps === rates.sgstBps) {
+    const cgstPaise = Math.floor(totalTaxPaise / 2);
+    const sgstPaise = totalTaxPaise - cgstPaise;
+    return {
+      ...rates,
+      totalTaxPaise,
+      cgstPaise,
+      sgstPaise,
+      otherTaxPaise: 0,
+    };
+  }
+
+  const cgstPaise =
+    rates.cgstBps > 0 ? Math.round((totalTaxPaise * rates.cgstBps) / rates.totalBps) : 0;
+  const sgstPaise =
+    rates.sgstBps > 0
+      ? Math.min(totalTaxPaise - cgstPaise, Math.round((totalTaxPaise * rates.sgstBps) / rates.totalBps))
+      : 0;
+  const otherTaxPaise = Math.max(0, totalTaxPaise - cgstPaise - sgstPaise);
+
+  return {
+    ...rates,
+    totalTaxPaise,
+    cgstPaise,
+    sgstPaise,
+    otherTaxPaise,
+  };
+}
+
+const COMMON_GST_SLAB_BPS = [500, 1200, 1800, 2800] as const;
+
+export function resolveInvoiceTaxBreakdown(params: {
+  taxConfigs?: TaxConfigLike[] | null;
+  taxablePaise: number;
+  recordedTaxPaise: number;
+  defaultTotalBps?: number;
+}): TaxBreakdown {
+  const { taxConfigs, taxablePaise, recordedTaxPaise, defaultTotalBps = 1800 } = params;
+  let rates: ResolvedTaxRates;
+  if (taxConfigs && taxConfigs.length > 0) {
+    rates = resolveTenantTaxRates(taxConfigs, defaultTotalBps);
+  } else if (recordedTaxPaise <= 0) {
+    rates = { cgstBps: 0, sgstBps: 0, otherTaxBps: 0, totalBps: 0 };
+  } else if (taxablePaise > 0) {
+    const matchedSlab = COMMON_GST_SLAB_BPS.find(
+      (bps) => calcTaxPaise(taxablePaise, bps) === recordedTaxPaise
+    );
+    const totalBps =
+      matchedSlab ?? Math.max(0, Math.round((recordedTaxPaise * 10000) / taxablePaise));
+    const half = Math.floor(totalBps / 2);
+    rates = {
+      cgstBps: half,
+      sgstBps: totalBps - half,
+      otherTaxBps: 0,
+      totalBps,
+    };
+  } else {
+    rates = resolveTenantTaxRates(null, defaultTotalBps);
+  }
+
+  const computed = calcTaxBreakdown(taxablePaise, rates);
+  if (computed.totalTaxPaise === recordedTaxPaise) {
+    return computed;
+  }
+  if (recordedTaxPaise <= 0) {
+    return { ...rates, totalTaxPaise: 0, cgstPaise: 0, sgstPaise: 0, otherTaxPaise: 0 };
+  }
+
+  const cgstPaise =
+    rates.totalBps > 0 && rates.cgstBps > 0
+      ? Math.round((recordedTaxPaise * rates.cgstBps) / rates.totalBps)
+      : Math.floor(recordedTaxPaise / 2);
+  const sgstPaise =
+    rates.totalBps > 0 && rates.sgstBps > 0
+      ? Math.min(
+          recordedTaxPaise - cgstPaise,
+          Math.round((recordedTaxPaise * rates.sgstBps) / rates.totalBps)
+        )
+      : recordedTaxPaise - cgstPaise;
+
+  return {
+    ...rates,
+    totalTaxPaise: recordedTaxPaise,
+    cgstPaise,
+    sgstPaise,
+    otherTaxPaise: Math.max(0, recordedTaxPaise - cgstPaise - sgstPaise),
+  };
+}

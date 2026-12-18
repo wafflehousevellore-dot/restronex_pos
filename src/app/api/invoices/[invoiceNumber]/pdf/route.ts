@@ -51,7 +51,10 @@ export async function GET(
         { tenantId: tid, accessMode: "cron_system" },
         (tx) =>
           tx.invoiceRecord.findFirst({
-            where: { tenantId: tid, invoiceNumber },
+            where: {
+              tenantId: tid,
+              OR: [{ invoiceNumber }, { order: { orderNumber: invoiceNumber } }],
+            },
             select: { publicToken: true },
           })
       );
@@ -115,7 +118,10 @@ export async function GET(
           },
           (tx) =>
             tx.invoiceRecord.findFirst({
-              where: { invoiceNumber, tenantId },
+              where: {
+                tenantId,
+                OR: [{ invoiceNumber }, { order: { orderNumber: invoiceNumber } }],
+              },
               select: { tenantId: true, outletId: true },
             })
         );
@@ -170,7 +176,7 @@ export async function GET(
       pdfBuffer = await generateInvoicePDF(payload.pdfData);
     }
 
-    const filename = `Invoice-${invoiceNumber}.pdf`;
+    const filename = `Invoice-${payload.invoice.invoiceNumber || invoiceNumber}.pdf`;
     return new NextResponse(new Uint8Array(pdfBuffer), {
       headers: {
         "Content-Type": "application/pdf",

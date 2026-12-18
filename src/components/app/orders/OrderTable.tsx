@@ -89,6 +89,12 @@ export interface OrderRecord {
     riderStatus?: string | null;
     orderStatus?: string;
   } | null;
+  invoice?: {
+    id: string;
+    invoiceNumber: string;
+    publicToken?: string | null;
+    fileUrl?: string | null;
+  } | null;
   timeline?: Array<{
     id: string;
     action: string;

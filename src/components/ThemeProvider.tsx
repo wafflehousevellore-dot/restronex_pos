@@ -59,6 +59,10 @@ export function RestroNexThemeProvider({ children }: { children: React.ReactNode
         const parsed = JSON.parse(raw);
         return { ...DEFAULT_APPEARANCE, ...parsed };
       }
+      const toggleTheme = window.localStorage.getItem("restronex-theme");
+      if (toggleTheme === "dark") {
+        return { ...DEFAULT_APPEARANCE, mode: "DARK" };
+      }
     } catch {
       // ignore
     }

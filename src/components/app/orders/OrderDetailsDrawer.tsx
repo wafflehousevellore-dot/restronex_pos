@@ -479,7 +479,7 @@ export function OrderDetailsDrawer({
             </button>
 
             <a
-              href={`/api/invoices/${encodeURIComponent(order.orderNumber)}/pdf`}
+              href={`/api/invoices/${encodeURIComponent(order.invoice?.invoiceNumber || order.orderNumber)}/pdf`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition"

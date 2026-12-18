@@ -240,6 +240,26 @@ export function StaffClient() {
     }
   }
 
+  async function handleCopyInviteLink(id: string): Promise<string | null> {
+    try {
+      const res = await fetch("/api/staff/invitations?action=copy_link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const j = await res.json();
+      if (res.ok && j.inviteUrl) {
+        showToast("success", "Invitation link copied to clipboard");
+        return String(j.inviteUrl);
+      }
+      showToast("error", j.error || "Failed to generate invite link");
+      return null;
+    } catch {
+      showToast("error", "Error retrieving invitation link");
+      return null;
+    }
+  }
+
   const isOwnerOrManager = currentRole === "OWNER" || currentRole === "MANAGER" || currentRole === "HEAD_OFFICE";
 
   // Compute active on duty count from attendance
@@ -318,6 +338,7 @@ export function StaffClient() {
           onRemoveMember={handleRemoveMember}
           onResendInvite={handleResendInvite}
           onRevokeInvite={handleRevokeInvite}
+          onCopyInviteLink={handleCopyInviteLink}
           resendingId={resendingId}
         />
       )}

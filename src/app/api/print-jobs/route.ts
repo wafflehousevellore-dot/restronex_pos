@@ -84,10 +84,13 @@ export async function POST(req: NextRequest) {
       const res = await queueAndDispatchBillPrintJob(orderId, {
         forcePaperWidth: paperWidth === "58mm" ? "58mm" : undefined,
         baseUrl: req.nextUrl.origin,
+        rlsContext: rlsCtx,
+        isReprint: true,
       });
       return NextResponse.json({
         ok: res.status !== "FAILED" && res.status !== "OFFLINE" && res.status !== "NOT_CONFIGURED",
         ...res,
+        deduplicated: false,
       });
     }
 

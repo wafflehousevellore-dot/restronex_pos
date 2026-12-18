@@ -28,6 +28,10 @@ const MIGRATION_PATH = path.join(
   ROOT_DIR,
   "supabase/migrations/20261202000001_comprehensive_rls_and_app_role.sql"
 );
+const OUTLET_RLS_FIX_PATH = path.join(
+  ROOT_DIR,
+  "supabase/migrations/20261218000001_outlet_insert_returning_rls_fix.sql"
+);
 
 const unexpectedErrors: string[] = [];
 process.on("unhandledRejection", (reason) => {
@@ -166,6 +170,7 @@ async function main() {
     `);
     await adminPool.query(schemaDdl);
     await adminPool.query(fs.readFileSync(MIGRATION_PATH, "utf8"));
+    await adminPool.query(fs.readFileSync(OUTLET_RLS_FIX_PATH, "utf8"));
     await adminPool.query(`ALTER ROLE restronex_app WITH LOGIN PASSWORD 'restronex_app_test_pw';`);
 
     const { encryptSecret } = await import("../src/lib/encryption");
@@ -409,7 +414,7 @@ async function main() {
     assert.equal(escalatedMem.rows[0].role, "CASHIER");
     pass("Step 6 staff setup prevents OWNER/HEAD_OFFICE privilege escalation");
 
-    // 10. Unauthorized users (MANAGER) cannot create or deactivate outlets
+    // 10. Unauthorized users (MANAGER) cannot create or deactivate outlets; authorized OWNER CAN create secondary outlet
     setActor("clk_mgr_a1", "tenant_a");
     res = await outletsPOST(
       new NextRequest("http://localhost/api/outlets", {
@@ -420,7 +425,39 @@ async function main() {
     assert.equal(res.status, 403);
     res = await outletsDELETE(new NextRequest("http://localhost/api/outlets?outletId=outlet_a1&tenantId=tenant_a"));
     assert.equal(res.status, 403);
-    pass("Unauthorized user (MANAGER) blocked from outlet creation/deactivation");
+    setActor("clk_owner_b", "tenant_b");
+    res = await outletsPOST(
+      new NextRequest("http://localhost/api/outlets", {
+        method: "POST",
+        body: JSON.stringify({ name: "Cross Tenant Hijack", tenantId: "tenant_a" }),
+      })
+    );
+    assert.equal(res.status, 403);
+    setActor("clk_owner_a", "tenant_a");
+    res = await outletsPOST(
+      new NextRequest("http://localhost/api/outlets", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Alpha Secondary Express",
+          address: "200 Express Ave",
+          city: "Bengaluru",
+          phone: "9999900099",
+          serviceModes: ["DINE_IN", "TAKEAWAY"],
+        }),
+      })
+    );
+    if (res.status !== 200) throw new Error(`Owner outletsPOST failed (${res.status}): ${await res.text()}`);
+    const createdBranch = await res.json();
+    assert.equal(createdBranch.ok, true);
+    assert.equal(createdBranch.outlet?.tenantId, "tenant_a");
+    assert.equal(createdBranch.outlet?.name, "Alpha Secondary Express");
+    assert.equal(createdBranch.outlet?.serviceModes, "DINE_IN,TAKEAWAY");
+    setActor("clk_owner_b", "tenant_b");
+    res = await outletsGET(new NextRequest("http://localhost/api/outlets"));
+    assert.equal(res.status, 200);
+    const ownerBOutlets = (await res.json()).outlets;
+    assert.ok(!ownerBOutlets.some((o: any) => o.id === createdBranch.outlet.id || o.tenantId === "tenant_a"));
+    pass("Authorized OWNER creates secondary outlet while MANAGER and cross-tenant OWNER remain blocked");
 
     // 11. Cross-tenant outlet IDs rejected
     setActor("clk_owner_a", "tenant_a");

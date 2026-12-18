@@ -7,7 +7,7 @@
  * or private tenant records in public cache storage.
  */
 
-const CACHE_VERSION = "restronex-v1.2.0";
+const CACHE_VERSION = "restronex-v1.2.1";
 const STATIC_CACHE_NAME = `restronex-static-${CACHE_VERSION}`;
 
 // Pre-cached critical static shell assets
@@ -24,20 +24,25 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(STATIC_CACHE_NAME)
-      .then((cache) => cache.addAll(STATIC_ASSETS))
+      .then((cache) =>
+        Promise.allSettled(STATIC_ASSETS.map((asset) => cache.add(asset)))
+      )
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key.startsWith("restronex-") && key !== STATIC_CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith("restronex-") && key !== STATIC_CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
@@ -45,16 +50,35 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
+  // Never intercept cross-origin requests (e.g. Clerk FAPI, Razorpay, Supabase CDN)
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
   // Never intercept non-GET requests (e.g. POST orders, payments, mutations)
   if (request.method !== "GET") {
     return;
   }
 
-  // PRIVACY RULE: Never cache sensitive API endpoints or authentication routes
+  // Never intercept Next.js RSC flight or router prefetches
+  if (
+    url.searchParams.has("_rsc") ||
+    request.headers.get("RSC") === "1" ||
+    request.headers.get("Next-Router-Prefetch") === "1"
+  ) {
+    return;
+  }
+
+  // PRIVACY & REDIRECT SAFETY: Never intercept API endpoints, auth portals, or protected tenant routes
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/sign-in") ||
     url.pathname.startsWith("/sign-up") ||
+    url.pathname.startsWith("/owner") ||
+    url.pathname.startsWith("/staff") ||
+    url.pathname.startsWith("/app") ||
+    url.pathname.startsWith("/platform") ||
+    url.pathname.startsWith("/checkout") ||
     url.pathname.includes("token") ||
     url.pathname.includes("session")
   ) {
@@ -81,13 +105,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // App Pages: Network-first with graceful offline fallback
+  // Public Top-Level Page Navigations: Network-first with graceful offline fallback
+  if (request.mode !== "navigate") {
+    return;
+  }
+
   event.respondWith(
     fetch(request)
       .then((networkResponse) => networkResponse)
-      .catch(async () => {
+      .catch(async (err) => {
         const cached = await caches.match(request);
         if (cached) return cached;
+        if (request.signal && request.signal.aborted) throw err;
         // Offline placeholder or fallback
         return new Response(
           `<!DOCTYPE html>

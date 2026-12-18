@@ -1,27 +1,76 @@
 export const dynamic = "force-dynamic";
-import { prisma } from "@/lib/db";
 import { getSession, resolveTenantId } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import POSClient from "@/components/app/POSClient";
 import { getEntitlements } from "@/lib/entitlements";
 import { pricingPlans } from "@/lib/brand";
 import { ensureSeedPlans } from "@/lib/seed";
+import { withRlsTransaction } from "@/lib/rls-context";
+import { normalizeValidUpiVpa } from "@/lib/upi";
+import { resolveTenantTaxRates } from "@/lib/money";
 import Link from "next/link";
+import { cookies } from "next/headers";
 
 export default async function POSPage(){
-  const { userId } = await getSession();
+  const { userId, clerkUserId, user } = await getSession();
   if(!userId) redirect("/sign-in?next=/app/pos");
   const tenantId = await resolveTenantId(userId);
   if(!tenantId) redirect("/app/onboarding");
 
+  const rlsCtx = {
+    userId,
+    clerkUserId: clerkUserId ?? null,
+    userEmail: user?.email?.toLowerCase() ?? null,
+    tenantId,
+    accessMode: "tenant_member" as const,
+  };
+
   // Enforce entitlements server-side — do not trust browser, enforce tenant isolation
-  const ent = await getEntitlements(tenantId);
-  const tenant = await prisma.tenant.findUnique({ where:{ id: tenantId }});
+  const ent = await getEntitlements(tenantId, {
+    userId,
+    clerkUserId: clerkUserId ?? null,
+  });
+  const tenant = await withRlsTransaction(rlsCtx, (tx) =>
+    tx.tenant.findUnique({ where: { id: tenantId } })
+  );
 
   // If no active subscription on this tenant, render an informative In-App Card instead of an abrupt redirect
   if (!ent.hasActiveSubscription) {
-    await ensureSeedPlans();
-    const dbPlans = await prisma.subscriptionPlan.findMany({ orderBy: { sortOrder: "asc" } });
+    await ensureSeedPlans({ rlsContext: rlsCtx });
+    const [dbPlans, otherActiveMemberships] = await Promise.all([
+      withRlsTransaction(rlsCtx, (tx) =>
+        tx.subscriptionPlan.findMany({ orderBy: { sortOrder: "asc" } })
+      ),
+      withRlsTransaction(
+        {
+          userId,
+          clerkUserId: clerkUserId ?? null,
+          accessMode: "tenant_discovery",
+        },
+        (tx) =>
+          tx.membership.findMany({
+            where: {
+              userId,
+              tenantId: { not: tenantId },
+              tenant: {
+                subscriptions: {
+                  some: { status: "ACTIVE", currentPeriodEnd: { gte: new Date() } }
+                }
+              }
+            },
+            include: {
+              tenant: {
+                include: {
+                  subscriptions: {
+                    where: { status: "ACTIVE", currentPeriodEnd: { gte: new Date() } },
+                    include: { plan: true }
+                  }
+                }
+              }
+            }
+          })
+      ),
+    ]);
     const starterPlan = dbPlans.find((p) => p.slug === "starter");
     const growthPlan = dbPlans.find((p) => p.slug === "growth");
     const starterRupees = starterPlan
@@ -30,28 +79,6 @@ export default async function POSPage(){
     const growthRupees = growthPlan
       ? Math.round(growthPlan.priceMonthlyPaise / 100)
       : pricingPlans[1].priceMonthly;
-
-    const otherActiveMemberships = await prisma.membership.findMany({
-      where: {
-        userId,
-        tenantId: { not: tenantId },
-        tenant: {
-          subscriptions: {
-            some: { status: "ACTIVE", currentPeriodEnd: { gte: new Date() } }
-          }
-        }
-      },
-      include: {
-        tenant: {
-          include: {
-            subscriptions: {
-              where: { status: "ACTIVE", currentPeriodEnd: { gte: new Date() } },
-              include: { plan: true }
-            }
-          }
-        }
-      }
-    });
 
     return (
       <div className="max-w-3xl mx-auto space-y-6 py-6 text-[#172B25]">
@@ -131,31 +158,49 @@ export default async function POSPage(){
   if (!tenant || !tenant.onboardingComplete) {
     redirect("/app/onboarding");
   }
-  const [outlets, tables, menuItems] = await Promise.all([
-    prisma.outlet.findMany({ where:{ tenantId }, orderBy:{ createdAt:"asc" }}),
-    prisma.table.findMany({ where:{ tenantId }, orderBy:{ number:"asc" }}),
-    prisma.menuItem.findMany({
-      where: { tenantId, isActive: true },
-      include: {
-        category: true,
-        addonLinks: {
-          where: { isActive: true },
+  const { outlets, tables, menuItems, setting, paymentGateway, taxConfigs } = await withRlsTransaction(
+    rlsCtx,
+    async (tx) => {
+      const [outlets, tables, menuItems, setting, paymentGateway, taxConfigs] = await Promise.all([
+        tx.outlet.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" } }),
+        tx.table.findMany({ where: { tenantId }, orderBy: { number: "asc" } }),
+        tx.menuItem.findMany({
+          where: { tenantId, isActive: true },
           include: {
-            addonGroup: {
+            category: true,
+            addonLinks: {
+              where: { isActive: true },
               include: {
-                options: {
-                  where: { isActive: true },
-                  orderBy: { sortOrder: "asc" },
+                addonGroup: {
+                  include: {
+                    options: {
+                      where: { isActive: true },
+                      orderBy: { sortOrder: "asc" },
+                    },
+                  },
                 },
               },
+              orderBy: { sortOrder: "asc" },
             },
           },
-          orderBy: { sortOrder: "asc" },
-        },
-      },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+          orderBy: { name: "asc" },
+        }),
+        tx.restaurantSetting.findUnique({
+          where: { tenantId },
+          select: { receiptHeader: true, gstNumber: true, fssaiNumber: true },
+        }),
+        tx.tenantPaymentGatewayConfig.findUnique({
+          where: { tenantId },
+          select: { provider: true, isEnabled: true, keyId: true, merchantName: true },
+        }),
+        tx.taxConfig.findMany({
+          where: { tenantId },
+          select: { name: true, rateBps: true, isActive: true },
+        }),
+      ]);
+      return { outlets, tables, menuItems, setting, paymentGateway, taxConfigs };
+    }
+  );
   const items = menuItems.map(m=> ({
     id: m.id,
     name: m.name,
@@ -177,5 +222,30 @@ export default async function POSPage(){
     orderTotalPaise: t.orderTotalPaise,
   }));
   const outletData = outlets.map(o=> ({ id:o.id, name:o.name }));
-  return <POSClient initialItems={items} initialTables={tableData} initialOutlets={outletData} />;
+  const brandSettings = {
+    restaurantName: setting?.receiptHeader?.trim() || tenant.name?.trim() || null,
+    gstin: setting?.gstNumber?.trim() || null,
+    fssai: setting?.fssaiNumber?.trim() || null,
+  };
+  const paymentSettings = {
+    upiId:
+      paymentGateway?.isEnabled !== false
+        ? normalizeValidUpiVpa(paymentGateway?.keyId)
+        : null,
+    merchantName: paymentGateway?.merchantName?.trim() || brandSettings.restaurantName || null,
+  };
+  const initialTaxRates = resolveTenantTaxRates(taxConfigs);
+  const cookieStore = await cookies();
+  const preferredOutletId = cookieStore.get("restronex_outlet")?.value;
+  return (
+    <POSClient
+      initialItems={items}
+      initialTables={tableData}
+      initialOutlets={outletData}
+      initialBrandSettings={brandSettings}
+      initialPaymentSettings={paymentSettings}
+      initialTaxRates={initialTaxRates}
+      initialSelectedOutletId={preferredOutletId}
+    />
+  );
 }

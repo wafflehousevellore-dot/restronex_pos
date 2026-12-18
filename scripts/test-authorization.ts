@@ -442,6 +442,14 @@ async function main() {
     integrationConfig: {
       findUnique: async () => null,
     },
+    restaurantSetting: {
+      findUnique: async ({ where }: any) => ({
+        tenantId: where?.tenantId || "tenant_a",
+        receiptHeader: "Mock Kitchen",
+        gstNumber: null,
+        fssaiNumber: null,
+      }),
+    },
     menuItem: {
       findUnique: async ({ where }: any) => store.menuItems.get(where.id) || null,
       findFirst: async ({ where }: any) =>
@@ -536,6 +544,9 @@ async function main() {
             }
             return 1;
           };
+        }
+        if (prop === "$queryRaw") {
+          return async () => [{ allowed: true, current_count: 1, reset_at: new Date(Date.now() + 60000) }];
         }
         const key = String(prop);
         const delegate = target[key];

@@ -3,9 +3,31 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 
 const isProd = process.env.NODE_ENV === "production";
 
+function normalizeOrigin(rawUrl: string | undefined): string | null {
+  const trimmed = (rawUrl || "").trim();
+  if (!trimmed) return null;
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return null;
+  }
+}
+
+function resolveAdditionalDevOrigins(rawUrl: string | undefined): string[] {
+  const trimmed = (rawUrl || "").trim();
+  if (!trimmed || trimmed.includes("localhost")) return [];
+  try {
+    const hostname = new URL(trimmed).hostname;
+    return hostname ? [hostname] : [];
+  } catch {
+    return [];
+  }
+}
+
 function resolveAllowedCorsOrigin(): string | null {
-  if (process.env.NEXT_PUBLIC_APP_URL) {
-    return process.env.NEXT_PUBLIC_APP_URL;
+  const explicitOrigin = normalizeOrigin(process.env.NEXT_PUBLIC_APP_URL);
+  if (explicitOrigin) {
+    return explicitOrigin;
   }
   if (process.env.VERCEL_URL) {
     return `https://${process.env.VERCEL_URL}`;
@@ -48,9 +70,7 @@ const nextConfig: NextConfig = {
     "*.e2b.dev",
     "*.amazonaws.com",
     "*.arena.ai",
-    ...(process.env.NEXT_PUBLIC_APP_URL && !process.env.NEXT_PUBLIC_APP_URL.includes("localhost")
-      ? [new URL(process.env.NEXT_PUBLIC_APP_URL).hostname]
-      : []),
+    ...resolveAdditionalDevOrigins(process.env.NEXT_PUBLIC_APP_URL),
   ],
   async redirects() {
     return [
@@ -103,9 +123,12 @@ const nextConfig: NextConfig = {
 
 // Sentry configuration wrapper
 export default withSentryConfig(nextConfig, {
-  org: "restronex",
-  project: "restronex",
+  org: process.env.SENTRY_ORG || "restronex",
+  project: process.env.SENTRY_PROJECT || "restronex",
   silent: !process.env.CI,
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+  },
   widenClientFileUpload: true,
   reactComponentAnnotation: {
     enabled: true,

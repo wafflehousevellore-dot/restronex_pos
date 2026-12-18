@@ -84,6 +84,11 @@ interface ProductFormModalProps {
   tenantId?: string;
 }
 
+function formatPaiseForInput(paise: number): string {
+  if (!Number.isFinite(paise)) return "";
+  return paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2);
+}
+
 export function ProductFormModal({
   isOpen,
   onClose,
@@ -119,7 +124,7 @@ export function ProductFormModal({
     if (product) {
       setName(product.name);
       setCategoryId(product.categoryId);
-      setPriceRupees((product.pricePaise / 100).toFixed(0));
+      setPriceRupees(formatPaiseForInput(product.pricePaise));
       setIsVeg(product.isVeg);
       setDescription(product.description || "");
       setImageUrl(product.imageUrl || null);
@@ -132,7 +137,7 @@ export function ProductFormModal({
         setVariants(
           product.variants.map((v) => ({
             name: v.name,
-            priceRupees: (v.pricePaise / 100).toFixed(0),
+            priceRupees: formatPaiseForInput(v.pricePaise),
             isActive: v.isActive ?? true,
           }))
         );

@@ -1,8 +1,10 @@
 export const dynamic = "force-dynamic";
 
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext } from "@/lib/server-auth";
+import { normalizeValidUpiVpa } from "@/lib/upi";
+import { resolveTenantTaxRates } from "@/lib/money";
 import POSClient from "@/components/app/POSClient";
 import Link from "next/link";
 import { AlertCircle, Lock } from "lucide-react";
@@ -56,47 +58,69 @@ export default async function StaffPOSPage() {
     redirect("/staff/login");
   }
 
-  const { membership } = context;
+  const { user, membership } = context;
   const tenantId = membership.tenantId;
 
-  // Filter outlets strictly by the staff member's authorized list
+  // Filter outlets strictly by the staff member's authorized list (fail-closed if empty)
   const authorizedOutletIds = membership.authorizedOutlets.map((o) => o.id);
-  const outletFilter =
-    authorizedOutletIds.length > 0 ? { id: { in: authorizedOutletIds } } : {};
-  const tableFilter =
-    authorizedOutletIds.length > 0 ? { outletId: { in: authorizedOutletIds } } : {};
+  const rlsCtx = {
+    userId: user.id,
+    clerkUserId: user.clerkUserId ?? null,
+    userEmail: user.email?.toLowerCase() ?? null,
+    tenantId,
+    outletId: authorizedOutletIds.length === 1 ? authorizedOutletIds[0] : null,
+    accessMode: "tenant_member" as const,
+  };
 
-  const [outlets, tables, menuItems] = await Promise.all([
-    prisma.outlet.findMany({
-      where: { tenantId, status: "ACTIVE", ...outletFilter },
-      orderBy: { createdAt: "asc" },
-    }),
-    prisma.table.findMany({
-      where: { tenantId, ...tableFilter },
-      orderBy: { number: "asc" },
-    }),
-    prisma.menuItem.findMany({
-      where: { tenantId, isActive: true },
-      include: {
-        category: true,
-        addonLinks: {
-          where: { isActive: true },
+  const { outlets, tables, menuItems, setting, paymentGateway, taxConfigs } = await withRlsTransaction(
+    rlsCtx,
+    async (tx) => {
+      const [outlets, tables, menuItems, setting, paymentGateway, taxConfigs] = await Promise.all([
+        tx.outlet.findMany({
+          where: { tenantId, status: "ACTIVE", id: { in: authorizedOutletIds } },
+          orderBy: { createdAt: "asc" },
+        }),
+        tx.table.findMany({
+          where: { tenantId, outletId: { in: authorizedOutletIds } },
+          orderBy: { number: "asc" },
+        }),
+        tx.menuItem.findMany({
+          where: { tenantId, isActive: true },
           include: {
-            addonGroup: {
+            category: true,
+            addonLinks: {
+              where: { isActive: true },
               include: {
-                options: {
-                  where: { isActive: true },
-                  orderBy: { sortOrder: "asc" },
+                addonGroup: {
+                  include: {
+                    options: {
+                      where: { isActive: true },
+                      orderBy: { sortOrder: "asc" },
+                    },
+                  },
                 },
               },
+              orderBy: { sortOrder: "asc" },
             },
           },
-          orderBy: { sortOrder: "asc" },
-        },
-      },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+          orderBy: { name: "asc" },
+        }),
+        tx.restaurantSetting.findUnique({
+          where: { tenantId },
+          select: { receiptHeader: true, gstNumber: true, fssaiNumber: true },
+        }),
+        tx.tenantPaymentGatewayConfig.findUnique({
+          where: { tenantId },
+          select: { provider: true, isEnabled: true, keyId: true, merchantName: true },
+        }),
+        tx.taxConfig.findMany({
+          where: { tenantId },
+          select: { name: true, rateBps: true, isActive: true },
+        }),
+      ]);
+      return { outlets, tables, menuItems, setting, paymentGateway, taxConfigs };
+    }
+  );
 
   const items = menuItems.map((m) => ({
     id: m.id,
@@ -121,10 +145,31 @@ export default async function StaffPOSPage() {
   }));
 
   const outletData = outlets.map((o) => ({ id: o.id, name: o.name }));
+  const brandSettings = {
+    restaurantName: setting?.receiptHeader?.trim() || membership.tenant.name?.trim() || null,
+    gstin: setting?.gstNumber?.trim() || null,
+    fssai: setting?.fssaiNumber?.trim() || null,
+  };
+  const paymentSettings = {
+    upiId:
+      paymentGateway?.isEnabled !== false
+        ? normalizeValidUpiVpa(paymentGateway?.keyId)
+        : null,
+    merchantName: paymentGateway?.merchantName?.trim() || brandSettings.restaurantName || null,
+  };
+
+  const initialTaxRates = resolveTenantTaxRates(taxConfigs);
 
   return (
     <div className="space-y-4">
-      <POSClient initialItems={items} initialTables={tableData} initialOutlets={outletData} />
+      <POSClient
+        initialItems={items}
+        initialTables={tableData}
+        initialOutlets={outletData}
+        initialBrandSettings={brandSettings}
+        initialPaymentSettings={paymentSettings}
+        initialTaxRates={initialTaxRates}
+      />
     </div>
   );
 }
