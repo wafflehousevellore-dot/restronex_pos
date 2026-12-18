@@ -1,22 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
-import { resolveTenantId } from "@/lib/auth";
 import {
   getAuthenticatedUser,
-  requireOrganizationAccess,
-  assertOutletOwnedByTenant,
   authErrorResponse,
+  requireOutletAccess,
 } from "@/lib/server-auth";
+import { resolveMarketplaceAccess } from "@/lib/marketplace-access";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getAuthenticatedUser();
-    if (!user) {
+    const authUser = await getAuthenticatedUser();
+    if (!authUser) {
       return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
     }
-    const userId = user.id;
 
     let body: any;
     try {
@@ -25,59 +23,62 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
 
-    const { serviceId, outletId, config } = body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+
+    const rawServiceId = body.serviceId;
+    const serviceId = typeof rawServiceId === "string" ? rawServiceId.trim() : "";
     if (!serviceId) {
       return NextResponse.json({ error: "Missing serviceId parameter" }, { status: 400 });
     }
 
-    const requestedTenantId = body.tenantId || req.nextUrl.searchParams.get("tenantId") || null;
-    const isAdminBypass = Boolean(user.isPlatformAdmin && requestedTenantId);
-    const tenantId = isAdminBypass
-      ? requestedTenantId!
-      : await resolveTenantId(userId, requestedTenantId, {
-          allowPlatformAdmin: true,
-          verifiedPlatformAdmin: user.isPlatformAdmin,
-        });
-    if (!tenantId) {
-      return NextResponse.json({ error: "No active restaurant organization context" }, { status: 400 });
+    const rawOutletId = body.outletId;
+    if (rawOutletId !== undefined && rawOutletId !== null && typeof rawOutletId !== "string") {
+      return NextResponse.json({ error: "Invalid outletId parameter" }, { status: 400 });
+    }
+    const cleanOutletId = typeof rawOutletId === "string" && rawOutletId.trim() ? rawOutletId.trim() : null;
+    const config = body.config;
+
+    const rawRequestedTenantId = body.tenantId ?? req.nextUrl.searchParams.get("tenantId") ?? null;
+    const requestedTenantId =
+      typeof rawRequestedTenantId === "string" && rawRequestedTenantId.trim()
+        ? rawRequestedTenantId.trim()
+        : null;
+
+    const access = await resolveMarketplaceAccess(requestedTenantId, {
+      user: authUser,
+      requireManager: true,
+      forbiddenMessage:
+        "Insufficient permissions. Only Restaurant Owners and Managers can activate marketplace modules.",
+    });
+    if (!access.ok || !access.ctx) {
+      return access.response!;
     }
 
-    const rlsCtx = {
-      userId,
-      clerkUserId: user.clerkUserId ?? null,
-      userEmail: user.email,
-      tenantId,
-      accessMode: isAdminBypass ? ("platform_admin" as const) : ("tenant_member" as const),
-    };
+    const { user, tenantId, membership, rlsCtx } = access.ctx;
+    const userId = user.id;
 
-    const mem = isAdminBypass
-      ? await withRlsTransaction(rlsCtx, (tx) =>
-          tx.membership.findFirst({ where: { userId, tenantId, status: "ACTIVE" } })
-        )
-      : await requireOrganizationAccess(userId, tenantId);
-
-    const isOwnerOrManager = Boolean(
-      user.isPlatformAdmin ||
-      ["OWNER", "MANAGER", "HEAD_OFFICE", "ORG_ADMIN", "OUTLET_MANAGER"].includes(mem?.role || "")
-    );
-
-    if (!isOwnerOrManager) {
-      return NextResponse.json(
-        { error: "Insufficient permissions. Only Restaurant Owners and Managers can activate marketplace modules." },
-        { status: 403 }
-      );
-    }
-
-    if (outletId) {
-      await assertOutletOwnedByTenant(String(outletId), tenantId, {
-        userId,
-        clerkUserId: user.clerkUserId ?? null,
-      });
+    if (cleanOutletId && membership) {
+      await requireOutletAccess(membership, cleanOutletId);
     }
 
     const txOutcome = await withRlsTransaction(
-      { ...rlsCtx, outletId: mem?.outletId ?? null },
+      { ...rlsCtx, outletId: cleanOutletId ?? rlsCtx.outletId },
       async (tx) => {
+        if (cleanOutletId) {
+          const validOutlet = await tx.outlet.findFirst({
+            where: { id: cleanOutletId, tenantId, status: "ACTIVE" },
+            select: { id: true },
+          });
+          if (!validOutlet) {
+            return {
+              error: "Outlet not found or does not belong to this restaurant",
+              status: 403 as const,
+            };
+          }
+        }
+
         const service = await tx.marketplaceService.findUnique({
           where: { id: serviceId },
         });
@@ -166,7 +167,7 @@ export async function POST(req: NextRequest) {
             tenantId,
             serviceId,
             status: targetStatus,
-            applicableOutletId: outletId || null,
+            applicableOutletId: cleanOutletId || null,
             configJson: config ? JSON.stringify(config) : null,
             activatedAt: new Date(),
             activatedByUserId: userId,
@@ -174,7 +175,7 @@ export async function POST(req: NextRequest) {
           },
           update: {
             status: targetStatus,
-            applicableOutletId: outletId || undefined,
+            applicableOutletId: cleanOutletId || undefined,
             configJson: config ? JSON.stringify(config) : undefined,
             deactivatedAt: null,
           },
@@ -190,7 +191,7 @@ export async function POST(req: NextRequest) {
             detailsJson: JSON.stringify({
               planTier,
               status: targetStatus,
-              outletId: outletId || "ALL_OUTLETS",
+              outletId: cleanOutletId || "ALL_OUTLETS",
             }),
           },
         });

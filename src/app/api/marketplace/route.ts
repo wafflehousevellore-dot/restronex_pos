@@ -1,64 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
-import { resolveTenantId } from "@/lib/auth";
-import {
-  getAuthenticatedUser,
-  requireOrganizationAccess,
-  authErrorResponse,
-} from "@/lib/server-auth";
+import { authErrorResponse } from "@/lib/server-auth";
+import { resolveMarketplaceAccess } from "@/lib/marketplace-access";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await getAuthenticatedUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-    }
-    const userId = user.id;
-
-    const requestedTenantId = req.nextUrl.searchParams.get("tenantId");
-    const isAdminBypass = Boolean(user.isPlatformAdmin && requestedTenantId);
-
-    const tenantId = isAdminBypass
-      ? requestedTenantId!
-      : await resolveTenantId(userId, requestedTenantId, {
-          allowPlatformAdmin: true,
-          verifiedPlatformAdmin: user.isPlatformAdmin,
-        });
-    if (!tenantId) {
-      return NextResponse.json({ error: "No active restaurant organization context" }, { status: 400 });
+    const requestedTenantId = req.nextUrl.searchParams.get("tenantId")?.trim() || null;
+    const access = await resolveMarketplaceAccess(requestedTenantId);
+    if (!access.ok || !access.ctx) {
+      return access.response!;
     }
 
-    const rlsCtx = isAdminBypass
-      ? {
-          userId,
-          clerkUserId: user.clerkUserId ?? null,
-          userEmail: user.email,
-          tenantId,
-          accessMode: "platform_admin" as const,
-        }
-      : {
-          userId,
-          clerkUserId: user.clerkUserId ?? null,
-          userEmail: user.email,
-          tenantId,
-          accessMode: "tenant_member" as const,
-        };
-
-    const mem = isAdminBypass
-      ? await withRlsTransaction(rlsCtx, (tx) =>
-          tx.membership.findFirst({ where: { userId, tenantId, status: "ACTIVE" } })
-        )
-      : await requireOrganizationAccess(userId, tenantId);
-
-    const isOwnerOrManager = Boolean(
-      user.isPlatformAdmin ||
-      ["OWNER", "MANAGER", "HEAD_OFFICE", "ORG_ADMIN", "OUTLET_MANAGER"].includes(mem?.role || "")
-    );
+    const { tenantId, isOwnerOrManager, rlsCtx } = access.ctx;
 
     const { activeSub, allServices, activations } = await withRlsTransaction(
-      { ...rlsCtx, outletId: mem?.outletId ?? null },
+      rlsCtx,
       async (tx) => {
         const activeSub = await tx.subscription.findFirst({
           where: {

@@ -9,7 +9,6 @@ import {
 } from "../core/integration-types";
 import { EncryptionError } from "../core/integration-errors";
 
-const ENCRYPTION_SECRET = process.env.AGGREGATOR_ENCRYPTION_KEY || "restronex_enterprise_secret_key_32_bytes_len!";
 const ALGORITHM = "aes-256-gcm";
 
 export class AggregatorConnectionService {
@@ -19,7 +18,7 @@ export class AggregatorConnectionService {
   public static encryptCredentials(credentials: AggregatorCredentials): string {
     try {
       const iv = crypto.randomBytes(12);
-      const key = crypto.createHash("sha256").update(ENCRYPTION_SECRET).digest();
+      const key = crypto.createHash("sha256").update(this.getPrimaryPassphrase()).digest();
       const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
       
       const json = JSON.stringify(credentials);
@@ -37,26 +36,85 @@ export class AggregatorConnectionService {
     }
   }
 
+  private static getPrimaryPassphrase(): string {
+    return (
+      process.env.AGGREGATOR_ENCRYPTION_KEY?.trim() ||
+      "restronex_enterprise_secret_key_32_bytes_len!"
+    );
+  }
+
+  private static getCandidateKeys(): Buffer[] {
+    const primaryEnv = process.env.AGGREGATOR_ENCRYPTION_KEY?.trim() || "";
+    const legacyList = (process.env.AGGREGATOR_ENCRYPTION_LEGACY_KEYS || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const legacySingle = process.env.AGGREGATOR_ENCRYPTION_KEY_LEGACY?.trim() || "";
+    const allowDefault =
+      !primaryEnv || process.env.ALLOW_LEGACY_DEFAULT_KEY_DECRYPT === "true";
+
+    const uniqueSecrets = Array.from(
+      new Set(
+        [
+          this.getPrimaryPassphrase(),
+          ...legacyList,
+          legacySingle,
+          ...(allowDefault ? ["restronex_enterprise_secret_key_32_bytes_len!"] : []),
+        ].filter(Boolean)
+      )
+    );
+    return uniqueSecrets.map((s) => crypto.createHash("sha256").update(s).digest());
+  }
+
+  /**
+   * Decrypt sensitive credentials using AES-256-GCM with optional legacy key-ring fallback
+   */
+  public static decryptCredentialsWithMetadata(encryptedJson?: string | null): {
+    credentials: AggregatorCredentials;
+    usedPrimaryKey: boolean;
+    keyIndex: number;
+  } {
+    if (!encryptedJson) {
+      return { credentials: {}, usedPrimaryKey: false, keyIndex: -1 };
+    }
+    try {
+      const parsed = JSON.parse(encryptedJson);
+      if (!parsed?.iv || !parsed?.data || !parsed?.tag) {
+        return { credentials: {}, usedPrimaryKey: false, keyIndex: -1 };
+      }
+
+      const iv = Buffer.from(parsed.iv, "hex");
+      const tag = Buffer.from(parsed.tag, "hex");
+      const keys = this.getCandidateKeys();
+
+      for (let i = 0; i < keys.length; i++) {
+        try {
+          const decipher = crypto.createDecipheriv(ALGORITHM, keys[i], iv);
+          decipher.setAuthTag(tag);
+
+          let decrypted = decipher.update(parsed.data, "hex", "utf8");
+          decrypted += decipher.final("utf8");
+
+          return {
+            credentials: JSON.parse(decrypted),
+            usedPrimaryKey: i === 0,
+            keyIndex: i,
+          };
+        } catch {
+          // Try next candidate key
+        }
+      }
+      return { credentials: {}, usedPrimaryKey: false, keyIndex: -1 };
+    } catch {
+      return { credentials: {}, usedPrimaryKey: false, keyIndex: -1 };
+    }
+  }
+
   /**
    * Decrypt sensitive credentials using AES-256-GCM
    */
   public static decryptCredentials(encryptedJson?: string | null): AggregatorCredentials {
-    if (!encryptedJson) return {};
-    try {
-      const parsed = JSON.parse(encryptedJson);
-      if (!parsed.iv || !parsed.data || !parsed.tag) return {};
-
-      const key = crypto.createHash("sha256").update(ENCRYPTION_SECRET).digest();
-      const decipher = crypto.createDecipheriv(ALGORITHM, key, Buffer.from(parsed.iv, "hex"));
-      decipher.setAuthTag(Buffer.from(parsed.tag, "hex"));
-
-      let decrypted = decipher.update(parsed.data, "hex", "utf8");
-      decrypted += decipher.final("utf8");
-
-      return JSON.parse(decrypted);
-    } catch {
-      return {};
-    }
+    return this.decryptCredentialsWithMetadata(encryptedJson).credentials;
   }
 
   /**

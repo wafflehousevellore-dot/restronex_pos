@@ -109,18 +109,35 @@ export function encryptTotpSecret(plainBase32: string): string {
   return `v1:${iv.toString("base64url")}:${tag.toString("base64url")}:${encrypted.toString("base64url")}`;
 }
 
-export function decryptTotpSecret(payload: string): string {
+export function decryptTotpSecretWithMetadata(payload: string): {
+  plainBase32: string;
+  usedPrimaryKey: boolean;
+} {
   const parts = payload.split(":");
   if (parts.length !== 4 || parts[0] !== "v1") {
     throw new Error("Invalid encrypted TOTP secret payload.");
   }
-  const key = deriveAesKey();
   const iv = Buffer.from(parts[1], "base64url");
   const tag = Buffer.from(parts[2], "base64url");
   const ciphertext = Buffer.from(parts[3], "base64url");
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+
+  const secrets = getCandidateMasterSecrets();
+  for (let i = 0; i < secrets.length; i++) {
+    try {
+      const key = deriveAesKeyForSecret(secrets[i]);
+      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+      decipher.setAuthTag(tag);
+      const plainBase32 = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+      return { plainBase32, usedPrimaryKey: i === 0 };
+    } catch {
+      // Try next candidate secret in key-ring
+    }
+  }
+  throw new Error("Failed to decrypt TOTP secret with any configured candidate key.");
+}
+
+export function decryptTotpSecret(payload: string): string {
+  return decryptTotpSecretWithMetadata(payload).plainBase32;
 }
 
 export function computeTotpAtStep(secretBuffer: Buffer, counterStep: number): string {
@@ -186,12 +203,47 @@ export function generateBackupCodes(count = 8): string[] {
   return codes;
 }
 
+function getCandidateMasterSecrets(): string[] {
+  const legacyList = (process.env.PLATFORM_MFA_LEGACY_SECRETS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const legacySingle = process.env.PLATFORM_MFA_LEGACY_SECRET?.trim() || "";
+  const clerkSecret = process.env.CLERK_SECRET_KEY?.trim() || "";
+  const jwtSecret = process.env.JWT_SECRET?.trim() || "";
+
+  return Array.from(
+    new Set([getMasterSecret(), ...legacyList, legacySingle, clerkSecret, jwtSecret].filter(Boolean))
+  );
+}
+
+function deriveAesKeyForSecret(secret: string): Buffer {
+  return crypto
+    .createHash("sha256")
+    .update(`restronex-platform-totp-aes-v1:${secret}`)
+    .digest();
+}
+
+function deriveHmacKeyForSecret(secret: string): Buffer {
+  return crypto
+    .createHash("sha256")
+    .update(`restronex-platform-totp-hmac-v1:${secret}`)
+    .digest();
+}
+
 export function hashBackupCode(rawCode: string): string {
   const norm = normalizeBackupCode(rawCode);
   return crypto
     .createHmac("sha256", deriveHmacKey())
     .update(`backup-v1:${norm}`)
     .digest("hex");
+}
+
+function hashBackupCodeWithSecret(norm: string, secret: string): Buffer {
+  return crypto
+    .createHmac("sha256", deriveHmacKeyForSecret(secret))
+    .update(`backup-v1:${norm}`)
+    .digest();
 }
 
 export function serializeBackupCodes(plainCodes: string[]): string {
@@ -229,15 +281,19 @@ export function verifyAndConsumeBackupCode(
     return { valid: false };
   }
 
-  const candidateHash = Buffer.from(hashBackupCode(norm), "hex");
+  const candidateHashes = getCandidateMasterSecrets().map((sec) =>
+    hashBackupCodeWithSecret(norm, sec)
+  );
   let matchedIndex = -1;
-  for (let i = 0; i < entries.length; i++) {
+  for (let i = 0; i < entries.length && matchedIndex === -1; i++) {
     const entry = entries[i];
     if (!entry || entry.usedAt || !entry.hash) continue;
     const storedBuf = Buffer.from(entry.hash, "hex");
-    if (storedBuf.length === candidateHash.length && crypto.timingSafeEqual(storedBuf, candidateHash)) {
-      matchedIndex = i;
-      break;
+    for (const candidateHash of candidateHashes) {
+      if (storedBuf.length === candidateHash.length && crypto.timingSafeEqual(storedBuf, candidateHash)) {
+        matchedIndex = i;
+        break;
+      }
     }
   }
 
@@ -294,14 +350,16 @@ export function verifyPlatformMfaSessionToken(
   const [encoded, providedSig] = token.split(".");
   if (!encoded || !providedSig) return false;
 
-  const expectedSig = crypto
-    .createHmac("sha256", deriveHmacKey())
-    .update(encoded)
-    .digest("base64url");
-
   const bufA = Buffer.from(providedSig, "utf8");
-  const bufB = Buffer.from(expectedSig, "utf8");
-  if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
+  const matched = getCandidateMasterSecrets().some((secret) => {
+    const expectedSig = crypto
+      .createHmac("sha256", deriveHmacKeyForSecret(secret))
+      .update(encoded)
+      .digest("base64url");
+    const bufB = Buffer.from(expectedSig, "utf8");
+    return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+  });
+  if (!matched) {
     return false;
   }
 

@@ -1,21 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
-import { resolveTenantId } from "@/lib/auth";
-import {
-  getAuthenticatedUser,
-  requireOrganizationAccess,
-  authErrorResponse,
-} from "@/lib/server-auth";
+import { getAuthenticatedUser, authErrorResponse } from "@/lib/server-auth";
+import { resolveMarketplaceAccess } from "@/lib/marketplace-access";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getAuthenticatedUser();
-    if (!user) {
+    const authUser = await getAuthenticatedUser();
+    if (!authUser) {
       return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
     }
-    const userId = user.id;
 
     let body: any;
     try {
@@ -24,51 +19,37 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
 
-    const { serviceId } = body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+
+    const rawServiceId = body.serviceId;
+    const serviceId = typeof rawServiceId === "string" ? rawServiceId.trim() : "";
     if (!serviceId) {
       return NextResponse.json({ error: "Missing serviceId parameter" }, { status: 400 });
     }
 
-    const requestedTenantId = body.tenantId || req.nextUrl.searchParams.get("tenantId") || null;
-    const isAdminBypass = Boolean(user.isPlatformAdmin && requestedTenantId);
-    const tenantId = isAdminBypass
-      ? requestedTenantId!
-      : await resolveTenantId(userId, requestedTenantId, {
-          allowPlatformAdmin: true,
-          verifiedPlatformAdmin: user.isPlatformAdmin,
-        });
-    if (!tenantId) {
-      return NextResponse.json({ error: "No active restaurant organization context" }, { status: 400 });
+    const rawRequestedTenantId = body.tenantId ?? req.nextUrl.searchParams.get("tenantId") ?? null;
+    const requestedTenantId =
+      typeof rawRequestedTenantId === "string" && rawRequestedTenantId.trim()
+        ? rawRequestedTenantId.trim()
+        : null;
+
+    const access = await resolveMarketplaceAccess(requestedTenantId, {
+      user: authUser,
+      requireManager: true,
+      forbiddenMessage:
+        "Insufficient permissions. Only Restaurant Owners and Managers can modify marketplace services.",
+    });
+    if (!access.ok || !access.ctx) {
+      return access.response!;
     }
 
-    const rlsCtx = {
-      userId,
-      clerkUserId: user.clerkUserId ?? null,
-      userEmail: user.email,
-      tenantId,
-      accessMode: isAdminBypass ? ("platform_admin" as const) : ("tenant_member" as const),
-    };
-
-    const mem = isAdminBypass
-      ? await withRlsTransaction(rlsCtx, (tx) =>
-          tx.membership.findFirst({ where: { userId, tenantId, status: "ACTIVE" } })
-        )
-      : await requireOrganizationAccess(userId, tenantId);
-
-    const isOwnerOrManager = Boolean(
-      user.isPlatformAdmin ||
-      ["OWNER", "MANAGER", "HEAD_OFFICE", "ORG_ADMIN", "OUTLET_MANAGER"].includes(mem?.role || "")
-    );
-
-    if (!isOwnerOrManager) {
-      return NextResponse.json(
-        { error: "Insufficient permissions. Only Restaurant Owners and Managers can modify marketplace services." },
-        { status: 403 }
-      );
-    }
+    const { user, tenantId, rlsCtx } = access.ctx;
+    const userId = user.id;
 
     const txOutcome = await withRlsTransaction(
-      { ...rlsCtx, outletId: mem?.outletId ?? null },
+      rlsCtx,
       async (tx) => {
         const service = await tx.marketplaceService.findUnique({
           where: { id: serviceId },
@@ -81,6 +62,21 @@ export async function POST(req: NextRequest) {
           return {
             error: `"${service.name}" is a core POS operating module essential for restaurant billing and cannot be disabled.`,
             status: 400 as const,
+          };
+        }
+
+        const existingActivation = await tx.organizationServiceActivation.findUnique({
+          where: {
+            tenantId_serviceId: {
+              tenantId,
+              serviceId,
+            },
+          },
+        });
+        if (!existingActivation || existingActivation.status === "DEACTIVATED") {
+          return {
+            error: `Service "${service.name}" is not currently active for this restaurant`,
+            status: 404 as const,
           };
         }
 

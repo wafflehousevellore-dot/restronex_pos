@@ -10,15 +10,21 @@ const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12; // Standard 96-bit IV for GCM
 const AUTH_TAG_LENGTH = 16;
 
-function getEncryptionKey(): Buffer {
-  const secret =
-    process.env.PAYMENT_ENCRYPTION_KEY ||
-    process.env.RAZORPAY_KEY_SECRET ||
-    process.env.CLERK_SECRET_KEY ||
-    "restronex-default-secure-passphrase-32b";
+function deriveEncryptionKeyFromPassphrase(passphrase: string): Buffer {
+  return crypto.createHash("sha256").update(passphrase).digest();
+}
 
-  // Derive 32-byte key using SHA-256
-  return crypto.createHash("sha256").update(secret).digest();
+function getPrimaryEncryptionPassphrase(): string {
+  return (
+    process.env.PAYMENT_ENCRYPTION_KEY?.trim() ||
+    process.env.RAZORPAY_KEY_SECRET?.trim() ||
+    process.env.CLERK_SECRET_KEY?.trim() ||
+    "restronex-default-secure-passphrase-32b"
+  );
+}
+
+function getEncryptionKey(): Buffer {
+  return deriveEncryptionKeyFromPassphrase(getPrimaryEncryptionPassphrase());
 }
 
 /**
@@ -38,30 +44,89 @@ export function encryptSecret(plaintext: string): string {
   return `${iv.toString("hex")}:${authTag}:${encrypted}`;
 }
 
+export function getEncryptionKeyCandidates(): Buffer[] {
+  const configuredPrimary = process.env.PAYMENT_ENCRYPTION_KEY?.trim() || "";
+  const razorpaySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || "";
+  const clerkSecret = process.env.CLERK_SECRET_KEY?.trim() || "";
+  const legacyList = (process.env.PAYMENT_ENCRYPTION_LEGACY_KEYS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const legacySingle = process.env.PAYMENT_ENCRYPTION_LEGACY_KEY?.trim() || "";
+  const hasRealSecret = Boolean(configuredPrimary || razorpaySecret || clerkSecret);
+  const allowDefaultLegacy =
+    !hasRealSecret || process.env.ALLOW_LEGACY_DEFAULT_KEY_DECRYPT === "true";
+
+  const rawCandidates = [
+    getPrimaryEncryptionPassphrase(),
+    ...legacyList,
+    legacySingle,
+    razorpaySecret,
+    clerkSecret,
+    ...(allowDefaultLegacy ? ["restronex-default-secure-passphrase-32b"] : []),
+  ].filter(Boolean);
+
+  const uniquePassphrases = Array.from(new Set(rawCandidates));
+  return uniquePassphrases.map((secret) => deriveEncryptionKeyFromPassphrase(secret));
+}
+
 /**
- * Decrypts a stored secret string.
+ * Decrypts a ciphertext payload with candidate key-ring fallback and returns key provenance.
+ */
+export function decryptSecretWithMetadata(
+  encryptedPayload: string | null | undefined
+): { plaintext: string | null; usedPrimaryKey: boolean; keyIndex: number } {
+  if (!encryptedPayload) {
+    return { plaintext: null, usedPrimaryKey: false, keyIndex: -1 };
+  }
+  const parts = encryptedPayload.split(":");
+  if (parts.length !== 3) {
+    return { plaintext: null, usedPrimaryKey: false, keyIndex: -1 };
+  }
+
+  const [ivHex, authTagHex, encryptedHex] = parts;
+  let iv: Buffer;
+  let authTag: Buffer;
+  try {
+    iv = Buffer.from(ivHex, "hex");
+    authTag = Buffer.from(authTagHex, "hex");
+    if (iv.length === 0 || authTag.length !== AUTH_TAG_LENGTH) {
+      return { plaintext: null, usedPrimaryKey: false, keyIndex: -1 };
+    }
+  } catch {
+    return { plaintext: null, usedPrimaryKey: false, keyIndex: -1 };
+  }
+
+  const candidates = getEncryptionKeyCandidates();
+  for (let i = 0; i < candidates.length; i++) {
+    try {
+      const decipher = crypto.createDecipheriv(ALGORITHM, candidates[i], iv, {
+        authTagLength: AUTH_TAG_LENGTH,
+      });
+      decipher.setAuthTag(authTag);
+
+      let decrypted = decipher.update(encryptedHex, "hex", "utf8");
+      decrypted += decipher.final("utf8");
+      return {
+        plaintext: decrypted,
+        usedPrimaryKey: i === 0,
+        keyIndex: i,
+      };
+    } catch {
+      // Try next candidate key in key-ring
+    }
+  }
+
+  console.error("Decryption failed across all configured candidate keys");
+  return { plaintext: null, usedPrimaryKey: false, keyIndex: -1 };
+}
+
+/**
+ * Decrypts a `iv:authTag:encryptedData` ciphertext payload using AES-256-GCM.
+ * Supports seamless legacy fallback decryption during key rotation.
  */
 export function decryptSecret(encryptedPayload: string | null | undefined): string | null {
-  if (!encryptedPayload) return null;
-  try {
-    const parts = encryptedPayload.split(":");
-    if (parts.length !== 3) return null;
-
-    const [ivHex, authTagHex, encryptedHex] = parts;
-    const key = getEncryptionKey();
-    const iv = Buffer.from(ivHex, "hex");
-    const authTag = Buffer.from(authTagHex, "hex");
-
-    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv, { authTagLength: AUTH_TAG_LENGTH });
-    decipher.setAuthTag(authTag);
-
-    let decrypted = decipher.update(encryptedHex, "hex", "utf8");
-    decrypted += decipher.final("utf8");
-    return decrypted;
-  } catch (error) {
-    console.error("Decryption failed:", error);
-    return null;
-  }
+  return decryptSecretWithMetadata(encryptedPayload).plaintext;
 }
 
 /**
