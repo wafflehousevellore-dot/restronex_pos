@@ -27,18 +27,22 @@ export function getPrisma(): PrismaClient {
   }
 
   const isServerless = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  const usesPgBouncer =
+    rawDbUrl.includes("pgbouncer=true") || /:6543(\/|\?|$)/.test(rawDbUrl);
 
-  // Respect Supavisor transaction pooler on port 6543 (?pgbouncer=true) for high-concurrency scaling.
-  // Port 5432 enforces a strict 15-client session mode limit in Supavisor (EMAXCONNSESSION).
-  const poolMax = isServerless
-    ? Number(process.env.PG_POOL_MAX || 1)
-    : Number(process.env.PG_POOL_MAX || 10);
+  // Respect Supavisor transaction pooler on port 6543 (?pgbouncer=true) for concurrent serverless requests,
+  // avoiding single-socket P2028 starvation across overlapping webhook/checkout calls;
+  // port 5432 stays capped at 1 client per isolate due to Supavisor's 15-client session limit (EMAXCONNSESSION).
+  const defaultServerlessMax = usesPgBouncer ? 5 : 1;
+  const parsedPoolMax = Number(process.env.PG_POOL_MAX || defaultServerlessMax);
+  const poolMax = Number.isFinite(parsedPoolMax) && parsedPoolMax > 0 ? parsedPoolMax : defaultServerlessMax;
 
   const pool = new pg.Pool({
     connectionString: rawDbUrl,
     max: poolMax,
-    idleTimeoutMillis: isServerless ? 1000 : 30000,
-    connectionTimeoutMillis: 10000,
+    // Keep TCP/TLS socket warm across Clerk/Razorpay HTTPS hops (~1-3s) so cross-region SSL+SCRAM doesn't churn every 1s.
+    idleTimeoutMillis: isServerless ? 15000 : 30000,
+    connectionTimeoutMillis: 15000,
   });
 
   pool.on("error", (err) => {
@@ -46,7 +50,13 @@ export function getPrisma(): PrismaClient {
   });
 
   const adapter = new PrismaPg(pool);
-  const prismaClient = new PrismaClient({ adapter });
+  const prismaClient = new PrismaClient({
+    adapter,
+    transactionOptions: {
+      maxWait: 10_000,
+      timeout: 20_000,
+    },
+  });
   globalForPrisma.prisma = prismaClient;
   return prismaClient;
 }

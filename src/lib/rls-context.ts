@@ -84,10 +84,10 @@ export async function withRlsTransaction<T>(
   options?: RlsTransactionOptions
 ): Promise<T> {
   const db = options?.client ?? prisma;
-  const txOpts =
-    options?.maxWait !== undefined || options?.timeout !== undefined
-      ? { maxWait: options?.maxWait, timeout: options?.timeout }
-      : undefined;
+  const txOpts = {
+    maxWait: options?.maxWait ?? 10_000,
+    timeout: options?.timeout ?? 20_000,
+  };
 
   return db.$transaction(async (tx) => {
     await applyTransactionRlsContext(tx, ctx);
