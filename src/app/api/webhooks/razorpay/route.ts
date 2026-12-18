@@ -226,6 +226,25 @@ export async function POST(req: NextRequest) {
           const billingCycle = String(notes.billingCycle || "MONTHLY").toUpperCase() === "ANNUAL" ? "ANNUAL" : "MONTHLY";
           const outletCount = Math.max(1, parseInt(String(notes.outletCount || "1"), 10) || 1);
 
+          // Deduplicate already-settled payments BEFORE coupon/price re-evaluation so companion events
+          // (e.g. order.paid arriving after payment.captured consumed a perTenantLimit=1 coupon) return 200 DEDUPED.
+          const settlementLockId = `sub_settle:${paymentId}`;
+          const existingLock = await tx.webhookEvent.findUnique({ where: { eventId: settlementLockId } });
+          const dupPay = await tx.subscriptionPayment.findFirst({
+            where: {
+              OR: [{ providerPaymentId: paymentId }, { razorpayPaymentId: paymentId }],
+              status: "COMPLETED",
+            },
+          });
+
+          if (existingLock || dupPay) {
+            await tx.webhookEvent.update({
+              where: { id: webhookRecord.id },
+              data: { processed: true, status: "DEDUPED", processedAt: now },
+            });
+            return { deduped: true as const, processed: true };
+          }
+
           if (planSlug) {
             const plan = await tx.subscriptionPlan.findUnique({ where: { slug: planSlug } });
             if (plan) {
@@ -254,23 +273,6 @@ export async function POST(req: NextRequest) {
                 const mismatchErr = new Error("Subscription payment amount or currency mismatch");
                 (mismatchErr as any).statusCode = 400;
                 throw mismatchErr;
-              }
-
-              const settlementLockId = `sub_settle:${paymentId}`;
-              const existingLock = await tx.webhookEvent.findUnique({ where: { eventId: settlementLockId } });
-              const dupPay = await tx.subscriptionPayment.findFirst({
-                where: {
-                  OR: [{ providerPaymentId: paymentId }, { razorpayPaymentId: paymentId }],
-                  status: "COMPLETED",
-                },
-              });
-
-              if (existingLock || dupPay) {
-                await tx.webhookEvent.update({
-                  where: { id: webhookRecord.id },
-                  data: { processed: true, status: "DEDUPED", processedAt: now },
-                });
-                return { deduped: true as const, processed: true };
               }
 
               await tx.webhookEvent.create({

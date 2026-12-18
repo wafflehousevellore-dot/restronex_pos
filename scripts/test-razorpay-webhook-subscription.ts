@@ -212,7 +212,126 @@ async function main() {
     assert.equal(spBizAfter6.rows[0].status, "COMPLETED");
     console.log("PASS 6: Out-of-order payment.failed did NOT downgrade COMPLETED Business subscription");
 
-    console.log("ALL RAZORPAY WEBHOOK SUBSCRIPTION HARDENING TESTS PASSED (6/6)");
+    // 7. Phase 6K Regression: Companion order.paid arriving after payment.captured consumed perTenantLimit=1 coupon
+    await adminPool.query(`
+      INSERT INTO "PlatformCoupon" (
+        id, code, description, "discountType", "discountValue", "minSubtotalPaise", "perTenantLimit", "isActive", "updatedAt"
+      ) VALUES (
+        'coup_pay2', 'PAY2', 'Flat ₹190 promo', 'FLAT_PAISE', 19000, 0, 1, true, NOW()
+      );
+      INSERT INTO "SubscriptionPayment" (
+        id, "subscriptionId", "tenantId", "amountPaise", status, provider, "providerPaymentId", "razorpayOrderId"
+      ) VALUES (
+        'sp_coupon_order', 'sub_growth_pending', 'ten_ajay', 1062, 'PENDING', 'RAZORPAY', 'order_coupon_1', 'order_coupon_1'
+      );
+    `);
+
+    const capturedCouponBody = {
+      event: "payment.captured",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_coupon_settled_1",
+            order_id: "order_coupon_1",
+            amount: 1062,
+            currency: "INR",
+            status: "captured",
+            notes: {
+              tenantId: "ten_ajay",
+              planSlug: "growth",
+              billingCycle: "MONTHLY",
+              outletCount: "1",
+              coupon: "PAY2",
+            },
+          },
+        },
+        order: {
+          entity: {
+            id: "order_coupon_1",
+            amount: 1062,
+            amount_paid: 1062,
+            currency: "INR",
+            notes: {
+              tenantId: "ten_ajay",
+              planSlug: "growth",
+              billingCycle: "MONTHLY",
+              outletCount: "1",
+              coupon: "PAY2",
+            },
+          },
+        },
+      },
+    };
+    const r7a = await POST(
+      makeWebhookReq(capturedCouponBody, {
+        signature: signWebhook(JSON.stringify(capturedCouponBody), WEBHOOK_SECRET),
+        eventId: "evt_cap_coupon_1",
+      })
+    );
+    assert.equal(r7a.status, 200);
+    assert.equal((await r7a.json()).ok, true);
+
+    const companionOrderPaidBody = {
+      ...capturedCouponBody,
+      event: "order.paid",
+    };
+    const r7b = await POST(
+      makeWebhookReq(companionOrderPaidBody, {
+        signature: signWebhook(JSON.stringify(companionOrderPaidBody), WEBHOOK_SECRET),
+        eventId: "evt_order_paid_coupon_2",
+      })
+    );
+    assert.equal(r7b.status, 200, "Companion order.paid after single-use coupon settlement must return 200 DEDUPED");
+    const j7b = await r7b.json();
+    assert.equal(j7b.deduped, true);
+
+    const wh7b = await adminPool.query(
+      `SELECT status, processed FROM "WebhookEvent" WHERE "eventId" = 'evt_order_paid_coupon_2'`
+    );
+    assert.equal(wh7b.rows[0].status, "DEDUPED");
+    assert.equal(wh7b.rows[0].processed, true);
+    const redemp7 = await adminPool.query(
+      `SELECT COUNT(*)::int AS cnt FROM "PlatformCouponRedemption" WHERE "tenantId" = 'ten_ajay' AND "couponId" = 'coup_pay2'`
+    );
+    assert.equal(redemp7.rows[0].cnt, 1, "Coupon redemption must remain exactly 1");
+    console.log("PASS 7: Companion order.paid with exhausted perTenantLimit=1 coupon deduplicated cleanly (200 DEDUPED)");
+
+    // 8. Negative check: unsettled payment with mismatched amount MUST still return 400 and never settle
+    const tamperedUnsettledBody = {
+      event: "payment.captured",
+      payload: {
+        payment: {
+          entity: {
+            id: "pay_tampered_unsettled_1",
+            order_id: "order_tampered_1",
+            amount: 100,
+            currency: "INR",
+            status: "captured",
+            notes: {
+              tenantId: "ten_ajay",
+              planSlug: "growth",
+              billingCycle: "MONTHLY",
+              outletCount: "1",
+              coupon: "PAY2",
+            },
+          },
+        },
+      },
+    };
+    const r8 = await POST(
+      makeWebhookReq(tamperedUnsettledBody, {
+        signature: signWebhook(JSON.stringify(tamperedUnsettledBody), WEBHOOK_SECRET),
+        eventId: "evt_tampered_unsettled_1",
+      })
+    );
+    assert.equal(r8.status, 400, "Unsettled tampered-amount payment must still reject with 400");
+    const lockCheck8 = await adminPool.query(
+      `SELECT id FROM "WebhookEvent" WHERE "eventId" = 'sub_settle:pay_tampered_unsettled_1'`
+    );
+    assert.equal(lockCheck8.rows.length, 0);
+    console.log("PASS 8: Unsettled amount mismatch still rejected cleanly (400) with zero lock creation");
+
+    console.log("ALL RAZORPAY WEBHOOK SUBSCRIPTION HARDENING TESTS PASSED (8/8)");
   } finally {
     if (appPool) await appPool.end().catch(() => {});
     if (adminPool) await adminPool.end().catch(() => {});
