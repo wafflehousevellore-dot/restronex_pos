@@ -4,6 +4,7 @@ import { API_ENDPOINTS } from "@restronex/api-contracts";
 import { useThemeColors } from "@/theme/ThemeProvider";
 import { Badge, Button, Card } from "@/components/ui";
 import { BtPrinterNative, type BtDevice } from "../../modules/restronex-bt-printer";
+import { CONNECT_TIMEOUT_MS } from "@/lib/print-orchestrator";
 import {
   getRememberedPrinter,
   hasBluetoothPermissions,
@@ -34,6 +35,7 @@ export function BluetoothPrinterPanel({ api, outletId, serverPrinters, canEdit, 
   const [remembered, setRemembered] = useState<RememberedPrinter | null>(null);
   const [connected, setConnected] = useState(false);
   const [lastResult, setLastResult] = useState<string | null>(null);
+  const [pairing, setPairing] = useState<string | null>(null);
 
   const available = isBluetoothPrintingAvailable();
   const enabled = Boolean(BtPrinterNative?.isEnabled());
@@ -61,7 +63,25 @@ export function BluetoothPrinterPanel({ api, outletId, serverPrinters, canEdit, 
         setFound((prev) => (prev.some((p) => p.address === d.address) ? prev : [...prev, d]))
       ),
       BtPrinterNative.addListener("onDiscoveryFinished", () => setScanning(false)),
-      BtPrinterNative.addListener("onBondStateChanged", () => refresh()),
+      BtPrinterNative.addListener("onBondStateChanged", (d: BtDevice) => {
+        refresh();
+        setPairing((cur) => {
+          if (cur !== d.address) return cur;
+          if (d.bondState === "BONDED") {
+            showToast(`Paired with ${d.name || d.address}. Tap Use to connect.`);
+            return null;
+          }
+          if (d.bondState === "NONE") {
+            showToast("Pairing failed or was cancelled. Check the printer's PIN (on its self-test slip) and try again.", "error");
+            return null;
+          }
+          return cur;
+        });
+      }),
+      BtPrinterNative.addListener("onDisconnected", () => {
+        setConnected(false);
+        showToast("Printer disconnected. It will reconnect on the next print.", "error");
+      }),
     ];
     return () => {
       subs.forEach((s) => s.remove());
@@ -71,7 +91,7 @@ export function BluetoothPrinterPanel({ api, outletId, serverPrinters, canEdit, 
         // ignore
       }
     };
-  }, [refresh]);
+  }, [refresh, showToast]);
 
   if (!available) {
     return (
@@ -101,7 +121,9 @@ export function BluetoothPrinterPanel({ api, outletId, serverPrinters, canEdit, 
 
   const pair = (d: BtDevice) => {
     try {
-      BtPrinterNative!.pair(d.address); // Android shows its own pairing dialog (enter the printer's PIN there)
+      // Android shows its own pairing dialog (enter the printer's PIN there); the outcome arrives as a bond event.
+      if (BtPrinterNative!.pair(d.address)) setPairing(d.address);
+      else showToast("Android refused to start pairing. Turn the printer off and on, then try again.", "error");
     } catch (e: any) {
       showToast(e?.message || "Pairing failed", "error");
     }
@@ -111,7 +133,7 @@ export function BluetoothPrinterPanel({ api, outletId, serverPrinters, canEdit, 
   const selectDevice = async (d: BtDevice) => {
     setBusy(d.address);
     try {
-      await BtPrinterNative!.connect(d.address);
+      await BtPrinterNative!.connect(d.address, CONNECT_TIMEOUT_MS);
       const p = { name: d.name || d.address, address: d.address };
       await rememberPrinter(p);
       setRemembered(p);
@@ -180,7 +202,7 @@ export function BluetoothPrinterPanel({ api, outletId, serverPrinters, canEdit, 
       {d.bondState === "BONDED" ? (
         <Button title={remembered?.address === d.address && connected ? "In use" : "Use"} variant="secondary" loading={busy === d.address} onPress={() => void selectDevice(d)} />
       ) : (
-        <Button title="Pair" variant="secondary" onPress={() => pair(d)} />
+        <Button title={pairing === d.address ? "Pairing…" : "Pair"} variant="secondary" disabled={pairing === d.address} onPress={() => pair(d)} />
       )}
     </View>
   );

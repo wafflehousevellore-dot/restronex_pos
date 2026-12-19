@@ -21,6 +21,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * RestroNex Bluetooth Classic (SPP / RFCOMM) receipt printer transport for Android.
@@ -35,9 +39,11 @@ import java.util.UUID
 @SuppressLint("MissingPermission")
 class RestronexBtPrinterModule : Module() {
   private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-  private var socket: BluetoothSocket? = null
-  private var connectedAddress: String? = null
+  @Volatile private var socket: BluetoothSocket? = null
+  @Volatile private var connectedAddress: String? = null
   private var discoveryReceiver: BroadcastReceiver? = null
+  private var aclReceiver: BroadcastReceiver? = null
+  private val worker = Executors.newSingleThreadExecutor()
   private val ioLock = Any()
 
   private val context: Context
@@ -91,21 +97,50 @@ class RestronexBtPrinterModule : Module() {
     discoveryReceiver = null
   }
 
+  /**
+   * Lock-free on purpose: closing the socket from another thread is what unblocks a stalled
+   * write, so it must not wait for the writer's lock (and it may run on the main thread).
+   */
   private fun closeSocket() {
-    synchronized(ioLock) {
-      try {
-        socket?.close()
-      } catch (_: IOException) {
-      }
-      socket = null
-      connectedAddress = null
+    val s = socket
+    socket = null
+    connectedAddress = null
+    try {
+      s?.close()
+    } catch (_: IOException) {
     }
   }
 
   override fun definition() = ModuleDefinition {
     Name("RestronexBtPrinter")
 
-    Events("onDeviceFound", "onDiscoveryFinished", "onBondStateChanged")
+    Events("onDeviceFound", "onDiscoveryFinished", "onBondStateChanged", "onDisconnected")
+
+    // Report link loss for the connected printer (power off, out of range, paper door, etc.).
+    OnCreate {
+      val r = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+          if (intent?.action != BluetoothDevice.ACTION_ACL_DISCONNECTED) return
+          val dev: BluetoothDevice? =
+            if (Build.VERSION.SDK_INT >= 33) {
+              intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+            } else {
+              @Suppress("DEPRECATION")
+              intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+            }
+          val addr = dev?.address ?: return
+          if (addr == connectedAddress) {
+            closeSocket()
+            sendEvent("onDisconnected", mapOf("address" to addr))
+          }
+        }
+      }
+      try {
+        ContextCompat.registerReceiver(context, r, IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED), ContextCompat.RECEIVER_EXPORTED)
+        aclReceiver = r
+      } catch (_: Exception) {
+      }
+    }
 
     Function("isSupported") { adapter() != null }
 
@@ -176,18 +211,40 @@ class RestronexBtPrinterModule : Module() {
       }
     }
 
-    AsyncFunction("connect") Coroutine { address: String ->
+    AsyncFunction("connect") Coroutine { address: String, timeoutMs: Int ->
       withContext(Dispatchers.IO) {
         guarded {
           val a = requireAdapter()
           if (a.isDiscovering) a.cancelDiscovery()
           closeSocket()
           val dev = a.getRemoteDevice(address)
-          val s: BluetoothSocket = try {
-            dev.createRfcommSocketToServiceRecord(sppUuid).also { it.connect() }
-          } catch (first: IOException) {
+          val budget = timeoutMs.toLong().coerceIn(2000, 30000)
+          val deadline = System.currentTimeMillis() + budget
+          // BluetoothSocket.connect() blocks and ignores interrupts; run it on a worker and close
+          // the socket on timeout, which aborts the pending connect with an IOException.
+          fun attempt(secure: Boolean): BluetoothSocket {
+            val sock = if (secure) dev.createRfcommSocketToServiceRecord(sppUuid) else dev.createInsecureRfcommSocketToServiceRecord(sppUuid)
+            val f = worker.submit(Callable { sock.connect(); sock })
+            val remaining = deadline - System.currentTimeMillis()
             try {
-              dev.createInsecureRfcommSocketToServiceRecord(sppUuid).also { it.connect() }
+              return f.get(remaining.coerceAtLeast(1), TimeUnit.MILLISECONDS)
+            } catch (t: TimeoutException) {
+              try { sock.close() } catch (_: IOException) {}
+              f.cancel(true)
+              throw BtException("ERR_BT_CONNECT_TIMEOUT", "Printer did not answer within ${budget / 1000} s.")
+            } catch (e: java.util.concurrent.ExecutionException) {
+              try { sock.close() } catch (_: IOException) {}
+              throw (e.cause as? IOException) ?: IOException(e.cause?.message ?: "connect failed")
+            }
+          }
+          val s: BluetoothSocket = try {
+            attempt(true)
+          } catch (first: IOException) {
+            if (System.currentTimeMillis() >= deadline) {
+              throw BtException("ERR_BT_CONNECT_TIMEOUT", "Printer did not answer within ${budget / 1000} s.")
+            }
+            try {
+              attempt(false)
             } catch (second: IOException) {
               throw BtException("ERR_BT_CONNECT", "Could not open RFCOMM (SPP) connection: ${second.message ?: first.message}")
             }
@@ -214,14 +271,14 @@ class RestronexBtPrinterModule : Module() {
      * Writes ESC/POS bytes, then asks the printer for its paper-sensor status (DLE EOT 4).
      * Returns { bytesWritten, statusByte } where statusByte is null if the printer did not answer.
      */
-    AsyncFunction("write") Coroutine { base64: String, statusTimeoutMs: Int ->
+    AsyncFunction("write") Coroutine { base64: String, statusTimeoutMs: Int, writeTimeoutMs: Int ->
       withContext(Dispatchers.IO) {
         val s = socket
         if (s == null || !s.isConnected) {
           throw BtException("ERR_BT_NOT_CONNECTED", "Printer is not connected.")
         }
         val bytes = Base64.decode(base64, Base64.DEFAULT)
-        try {
+        val task = worker.submit(Callable {
           synchronized(ioLock) {
             val input = s.inputStream
             while (input.available() > 0) input.read() // drop stale bytes
@@ -247,16 +304,26 @@ class RestronexBtPrinterModule : Module() {
             }
             mapOf("bytesWritten" to bytes.size, "statusByte" to status)
           }
-        } catch (e: IOException) {
+        })
+        try {
+          task.get(writeTimeoutMs.toLong().coerceIn(3000, 120000), TimeUnit.MILLISECONDS)
+        } catch (t: TimeoutException) {
+          closeSocket() // unblocks the stalled stream
+          task.cancel(true)
+          throw BtException("ERR_BT_WRITE_TIMEOUT", "Printer stopped accepting data (timeout).")
+        } catch (e: java.util.concurrent.ExecutionException) {
           closeSocket()
-          throw BtException("ERR_BT_WRITE", "Write to printer failed: ${e.message}")
+          throw BtException("ERR_BT_WRITE", "Write to printer failed: ${e.cause?.message ?: e.message}")
         }
       }
     }
 
     OnDestroy {
       stopDiscoveryReceiver()
+      aclReceiver?.let { try { context.unregisterReceiver(it) } catch (_: Exception) {} }
+      aclReceiver = null
       closeSocket()
+      worker.shutdownNow()
     }
   }
 }

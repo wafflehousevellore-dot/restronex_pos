@@ -26,13 +26,14 @@ interface NativeBtPrinter {
   startDiscovery(): boolean;
   cancelDiscovery(): boolean;
   pair(address: string): boolean;
-  connect(address: string): Promise<BtDevice>;
+  connect(address: string, timeoutMs: number): Promise<BtDevice>;
   isConnected(): boolean;
   connectedAddress(): string | null;
   disconnect(): Promise<boolean>;
-  write(base64: string, statusTimeoutMs: number): Promise<BtWriteResult>;
+  write(base64: string, statusTimeoutMs: number, writeTimeoutMs: number): Promise<BtWriteResult>;
   addListener(event: "onDeviceFound" | "onBondStateChanged", cb: (d: BtDevice) => void): Subscription;
   addListener(event: "onDiscoveryFinished", cb: () => void): Subscription;
+  addListener(event: "onDisconnected", cb: (e: { address: string }) => void): Subscription;
 }
 
 /** null on iOS, web and Expo Go: Bluetooth Classic printing needs the Android build. */
