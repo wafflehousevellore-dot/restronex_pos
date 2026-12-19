@@ -18,8 +18,10 @@ export default function InstallAppButton({
   const [isStandalone, setIsStandalone] = useState(false);
   const [isIos, setIsIos] = useState(false);
   const [apkAvailable, setApkAvailable] = useState(false);
-
-  const apkUrl = process.env.NEXT_PUBLIC_ANDROID_APK_URL || "/downloads/restronex.apk";
+  const [apkUrl, setApkUrl] = useState<string>(
+    process.env.NEXT_PUBLIC_ANDROID_APK_URL || "/downloads/restronex-mobile-latest.apk"
+  );
+  const [apkVersion, setApkVersion] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -37,9 +39,18 @@ export default function InstallAppButton({
       setApkAvailable(true);
       return;
     }
-    fetch(apkUrl, { method: "HEAD" })
-      .then((res) => {
-        if (active) setApkAvailable(res.ok);
+    // Same-origin release manifest: only a PUBLISHED, signed release is offered. (A HEAD on the
+    // download route would follow a cross-origin redirect and fail CORS, hiding a valid APK.)
+    fetch("/api/releases/android", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((m) => {
+        if (!active) return;
+        const ok = Boolean(m && m.status === "PUBLISHED" && typeof m.downloadUrl === "string");
+        setApkAvailable(ok);
+        if (ok) {
+          setApkUrl(m.downloadUrl);
+          setApkVersion(m.version ? String(m.version) : null);
+        }
       })
       .catch(() => {
         if (active) setApkAvailable(false);
@@ -47,7 +58,7 @@ export default function InstallAppButton({
     return () => {
       active = false;
     };
-  }, [showModal, apkUrl]);
+  }, [showModal]);
 
   const handleClick = async () => {
     onAction?.();
@@ -154,11 +165,15 @@ export default function InstallAppButton({
               {apkAvailable && (
                 <a
                   href={apkUrl}
-                  download="restronex.apk"
                   className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold py-3 px-4 text-sm transition shadow-xs"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Download Android APK (.apk)</span>
+                  <span>Download Android APK{apkVersion ? ` v${apkVersion}` : ""}</span>
+                </a>
+              )}
+              {apkAvailable && (
+                <a href="/download" className="block text-center underline hover:text-primary">
+                  Install steps &amp; SHA-256 checksum
                 </a>
               )}
 

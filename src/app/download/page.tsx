@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Download RestroNex Android App (.apk) — Official POS Release",
   description:
-    "Download the official RestroNex POS Android APK (com.restronex.pos) with SHA-256 verification, release notes, and installation instructions.",
+    "Download the official RestroNex Android app (com.restronex.mobile) with SHA-256 verification, release notes, and installation instructions.",
   alternates: {
     canonical: "https://www.restronexpos.com/download",
   },
