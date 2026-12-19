@@ -9,6 +9,7 @@ import { generateAndPersistInvoicePdf, buildSignedInvoicePdfUrl } from "@/lib/in
 import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
 import { appCache } from "@/lib/cache";
 import { broadcastKdsEvent } from "@/lib/kds-events";
+import { reverseOrderStockConsumption } from "@/lib/inventory/stock-ledger";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import {
   authErrorResponse,
@@ -1023,37 +1024,12 @@ async function applyOrderStatusTransition(params: {
 
       // On cancellation, restore BOM inventory, cancel pending payment attempts & WhatsApp queue, and free table
       if (nextStatus === "CANCELLED" && currentStatus !== "CANCELLED") {
-        for (const it of order.items) {
-          const recipe = await tx.recipe.findFirst({
-            where: { menuItemId: it.menuItemId, menuItem: { tenantId: order.tenantId } },
-            include: { ingredients: true },
-          });
-          if (recipe) {
-            for (const ing of recipe.ingredients) {
-              const restoredQty = (ing.quantity * it.quantity) / (recipe.yieldQty || 1);
-              const restored = await tx.inventoryItem.updateMany({
-                where: {
-                  id: ing.inventoryItemId,
-                  tenantId: order.tenantId,
-                  OR: [{ outletId: null }, { outletId: order.outletId }],
-                },
-                data: { currentStock: { increment: restoredQty } },
-              });
-              if (restored.count > 0) {
-                await tx.stockMovement.create({
-                  data: {
-                    tenantId: order.tenantId,
-                    outletId: order.outletId,
-                    inventoryItemId: ing.inventoryItemId,
-                    type: "RETURN",
-                    quantity: restoredQty,
-                    reference: `CANCELLED-${order.orderNumber}`,
-                  },
-                });
-              }
-            }
-          }
-        }
+        // Reverse exactly what this order consumed (idempotent; see reverseOrderStockConsumption)
+        await reverseOrderStockConsumption(tx, {
+          tenantId: order.tenantId,
+          outletId: order.outletId,
+          orderNumber: order.orderNumber,
+        });
 
         await tx.paymentAttempt.updateMany({
           where: {

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { resolveOutletSelection } from "@/lib/outlet-selection";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CheckCircle2, Play, RefreshCw } from "lucide-react";
@@ -27,8 +28,8 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
       .then((list) => {
         if (Array.isArray(list)) {
           setOutlets(list);
-          // W-1: never leave the panel without an outlet; default to the first one the user can see.
-          setActiveOutletId((cur) => cur || (list[0]?.id ? String(list[0].id) : ""));
+          // W-1: default to the first accessible outlet; drop a selection the user cannot access.
+          setActiveOutletId((cur) => resolveOutletSelection(cur, list));
         }
       })
       .catch(() => {});

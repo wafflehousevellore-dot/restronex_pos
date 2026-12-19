@@ -370,3 +370,56 @@ export async function checkStockAvailability(
     { tx: options?.tx }
   );
 }
+
+/**
+ * Exactly reverses the stock a POS order consumed (SALE_CONSUMPTION movements
+ * written at order creation), idempotently. Safe to call more than once for the
+ * same order (e.g. an OWNER re-opens and re-cancels): only the not-yet-returned
+ * remainder per inventory item is restored. Tenant-scoped; runs in the caller's tx.
+ *
+ * Uses the actual movements, not the current recipe, so editing a recipe after
+ * the sale cannot change what is restored.
+ */
+export async function reverseOrderStockConsumption(
+  tx: any,
+  params: { tenantId: string; outletId: string; orderNumber: string | number }
+): Promise<{ restoredItems: number }> {
+  const { tenantId, outletId, orderNumber } = params;
+  const consumedRef = `Order #${orderNumber}:`;
+  const returnRef = `CANCELLED-${orderNumber}`;
+
+  const consumed = await tx.stockMovement.findMany({
+    where: { tenantId, type: "SALE_CONSUMPTION", reference: { startsWith: consumedRef } },
+    select: { inventoryItemId: true, quantity: true },
+  });
+  if (!consumed.length) return { restoredItems: 0 };
+
+  const returned = await tx.stockMovement.findMany({
+    where: { tenantId, type: "RETURN", reference: returnRef },
+    select: { inventoryItemId: true, quantity: true },
+  });
+
+  const net = new Map<string, number>();
+  for (const m of consumed) {
+    net.set(m.inventoryItemId, (net.get(m.inventoryItemId) ?? 0) + Math.abs(Number(m.quantity)));
+  }
+  for (const m of returned) {
+    net.set(m.inventoryItemId, (net.get(m.inventoryItemId) ?? 0) - Number(m.quantity));
+  }
+
+  let restoredItems = 0;
+  for (const [inventoryItemId, remaining] of net) {
+    if (!(remaining > 1e-9)) continue;
+    const upd = await tx.inventoryItem.updateMany({
+      where: { id: inventoryItemId, tenantId, OR: [{ outletId: null }, { outletId }] },
+      data: { currentStock: { increment: remaining } },
+    });
+    if (upd.count > 0) {
+      await tx.stockMovement.create({
+        data: { tenantId, outletId, inventoryItemId, type: "RETURN", quantity: remaining, reference: returnRef },
+      });
+      restoredItems += 1;
+    }
+  }
+  return { restoredItems };
+}
