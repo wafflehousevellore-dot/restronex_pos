@@ -87,6 +87,17 @@ export function decryptAccessToken(storedToken: string | null | undefined): stri
 }
 
 /**
+ * Reads a stored access token. `unreadable` is true when a ciphertext is stored but no key in
+ * the current key ring can decrypt it (e.g. encrypted under a retired key or a placeholder):
+ * such a sender must be shown as RECONNECT_REQUIRED and must not be used, never as CONNECTED.
+ */
+export function readStoredAccessToken(stored: string | null | undefined): { token: string | null; unreadable: boolean } {
+  if (!stored) return { token: null, unreadable: false };
+  const token = decryptAccessToken(stored);
+  return { token, unreadable: !token };
+}
+
+/**
  * Resolves WhatsApp Business API config strictly within a tenant/outlet.
  * Checks outlet-specific override first, then tenant-level RestaurantSetting.
  */
@@ -131,20 +142,21 @@ export async function resolveWhatsAppConfig(
     outletCfg.status !== "DISCONNECTED" &&
     (outletCfg.connectionMode === "PLATFORM_GATEWAY" || (outletCfg.phoneNumberId && outletCfg.accessTokenEnc))
   ) {
+    const stored = readStoredAccessToken(outletCfg.accessTokenEnc);
     return {
       source: "OUTLET",
-      enabled: outletCfg.enabled,
+      enabled: stored.unreadable ? false : outletCfg.enabled,
       sendPdfTaxInvoice,
       sendPaymentConfirmation,
       sendOrderConfirmation,
       phoneNumberId: outletCfg.phoneNumberId || "PLATFORM_MANAGED",
       wabaId: outletCfg.wabaId,
       displayPhone: outletCfg.displayPhone,
-      accessToken: outletCfg.accessTokenEnc ? decryptAccessToken(outletCfg.accessTokenEnc) : "PLATFORM_MANAGED_TOKEN",
+      accessToken: outletCfg.accessTokenEnc ? stored.token : "PLATFORM_MANAGED_TOKEN",
       templateName: outletCfg.templateName || setting?.whatsappTemplateName || "order_invoice_utility",
       connectionMode: outletCfg.connectionMode || "PLATFORM_GATEWAY",
       isCoexistence: Boolean(outletCfg.isCoexistence),
-      status: outletCfg.status || "CONNECTED",
+      status: stored.unreadable ? "RECONNECT_REQUIRED" : outletCfg.status || "CONNECTED",
       connectedAt: outletCfg.connectedAt || null,
       lastVerifiedAt: outletCfg.lastVerifiedAt || null,
     };
@@ -155,20 +167,25 @@ export async function resolveWhatsAppConfig(
     explicitDefaultOutlet.phoneNumberId &&
     explicitDefaultOutlet.accessTokenEnc
   ) {
+    const stored = readStoredAccessToken(explicitDefaultOutlet.accessTokenEnc);
     return {
       source: "OUTLET",
-      enabled: setting ? setting.autoSendWhatsAppInvoice && explicitDefaultOutlet.enabled : explicitDefaultOutlet.enabled,
+      enabled: stored.unreadable
+        ? false
+        : setting
+          ? setting.autoSendWhatsAppInvoice && explicitDefaultOutlet.enabled
+          : explicitDefaultOutlet.enabled,
       sendPdfTaxInvoice,
       sendPaymentConfirmation,
       sendOrderConfirmation,
       phoneNumberId: explicitDefaultOutlet.phoneNumberId,
       wabaId: explicitDefaultOutlet.wabaId,
       displayPhone: explicitDefaultOutlet.displayPhone,
-      accessToken: decryptAccessToken(explicitDefaultOutlet.accessTokenEnc),
+      accessToken: stored.token,
       templateName: explicitDefaultOutlet.templateName || setting?.whatsappTemplateName || "order_invoice_utility",
       connectionMode: explicitDefaultOutlet.connectionMode || "EMBEDDED_SIGNUP",
       isCoexistence: Boolean(explicitDefaultOutlet.isCoexistence),
-      status: explicitDefaultOutlet.status || "CONNECTED",
+      status: stored.unreadable ? "RECONNECT_REQUIRED" : explicitDefaultOutlet.status || "CONNECTED",
       connectedAt: explicitDefaultOutlet.connectedAt || null,
       lastVerifiedAt: explicitDefaultOutlet.lastVerifiedAt || null,
     };
@@ -176,12 +193,13 @@ export async function resolveWhatsAppConfig(
 
   if (setting) {
     const isPlatformGateway = setting.whatsappConnectionMode === "PLATFORM_GATEWAY";
-    const token = decryptAccessToken(setting.whatsappAccessToken);
+    const stored = readStoredAccessToken(setting.whatsappAccessToken);
+    const token = stored.token;
     const hasCreds = Boolean((setting.whatsappPhoneNumberId && token) || isPlatformGateway);
     const notDisconnected = setting.whatsappConnectionStatus !== "DISCONNECTED";
     return {
       source: hasCreds ? "TENANT" : "NONE",
-      enabled: setting.autoSendWhatsAppInvoice,
+      enabled: stored.unreadable ? false : setting.autoSendWhatsAppInvoice,
       sendPdfTaxInvoice,
       sendPaymentConfirmation,
       sendOrderConfirmation,
@@ -192,7 +210,11 @@ export async function resolveWhatsAppConfig(
       templateName: setting.whatsappTemplateName || "order_invoice_utility",
       connectionMode: setting.whatsappConnectionMode || (isPlatformGateway ? "PLATFORM_GATEWAY" : "EMBEDDED_SIGNUP"),
       isCoexistence: Boolean(setting.whatsappCoexistence),
-      status: hasCreds && notDisconnected ? setting.whatsappConnectionStatus || "CONNECTED" : setting.whatsappConnectionStatus || "NOT_CONFIGURED",
+      status: stored.unreadable
+        ? "RECONNECT_REQUIRED"
+        : hasCreds && notDisconnected
+          ? setting.whatsappConnectionStatus || "CONNECTED"
+          : setting.whatsappConnectionStatus || "NOT_CONFIGURED",
       connectedAt: setting.whatsappConnectedAt || null,
       lastVerifiedAt: setting.whatsappLastVerifiedAt || null,
     };

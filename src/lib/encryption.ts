@@ -73,6 +73,8 @@ export function getEncryptionKeyCandidates(): Buffer[] {
 /**
  * Decrypts a ciphertext payload with candidate key-ring fallback and returns key provenance.
  */
+const loggedDecryptFailures = new Set<string>();
+
 export function decryptSecretWithMetadata(
   encryptedPayload: string | null | undefined
 ): { plaintext: string | null; usedPrimaryKey: boolean; keyIndex: number } {
@@ -117,7 +119,12 @@ export function decryptSecretWithMetadata(
     }
   }
 
-  console.error("Decryption failed across all configured candidate keys");
+  // Log once per ciphertext (by a non-reversible fingerprint) instead of on every request.
+  const fingerprint = crypto.createHash("sha256").update(encryptedPayload).digest("hex").slice(0, 12);
+  if (!loggedDecryptFailures.has(fingerprint)) {
+    loggedDecryptFailures.add(fingerprint);
+    console.error(`Decryption failed across all configured candidate keys (ciphertext ${fingerprint}); credential needs to be re-entered`);
+  }
   return { plaintext: null, usedPrimaryKey: false, keyIndex: -1 };
 }
 
