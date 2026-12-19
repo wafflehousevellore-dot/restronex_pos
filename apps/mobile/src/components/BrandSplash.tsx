@@ -35,8 +35,13 @@ export function BrandSplash({ message = "Preparing your counter…" }: { message
       style={{ flex: 1, backgroundColor: "#F8FAF9", alignItems: "center", justifyContent: "center", gap: 20 }}
     >
       <Animated.View style={{ transform: [{ scale }] }}>
-        {/* eslint-disable-next-line @typescript-eslint/no-require-imports -- same pattern as BrandLogo */}
-        <Image source={require("../../assets/splash-icon.png")} style={{ width: 132, height: 132 }} resizeMode="contain" />
+        <Image
+          // eslint-disable-next-line @typescript-eslint/no-require-imports -- same pattern as BrandLogo
+          source={require("../../assets/splash-icon.png")}
+          alt="RestroNex logo"
+          style={{ width: 132, height: 132 }}
+          resizeMode="contain"
+        />
       </Animated.View>
       <Animated.View style={{ opacity: fade, alignItems: "center", gap: 6 }}>
         <Text style={{ color: "#172B25", fontSize: 22, fontWeight: "900", letterSpacing: 0.3 }}>RestroNex POS</Text>
