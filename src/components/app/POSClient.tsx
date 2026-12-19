@@ -1038,7 +1038,15 @@ export default function POSClient({
           if (clientRes.status === "PRINTED") {
             printedDirectly = true;
           }
-          setMsg({ type: "success", text: `Bill dispatched to ${data.printerName || "Thermal Printer"}` });
+          const printerLabel = data.printerName || "Thermal Printer";
+          if (clientRes.status === "PRINTED") {
+            setMsg({ type: "success", text: `Bill printed on ${printerLabel}` });
+          } else {
+            setMsg({
+              type: "error",
+              text: clientRes.error || `Print to ${printerLabel} requested but not confirmed (${clientRes.status}).`,
+            });
+          }
         }
       }
     } catch (e) {

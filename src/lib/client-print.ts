@@ -465,10 +465,12 @@ export async function dispatchClientPrintJob(params: {
               document.body.removeChild(iframe);
             } catch { }
           }, 4000);
+          // P-1: the Bluetooth printer was NOT written to; say so instead of implying it was.
           finalStatus = "PRINT_REQUESTED";
+          errMsg = `Bluetooth printer not connected${errMsg ? ` (${errMsg})` : ""}; opened the system print dialog instead. Not confirmed printed.`;
         } else {
-          finalStatus = "PRINT_REQUESTED";
-          errMsg = errMsg || "Bluetooth ESC/POS queued for paired BLE printer";
+          finalStatus = "OFFLINE";
+          errMsg = errMsg || "Bluetooth printer not connected; nothing was printed";
         }
       } catch {
         finalStatus = "FAILED";

@@ -25,7 +25,11 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
     apiFetch("/api/outlets")
       .then((r) => r.json())
       .then((list) => {
-        if (Array.isArray(list)) setOutlets(list);
+        if (Array.isArray(list)) {
+          setOutlets(list);
+          // W-1: never leave the panel without an outlet; default to the first one the user can see.
+          setActiveOutletId((cur) => cur || (list[0]?.id ? String(list[0].id) : ""));
+        }
       })
       .catch(() => {});
   }, []);
