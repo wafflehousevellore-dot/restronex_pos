@@ -344,7 +344,12 @@ test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
       expect(job80.textLines.join("\n")).toContain("மசாலா தோசை");
       expect(job80.textLines.join("\n")).toContain("CGST (6%)");
       expect(job80.textLines.join("\n")).toContain("SGST (6%)");
-      expect(Buffer.from(job80.escPosBase64, "base64").toString("utf8")).toContain("மசாலா தோசை");
+      // Phase 7: receipts with Tamil text are sent as ESC/POS raster images (printer code pages
+      // cannot print Tamil), so the stream must NOT carry raw UTF-8 Tamil bytes.
+      const bytes80 = Buffer.from(job80.escPosBase64, "base64");
+      expect(bytes80.subarray(0, 2).equals(Buffer.from([0x1b, 0x40]))).toBe(true); // ESC @
+      expect(bytes80.includes(Buffer.from([0x1d, 0x76, 0x30, 0x00, 72, 0]))).toBe(true); // GS v 0, 72 bytes/row (80 mm)
+      expect(bytes80.includes(Buffer.from("மசாலா தோசை", "utf8"))).toBe(false);
 
       const job58 = await ownerPage.evaluate(async (orderId) => {
         const r = await fetch("/api/print-jobs", {
