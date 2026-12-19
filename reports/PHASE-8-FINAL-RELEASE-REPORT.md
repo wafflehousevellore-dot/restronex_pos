@@ -88,7 +88,16 @@ See §8 for the run on the release candidate. Previous full runs: 42/42 PASS on 
 - Runtime errors (24 h): decrypt failures (fixed in `a0e0349`, pending deploy), pg concurrent-query deprecation (P2), old marketplace error (fixed earlier).
 
 ## 8. Release candidate and gate
-(Filled in after the regression on the candidate and the Staging deploy.)
+- **Candidate: `bf4e30f`** (clean worktree `RESTRO NEX /phase8-deploy-bf4e30f`, 0 changes). Code identical to tested `2d52afe`; diff = 4 report files only.
+- Ancestry: `a0e0349` and `2d52afe` are **not** in the current Production source `3137232` → the WhatsApp unreadable-token fix is **not deployed** yet.
+- Database regression on the candidate code: **43/43 PASS** (42 in the batch + `test-postgres-rls` rerun alone after the known port collision: 13 scenarios, RLS+FORCE 77/77, 0 unexpected errors). Includes ledger concurrency (independent clients), stock reversal, Tamil raster, W-1/P-1, WhatsApp unreadable token.
+- E2E on the candidate code: **37/37 PASS** (§2).
+- Build: production `next build` of the candidate code PASS (used for E2E); TypeScript PASS.
+- **Staging: `dpl_5YSagfPKHdHXL96kDP68rkvjn9jr`** (restronex-staging.vercel.app) — health 200 (DB healthy); `/`, `/pricing`, `/download`, `/owner/login`, `/staff/login`, `/api/releases/android` 200; `/api/orders`, `/api/print-jobs`, `/api/whatsapp/config`, `/api/outlets`, `/api/inventory` 401; Razorpay webhook with forged signature 401.
+- **Production deploy of `bf4e30f`: NOT DONE** — the deploy command was denied by this session's auto-mode safety classifier. Owner action: run the deploy (exact command in §11) or approve it.
+
+### Production configuration change made in this phase
+- **Clerk Production: `connection_oauth_apple.enabled` true → false** (config version `v1_39ae6e39`). Reason: Apple sign-in had empty credentials; clicking it ended at Apple "invalid_request / Invalid OAuth Client Request". Impact check: 6 Production users, all Google/email; 0 Apple-linked. Verified after the change: live `/owner/login` shows "Continue with Google", no Apple option. Revert: set it back to true after configuring Apple credentials.
 
 ## 9. Mobile and printer
 - Android 1.2.1 (EAS `02fb41d6`) signed with the production EAS key, verified, emulator QA PASS; **not published** to the website (owner rule: only after physical EC58B acceptance).
@@ -96,4 +105,39 @@ See §8 for the run on the release candidate. Previous full runs: 42/42 PASS on 
 - EC58B: not visible to this Mac; no Android phone connected → physical tests BLOCKED.
 
 ## 10. Final matrix
-(See §8 and the summary table at the end, completed with the candidate results.)
+| Category | Status | Evidence / blocker |
+|---|---|---|
+| Restaurant onboarding (registration → checkout → 10-step onboarding → dashboard) | PASS | E2E #16–19 |
+| Owner login, session persistence, sign-out | PASS | E2E #4 |
+| Staff invite → accept → outlet scoping → RBAC 403 | PASS | E2E #37 |
+| Google sign-in (Production config) | PASS (config) | Clerk Production config; button live |
+| Password recovery (email code) | NOT TESTED end to end | requires a real mailbox; enabled in config |
+| Apple sign-in | Removed (was broken) | §8 |
+| POS (search, hold, cash, split, add-ons, GST, idempotency) | PASS | E2E #23–27 |
+| KDS flow | PASS | E2E #12–13 |
+| Inventory (in/out, waste, supplier, PO, bulk sale, recipe, reversal, concurrency) | PASS | E2E #9–11 + 43 suites |
+| Billing, invoice PDF, reprint, Tamil raster receipt (software) | PASS | E2E #28–30, raster suite |
+| Reports | PASS | E2E #31–32 |
+| Tenant isolation / RLS / app role | PASS | 43 suites; Supabase RLS 79/79 both projects |
+| Webhook security (HMAC) | PASS | E2E #22; Staging forged-signature 401 |
+| Razorpay test-mode order creation | PASS | `order_UE1AdYv2Nit35S` |
+| Razorpay test-mode Checkout UI capture + webhook record | NOT TESTED | needs a signed-in browser session on the deployed Staging site |
+| Live payments / refunds | NOT TESTED (by policy) | none made |
+| Supabase integrity | PASS | §4 |
+| Backups | **RISK** | Free plan, manual only; runbook provided; upgrade recommended |
+| Vercel Production health | PASS | `dpl_5VnuP7wm…` healthy |
+| WhatsApp unreadable-token fix in Production | NOT DEPLOYED | Production deploy pending (§8) |
+| WhatsApp live delivery | BLOCKED | Meta app + verification + template + env vars |
+| Android APK 1.2.1 signed + verified | PASS | §9; not published (by rule) |
+| Website APK download (v1.1.0) | PASS | SHA-256 + cert verified |
+| EC58B physical print (English/Tamil), Classic vs BLE | BLOCKED | no Android phone + printer attached |
+| iOS | BLOCKED | iOS Simulator runtime not installed; no device |
+| Client handover documentation | PASS | guide, runbook, checklists |
+
+## 11. Release decision
+**Not fully ready for unattended real-restaurant onboarding.** The web application and database pass every automated and E2E gate, and Production is healthy. Remaining before go-live:
+1. **Deploy `bf4e30f` to Production** (owner/approval): from `RESTRO NEX /phase8-deploy-bf4e30f`, link to project `restronex` (`prj_sP2Jxf9BAwZE4l0A4X1AXpoYYNHk`) and run `vercel deploy --prod --yes`; verify `/api/health`; rollback = promote `dpl_5VnuP7wmC4hmewEWyNcuwn1BuTpk`.
+2. **Physical EC58B acceptance** on an Android phone with APK 1.2.1 (checklist B #7–9); then publish 1.2.1 to the website.
+3. **Backups**: run the runbook weekly now; upgrade Supabase to Pro before onboarding several paying restaurants.
+4. **WhatsApp**: Meta onboarding, or keep the feature presented as "share link / PDF".
+5. Optional: Razorpay test-mode Checkout UI capture on Staging by the owner (signed in), then confirm the webhook row.
