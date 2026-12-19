@@ -261,3 +261,42 @@ EAS build `02fb41d6-07db-427e-b779-7101e56d21cb`, profile `production-mobile` (i
 
 ### iOS
 **BLOCKED (environment):** Xcode 27.3 is installed but no iOS Simulator runtime is installed on this Mac (`xcrun simctl list runtimes` is empty), so no simulator exists. Setup (Apple runtime download) is offered in the Claude Desktop iOS Simulator panel and needs the owner to start it. Once a runtime exists: build the app for the simulator (`expo run:ios` / EAS simulator build), then run the same launch/login/navigation checks. Expected iOS printer behaviour: the Bluetooth module is Android-only, so the Printers panel shows "Not available here" (`BtPrinterNative` is null on iOS); network/bridge printers still work via the server.
+
+## 26. Phase 7 web release to Production — 2026-12-20 (owner-authorised)
+
+### Release source and gates
+- Source: clean detached worktree `RESTRO NEX /phase7-deploy-3137232` at `3137232640e8dd1817ccc623d8d3a933fda471db` (0 modified files; `.vercel/` link only). Vercel recorded no git metadata (detached HEAD, no upstream), so this worktree is the source of record.
+- Diff vs live `e95f680d`: 22 web files (Phase 7 fixes listed in §3/§23) + F-1 migration file. No Prisma schema change; no new database migration (F-1 already applied and recorded in Production); `supabase/`, `scripts/`, `reports/`, `apps/mobile/` excluded by `.vercelignore`.
+- Secrets scan of the full diff: no keys, tokens, connection strings or secret-like files.
+- Gates passed before deploy: 42/42 PostgreSQL 17 suites, 6/6 mobile scripts, web tsc / lint (0 errors) / `next build`.
+
+### Staging
+`dpl_76xa9228CzeMP5eV6P9g52Fbx95w` → https://restronex-staging.vercel.app. Health 200 (database healthy), `/`, `/pricing`, `/download`, `/owner/login`, `/staff/login`, `/api/releases/android` 200; `/api/orders`, `/api/print-jobs` (GET and POST), `/api/inventory`, `/api/outlets` 401 unauthenticated. Download App modal (real browser): "Download Android APK v1.1.0" + "Install steps & SHA-256 checksum" (`phase7-qa/09-download-app-modal-staging.jpg`). Staging APK route 503 (APK URL variable only configured in Production) — expected.
+
+### Production
+- **Deployment `dpl_5VnuP7wmC4hmewEWyNcuwn1BuTpk`** → https://www.restronexpos.com (`restronex-7ottav8et-wafflehousevellore-4547.vercel.app`), state READY, target production.
+- Vercel Linux build: compiled + TypeScript OK, 141 pages, build traces collected, no sharp/font errors.
+- Post-deploy: health 200 (database healthy); key pages 200; protected APIs 401 unauthenticated.
+- Website → APK: `/downloads/restronex-mobile-latest.apk` → 200 `application/vnd.android.package-archive`, 126,727,132 B, SHA-256 `9472f748…71a1`, cert `a0e62adf…0f80` — unchanged v1.1.0, as intended (1.2.1 is not published to the website until physical printer acceptance).
+- **Rollback:** promote `dpl_ELtaicSBAvhhUJixGBhBuXjPtE71` (previous Production, `e95f680d`) in Vercel. No database rollback needed (no schema change).
+- Not exercised in Production: Tamil raster receipt rendering (needs a signed-in print of a Tamil receipt); it falls back to the text receipt if rendering fails at runtime.
+
+### Mobile artifacts
+| Build | Platform | Version | Artifact | SHA-256 |
+|---|---|---|---|---|
+| `02fb41d6-07db-427e-b779-7101e56d21cb` | Android APK (EAS-signed, cert `a0e62adf…`) | 1.2.1 / 4 | https://expo.dev/artifacts/eas/c9NOfVHzPEb5lBm2sm-WAK32C4qc5vdmHYA5npUw59g.apk | `c059f396…6ce1` |
+| `054750bd-6e3a-42e6-af37-f7d97a288ecc` | iOS Simulator .app (unsigned, arm64 + x86_64, iOS ≥ 16.4) | 1.2.1 / 1 | https://expo.dev/artifacts/eas/E7l4cZQ419q35NPA-bUL--SWDNInHAesb5StgeNRsMs.tar.gz | `03bec77b…454c` |
+
+### Final status matrix
+| Area | Status |
+|---|---|
+| Web release in Production (`dpl_5VnuP7wm…`) | PASS (deployed, smoke-tested) |
+| Website APK download + manifest + Download App button | PASS |
+| Database / RLS / tenant isolation / payments / inventory ledger / KDS (automated) | PASS (42/42) |
+| Android 1.2.1 install, launch, animation, login, nav, offline, logs | PASS (emulator) |
+| Signed-in POS / orders / inventory / KDS / invoices / reports / settings on device | BLOCKED (owner sign-in) |
+| EC58B discovery / connection / test print / POS print, Classic vs BLE | BLOCKED (owner phone + printer) |
+| Tamil receipt on paper | BLOCKED (printer); byte stream PASS; Production runtime NOT TESTED |
+| iOS simulator QA | BLOCKED (iOS runtime still installing via Xcode); app built and verified |
+| WhatsApp live delivery | BLOCKED (Meta setup, §10) |
+| Live Razorpay payment | NOT TESTED (policy) |
