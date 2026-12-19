@@ -241,3 +241,23 @@ EAS build `02fb41d6-07db-427e-b779-7101e56d21cb`, profile `production-mobile` (i
 - Contains the new native timeout/disconnect code (classes.dex markers) and the new pairing/disconnect/offline messages in the Hermes bundle; no ACCESS_LOCAL_NETWORK.
 - Tamil raster receipts are built by the web server, so phone prints use them only after the web release is deployed; until then the phone prints the current Production (text) receipt.
 - Physical EC58B tests: BLOCKED pending owner phone test.
+
+## 25. Emulator QA of 1.2.1 — Android and iOS
+
+### Android (exact EAS APK `02fb41d6`, Android 17 / API 37 arm64 emulator, host GPU)
+| Test | Result |
+|---|---|
+| Install as update over 1.2.0 (same key) | `Success`, versionCode 4 / 1.2.1 — PASS |
+| Launch sequence | native splash → animated brand screen → native login (`phase7-qa/07-v121-launch-sequence.png`) — PASS |
+| Cold start to first frame | 1,242 / 1,079 / 749 ms |
+| Hot resume | 48 / 51 / 86 ms |
+| Cold start to interactive login (UI poll) | 4.54 / 4.08 / 4.24 s (1.2.0 measured 3.35–3.86 s on a warmer emulator; not treated as a regression without a same-conditions rerun) |
+| Memory after launch | TOTAL PSS 90,255 KB (Java 16,464 KB, native 20,676 KB) |
+| Login empty-submit validation | "Please enter both email and password." (`08`) — PASS |
+| Register / Accept Invite + Android back | PASS |
+| Offline cold start | login renders, no crash — PASS |
+| Crashes / ANR / startup permission requests | 0 / 0 / 0 — PASS |
+| Signed-in screens, Printers panel, Bluetooth scan/pair/print | BLOCKED (no authorised dev sign-in; emulator has no real Bluetooth radio) |
+
+### iOS
+**BLOCKED (environment):** Xcode 27.3 is installed but no iOS Simulator runtime is installed on this Mac (`xcrun simctl list runtimes` is empty), so no simulator exists. Setup (Apple runtime download) is offered in the Claude Desktop iOS Simulator panel and needs the owner to start it. Once a runtime exists: build the app for the simulator (`expo run:ios` / EAS simulator build), then run the same launch/login/navigation checks. Expected iOS printer behaviour: the Bluetooth module is Android-only, so the Printers panel shows "Not available here" (`BtPrinterNative` is null on iOS); network/bridge printers still work via the server.
