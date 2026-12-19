@@ -8,7 +8,7 @@ import {
 } from "@/lib/server-auth";
 import {
   dispatchPrintJob,
-  formatThermalReceipt,
+  formatThermalReceiptForPrinter,
   queueAndDispatchBillPrintJob,
 } from "@/lib/thermal-printer";
 
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
       (paperWidth || printer.paperWidth) === "58mm" ? "58mm" : "80mm";
 
     const now = new Date();
-    const formatted = formatThermalReceipt(
+    const formatted = await formatThermalReceiptForPrinter(
       {
         restaurantName: printer.tenant.settings?.receiptHeader || printer.tenant.name,
         outletName: printer.outlet.name,
@@ -124,6 +124,8 @@ export async function POST(req: NextRequest) {
         orderType: "DIAGNOSTIC",
         items: [
           { name: "Test Thermal Item (80/58)", quantity: 1, unitPricePaise: 10000, totalPaise: 10000 },
+          // Tamil line on purpose: the diagnostic slip exercises the same raster path as Tamil bills.
+          { name: "தமிழ் சோதனை - வணக்கம்", quantity: 1, unitPricePaise: 0, totalPaise: 0 },
         ],
         subtotalPaise: 10000,
         discountPaise: 0,
@@ -135,7 +137,7 @@ export async function POST(req: NextRequest) {
         paymentStatus: "PAID",
         transactionId: "TEST-OK",
         qrData: printer.qrEnabled ? `${req.nextUrl.origin}/app/settings/integrations` : null,
-        footerText: `${printer.name} (${width} • ${printer.type})`,
+        footerText: `${printer.name} (${width} | ${printer.type})`,
       },
       width
     );
