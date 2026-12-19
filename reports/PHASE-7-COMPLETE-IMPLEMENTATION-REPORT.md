@@ -233,3 +233,11 @@ Commits: `24ce0ea` (Tamil raster receipts, server), `9901933` (Bluetooth reliabi
 ### Status and blockers
 - Physical EC58B print (English or Tamil): **BLOCKED** — needs the phone + printer. Raster output is proven only as a byte stream; whether the EC58B firmware accepts `GS v 0` is unverified (most 58 mm ESC/POS printers do; the existing QR already used it).
 - To reach devices: Tamil receipts need a **web deploy** (server builds the bytes); Bluetooth reliability needs a **new EAS build** (1.2.1 / versionCode 4). Neither done — owner approval required.
+
+## 24. Signed test build 1.2.1 (versionCode 4)
+EAS build `02fb41d6-07db-427e-b779-7101e56d21cb`, profile `production-mobile` (internal), commit `5f9ce50`. Not on the website (manifest still v1.1.0).
+- `com.restronex.mobile` 1.2.1 / versionCode 4; 126,832,812 B; SHA-256 `c059f39697b92d3d0fe6e7f7440f00b5735aaed9af719845c5655f6403596ce1`; archive intact.
+- APK Signature Scheme v2 valid, cert `a0e62adf…0f80` (same EAS key as v1.1.0 / v1.2.0, installs as an update).
+- Contains the new native timeout/disconnect code (classes.dex markers) and the new pairing/disconnect/offline messages in the Hermes bundle; no ACCESS_LOCAL_NETWORK.
+- Tamil raster receipts are built by the web server, so phone prints use them only after the web release is deployed; until then the phone prints the current Production (text) receipt.
+- Physical EC58B tests: BLOCKED pending owner phone test.
