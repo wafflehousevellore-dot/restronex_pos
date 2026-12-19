@@ -251,14 +251,10 @@ export async function POST(
   let tableStatus = "AVAILABLE";
   let qrOrderingEnabled = true;
 
-  const cachedData = appCache.get(`qr_table_${token}`) as any;
-  if (cachedData?.table) {
-    tenantId = cachedData.table.tenantId;
-    outletId = cachedData.table.outletId;
-    tableId = cachedData.table.id;
-    tableStatus = cachedData.table.status;
-    qrOrderingEnabled = cachedData.table.qrOrderingEnabled;
-  } else {
+  // Authorization reads the table from the database on every order, never from the per-instance
+  // display cache: a rotated QR token, a table with QR ordering disabled, or a deleted table must
+  // stop accepting orders immediately, on every server instance.
+  {
     const table = await withRlsTransaction(
       { qrToken: token, accessMode: "public_qr" },
       (tx) =>

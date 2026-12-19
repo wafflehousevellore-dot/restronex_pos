@@ -144,7 +144,10 @@ export async function GET(req: NextRequest) {
     );
 
     const res = NextResponse.json(enriched);
-    res.headers.set("Cache-Control", "private, s-maxage=5, stale-while-revalidate=15");
+    // No browser caching: with stale-while-revalidate the browser served the pre-change list after a
+    // create/edit/delete/transfer, so staff saw deleted tables or old statuses for up to 15 s.
+    // The short server-side cache above (invalidated on every write) still absorbs polling load.
+    res.headers.set("Cache-Control", "private, no-store");
     return res;
   } catch (err) {
     return authErrorResponse(err);
@@ -516,6 +519,7 @@ export async function PATCH(req: NextRequest) {
       return tx.table.findFirst({ where: { id: table.id, tenantId } });
     });
 
+    if (updated?.qrToken) appCache.del(`qr_table_${updated.qrToken}`); // reflect edits (e.g. QR disabled) on the guest menu
     appCache.delPrefix(`tables_${tenantId}`);
     return NextResponse.json({ ok: true, table: updated });
   } catch (err) {
@@ -536,7 +540,7 @@ export async function DELETE(req: NextRequest) {
     const tenantId = membership.tenantId;
     const baseCtx = baseRlsContext(user, membership);
 
-    await withRlsTransaction(baseCtx, async (tx) => {
+    const deletedToken = await withRlsTransaction(baseCtx, async (tx) => {
       const table = await loadTableForWrite(tx, membership, baseCtx, tableId);
       if (OCCUPIED_TABLE_STATUSES.includes(table.status) || table.currentOrderId) {
         throw httpError(400, "Cannot delete an occupied or billed table");
@@ -562,8 +566,10 @@ export async function DELETE(req: NextRequest) {
           metadataJson: JSON.stringify({ number: table.number }),
         },
       });
+      return table.qrToken;
     });
 
+    if (deletedToken) appCache.del(`qr_table_${deletedToken}`); // guest menu stops showing it on this instance
     appCache.delPrefix(`tables_${tenantId}`);
     return NextResponse.json({ ok: true, deleted: true });
   } catch (err) {
