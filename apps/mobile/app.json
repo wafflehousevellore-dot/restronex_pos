@@ -29,9 +29,6 @@
       },
       "permissions": [
         "CAMERA",
-        "BLUETOOTH",
-        "BLUETOOTH_CONNECT",
-        "BLUETOOTH_SCAN",
         "INTERNET"
       ],
       "intentFilters": [
@@ -39,9 +36,14 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
-            { "scheme": "restronex" }
+            {
+              "scheme": "restronex"
+            }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ]
     },

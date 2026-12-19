@@ -29,6 +29,7 @@ import { getCachedJson, setCachedJson } from "@/lib/storage";
 import { generateIdempotencyKey } from "@/lib/offline-queue";
 import { normalizeCreatedOrderResponse, type NormalizedOrderReceipt } from "@/lib/order-response";
 import { shareReceiptText } from "@/lib/printer";
+import { printServerJobViaBluetooth } from "@/lib/bluetooth-printer";
 import { hasMobilePermission } from "@/lib/permissions";
 
 interface CartLine {
@@ -582,19 +583,17 @@ export default function PosScreen() {
               }
             />
             <Button
-              title="Print ESC/POS Receipt"
+              title="Print Receipt"
               variant="secondary"
               onPress={async () => {
+                // Same server job as before (de-duplicated per order, so retries never duplicate);
+                // a Bluetooth printer paired with this phone is written to directly.
                 try {
-                  const res = await api.post<any>(API_ENDPOINTS.printJobs, {
-                    orderId: lastOrder.id,
-                    jobType: "BILL",
-                  });
-                  setPrintStatusMsg(
-                    `Print ${res.status || "QUEUED"} (${res.paperWidth || "80mm"})`
-                  );
-                  showToast(`Print job: ${res.status || "QUEUED"}`);
+                  const res = await printServerJobViaBluetooth(api, { orderId: lastOrder.id });
+                  setPrintStatusMsg(`${res.status}: ${res.message}`);
+                  showToast(`${res.status}: ${res.message}`, res.status === "PRINTED" ? "success" : "error");
                 } catch (err: any) {
+                  setPrintStatusMsg(`FAILED: ${err?.message || "Print dispatch failed"}`);
                   showToast(err?.message || "Print dispatch failed", "error");
                 }
               }}

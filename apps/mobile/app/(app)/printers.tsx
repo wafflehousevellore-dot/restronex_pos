@@ -17,6 +17,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { formatDateTime, spacing } from "@/theme/tokens";
+import { BluetoothPrinterPanel } from "@/components/BluetoothPrinterPanel";
 
 const PROTOCOLS = [
   "NETWORK_LAN",
@@ -123,9 +124,21 @@ export default function PrintersAndHardwareScreen() {
           Mobile Hardware Capability
         </Text>
         <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-          Supports server-dispatched LAN TCP (9100), Local Bridge HTTP, and ESC/POS queued jobs for Bluetooth/OS Share. Direct browser WebUSB is desktop-only.
+          LAN (TCP 9100) and Local Bridge printers are printed by the server. A Bluetooth printer paired with this phone is printed directly from the app.
         </Text>
       </Card>
+
+      <BluetoothPrinterPanel
+        api={api}
+        outletId={activeOutletId}
+        serverPrinters={printers}
+        canEdit={canEdit}
+        showToast={showToast}
+        onPrintersChanged={() => {
+          void qc.invalidateQueries({ queryKey: ["printers"] });
+          void qc.invalidateQueries({ queryKey: ["print-jobs"] });
+        }}
+      />
 
       {printersQuery.isLoading ? (
         <Skeleton height={90} />

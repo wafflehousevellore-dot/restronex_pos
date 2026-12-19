@@ -1,11 +1,12 @@
 import React, { useEffect } from "react";
 import { useThemeColors } from "@/theme/ThemeProvider";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth, useClerk } from "@clerk/clerk-expo";
 import { useAppSession } from "@/context/AppSessionContext";
 
 import { Button, Card, ErrorState, Screen } from "@/components/ui";
+import { BrandSplash } from "@/components/BrandSplash";
 
 export default function IndexGate() {
   const colors = useThemeColors();
@@ -69,20 +70,5 @@ export default function IndexGate() {
     );
   }
 
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: colors.background,
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 12,
-      }}
-    >
-      <ActivityIndicator size="large" color={colors.primary} />
-      <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
-        Loading RestroNex Workspace...
-      </Text>
-    </View>
-  );
+  return <BrandSplash />;
 }
