@@ -117,3 +117,86 @@ Not deployed in this phase. Current Production: `dpl_ELtaicSBAvhhUJixGBhBuXjPtE7
 
 ## 21. Rollback
 Web: promote `dpl_ELtaicSBAvhhUJixGBhBuXjPtE71` (current Production) in Vercel. Database: no new migrations; F-1 rollback SQL is in the migration header. APK: manifest `/downloads/android-release.json` keeps v1.1.0 until a new verified APK is published.
+
+## 22. v1.2.0 (versionCode 3) autonomous QA — 2026-12-19
+
+**Artifact:** EAS build `3774eaa7-758c-4538-81ce-fe3de9aee80c` (commit `b801751`), `https://expo.dev/artifacts/eas/VOb4Lplpk7kqKu3KZ6SlyZpZXRkb0yJuv3M6YpeXCik.apk`. Not on the website; `/downloads/android-release.json` still v1.1.0.
+
+### Static APK audit (exact artifact)
+| Check | Result |
+|---|---|
+| Identity | `com.restronex.mobile`, versionName 1.2.0, versionCode 3, label "RestroNex Mobile" — PASS |
+| Integrity | `unzip -t` no errors; SHA-256 `ec6a4aba05d3256edf6b3a9f3807e8276161b1be200c84f94361b2922b452826`; 126,829,708 B — PASS |
+| Signing | 1 signer, APK Signature Scheme v2 (v1 not used; fine since minSdk 24). Cert SHA-256 `a0e62adf3496139b559eb73972641a4a0eca3c43455b012eab0d44658aba0f80`, SHA-1 `b45b8cc7…e6c9` — **identical to published v1.1.0** — PASS |
+| SDK / ABI | minSdk 24 (Android 7.0), targetSdk 36; native code arm64-v8a, armeabi-v7a, x86, x86_64 (29 libs each) — PASS |
+| DEX / Hermes | `classes.dex` 8,924,108 B containing the printer module name and SPP UUID (R8-minified); `index.android.bundle` 5,972,744 B with Hermes magic `c61fbc03c103191f`; contains Bluetooth panel strings and the UTF-16 "Preparing your counter…"; old "Loading RestroNex Workspace" absent — PASS |
+| Bluetooth permissions | BLUETOOTH / BLUETOOTH_ADMIN / ACCESS_FINE_LOCATION (maxSdk 30), BLUETOOTH_SCAN (neverForLocation), BLUETOOTH_CONNECT; no ACCESS_LOCAL_NETWORK — PASS |
+| Other permissions | RECORD_AUDIO, SYSTEM_ALERT_WINDOW, READ/WRITE_EXTERNAL_STORAGE (≤32), USE_BIOMETRIC present — **pre-existing in v1.1.0**, not needed by a POS; recommend `android.blockedPermissions` (DEFECT-Q1, low) |
+
+### Printer implementation audit
+| Item | Status |
+|---|---|
+| Bluetooth Classic discovery (`startDiscovery`, ACTION_FOUND/DISCOVERY_FINISHED receivers) | implemented, compiled; device-tested: BLOCKED |
+| Pairing | Android OS dialog via `createBond()`; no PIN in app — implemented |
+| RFCOMM SPP | UUID `00001101-0000-1000-8000-00805F9B34FB`, secure then insecure socket — implemented |
+| Bluetooth LE on mobile | **NOT SUPPORTED** in the app (Classic only). BLE exists only in the web client (Web Bluetooth). Device type (CLASSIC/LE/DUAL) is shown so an LE-only printer is identifiable. |
+| Connection timeout | No explicit timeout; relies on Android's RFCOMM connect timeout (~12 s on most devices) (DEFECT-Q2, low) |
+| ESC/POS init + 58 mm | Server builder: `ESC @`, alignment, bold, raster QR (`GS v 0`), 58/80 mm widths — suite PASS |
+| Text encoding | UTF-8 bytes, no code-page selection; amounts as "Rs."; ASCII safe. **Tamil will not render** on typical ESC/POS firmware without rasterised text (DEFECT-Q3, medium, known limitation) |
+| Failure handling / status accuracy | PRINTED only on valid DLE EOT 4 paper-OK reply; no reply → PRINT_REQUESTED; paper end → FAILED; connect/write error → OFFLINE (socket closed). Unit 5/5 + web mocks 11/11 — PASS |
+| Duplicate print / order | server de-duplicates per order; retries only ACK the same job; network printers are never double-printed from the phone — PASS (mocks) |
+| Reconnect / disconnect | remembered printer auto-connects on print; explicit Disconnect — implemented; device-tested: BLOCKED |
+| Physical EC58B | **BLOCKED** — no Android phone + printer available to this session |
+
+### Emulator QA (exact v1.2.0 APK)
+Device: Android Emulator `Medium_Phone_API_37.0` (Android 17, API 37, arm64-v8a, Google Play image, host GPU). No real Bluetooth radio.
+| Test | Result |
+|---|---|
+| Install exact APK | `Success`; dumpsys versionCode 3 / 1.2.0 — PASS |
+| Launch sequence | native splash → animated "RestroNex POS · Preparing your counter…" (moving bar) → native login (`phase7-qa/01-launch-sequence.png`) — PASS |
+| No website shown | top activity `com.restronex.mobile/.MainActivity`; no browser intent — PASS |
+| Login UI + validation | empty submit → "Please enter both email and password." (`02`) — PASS. Real sign-in: BLOCKED (no authorised dev credentials; not attempted against Production Clerk) |
+| Register / Accept Invite screens + Android back | open and return to login (`03`, `04`); back on login exits to launcher — PASS. Forms not submitted (would create Production records) |
+| Offline cold start | login renders, no crash; recovers when network returns (`05`) — PASS; no offline banner on login (DEFECT-Q4, cosmetic) |
+| Permission timing | logcat: 0 `REQUEST_PERMISSIONS` across all launches; Bluetooth requested only from Printers → "Allow Bluetooth access" (code) — PASS; in-app prompt not exercised (behind login): BLOCKED |
+| Debug local-network prompt | absent in release (manifest + runtime) — PASS |
+| Crashes / ANR | 0 `FATAL EXCEPTION`, 0 ANR for the app, crash buffer empty — PASS |
+| POS, orders, inventory, KDS, invoices, reports, settings, Printers | **BLOCKED** (behind sign-in) |
+
+### Performance (emulator, measured)
+Cold start to first frame (`am start -W` TotalTime): 458, 724, 1,196 ms. Hot resume: 88, 83, 69 ms. Cold start to interactive login (UI-poll, includes ~0.3–0.5 s polling overhead): 3.86, 3.48, 3.35 s. Memory after launch: TOTAL PSS 81,604 KB (Java heap 7,220 KB, native heap 20,200 KB), RSS 219,944 KB. APK 126.8 MB (4 ABIs). Screen navigation latency and POS search latency: NOT TESTED (behind sign-in).
+
+### Automated tests (this QA run, disposable PostgreSQL 17)
+All PASS (25/25): mobile `test-mobile-suite` (7/7), `test-mobile-workflows`, `test-realtime-sync`, `test-mobile-oauth`, `test-escpos-status` (5/5); `test-android-distribution`, `test-mobile-theme-sync`, `test-mobile-inventory-platform`, `test-mobile-auth-bearer-rls`; printer `test-phase7-print-and-outlet-selection` (11/11), `test-whatsapp-printer-pipeline` (15/15), `test-printing-messaging-integrations-rls-integration`; inventory `test-phase7-ledger-concurrency` (5/5), `test-phase7-stock-reversal` (24/24), `test-menu-inventory-rls-integration`; POS/KDS `test-orders-rls-integration`, `test-floor-kds-rls-integration`, `test-kds-sse-rls-integration`, `test-phase8-restaurant-e2e`; payments `test-payments-checkout-qr-rls-integration`, `test-payment-security`; auth/tenancy `test-identity-tenant-outlet-rls-integration`, `test-final-app-rls-integration`, `test-authorization`; `test-postgres-rls` (13 scenarios, RLS+FORCE 77/77, 0 unexpected errors).
+
+### Defects found in QA
+- Q1 (low): unneeded RECORD_AUDIO / SYSTEM_ALERT_WINDOW / legacy storage permissions (pre-existing). Fix: `android.blockedPermissions` in app.json (needs a new build).
+- Q2 (low): no explicit RFCOMM connect timeout (OS default ~12 s).
+- Q3 (medium, known): Tamil text on thermal receipts needs rasterised rendering.
+- Q4 (cosmetic): no offline indicator on the login screen.
+- Q5 (cosmetic): one blank frame between native splash and JS; splash logo round vs square on brand screen.
+No crash, data-integrity or security defect found.
+
+### Final matrix
+| Area | Status |
+|---|---|
+| APK identity, integrity, signing (same cert as v1.1.0) | PASS |
+| Manifest / Bluetooth permissions | PASS (Q1 noted) |
+| Launch, splash animation, native login, no website | PASS |
+| Login validation, Register/Invite navigation, back | PASS |
+| Real sign-in and all authenticated screens | BLOCKED (authorised account needed) |
+| Bluetooth permission timing in-app | BLOCKED (behind sign-in); startup: PASS |
+| Printer logic (status, dedup, failure) | PASS (mocks) |
+| EC58B Classic vs BLE | BLOCKED (hardware) |
+| EC58B DISCOVERY / CONNECTION / TEST PRINT / POS-TO-PRINTER | BLOCKED (hardware) |
+| Tamil on thermal print | FAIL by design (Q3) / NOT TESTED physically |
+| Mobile + regression + RLS suites | PASS (25/25) |
+| Launch performance and memory | PASS (measured) |
+| Navigation / POS search latency | NOT TESTED (behind sign-in) |
+| Website APK route | unchanged (v1.1.0) |
+
+### Remaining manual acceptance
+1. Owner installs v1.2.0 on an Android phone and signs in (own credentials).
+2. Printers → Allow → Scan: record THERMAL PRINTER type (CLASSIC/LE/DUAL) → Pair (printer's own PIN) → Use → Print test receipt → photo of paper.
+3. POS order → Print Receipt → confirm one receipt, status PRINTED.
+4. Spot-check POS, inventory, KDS, reports, settings navigation on the phone.
