@@ -16,7 +16,7 @@ Website: https://www.restronexpos.com · Support: your RestroNex administrator
 - Forgot password: use **Forgot password** on the sign-in screen; a reset code is emailed.
 
 ## 3. Staff invitations and roles
-1. **Staff → Invite**. Enter the staff email, pick a **role** (Head Office, Manager / Outlet Manager, Cashier, Waiter, Accountant) and the **outlet(s)** they may access.
+1. **Staff → Invite**. Enter the staff email, pick a **role** (Outlet Manager, Cashier, Waiter, Kitchen Chef, Inventory Manager, Accountant) and the **outlet(s)** they may access.
 2. The invitee receives a link (or copy it from **Invited → Copy Link**). They accept and sign in at **/staff/login**.
 3. Staff only see the outlets they are assigned to. Only Owner/Head Office can create outlets.
 4. If an invitation email does not arrive, use **Invited → Copy Link** and send the link yourself (WhatsApp/SMS).
