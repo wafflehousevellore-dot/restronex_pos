@@ -141,3 +141,12 @@ See §8 for the run on the release candidate. Previous full runs: 42/42 PASS on 
 3. **Backups**: run the runbook weekly now; upgrade Supabase to Pro before onboarding several paying restaurants.
 4. **WhatsApp**: Meta onboarding, or keep the feature presented as "share link / PDF".
 5. Optional: Razorpay test-mode Checkout UI capture on Staging by the owner (signed in), then confirm the webhook row.
+
+## 12. Production deployment of the candidate (owner-requested, 20 Dec 2026)
+- **Deployment `dpl_GxJdmX5bTMijxJ54mjqwPq2gnyYk`** → https://www.restronexpos.com (`restronex-lhtz3svp2-wafflehousevellore-4547.vercel.app`), READY. Source: clean worktree `phase8-deploy-bf4e30f` at `bf4e30f` (0 changes), linked to project `restronex` before deploying.
+- Post-deploy: health 200 (DB healthy); `/`, `/pricing`, `/download`, `/owner/login`, `/staff/login`, `/api/releases/android` 200; `/api/orders`, `/api/print-jobs`, `/api/whatsapp/config`, `/api/outlets`, `/api/inventory` 401; Razorpay webhook with forged signature 401; APK route 200 `application/vnd.android.package-archive`, 126,727,132 B, SHA-256 `9472f748…71a1`, cert `a0e62adf…0f80` (v1.1.0, unchanged); Vercel runtime errors in the last 30 min: none.
+- The WhatsApp unreadable-token fix (`a0e0349`) is now in Production.
+- Rollback: promote `dpl_5VnuP7wmC4hmewEWyNcuwn1BuTpk` (previous, `3137232`); no database change to undo.
+
+### Updated release decision
+Web application: **released and verified**. Still open before unattended real-restaurant onboarding: physical EC58B acceptance (then publish APK 1.2.1), weekly manual backups / Supabase Pro, WhatsApp (Meta), optional Razorpay test-mode Checkout UI capture by the owner, iOS.
