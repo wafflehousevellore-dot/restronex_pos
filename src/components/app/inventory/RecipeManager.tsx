@@ -16,6 +16,7 @@ import {
   Check 
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { extractMenuItemsFromMenuResponse } from "@/lib/menu-response";
 
 interface RecipeManagerProps {
   inventoryItems: any[];
@@ -40,12 +41,12 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
     try {
       const [rRes, mRes] = await Promise.all([
         apiFetch("/api/recipes").then((r) => r.json()).catch(() => []),
-        apiFetch("/api/menu").then((r) => r.json()).catch(() => ({ products: [] })),
+        apiFetch("/api/menu").then((r) => r.json()).catch(() => ({ items: [] })),
       ]);
 
       if (Array.isArray(rRes)) setRecipes(rRes);
-      if (mRes && Array.isArray(mRes.products)) setMenuItems(mRes.products);
-      else if (Array.isArray(mRes)) setMenuItems(mRes);
+      // /api/menu returns { categories, cats, items, metrics }; keep legacy shapes working.
+      setMenuItems(extractMenuItemsFromMenuResponse(mRes));
     } catch {
       setToast({ type: "error", text: "Failed to load recipe & menu data" });
     } finally {

@@ -10,6 +10,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { EnterpriseReportingPayload } from "@/lib/enterprise-reporting";
+import { formatINR } from "@/lib/money";
 
 interface SalesAnalyticsTabProps {
   data: EnterpriseReportingPayload;
@@ -102,11 +103,16 @@ export function SalesAnalyticsTab({ data }: SalesAnalyticsTabProps) {
           </div>
 
           <div className="space-y-3 pt-1">
+            {sa.byPaymentMethod.length === 0 && (
+              <div className="py-4 text-center text-xs text-[#718078]">
+                No settled payments in this period.
+              </div>
+            )}
             {sa.byPaymentMethod.map((pm) => (
               <div key={pm.method} className="space-y-1 text-xs">
                 <div className="flex justify-between font-bold text-[#172B25]">
                   <span>{pm.label}</span>
-                  <span>₹{Math.round(pm.amountPaise / 100).toLocaleString()} ({pm.sharePct}%)</span>
+                  <span>{formatINR(pm.amountPaise)} ({pm.sharePct}%)</span>
                 </div>
                 <div className="h-2 rounded-full bg-[#F8FAF9] border border-[#E5EBE7] overflow-hidden">
                   <div
@@ -114,7 +120,7 @@ export function SalesAnalyticsTab({ data }: SalesAnalyticsTabProps) {
                     style={{ width: `${pm.sharePct}%` }}
                   />
                 </div>
-                <div className="text-[10px] text-[#718078]">{pm.orders} transactions</div>
+                <div className="text-[10px] text-[#718078]">{pm.orders} {pm.orders === 1 ? "transaction" : "transactions"}</div>
               </div>
             ))}
           </div>

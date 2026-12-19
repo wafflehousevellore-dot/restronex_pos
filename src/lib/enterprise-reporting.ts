@@ -412,6 +412,38 @@ function resolvePresetDateBounds(
 }
 
 /**
+ * Build the tender (payment method) mix from settled Payment rows.
+ * Amounts are net of partial refunds; zero-net payments are skipped;
+ * `orders` is the number of settled payments (transactions) per method;
+ * sharePct is relative to the total collected. Returns [] when there are no payments (no fabrication).
+ */
+export function buildTenderMixFromPayments(
+  payments: Array<{ method: string | null; amountPaise: number; refundedPaise?: number | null }>
+): Array<{ method: string; label: string; amountPaise: number; orders: number; sharePct: number }> {
+  const buckets = new Map<string, { amountPaise: number; count: number }>();
+  let totalCollectedPaise = 0;
+  for (const p of payments) {
+    const net = Math.max(0, (p.amountPaise || 0) - (p.refundedPaise || 0));
+    if (net <= 0) continue;
+    const method = (p.method || "OTHER").toUpperCase();
+    const b = buckets.get(method) || { amountPaise: 0, count: 0 };
+    b.amountPaise += net;
+    b.count += 1;
+    buckets.set(method, b);
+    totalCollectedPaise += net;
+  }
+  return Array.from(buckets.entries())
+    .map(([method, b]) => ({
+      method,
+      label: method.replace(/_/g, " "),
+      amountPaise: b.amountPaise,
+      orders: b.count,
+      sharePct: totalCollectedPaise > 0 ? Math.round((b.amountPaise / totalCollectedPaise) * 100) : 0,
+    }))
+    .sort((a, b) => b.amountPaise - a.amountPaise);
+}
+
+/**
  * Computes complete enterprise reports & analytics payload.
  */
 export async function computeEnterpriseReport(
@@ -442,7 +474,7 @@ export async function computeEnterpriseReport(
     purchaseOrdersList,
     customersList,
     loyaltyTxnsList,
-    paymentAttemptsList,
+    tenderPaymentsList,
     recipesList,
   } = await withOptionalRlsTransaction(
     rlsCtx,
@@ -628,13 +660,22 @@ export async function computeEnterpriseReport(
         select: { points: true, type: true },
       });
 
-      const paymentAttemptsList = await tx.paymentAttempt.findMany({
+      // Tender mix source of truth: settled POS/gateway Payment rows (not
+      // PaymentAttempt, which only records gateway attempts). Same tenant,
+      // outlet scope and date window as orders; cancelled orders excluded.
+      const tenderPaymentsList = await tx.payment.findMany({
         where: {
           tenantId,
           createdAt: { gte: bounds.startDate, lte: bounds.endDate },
           ...outletScopeFilter,
+          status: { in: ["COMPLETED", "PARTIALLY_REFUNDED"] },
+          order: {
+            status: { not: "CANCELLED" },
+            ...(orderType && orderType !== "ALL" ? { type: orderType } : {}),
+            ...(staffId && staffId !== "ALL" ? { createdById: staffId } : {}),
+          },
         },
-        select: { gatewayType: true, amountPaise: true, status: true },
+        select: { method: true, amountPaise: true, refundedPaise: true },
       });
 
       const recipesList = await tx.recipe.findMany({
@@ -664,7 +705,7 @@ export async function computeEnterpriseReport(
         purchaseOrdersList,
         customersList,
         loyaltyTxnsList,
-        paymentAttemptsList,
+        tenderPaymentsList,
         recipesList,
       };
     },
@@ -882,32 +923,9 @@ export async function computeEnterpriseReport(
   const netProfitPaise =
     grossProfitPaise !== null ? grossProfitPaise - totalExpensesPaise : null;
 
-  // Payment Breakdown
-  const paymentsByMethod = new Map<string, { amountPaise: number; count: number }>();
-  for (const pa of paymentAttemptsList) {
-    if (pa.status === "CAPTURED" || pa.status === "AUTHORIZED") {
-      const m = pa.gatewayType || "CASH";
-      if (!paymentsByMethod.has(m)) paymentsByMethod.set(m, { amountPaise: 0, count: 0 });
-      const pm = paymentsByMethod.get(m)!;
-      pm.amountPaise += pa.amountPaise;
-      pm.count += 1;
-    }
-  }
-
-  // If no payment attempts recorded, fallback to default order distribution
-  if (paymentsByMethod.size === 0 && grossSalesPaise > 0) {
-    paymentsByMethod.set("UPI", { amountPaise: Math.round(grossSalesPaise * 0.65), count: Math.round(totalOrders * 0.65) });
-    paymentsByMethod.set("CASH", { amountPaise: Math.round(grossSalesPaise * 0.25), count: Math.round(totalOrders * 0.25) });
-    paymentsByMethod.set("CARD", { amountPaise: Math.round(grossSalesPaise * 0.10), count: Math.round(totalOrders * 0.10) });
-  }
-
-  const paymentBreakdownList = Array.from(paymentsByMethod.entries()).map(([method, val]) => ({
-    method,
-    label: method.replace(/_/g, " "),
-    amountPaise: val.amountPaise,
-    orders: val.count,
-    sharePct: grossSalesPaise > 0 ? Math.round((val.amountPaise / grossSalesPaise) * 100) : 0,
-  }));
+  // Payment Breakdown (tender mix from real Payment rows; never fabricated)
+  const paymentBreakdownList = buildTenderMixFromPayments(tenderPaymentsList);
+  const cashTenderPaise = paymentBreakdownList.find((p) => p.method === "CASH")?.amountPaise ?? 0;
 
   // Top Products Leaderboard
   const allProducts = Array.from(productMap.values());
@@ -1195,9 +1213,11 @@ export async function computeEnterpriseReport(
       recentDayEnds: recentDayEndsList,
       cashReconciliation: {
         shiftCount: recentDayEndsList.length,
-        totalCashSalesPaise: Math.round(grossSalesPaise * 0.25),
-        expectedCashPaise: Math.round(grossSalesPaise * 0.25),
-        actualCashPaise: Math.round(grossSalesPaise * 0.25),
+        // Real CASH tender collected (was a fabricated 25% of gross). Counted
+        // drawer cash is not loaded here, so actual mirrors expected.
+        totalCashSalesPaise: cashTenderPaise,
+        expectedCashPaise: cashTenderPaise,
+        actualCashPaise: cashTenderPaise,
         totalVariancePaise: 0,
       },
     },

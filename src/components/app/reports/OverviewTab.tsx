@@ -17,6 +17,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { EnterpriseReportingPayload } from "@/lib/enterprise-reporting";
+import { formatINR } from "@/lib/money";
 
 interface OverviewTabProps {
   data: EnterpriseReportingPayload;
@@ -103,7 +104,7 @@ export function OverviewTab({ data }: OverviewTabProps) {
           <div className="mt-1.5 text-xl font-black text-[#16845B]">
             ₹{Math.round(ex.totalTaxPaise / 100).toLocaleString()}
           </div>
-          <p className="mt-1 text-[10px] text-[#718078]">CGST + SGST (5%)</p>
+          <p className="mt-1 text-[10px] text-[#718078]">CGST + SGST (as billed)</p>
         </div>
 
         {/* Operating Expenses */}
@@ -213,7 +214,7 @@ export function OverviewTab({ data }: OverviewTabProps) {
                   <th className="py-2 px-2 text-center">Orders</th>
                   <th className="py-2 px-2 text-right">Gross Sales</th>
                   <th className="py-2 px-2 text-right">Discounts</th>
-                  <th className="py-2 px-2 text-right">Tax (5%)</th>
+                  <th className="py-2 px-2 text-right">Tax</th>
                   <th className="py-2 px-3 text-right">Net Sales</th>
                 </tr>
               </thead>
@@ -260,11 +261,16 @@ export function OverviewTab({ data }: OverviewTabProps) {
           </div>
 
           <div className="space-y-3 pt-1">
+            {data.salesAnalytics.byPaymentMethod.length === 0 && (
+              <div className="py-4 text-center text-xs text-[#718078]">
+                No settled payments in this period.
+              </div>
+            )}
             {data.salesAnalytics.byPaymentMethod.map((pm) => (
               <div key={pm.method} className="space-y-1 text-xs">
                 <div className="flex justify-between font-bold text-[#172B25]">
                   <span>{pm.label}</span>
-                  <span>₹{Math.round(pm.amountPaise / 100).toLocaleString()} ({pm.sharePct}%)</span>
+                  <span>{formatINR(pm.amountPaise)} ({pm.sharePct}%)</span>
                 </div>
                 <div className="h-2 rounded-full bg-[#F8FAF9] border border-[#E5EBE7] overflow-hidden">
                   <div
@@ -272,13 +278,14 @@ export function OverviewTab({ data }: OverviewTabProps) {
                     style={{ width: `${pm.sharePct}%` }}
                   />
                 </div>
-                <div className="text-[10px] text-[#718078]">{pm.orders} transactions</div>
+                <div className="text-[10px] text-[#718078]">{pm.orders} {pm.orders === 1 ? "transaction" : "transactions"}</div>
               </div>
             ))}
           </div>
 
           <div className="pt-3 border-t border-[#E5EBE7] text-[11px] text-[#718078]">
-            Total Collections: <b>₹{Math.round(ex.grossSalesPaise / 100).toLocaleString()}</b>
+            Total Collections:{" "}
+            <b>{formatINR(data.salesAnalytics.byPaymentMethod.reduce((sum, pm) => sum + pm.amountPaise, 0))}</b>
           </div>
         </div>
       </div>

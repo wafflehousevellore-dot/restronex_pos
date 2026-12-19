@@ -69,7 +69,7 @@ export function OutletPerformanceTab({ data }: OutletPerformanceTabProps) {
                 <th className="py-2.5 px-3 text-right">Gross Revenue</th>
                 <th className="py-2.5 px-3 text-right">AOV</th>
                 <th className="py-2.5 px-3 text-right">Discounts</th>
-                <th className="py-2.5 px-3 text-right">Tax (5%)</th>
+                <th className="py-2.5 px-3 text-right">Tax</th>
                 <th className="py-2.5 px-4 text-right">Chain Share</th>
               </tr>
             </thead>
