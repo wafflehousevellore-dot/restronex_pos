@@ -200,3 +200,36 @@ No crash, data-integrity or security defect found.
 2. Printers → Allow → Scan: record THERMAL PRINTER type (CLASSIC/LE/DUAL) → Pair (printer's own PIN) → Use → Print test receipt → photo of paper.
 3. POS order → Print Receipt → confirm one receipt, status PRINTED.
 4. Spot-check POS, inventory, KDS, reports, settings navigation on the phone.
+
+## 23. Tamil receipts and Bluetooth reliability — 2026-12-19
+
+Commits: `24ce0ea` (Tamil raster receipts, server), `9901933` (Bluetooth reliability, mobile). Baseline v1.2.0 (`b801751`, EAS `3774eaa7`) is preserved and **does not contain these changes**.
+
+### Tamil + English receipts (server, applies to web, mobile and bridge printing)
+- Receipts containing any non-ASCII text are rendered line by line with the bundled Noto Sans Tamil font (sharp 0.35.5 / Pango / HarfBuzz) into ESC/POS `GS v 0` raster bands; English-only receipts keep the original text stream byte-for-byte.
+- Layout from the existing padded lines (centred header, item | price, rules, indents); long names wrap within the column; 58 mm = 384 dots, 80 mm = 576 dots; UPI QR retained; one band per line (≤255 rows).
+- Fontconfig limited to bundled fonts: cold first render 75 ms (was ~9 s without it), later lines 0–1 ms.
+- Failure path: if rendering fails, the text stream is kept (`rendering: TEXT_FALLBACK`) so a receipt still prints.
+- Test print slip now includes one Tamil line, so an EC58B test print exercises the raster path.
+- Decoded preview of the generated 58 mm byte stream: `phase7-qa/06-tamil-receipt-58mm-decoded.png` (Tamil header, items, wrapped long name, right-aligned prices, GST, bold total, Tamil footer).
+
+`scripts/test-phase7-tamil-raster.ts` — 8/8 PASS: detection; layout classification; English stream unchanged; Tamil 58 mm = pure raster (strict parser: only ESC @, GS v 0, LF, cut — no stray UTF-8), 32 bands, 171 ms; every line inked, prices reach the right edge; 80 mm = 72 bytes/row; QR kept; 80-item Tamil receipt 267 bands / 6,436 dot rows (~805 mm) / 304 KB / 103 ms, heap ≈ flat.
+
+### Bluetooth reliability (mobile)
+- Native: connect timeout (8 s; socket closed to abort the blocking connect), size-based write timeout (10 s + 1 s per 4 KB; 300 KB raster → 85 s), ACL-disconnect event, lock-free close (no deadlock when unblocking a stalled write). `compileDebugKotlin` + `compileReleaseKotlin` rc=0.
+- Orchestrator (`src/lib/print-orchestrator.ts`): PRINTED only after a successful write and a valid paper-OK status reply; silent printer → PRINT_REQUESTED; paper end → FAILED; connect/write error or timeout → OFFLINE; one reconnect only before any byte is written; never auto-rewrite after writing started; concurrent taps share one job/write/ACK.
+- Panel: "Pairing…" state, pairing failed/cancelled and paired toasts from bond events; disconnect toast and status.
+
+`apps/mobile/scripts/test-print-orchestrator.ts` — 14/14 PASS (fake native + API).
+
+### Verification after these changes
+| Check | Result |
+|---|---|
+| Web tsc / ESLint / `next build` | PASS / 0 errors, 450 warnings (baseline 451) / PASS |
+| Mobile tsc / expo lint | PASS / 0 errors, 5 warnings (pre-existing) |
+| Full PostgreSQL 17 regression | 42/42 PASS (`test-postgres-rls` rerun alone after the known port collision: 13 scenarios, RLS+FORCE 77/77, 0 unexpected errors) |
+| Mobile scripts | 6/6 PASS (suite 7/7, workflows, realtime, oauth, escpos-status 5/5, orchestrator 14/14) |
+
+### Status and blockers
+- Physical EC58B print (English or Tamil): **BLOCKED** — needs the phone + printer. Raster output is proven only as a byte stream; whether the EC58B firmware accepts `GS v 0` is unverified (most 58 mm ESC/POS printers do; the existing QR already used it).
+- To reach devices: Tamil receipts need a **web deploy** (server builds the bytes); Bluetooth reliability needs a **new EAS build** (1.2.1 / versionCode 4). Neither done — owner approval required.
