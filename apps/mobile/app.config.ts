@@ -13,12 +13,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...config,
       name: isMobileTrack ? "RestroNex Mobile" : (config.name ?? "RestroNex POS"),
       slug: config.slug ?? "restronex-pos",
-      version: isMobileTrack ? "1.1.0" : (config.version ?? "1.0.0"),
+      version: isMobileTrack ? "1.2.0" : (config.version ?? "1.0.0"),
       scheme,
       android: {
         ...config.android,
         package: isMobileTrack ? "com.restronex.mobile" : (config.android?.package ?? "com.restronex.pos"),
-        versionCode: isMobileTrack ? 2 : (config.android?.versionCode ?? 1),
+        versionCode: isMobileTrack ? 3 : (config.android?.versionCode ?? 1),
         intentFilters: [
           {
             action: "VIEW",
