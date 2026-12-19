@@ -139,4 +139,13 @@ export default withSentryConfig(nextConfig, {
     enabled: true,
   },
   tunnelRoute: "/monitoring",
+  // Smaller global client bundle: Replay already masks all text and blocks media, so iframe and
+  // shadow-DOM capture add nothing useful; SDK debug logging is never needed in production.
+  webpack: {
+    treeshake: {
+      removeDebugLogging: true,
+      excludeReplayIframe: true,
+      excludeReplayShadowDOM: true,
+    },
+  },
 });
