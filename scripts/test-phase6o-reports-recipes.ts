@@ -112,9 +112,12 @@ check("RecipeManager uses the normaliser and POSTs {menuItemId, yieldQty, ingred
 
 check("POS order creation deducts stock via recipe BOM (SALE_CONSUMPTION)", () => {
   const src = read("src/app/api/orders/route.ts");
-  assert.ok(/tx\.recipe\.findMany\(/.test(src));
-  assert.ok(/currentStock:\s*\{\s*decrement:\s*deductQty\s*\}/.test(src));
-  assert.ok(/type:\s*"SALE_CONSUMPTION"/.test(src));
+  // Phase 7: deduction goes through the shared ledger helper, not raw decrements.
+  assert.ok(/await deductRecipeStockForOrder\(tx,/.test(src));
+  assert.ok(!/currentStock:\s*\{\s*decrement/.test(src), "no raw stock decrement in the order route");
+  const ledger = read("src/lib/inventory/stock-ledger.ts");
+  assert.ok(/type:\s*"SALE_CONSUMPTION"/.test(ledger));
+  assert.ok(/recordStockMovement\(tx,/.test(ledger));
 });
 
 console.log(`\n${passed} checks passed.`);

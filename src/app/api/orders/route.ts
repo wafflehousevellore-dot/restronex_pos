@@ -9,7 +9,7 @@ import { generateAndPersistInvoicePdf, buildSignedInvoicePdfUrl } from "@/lib/in
 import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
 import { appCache } from "@/lib/cache";
 import { broadcastKdsEvent } from "@/lib/kds-events";
-import { reverseOrderStockConsumption } from "@/lib/inventory/stock-ledger";
+import { deductRecipeStockForOrder, reverseOrderStockConsumption } from "@/lib/inventory/stock-ledger";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import {
   authErrorResponse,
@@ -673,48 +673,19 @@ export async function POST(req: NextRequest) {
             }
           }
 
-          // 10. Auto-Deduct Inventory via Recipe Bill of Materials (BOM) scoped strictly by tenant & outlet
-          const recipeItemIds = d.items.map((it) => it.menuItemId).filter(Boolean) as string[];
-          if (recipeItemIds.length > 0) {
-            const recipes = await tx.recipe.findMany({
-              where: {
-                menuItemId: { in: recipeItemIds },
-                menuItem: { tenantId },
-              },
-              include: { ingredients: true },
-            });
-            const recipeMap = new Map(recipes.map((r) => [r.menuItemId, r]));
-
-            for (const it of d.items) {
-              if (!it.menuItemId) continue;
-              const recipe = recipeMap.get(it.menuItemId);
-              if (recipe && recipe.ingredients.length > 0) {
-                for (const ing of recipe.ingredients) {
-                  const deductQty = (ing.quantity * it.quantity) / (recipe.yieldQty || 1);
-                  const deducted = await tx.inventoryItem.updateMany({
-                    where: {
-                      id: ing.inventoryItemId,
-                      tenantId,
-                      OR: [{ outletId: null }, { outletId: d.outletId }],
-                    },
-                    data: { currentStock: { decrement: deductQty } },
-                  });
-                  if (deducted.count > 0) {
-                    await tx.stockMovement.create({
-                      data: {
-                        tenantId,
-                        outletId: d.outletId,
-                        inventoryItemId: ing.inventoryItemId,
-                        quantity: -deductQty,
-                        type: "SALE_CONSUMPTION",
-                        reference: `Order #${orderNumber}: ${it.name} ×${it.quantity}`,
-                      },
-                    });
-                  }
-                }
-              }
-            }
-          }
+          // 10. Auto-deduct inventory via the recipe BOM through the shared stock ledger
+          //     (same transaction as the order: any failure rolls the whole order back).
+          //     A replayed idempotent order returned earlier and never reaches this point.
+          await deductRecipeStockForOrder(tx, {
+            tenantId,
+            outletId: d.outletId,
+            orderId: o.id,
+            orderNumber,
+            userId,
+            items: d.items
+              .filter((it) => it.menuItemId)
+              .map((it) => ({ menuItemId: it.menuItemId as string, quantity: it.quantity, name: it.name })),
+          });
 
           // 11. Queue KOT only if outlet has a dedicated KOT printer configured
           const kotPrinter = await tx.printerDevice.findFirst({
@@ -922,6 +893,9 @@ export async function POST(req: NextRequest) {
   }
 }
 
+/** Statuses before kitchen preparation starts: cancelling from these restores consumed stock. */
+const STOCK_RESTORABLE_STATUSES = ["DRAFT", "OPEN", "PLACED", "ACCEPTED"];
+
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   DRAFT: ["PLACED", "CANCELLED"],
   OPEN: ["ACCEPTED", "PREPARING", "READY", "BILLED", "CLOSED", "COMPLETED", "CANCELLED"],
@@ -1024,12 +998,16 @@ async function applyOrderStatusTransition(params: {
 
       // On cancellation, restore BOM inventory, cancel pending payment attempts & WhatsApp queue, and free table
       if (nextStatus === "CANCELLED" && currentStatus !== "CANCELLED") {
-        // Reverse exactly what this order consumed (idempotent; see reverseOrderStockConsumption)
-        await reverseOrderStockConsumption(tx, {
-          tenantId: order.tenantId,
-          outletId: order.outletId,
-          orderNumber: order.orderNumber,
-        });
+        // Restore stock only if nothing was prepared yet. Once cooking started (PREPARING and
+        // later) the ingredients are physically used; record waste/returns explicitly instead.
+        if (STOCK_RESTORABLE_STATUSES.includes(currentStatus)) {
+          await reverseOrderStockConsumption(tx, {
+            tenantId: order.tenantId,
+            outletId: order.outletId,
+            orderNumber: order.orderNumber,
+            userId,
+          });
+        }
 
         await tx.paymentAttempt.updateMany({
           where: {

@@ -23,7 +23,8 @@ export type StockMovementType =
   | "AUDIT_ADJUSTMENT"
   | "TRANSFER_OUT"
   | "TRANSFER_IN"
-  | "BULK_SALE_REFUND";
+  | "BULK_SALE_REFUND"
+  | "RETURN";
 
 export interface StockMovementInput {
   tenantId: string;
@@ -206,8 +207,20 @@ export async function recordStockMovement(
 }
 
 /**
- * Deducts recipe ingredients for all items in a POS order.
- * Called automatically upon order placement / payment.
+ * Deducts recipe ingredients for all items in a POS order, through the shared ledger
+ * (`recordStockMovement`): row-locked, with before/after snapshots and cost.
+ *
+ * - Runs in the CALLER's transaction. Any failure propagates, so the order, its payment
+ *   and its stock movements commit or roll back together.
+ * - Order-level idempotency is the caller's job (a replayed order returns before this runs).
+ * - Negative-stock rule (existing, explicit): recipe consumption may go below zero so the
+ *   kitchen keeps firing. Manual OUT movements still reject negative stock.
+ * - Tenant scoped; an ingredient is only touched if it is tenant-wide (outletId null) or
+ *   belongs to the order's outlet.
+ * - Movements are written in inventoryItemId order to avoid lock-order deadlocks between
+ *   concurrent orders.
+ * - Reference format `Order #<n>: <name> ×<qty>` is relied on by
+ *   `reverseOrderStockConsumption`.
  */
 export async function deductRecipeStockForOrder(
   tx: any,
@@ -215,76 +228,64 @@ export async function deductRecipeStockForOrder(
     tenantId: string;
     outletId: string;
     orderId: string;
-    orderNumber: string;
+    orderNumber: string | number;
     userId?: string | null;
     items: Array<{ menuItemId: string; quantity: number; name: string }>;
   }
 ): Promise<{ deductedCount: number; movements: any[] }> {
-  const { tenantId, outletId, orderId, orderNumber, userId, items } = params;
+  const { tenantId, outletId, orderNumber, userId, items } = params;
+  const lines = (items || []).filter((i) => i.menuItemId && i.quantity > 0);
+  if (lines.length === 0) return { deductedCount: 0, movements: [] };
 
-  if (!items || items.length === 0) {
-    return { deductedCount: 0, movements: [] };
-  }
-
-  // Get distinct menuItemIds
-  const menuItemIds = Array.from(new Set(items.map((i) => i.menuItemId)));
-
-  // Load recipes for these menu items
+  const menuItemIds = Array.from(new Set(lines.map((i) => i.menuItemId)));
   const recipes = await tx.recipe.findMany({
-    where: {
-      menuItemId: { in: menuItemIds },
-    },
-    include: {
-      ingredients: {
-        include: {
-          inventoryItem: true,
-        },
-      },
-    },
+    where: { menuItemId: { in: menuItemIds }, menuItem: { tenantId } },
+    include: { ingredients: true },
   });
-
-  if (recipes.length === 0) {
-    return { deductedCount: 0, movements: [] };
-  }
-
+  if (recipes.length === 0) return { deductedCount: 0, movements: [] };
   const recipeMap = new Map<string, any>(recipes.map((r: any) => [r.menuItemId, r]));
-  const results: any[] = [];
 
-  for (const item of items) {
-    const recipe = recipeMap.get(item.menuItemId);
-    if (!recipe || !recipe.ingredients || recipe.ingredients.length === 0) {
-      continue;
-    }
+  // Only ingredients this outlet may consume (tenant-wide, or this outlet's own).
+  const ingredientIds = Array.from(
+    new Set(recipes.flatMap((r: any) => r.ingredients.map((g: any) => g.inventoryItemId as string)))
+  ) as string[];
+  const eligible = await tx.inventoryItem.findMany({
+    where: { id: { in: ingredientIds }, tenantId, OR: [{ outletId: null }, { outletId }] },
+    select: { id: true },
+  });
+  const eligibleIds = new Set<string>(eligible.map((e: any) => e.id));
 
+  const work: Array<{ inventoryItemId: string; qty: number; reference: string }> = [];
+  for (const it of lines) {
+    const recipe = recipeMap.get(it.menuItemId);
+    if (!recipe || !recipe.ingredients?.length) continue;
     const yieldQty = recipe.yieldQty > 0 ? recipe.yieldQty : 1;
-    const orderQty = item.quantity;
-
     for (const ing of recipe.ingredients) {
-      if (!ing.inventoryItem) continue;
-
-      // Calculate total ingredient quantity required
-      const deductionPerYield = ing.quantity;
-      const totalDeduction = (deductionPerYield * orderQty) / yieldQty;
-
-      try {
-        const movementResult = await recordStockMovement(tx, {
-          tenantId,
-          outletId,
-          inventoryItemId: ing.inventoryItemId,
-          type: "RECIPE_CONSUMPTION",
-          quantity: -totalDeduction,
-          unit: ing.inventoryItem.unit,
-          reference: `POS Order #${orderNumber}: ${item.name} ×${orderQty} (${ing.inventoryItem.name} ${totalDeduction}${ing.inventoryItem.unit})`,
-          userId,
-          allowNegativeStock: true, // Allow kitchen to fire even if ingredient inventory is slightly below zero
-        });
-        results.push(movementResult);
-      } catch (err) {
-        console.warn(`[Recipe Stock Deduct Warning] Failed for item ${ing.inventoryItemId}:`, err);
-      }
+      if (!eligibleIds.has(ing.inventoryItemId)) continue;
+      work.push({
+        inventoryItemId: ing.inventoryItemId,
+        qty: (ing.quantity * it.quantity) / yieldQty,
+        reference: `Order #${orderNumber}: ${it.name} ×${it.quantity}`,
+      });
     }
   }
+  work.sort((a, b) => (a.inventoryItemId < b.inventoryItemId ? -1 : a.inventoryItemId > b.inventoryItemId ? 1 : 0));
 
+  const results: any[] = [];
+  for (const w of work) {
+    results.push(
+      await recordStockMovement(tx, {
+        tenantId,
+        outletId,
+        inventoryItemId: w.inventoryItemId,
+        type: "SALE_CONSUMPTION",
+        quantity: -w.qty,
+        reference: w.reference,
+        userId: userId ?? null,
+        allowNegativeStock: true,
+      })
+    );
+  }
   return { deductedCount: results.length, movements: results };
 }
 
@@ -371,55 +372,83 @@ export async function checkStockAvailability(
   );
 }
 
+/** Reference prefix linking a reversal row to the exact SALE_CONSUMPTION movement it undoes. */
+export const REVERSAL_REF_PREFIX = "REVERSAL-OF:";
+
 /**
- * Exactly reverses the stock a POS order consumed (SALE_CONSUMPTION movements
- * written at order creation), idempotently. Safe to call more than once for the
- * same order (e.g. an OWNER re-opens and re-cancels): only the not-yet-returned
- * remainder per inventory item is restored. Tenant-scoped; runs in the caller's tx.
+ * Reverses the stock a POS order consumed, one reversal per ORIGINAL movement, through the
+ * shared ledger (`recordStockMovement`, so each RETURN row has before/after snapshots).
  *
- * Uses the actual movements, not the current recipe, so editing a recipe after
- * the sale cannot change what is restored.
+ * - Linkage: every reversal row has `reference = "REVERSAL-OF:<original movement id>"`; the
+ *   original SALE_CONSUMPTION rows are never modified, so their references and snapshots
+ *   are preserved. An original that already has a reversal is skipped (retry-safe).
+ * - Concurrency: a transaction-scoped advisory lock keyed by tenant+order serializes
+ *   concurrent cancel/retry requests, so the second one sees the first one's rows.
+ * - Legacy: pre-Phase-7 cancellations wrote `CANCELLED-<orderNumber>` RETURN rows without a
+ *   link; they are counted per inventory item as credit so such orders are never double-restored.
+ * - Tenant scoped; uses the actual movements, not the current recipe.
+ *
+ * Callers decide WHEN stock may be reversed (cancel before preparation only). This function
+ * must never be called for refunds: a refund does not mean the goods came back.
  */
 export async function reverseOrderStockConsumption(
   tx: any,
-  params: { tenantId: string; outletId: string; orderNumber: string | number }
+  params: { tenantId: string; outletId: string; orderNumber: string | number; userId?: string | null }
 ): Promise<{ restoredItems: number }> {
-  const { tenantId, outletId, orderNumber } = params;
+  const { tenantId, outletId, orderNumber, userId } = params;
   const consumedRef = `Order #${orderNumber}:`;
-  const returnRef = `CANCELLED-${orderNumber}`;
+  const legacyRef = `CANCELLED-${orderNumber}`;
+
+  if (
+    /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "") &&
+    typeof tx.$executeRaw === "function"
+  ) {
+    await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(${`stock_rev:${tenantId}:${orderNumber}`}))`;
+  }
 
   const consumed = await tx.stockMovement.findMany({
     where: { tenantId, type: "SALE_CONSUMPTION", reference: { startsWith: consumedRef } },
-    select: { inventoryItemId: true, quantity: true },
+    select: { id: true, inventoryItemId: true, quantity: true },
+    orderBy: [{ inventoryItemId: "asc" }, { createdAt: "asc" }, { id: "asc" }],
   });
   if (!consumed.length) return { restoredItems: 0 };
 
-  const returned = await tx.stockMovement.findMany({
-    where: { tenantId, type: "RETURN", reference: returnRef },
-    select: { inventoryItemId: true, quantity: true },
+  const linkedRefs = consumed.map((m: any) => `${REVERSAL_REF_PREFIX}${m.id}`);
+  const existing = await tx.stockMovement.findMany({
+    where: { tenantId, type: "RETURN", reference: { in: [...linkedRefs, legacyRef] } },
+    select: { inventoryItemId: true, quantity: true, reference: true },
   });
-
-  const net = new Map<string, number>();
-  for (const m of consumed) {
-    net.set(m.inventoryItemId, (net.get(m.inventoryItemId) ?? 0) + Math.abs(Number(m.quantity)));
-  }
-  for (const m of returned) {
-    net.set(m.inventoryItemId, (net.get(m.inventoryItemId) ?? 0) - Number(m.quantity));
+  const done = new Set<string>(existing.map((e: any) => e.reference));
+  const legacyCredit = new Map<string, number>();
+  for (const e of existing) {
+    if (e.reference === legacyRef) {
+      legacyCredit.set(e.inventoryItemId, (legacyCredit.get(e.inventoryItemId) ?? 0) + Number(e.quantity));
+    }
   }
 
   let restoredItems = 0;
-  for (const [inventoryItemId, remaining] of net) {
-    if (!(remaining > 1e-9)) continue;
-    const upd = await tx.inventoryItem.updateMany({
-      where: { id: inventoryItemId, tenantId, OR: [{ outletId: null }, { outletId }] },
-      data: { currentStock: { increment: remaining } },
-    });
-    if (upd.count > 0) {
-      await tx.stockMovement.create({
-        data: { tenantId, outletId, inventoryItemId, type: "RETURN", quantity: remaining, reference: returnRef },
-      });
-      restoredItems += 1;
+  for (const m of consumed) {
+    const ref = `${REVERSAL_REF_PREFIX}${m.id}`;
+    if (done.has(ref)) continue;
+    let qty = Math.abs(Number(m.quantity));
+    const credit = legacyCredit.get(m.inventoryItemId) ?? 0;
+    if (credit > 0) {
+      const used = Math.min(credit, qty);
+      legacyCredit.set(m.inventoryItemId, credit - used);
+      qty -= used;
     }
+    if (!(qty > 1e-9)) continue;
+    await recordStockMovement(tx, {
+      tenantId,
+      outletId,
+      inventoryItemId: m.inventoryItemId,
+      type: "RETURN",
+      quantity: qty,
+      reference: ref,
+      userId: userId ?? null,
+      allowNegativeStock: true,
+    });
+    restoredItems += 1;
   }
   return { restoredItems };
 }
