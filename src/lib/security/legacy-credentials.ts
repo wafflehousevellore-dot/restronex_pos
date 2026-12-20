@@ -21,3 +21,34 @@ export function effectiveClerkId(value: string | null | undefined): string | nul
   if (!trimmed || isLegacyPasswordMarker(trimmed)) return null;
   return trimmed;
 }
+
+/**
+ * Build time of this release in unix seconds (baked in by next.config.ts), or 0 when not running
+ * inside a Next build (test scripts), in which case the cutoff below is not enforced.
+ */
+export function legacySessionTrustEpoch(): number {
+  const raw = Number(process.env.RESTRONEX_BUILD_EPOCH || 0);
+  return Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+/**
+ * FRD-SEC-01: may this legacy session (the `restronex_session` JWT, valid 7 days) act for this user?
+ *
+ *  - User row NOT linked to Clerk: yes (unchanged; these are the old password accounts).
+ *  - User row linked to Clerk: only if the session was issued at or after this release's build.
+ *    Before this release, a squatter who registered the owner's email through the unverified legacy
+ *    sign-up held a session that stayed valid after the real owner linked Clerk, for up to 7 days.
+ *    From this release on, the only way to obtain a legacy session for a Clerk-linked row is a
+ *    Clerk-verified flow (staff callback, invitation accept): legacy sign-up is closed and the
+ *    password sign-in refuses linked accounts. So "issued at/after the build" separates the two.
+ */
+export function isLegacySessionAllowedFor(
+  user: { clerkId?: string | null } | null | undefined,
+  payload?: { iat?: number } | null
+): boolean {
+  if (!user) return false;
+  if (!effectiveClerkId(user.clerkId)) return true;
+  const epoch = legacySessionTrustEpoch();
+  if (epoch === 0) return true; // not a Next build (test scripts): cutoff not enforced
+  return typeof payload?.iat === "number" && payload.iat >= epoch;
+}

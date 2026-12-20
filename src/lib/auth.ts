@@ -5,7 +5,7 @@ import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import { applyTransactionRlsContext, withOptionalRlsTransaction, withRlsTransaction } from "./rls-context";
 import { signLegacySession, verifyLegacySession } from "./security/jwt";
-import { effectiveClerkId } from "./security/legacy-credentials";
+import { effectiveClerkId, isLegacySessionAllowedFor } from "./security/legacy-credentials";
 import { ensureTenantDefaults, provisionTenantWithDefaults } from "./tenant-provisioning";
 
 const COOKIE_NAME = "restronex_session";
@@ -629,6 +629,10 @@ async function getSessionUncached(): Promise<{
       (tx) => tx.user.findUnique({ where: { id: decoded.sub } })
     );
     if (!dbUser) return { user: null, userId: null };
+    // FRD-SEC-01: a legacy session never acts for a Clerk-linked account (see isLegacySessionAllowedFor).
+    if (!isLegacySessionAllowedFor(dbUser, decoded)) {
+      return { user: null, userId: null, authErrorCode: authErrorCode || "AUTH_JWT_INVALID" };
+    }
     return {
       user: {
         id: dbUser.id,

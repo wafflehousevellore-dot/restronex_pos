@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 import { signLegacySession, verifyLegacySession } from "@/lib/security/jwt";
+import { isLegacySessionAllowedFor } from "@/lib/security/legacy-credentials";
 import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 
 const COOKIE_NAME = "restronex_session";
@@ -98,11 +99,13 @@ export async function GET(req: NextRequest) {
               { userId: decoded.sub, accessMode: "tenant_discovery" },
               (tx) => tx.user.findUnique({ where: { id: decoded.sub } })
             );
-            if (dbUser) {
+            // FRD-SEC-01: a legacy session never acts for a Clerk-linked account, and carries no
+            // platform-admin rights (same rule as getSession).
+            if (dbUser && isLegacySessionAllowedFor(dbUser, decoded)) {
               userId = dbUser.id;
               userEmail = dbUser.email;
               userName = dbUser.name;
-              isPlatformAdmin = Boolean(dbUser.isPlatformAdmin);
+              isPlatformAdmin = false;
             }
           }
         } catch {}

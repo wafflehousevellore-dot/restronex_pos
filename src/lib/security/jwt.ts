@@ -28,6 +28,8 @@ export interface LegacySessionPayload {
   email?: string;
   name?: string;
   isPlatformAdmin?: boolean;
+  /** Issued-at (unix seconds); added by jsonwebtoken on sign, present on verified tokens. */
+  iat?: number;
 }
 
 export function signLegacySession(

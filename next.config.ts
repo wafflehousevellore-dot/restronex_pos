@@ -41,6 +41,10 @@ function resolveAllowedCorsOrigin(): string | null {
 const allowedCorsOrigin = resolveAllowedCorsOrigin();
 
 const nextConfig: NextConfig = {
+  // FRD-SEC-01: build time (unix seconds), baked in at `next build`. Legacy password sessions
+  // minted before this release may not act for a Clerk-linked account (see legacy-credentials.ts).
+  // Not a secret; it is only a timestamp.
+  env: { RESTRONEX_BUILD_EPOCH: String(Math.floor(Date.now() / 1000)) },
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,

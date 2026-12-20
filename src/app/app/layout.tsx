@@ -5,6 +5,7 @@ import { withRlsTransaction } from "@/lib/rls-context";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { verifyLegacySession } from "@/lib/security/jwt";
+import { isLegacySessionAllowedFor } from "@/lib/security/legacy-credentials";
 
 async function getSessionWithTokenFallback(): Promise<{ user: { id:string; email:string; name:string; avatarUrl?:string|null; isPlatformAdmin?:boolean }|null, userId:string|null }>{
   const base = await getSession();
@@ -25,9 +26,11 @@ async function getSessionWithTokenFallback(): Promise<{ user: { id:string; email
         { userId: decoded.sub, accessMode: "tenant_discovery" },
         (tx) => tx.user.findUnique({ where: { id: decoded.sub } })
       );
-      if(dbUser){
+      // FRD-SEC-01: legacy sessions never act for a Clerk-linked account, and (as in getSession)
+      // never carry platform-admin rights.
+      if(dbUser && isLegacySessionAllowedFor(dbUser, decoded)){
         // Also seed httpOnly cookie for next navigation via response (layout can't set, but POS page will)
-        return { user: { id:dbUser.id, email:dbUser.email, name:dbUser.name, avatarUrl:dbUser.avatarUrl, isPlatformAdmin:dbUser.isPlatformAdmin }, userId: dbUser.id };
+        return { user: { id:dbUser.id, email:dbUser.email, name:dbUser.name, avatarUrl:dbUser.avatarUrl, isPlatformAdmin:false }, userId: dbUser.id };
       }
       }
     }

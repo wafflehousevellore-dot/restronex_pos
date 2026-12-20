@@ -239,7 +239,7 @@ async function main() {
     let passed = 0;
     const pass = (label: string) => {
       passed += 1;
-      console.log(`  [PASS ${passed}/19] ${label}`);
+      console.log(`  [PASS ${passed}/20] ${label}`);
     };
 
     // 1. Invalid Clerk webhook signature rejected (401)
@@ -548,6 +548,61 @@ async function main() {
     assert.equal(res.status, 401, `password sign-in to a Clerk-linked account must be refused, got ${res.status}`);
     pass("Legacy password auth: sign-up disabled, non-Clerk sign-in works, Clerk-linked password refused");
 
+    // FRD-SEC-01: an OLD legacy session (issued before this release, e.g. to a squatter who registered
+    // the owner's email through the unverified legacy sign-up) must stop acting for the account once it
+    // is Clerk-linked, while sessions minted by Clerk-verified flows after the build stay valid.
+    {
+      const { getSession } = await import("../src/lib/auth");
+      const nowSec = Math.floor(Date.now() / 1000);
+      const buildEpoch = nowSec - 600; // "this release was built 10 minutes ago"
+      const tokenIssuedAt = (userId: string, email: string, iat: number) =>
+        // explicit exp: `expiresIn` is relative to iat, so an old iat would make the token already expired
+        jwt.sign({ sub: userId, email, name: "Legacy", isPlatformAdmin: true, iat, exp: nowSec + 3600 }, process.env.JWT_SECRET!);
+      const asLegacy = async (userId: string, email: string, iat: number) => {
+        authState.clerkUserId = null; // no Clerk session: only the cookie is presented
+        authState.orgId = null;
+        authState.cookies = { restronex_session: tokenIssuedAt(userId, email, iat) };
+        return getSession();
+      };
+      const OLD = buildEpoch - 3600; // issued before this release
+      const FRESH = buildEpoch + 60; // issued after this release
+      process.env.RESTRONEX_BUILD_EPOCH = String(buildEpoch);
+      try {
+        // Non-Clerk legacy user: unchanged, old and fresh sessions work; never platform admin.
+        const legacyOld = await asLegacy("u_legacy_pw", "authuser@test.local", OLD);
+        assert.equal(legacyOld.userId, "u_legacy_pw", "legacy session works for a non-Clerk user");
+        assert.equal(legacyOld.user?.isPlatformAdmin, false, "legacy sessions never carry platform-admin rights");
+
+        // Clerk-linked row: an OLD session is refused, a session minted after the build is honoured.
+        const linkedOld = await asLegacy("u_linked_pw", "linked@test.local", OLD);
+        assert.equal(linkedOld.userId, null, "an old legacy session must not act for a Clerk-linked account");
+        assert.equal(linkedOld.user, null);
+        const linkedFresh = await asLegacy("u_linked_pw", "linked@test.local", FRESH);
+        assert.equal(linkedFresh.userId, "u_linked_pw", "a session minted after the build (Clerk-verified flow) is still honoured");
+        assert.equal(linkedFresh.user?.isPlatformAdmin, false);
+
+        // The takeover timeline: unlinked row + squatter's old session, then the real owner links Clerk.
+        await adminPool.query(`UPDATE "User" SET "clerkId" = NULL WHERE id = 'u_linked_pw'`);
+        assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, "u_linked_pw", "before linking the squatter's session works (it is their own account)");
+        await adminPool.query(`UPDATE "User" SET "clerkId" = 'clk_linked_pw' WHERE id = 'u_linked_pw'`);
+        assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, null, "after the owner links Clerk, the same old session is dead immediately");
+
+        // Platform-admin row reached through an old legacy token: refused.
+        await adminPool.query(`UPDATE "User" SET "isPlatformAdmin" = true WHERE id = 'u_linked_pw'`);
+        assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, null);
+        await adminPool.query(`UPDATE "User" SET "isPlatformAdmin" = false WHERE id = 'u_linked_pw'`);
+
+        // A token without an issue time is never trusted for a Clerk-linked row.
+        authState.cookies = { restronex_session: jwt.sign({ sub: "u_linked_pw", email: "linked@test.local", exp: nowSec + 3600 }, process.env.JWT_SECRET!, { noTimestamp: true }) };
+        assert.equal((await getSession()).userId, null, "a legacy token with no iat is refused for a Clerk-linked row");
+      } finally {
+        delete process.env.RESTRONEX_BUILD_EPOCH;
+      }
+      // Outside a Next build (no epoch) the cutoff is not enforced, which keeps script harnesses working.
+      assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, "u_linked_pw");
+    }
+    pass("Legacy sessions: honoured for non-Clerk users; for Clerk-linked users only if minted after the build; never platform admin");
+
     setActor("clk_owner_a", "tenant_a");
     const [o1, o2, o3] = await Promise.all([
       outletsGET(new NextRequest("http://localhost/api/outlets?tenantId=tenant_a")),
@@ -568,7 +623,7 @@ async function main() {
     assert.equal(unexpectedErrors.length, 0, `Unexpected errors: ${unexpectedErrors.join("\n")}`);
     console.log(
       "IDENTITY_TENANT_OUTLET_RLS_INTEGRATION_PASSED",
-      JSON.stringify({ passed, total: 19, unexpectedErrors: unexpectedErrors.length })
+      JSON.stringify({ passed, total: 20, unexpectedErrors: unexpectedErrors.length })
     );
   } finally {
     if (appPrisma) await appPrisma.$disconnect().catch(() => {});
