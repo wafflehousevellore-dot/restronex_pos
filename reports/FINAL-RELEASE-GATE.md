@@ -59,3 +59,16 @@ Branch `audit/master-frd`, HEAD `bfcd265`. Everything under test was built from 
 | 13 | Physical acceptance (EC58B, phone, real payment) | ⏳ BLOCKED |
 
 **Gate 3 verdict:** software gates pass. Deploy after items 11 and 12. Rollback: promote `dpl_H2zyQ9ctnXCSjP6fH8d7BicVw5Fb`.
+
+## Gate 3 addendum (21 Dec 2026, source `f034727`)
+| # | Criterion | Result |
+|---|---|---|
+| 14 | P0 follow-ups: squatter's old legacy session; unverified-email / other-Clerk-user linking | ✅ `7767c4d`, `f034727`; identity **21/21**, guard **14/14** (both fail on previous code) |
+| 15 | `tsc`, `npm run lint`, `next build` on `f034727` | ✅ 0 type errors; 0 lint errors (448 warnings); build passes |
+| 16 | Database / RLS and script regression on `f034727` | ✅ **52/52 exit 0** |
+| 17 | **Browser suite on the final source** | ⏳ **not re-run**: 47/0/2 was `f8095d9`. Needs router Wi-Fi (Mac on hotspot `172.20.10.2`) |
+| 18 | DB proposals (QR uniqueness, guest-order entitlement) | ✅ reviewed and verified on a disposable DB (13/13); ⏳ **owner approval, NOT applied** |
+| 19 | Exact deploy and rollback plan | ✅ `P0-DEPLOYMENT-AND-ROLLBACK-PLAN.md` |
+| 20 | Owner acceptance checklist | ✅ `OWNER-ACCEPTANCE-CHECKLIST.md`; ⏳ physical tests not performed |
+
+**Addendum verdict:** the P0 takeover is live in Production until a gated deploy. Deploy only after items 12, 17 and owner approval of the plan; no migration is needed for the P0.

@@ -17,6 +17,33 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
 
 **Software regression on the final build (source `f8095d9`; later commits are test/doc only):** browser E2E **47 passed, 0 failed, 2 skipped (opt-in profiles), 0 retries**; database/RLS regression **50/50**; all unit and script suites pass; web and mobile type checks clean; ESLint 0 errors; production build passes. See §9 for every earlier failed run on the way here.
 
+## 1a. Release-preparation addendum (21 Dec 2026, source `f034727`, docs head `ab69b2c`+)
+
+**Checkpoint verified.** `dd19923`, `bfcd265`, `afd7129`, `f8095d9`, `82b19f9`, `52abd69`, `3f6677b`, `f63654a`, `c01971d` are all ancestors of `audit/master-frd`. The 47/0/2 browser run and the first 50/50 database run were on source `f8095d9`, which was byte-identical to the then-HEAD apart from tests and reports. All worktrees and uncommitted files of other sessions were left untouched. Only `7587c95` (docs-only, Phase 9 branch) is not merged here.
+
+**Two further P0 gaps found in the account-takeover fix and closed** (the first fix `0581083` was not enough):
+1. A squatter's legacy session issued before the owner linked Clerk kept acting for the owner for up to 7 days. Fix `7767c4d`: a legacy session is honoured for a Clerk-linked account only if issued at or after the build time; it never carries platform-admin rights.
+2. The Clerk webhook and the staff callback linked accounts on an **unverified** email and overwrote name/avatar/email of a row bound to a **different** Clerk user. Fix `f034727`: one shared rule (`decideClerkLink`): Clerk id first; never touch a row bound to another Clerk user; bind an unbound row only for a verified email, clearing its password.
+Proof: identity harness is now **21/21** (new scenario 18 real webhook events, scenario 19 real `getSession`), both fail on the previous code; `scripts/test-frd-legacy-session-guard.ts` 14/14. A first, blunter guard broke staff-callback and invite flows and ~20 harnesses; it was replaced by the build-time rule rather than weakening any test.
+
+**Regression on `f034727` (code-identical to the docs head):** `tsc` 0 errors; `npm run lint` 0 errors, 448 warnings (baseline was 442-444; warnings only); production `next build` succeeds; database/RLS and script suites **52/52 exit 0** (includes identity 21/21, legacy-session guard 14/14, DB-proposals 13/13). **The browser suite has NOT been re-run on this source:** the 47/0/2 result is for `f8095d9`, and auth files changed since. It is held for router Wi-Fi (Mac is on the hotspot, `172.20.10.2`).
+
+**Reviewed, unapplied database proposals** (`reports/db-proposals/PROPOSALS.md`): FRD-QR-03 unique `Table.qrToken` index (CONCURRENTLY, 14 rows, 0 duplicates) and FRD-SUB-02 SECURITY DEFINER entitlement function with a route patch, verified on a disposable PostgreSQL (13 checks incl. parity with `getEntitlements()` over 15 subscription situations). **Nothing applied to Production or Staging.**
+
+**Production read-only facts (counts only):** 1 legacy password user without Clerk and 0 Clerk-linked users with a password hash (no evidence of exploitation); `Table` 14 rows, 0 NULL or duplicate tokens; entitlement: 3 paid tenants, 1 in grace (**guest QR ordering for that tenant would stop 26 Dec 2026** once the proposal is applied, and staff API sales already stop then under FRD-SUB-01), 2 with no subscription and no QR tables.
+
+**Documents added:** `P0-DEPLOYMENT-AND-ROLLBACK-PLAN.md`, `db-proposals/PROPOSALS.md`, `OWNER-ACCEPTANCE-CHECKLIST.md`.
+
+### Release report, by category
+| Category | Items |
+|---|---|
+| **Verified software fixes** | SEC-01 incl. both follow-ups (21/21 identity, 14/14 guard); SEC-02 print XSS; AUTH-02 roles; SUB-01 staff sales gate; DB-01 serialized queries; BUILD-01; ONB-01 (P1); QR-01 Rotate QR; API-01 public payload deep strip; PLAT-01 501; WEB-02 pricing single fetch |
+| **Database changes awaiting approval** | FRD-QR-03 unique index; FRD-SUB-02 entitlement function (+ route patch, only after the function exists) |
+| **Production risks (today)** | The takeover hole is live until the web deploy; guest QR orders ignore subscription expiry; no automated database backups (Free plan); Production release not deployed; one membership has a role with no permissions (FRD-DATA-01); 14 legacy-format QR tokens (FRD-QR-02) |
+| **Owner acceptance required** | `OWNER-ACCEPTANCE-CHECKLIST.md`: phone login/logout/switching, EC58B English and Tamil, POS and invoice, outlet and roles, QR guest ordering, test-mode payments |
+| **External integrations not configured / not exercised** | Live Razorpay and PhonePe payments (mock/test only), WhatsApp (never sent), Swiggy/Zomato, Cloudflare policy feature (does not exist), Supabase paid backups |
+| **Physical hardware tests not performed** | EC58B printer, physical Android phone, iPhone browser; no emulator result is claimed as a device pass |
+
 ## 2. Repository and architecture inventory
 | Item | Count / fact |
 |---|---|
@@ -161,6 +188,10 @@ Test note: my first version clicked `nth(1)` of the "Get Started" buttons, but t
 | `f8095d9` FRD-API-01 deep strip | `src/lib/public-payload.ts` (new), `src/app/api/qr/[token]/route.ts`, `scripts/test-frd-public-payload.ts`, `tests/e2e/tables/tables-qr.spec.ts` |
 | `afd7129` tests | `tests/e2e/pricing/pricing-plans.spec.ts`, `scripts/test-frd-platform-cloudflare-stub.ts` |
 | `bfcd265` tests | `tests/e2e/tables/tables-qr.spec.ts` (order, replay and PATCH responses) |
+| `dd19923` test | static guard that guest payment route responses carry no scope ids |
+| `7767c4d` P0 follow-up | `src/lib/security/legacy-credentials.ts`, `src/lib/security/jwt.ts`, `src/lib/auth.ts`, `src/app/app/layout.tsx`, `next.config.ts`, `scripts/test-frd-legacy-session-guard.ts`, identity harness scenario 19 |
+| `f034727` P0 hardening | `src/app/api/webhooks/clerk/route.ts`, `src/app/staff/auth-callback/route.ts`, `legacy-credentials.ts` (`decideClerkLink`), identity harness scenario 18, guard tests |
+| `ab69b2c` docs and proofs | `reports/db-proposals/*`, `reports/P0-DEPLOYMENT-AND-ROLLBACK-PLAN.md`, `scripts/test-frd-db-proposals.ts` |
 
 Every fix has a regression test that **fails on the previous code**, demonstrated for SEC-01 (E2E), SUB-01 (200 ≠ 402), SEC-02 (unescaped interpolations listed) and roles.
 
@@ -220,14 +251,14 @@ Caveat: the E2E used the opt-in resolver workaround for `cdn.protect.clerk.com` 
 No P0 or P1 software defect is open on this branch. Open items:
 | ID | Sev | Why it is still open |
 |---|---|---|
-| FRD-SUB-02 | P2 | Guest QR orders are not blocked for an expired subscription; needs a reviewed migration (SECURITY DEFINER check). Not applied |
+| FRD-SUB-02 | P2 | Guest QR orders are not blocked for an expired subscription. Reviewed and tested proposal in `db-proposals/` (function + route patch); awaiting owner approval, not applied |
 | FRD-DATA-01 | P2 | One existing Production membership has a role with no permissions; changing it is an owner decision (possible in Super Admin after deploy) |
 | FRD-QR-02 | P3 | 14 Production QR tokens use the old, shorter formats; rotate with the new button after deploy |
-| FRD-QR-03 | P3 | `qrToken` has no unique constraint; needs a migration |
+| FRD-QR-03 | P3 | `qrToken` has no unique constraint. Reviewed and tested proposal in `db-proposals/` (CONCURRENTLY index); awaiting owner approval, not applied |
 | FRD-WEB-01 | P3 | No Content-Security-Policy header; Clerk script loaded on marketing pages |
 | FRD-PLAT-01 | P3 | The 501 is honest, but the Cloudflare policy feature itself does not exist |
 | FRD-API-01 (coverage gap) | P3 | Guest payment routes (`create-intent`, `phonepe/*`) are covered by source inspection and a static response-literal guard, not by an E2E key scan (needs live or mocked gateway flows) |
-| Browser gate | gate | Full run still used the Clerk-Protect DNS workaround; one clean run on router Wi-Fi is required |
+| Browser gate | gate | The 47/0/2 run used the Clerk-Protect DNS workaround and predates `7767c4d`/`f034727`; one clean run on router Wi-Fi on the final source is required (Mac currently on hotspot) |
 | External | gate | Physical devices, live payments, WhatsApp/Swiggy/Zomato, Supabase backups |
 
 ## 13. Physical-device acceptance
@@ -235,13 +266,14 @@ No P0 or P1 software defect is open on this branch. Open items:
 
 ## 14. Outstanding owner actions
 1. ~~Merge the P1 onboarding fix~~: done (`52abd69`).
-2. Confirm router Wi-Fi so the browser gate can run without the DNS workaround (`FINAL-RELEASE-GATE.md` Gate 3 lists the exact command).
-3. Approve the reviewed migration for FRD-SUB-02 and FRD-QR-03, if wanted.
+2. Connect the Mac to router Wi-Fi and tell me (IP must not start with `172.20.10`) so the browser gate can run without the DNS workaround (`FINAL-RELEASE-GATE.md` Gate 3 lists the exact command).
+3. Review and approve (or decline) the two proposals in `reports/db-proposals/PROPOSALS.md`; take a manual backup before any Production DDL. Warn the restaurant whose grace ends 26 Dec 2026.
 4. Change the existing OUTLET_MANAGER membership to a real role (Super Admin, after deploy).
 5. Rotate the 14 legacy QR codes (new button, after deploy) and reprint the stickers.
 6. Physical acceptance: EC58B, phone, real payment.
 7. Supabase backups (Free plan: manual only) and the paid-plan decision.
-8. Approve a Production web deploy of this branch, and publishing APK 1.2.2 (separately gated).
+8. Approve a Production web deploy of this branch using `P0-DEPLOYMENT-AND-ROLLBACK-PLAN.md`, and publishing APK 1.2.2 (separately gated).
+9. Run `OWNER-ACCEPTANCE-CHECKLIST.md` on the physical phone and printer.
 
 ## 15. Deployment readiness
 - **Web:** this branch (now including FRD-ONB-01, merge `52abd69`) is software-ready, with all automated gates green locally, once a full E2E run on router Wi-Fi is clean. No database migration is required for any fix here.
@@ -253,4 +285,4 @@ No P0 or P1 software defect is open on this branch. Open items:
 - The subscription gate can be rolled back per route by removing `requireSubscription`.
 
 ## 17. Final recommendation
-**Software fixes are verified on build `f8095d9` (HEAD `bfcd265` adds tests only); Production release is NOT yet approved.** The P0 account-takeover hole exists in Production today, so the highest-priority action is a gated web deploy of this branch (P1 onboarding fix now merged), after one clean full E2E run on router Wi-Fi. Physical-device acceptance and live integrations remain separate owner-run gates.
+**Software fixes are verified: browser suite on `f8095d9`, database/script/type/lint/build gates re-run on `f034727` (§1a); the browser suite must be re-run on the final source on router Wi-Fi. Production release is NOT yet approved.** The P0 account-takeover hole exists in Production today, so the highest-priority action is a gated web deploy of this branch (P1 onboarding fix now merged), after one clean full E2E run on router Wi-Fi. Physical-device acceptance and live integrations remain separate owner-run gates.
