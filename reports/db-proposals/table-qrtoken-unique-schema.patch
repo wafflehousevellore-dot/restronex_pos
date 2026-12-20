@@ -1,0 +1,21 @@
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index 2d312fe..11b3eb6 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -455,7 +455,7 @@ model Table {
+   capacity  Int    @default(4)
+   status    String @default("AVAILABLE")
+   currentOrderId String?
+-  qrToken   String?
++  qrToken   String?   @unique
+   qrOrderingEnabled Boolean @default(true)
+   waiterName String?
+   orderTotalPaise Int @default(0)
+@@ -465,7 +465,6 @@ model Table {
+   qrSessions QrOrderingSession[]
+   @@unique([outletId, number])
+   @@index([tenantId])
+-  @@index([qrToken])
+   @@index([tenantId, outletId])
+   @@index([outletId, status])
+ }

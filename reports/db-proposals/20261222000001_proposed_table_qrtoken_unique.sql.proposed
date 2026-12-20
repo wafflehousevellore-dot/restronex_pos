@@ -1,0 +1,35 @@
+-- =============================================================================
+-- PROPOSED, NOT APPLIED ANYWHERE (not in supabase/migrations on purpose).
+-- FRD-QR-03: enforce uniqueness of Table."qrToken".
+--
+-- Why: the guest QR link authorizes by looking up `Table WHERE "qrToken" = <token>`. Tokens are
+-- 128-bit random for new tables, so a collision is practically impossible, but nothing in the
+-- database stops two rows from holding the same token (a manual edit, a script, an import), and if
+-- that ever happened a guest could be routed to, and order on, the wrong table or restaurant.
+--
+-- NON-TRANSACTIONAL: CREATE INDEX CONCURRENTLY cannot run inside BEGIN/COMMIT. Run this file with
+-- `psql -v ON_ERROR_STOP=1 -f` (same rule as 20261202000002_rls_supporting_indexes_concurrently.sql).
+--
+-- 1. PRE-FLIGHT (must return zero rows; Production on 21 Dec 2026: 14 tables, 0 NULL, 0 duplicates,
+--    all distinct even ignoring case):
+--      SELECT "qrToken", count(*) FROM public."Table" WHERE "qrToken" IS NOT NULL GROUP BY 1 HAVING count(*) > 1;
+--
+-- 2. APPLY
+-- =============================================================================
+
+-- Name matches what Prisma generates for `qrToken String? @unique`, so there is no drift.
+-- A plain UNIQUE index already allows many NULLs in PostgreSQL (tables created before the token
+-- backfill have NULL until first opened), so no partial predicate is needed.
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "Table_qrToken_key" ON public."Table" ("qrToken");
+
+-- 3. POST-CHECK (must return `true`). If a concurrent duplicate appeared during the build the index
+--    is left INVALID, and `IF NOT EXISTS` would silently skip a retry: drop it first, fix the data, rerun.
+--      SELECT indisvalid FROM pg_index WHERE indexrelid = 'public."Table_qrToken_key"'::regclass;
+--    Recovery:  DROP INDEX CONCURRENTLY IF EXISTS public."Table_qrToken_key";
+
+-- 4. OPTIONAL CLEANUP, as a separate later step once the release is stable: the old non-unique index
+--    is now redundant (the unique index serves the same lookups).
+--      DROP INDEX CONCURRENTLY IF EXISTS public."Table_qrToken_idx";
+
+-- ROLLBACK (instant, no data change):
+--      DROP INDEX CONCURRENTLY IF EXISTS public."Table_qrToken_key";

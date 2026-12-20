@@ -1,0 +1,29 @@
+diff --git a/src/app/api/qr/[token]/route.ts b/src/app/api/qr/[token]/route.ts
+index 04e2d7c..47000bf 100644
+--- a/src/app/api/qr/[token]/route.ts
++++ b/src/app/api/qr/[token]/route.ts
+@@ -312,6 +312,24 @@ export async function POST(
+     }
+   }
+ 
++  // FRD-SUB-02: refuse NEW guest orders when the restaurant's plan is not active (paid period or 7-day
++  // grace, same rule as src/lib/entitlements.ts). Placed after the idempotent replay above, so a guest who
++  // retries an order placed before expiry still gets that order back. The message is deliberately generic:
++  // a guest should not learn the restaurant's billing status. Needs
++  // public.get_public_qr_ordering_entitlement(text) (reports/db-proposals/...entitlement.sql.proposed):
++  // apply the migration BEFORE deploying this code, otherwise this call fails and guest ordering stops.
++  const orderingAllowed = await withRlsTransaction(qrRlsCtx, async (tx) => {
++    const rows = await tx.$queryRaw<Array<{ allowed: boolean | null }>>`
++      SELECT public.get_public_qr_ordering_entitlement(${tenantId}) AS allowed`;
++    return rows[0]?.allowed === true;
++  });
++  if (!orderingAllowed) {
++    return NextResponse.json(
++      { error: "This restaurant is not taking online orders right now.", code: "ORDERING_UNAVAILABLE" },
++      { status: 403 }
++    );
++  }
++
+   const pricingResult = await validateAndPriceCartItems({
+     tenantId,
+     outletId,

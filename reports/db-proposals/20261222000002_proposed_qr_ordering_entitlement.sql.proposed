@@ -1,0 +1,57 @@
+-- =============================================================================
+-- PROPOSED, NOT APPLIED ANYWHERE (not in supabase/migrations on purpose).
+-- FRD-SUB-02: let the guest QR order route ask "may this restaurant take new orders?".
+--
+-- Why a function: the public QR database context (accessMode public_qr) deliberately cannot read
+-- "Subscription", so the route cannot check the plan itself. This follows the existing pattern of
+-- public.get_public_qr_gateway_summary: a SECURITY DEFINER function with a pinned search_path,
+-- guarded by is_qr_authorized(), executable only by the application role.
+--
+-- Rule = exactly src/lib/entitlements.ts (hasActiveSubscription), using the tenant's LATEST
+-- subscription by currentPeriodEnd:
+--   ACTIVE and now <= currentPeriodEnd                                   -> allowed (paid period)
+--   ACTIVE or PAST_DUE and now > currentPeriodEnd and now <= grace end   -> allowed (grace)
+--     grace end = gracePeriodEndsAt, else currentPeriodEnd + 7 days
+--   anything else (no subscription, PENDING, CANCELLED, EXPIRED, ...)    -> not allowed
+--
+-- Additive and idempotent. Does not change any table, policy or existing function, and nothing calls
+-- it until the route patch (reports/db-proposals/guest-order-entitlement-gate.patch) is deployed.
+-- Transactional: runs inside a normal migration transaction.
+-- =============================================================================
+
+CREATE OR REPLACE FUNCTION public.get_public_qr_ordering_entitlement(p_tenant_id text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $function$
+  SELECT (
+      public.is_qr_authorized(p_tenant_id, NULL, NULL)
+      OR public.is_tenant_member(p_tenant_id)
+      OR public.is_platform_admin()
+    )
+    AND COALESCE((
+      SELECT (l."status" = 'ACTIVE' AND pg_catalog.now() <= l."currentPeriodEnd")
+          OR (l."status" IN ('ACTIVE', 'PAST_DUE')
+              AND pg_catalog.now() > l."currentPeriodEnd"
+              AND pg_catalog.now() <= COALESCE(l."gracePeriodEndsAt", l."currentPeriodEnd" + INTERVAL '7 days'))
+      FROM (
+        SELECT s."status", s."currentPeriodEnd", s."gracePeriodEndsAt"
+        FROM public."Subscription" s
+        WHERE s."tenantId" = p_tenant_id
+        ORDER BY s."currentPeriodEnd" DESC
+        LIMIT 1
+      ) l
+    ), false);
+$function$;
+
+COMMENT ON FUNCTION public.get_public_qr_ordering_entitlement(text) IS
+  'FRD-SUB-02: true when the tenant may accept new guest QR orders (paid period or 7-day grace). Same rule as src/lib/entitlements.ts.';
+
+-- Same ACL as get_public_qr_gateway_summary: no PUBLIC, application role + service role only.
+REVOKE ALL ON FUNCTION public.get_public_qr_ordering_entitlement(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_public_qr_ordering_entitlement(text) TO restronex_app, service_role;
+
+-- ROLLBACK (after reverting the route patch; nothing else depends on it):
+--   DROP FUNCTION IF EXISTS public.get_public_qr_ordering_entitlement(text);
