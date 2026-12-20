@@ -43,8 +43,16 @@ async function main() {
     console.log(`  ✓ ${m}`);
   };
 
-  const scope = await import("../apps/mobile/src/lib/session-scope");
-  const queue = await import("../apps/mobile/src/lib/offline-queue");
+  // Loaded at runtime (not a static import) so the web app's typecheck does not pull in
+  // React Native-only files such as the mobile logger (__DEV__).
+  type Scope = typeof import("../apps/mobile/src/lib/session-scope");
+  const mobileLib = (name: string) => path.join(root, "apps/mobile/src/lib", name);
+  const scope: Scope = require(mobileLib("session-scope"));
+  const queue: {
+    enqueueOfflineMutation: (item: Record<string, unknown>) => Promise<unknown>;
+    getOfflineQueue: () => Promise<Array<{ ownerUserId?: string | null }>>;
+    syncOfflineQueue: (client: never) => Promise<{ synced: number }>;
+  } = require(mobileLib("offline-queue"));
 
   const calls: { endpoint: string; tenant?: string }[] = [];
   const client = {
@@ -143,8 +151,8 @@ async function main() {
   assert.ok(storage.includes("SecureStore.setItemAsync(key, value)") && !/AsyncStorage\.setItem\(key, value\)/.test(storage));
   ok("Clerk session tokens are kept in SecureStore (Android Keystore), not AsyncStorage");
 
-  const root = read("apps/mobile/app/_layout.tsx");
-  assert.ok(!/signInWithToken|__clerk_ticket|ticket:/.test(root + gate));
+  const rootLayout = read("apps/mobile/app/_layout.tsx");
+  assert.ok(!/signInWithToken|__clerk_ticket|ticket:/.test(rootLayout + gate));
   ok("no hard-coded or pre-authenticated sign-in path at app start");
 
   console.log(`\nphase 9 session isolation: ${n} checks passed`);
