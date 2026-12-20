@@ -1,6 +1,7 @@
 import { test, expect } from "../../fixtures/restronex.fixture";
 import { assertNoUnexpectedBrowserErrors } from "../../helpers/diagnostics";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle } from "../../helpers/network-idle";
 
 test.describe("D. Menu Management, Variants, Search, Pricing & Availability", () => {
   test("create category, create item with variants, filter, search, and toggle availability", async ({
@@ -11,7 +12,7 @@ test.describe("D. Menu Management, Variants, Search, Pricing & Availability", ()
     diagnostics.attach(sandbox.ownerPage);
     try {
       const { ownerPage, data } = sandbox;
-      await ownerPage.goto("/app/menu", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/menu");
 
       // Create category via UI modal
       await ownerPage.getByRole("button", { name: /New/i }).first().click();
@@ -88,7 +89,7 @@ test.describe("D. Menu Management, Variants, Search, Pricing & Availability", ()
         });
       }, pizzaCategoryId);
 
-      await ownerPage.goto("/app/menu", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/menu");
       await expect(ownerPage.locator("body")).toContainText("149.50");
 
       const editBtn = ownerPage.locator('tr:has-text("Precision Sourdough") button[title*="Edit"]').first();

@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { test, expect } from "../../fixtures/restronex.fixture";
 import { assertNoUnexpectedBrowserErrors } from "../../helpers/diagnostics";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle } from "../../helpers/network-idle";
 
 test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
   test("Direct UPI validates invalid VPA (400), previews live QR, settles POS UPI order & logs ledger row", async ({
@@ -12,7 +13,7 @@ test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
     diagnostics.attach(sandbox.ownerPage);
     try {
       const { ownerPage, data } = sandbox;
-      await ownerPage.goto("/app/payments", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/payments");
 
       // Open Payment Gateway config tab -> Direct UPI subtab
       await ownerPage.getByRole("button", { name: /Direct Merchant Gateway Credentials/i }).click();
@@ -40,7 +41,7 @@ test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
       await expect(ownerPage.locator("body")).toContainText(/ACTIVE \(restronexqa@okicici\)/);
 
       // 3. Settle a POS UPI order and confirm payment ledger displays the transaction
-      await ownerPage.goto("/app/pos", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/pos");
       await ownerPage.getByRole("button", { name: "TAKEAWAY", exact: true }).first().click();
       await ownerPage.locator(`text="${data.menu.margheritaName}"`).first().click();
 
@@ -52,7 +53,7 @@ test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
       expect([200, 201]).toContain(upiOrderRes.status());
       const upiOrder = await upiOrderRes.json();
 
-      await ownerPage.goto("/app/payments", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/payments");
       await expect(ownerPage.locator("body")).toContainText(upiOrder.orderNumber);
       await expect(ownerPage.locator("body")).toContainText("UPI");
 
@@ -90,7 +91,7 @@ test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
       );
       expect([200, 201]).toContain(orderJson.status);
 
-      await ownerPage.goto("/app/payments", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/payments");
       await expect(ownerPage.locator("body")).toContainText(orderJson.json.orderNumber);
 
       // Verify refund API validates negative & excessive refund amounts cleanly (400)

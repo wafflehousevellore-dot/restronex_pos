@@ -1,6 +1,7 @@
 import { test, expect } from "../../fixtures/restronex.fixture";
 import { assertNoUnexpectedBrowserErrors } from "../../helpers/diagnostics";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle } from "../../helpers/network-idle";
 
 test.describe("K. Reports, Analytics, Exports & Interactive Controls", () => {
   test("all enterprise report tabs render, date/outlet/service filters reload metrics & exports stream sanitized CSV", async ({
@@ -34,7 +35,7 @@ test.describe("K. Reports, Analytics, Exports & Interactive Controls", () => {
       );
       expect([200, 201]).toContain(orderRes);
 
-      await ownerPage.goto("/app/reports", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/reports");
       await expect(ownerPage.locator("body")).toContainText(/Overview|Sales Analytics/i);
 
       // 1. Audit date range presets + Custom date picker controls
@@ -138,7 +139,7 @@ test.describe("K. Reports, Analytics, Exports & Interactive Controls", () => {
         { outletId: outlet1Id, pizzaItemId, name: data.menu.margheritaName }
       );
 
-      await ownerPage.goto("/app/orders", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/orders");
       await expect(ownerPage.locator("body")).toContainText(orderRes.orderNumber);
 
       // Search input & clear / filter checks

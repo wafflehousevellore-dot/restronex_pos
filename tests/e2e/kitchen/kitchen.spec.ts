@@ -1,6 +1,7 @@
 import { test, expect } from "../../fixtures/restronex.fixture";
 import { assertNoUnexpectedBrowserErrors } from "../../helpers/diagnostics";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle, reloadAppIdle } from "../../helpers/network-idle";
 
 test.describe("F. Kitchen Display System (KDS)", () => {
   test("new POS order generates KOT and progresses through ACCEPT -> PREPARING -> READY -> COMPLETED", async ({
@@ -31,7 +32,7 @@ test.describe("F. Kitchen Display System (KDS)", () => {
       );
       expect(orderRes.orderNumber).toMatch(/^ORD-/);
 
-      await ownerPage.goto("/app/kitchen", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/kitchen");
       await expect(ownerPage.locator("body")).toContainText(orderRes.orderNumber);
       await expect(ownerPage.locator("body")).toContainText(data.menu.margheritaName);
 
@@ -88,7 +89,7 @@ test.describe("F. Kitchen Display System (KDS)", () => {
         { outletId: outlet1Id, tableId: table1Id, pizzaItemId, name: data.menu.margheritaName }
       );
 
-      await ownerPage.goto("/app/kitchen", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/kitchen");
       const checkbox = ownerPage.locator('input[type="checkbox"]').first();
       await expect(checkbox).not.toBeChecked();
       await checkbox.click();
@@ -101,7 +102,7 @@ test.describe("F. Kitchen Display System (KDS)", () => {
       );
       await rushBtn.click();
       expect((await kdsPatchProm).status()).toBe(200);
-      await ownerPage.reload({ waitUntil: "networkidle" });
+      await reloadAppIdle(ownerPage);
       await expect(ownerPage.locator("body")).toContainText(/RUSH/i);
 
       await assertNoUnexpectedBrowserErrors(diagnostics);

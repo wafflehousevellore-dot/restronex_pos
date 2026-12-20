@@ -1,6 +1,7 @@
 import { test, expect } from "../../fixtures/restronex.fixture";
 import { assertNoUnexpectedBrowserErrors } from "../../helpers/diagnostics";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle } from "../../helpers/network-idle";
 
 test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
   test("POS thermal receipt renders outlet GST/FSSAI, @media print 58mm/80mm rules & long item wrap without sample data", async ({
@@ -72,7 +73,7 @@ test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
       }, outlet1Id);
       expect([200, 201]).toContain(prnRes);
 
-      await ownerPage.goto("/app/pos", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/pos");
       await ownerPage.getByRole("button", { name: "TAKEAWAY", exact: true }).first().click();
       await ownerPage.locator(`text="${longItemName}"`).first().click();
 
@@ -151,7 +152,7 @@ test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
       expect([200, 201]).toContain(prnCreate.status);
 
       // Seed settled order via POS UI to trigger invoice + publicToken creation
-      await ownerPage.goto("/app/pos", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/pos");
       await ownerPage.getByRole("button", { name: "TAKEAWAY", exact: true }).first().click();
       await ownerPage.locator(`text="${data.menu.margheritaName}"`).first().click();
 
@@ -169,9 +170,7 @@ test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
       const publicCtx = await browser.newContext();
       const publicPage = await publicCtx.newPage();
       try {
-        await publicPage.goto(`/invoice/${publicToken}`, {
-          waitUntil: "networkidle",
-        });
+        await gotoAppIdle(publicPage, `/invoice/${publicToken}`);
         await expect(publicPage.locator("body")).toContainText("Verified Tax Invoice");
         await expect(publicPage.locator("body")).toContainText(data.restaurantName);
 
@@ -185,7 +184,7 @@ test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
       }
 
       // 2. Navigate to /app/orders, open the order drawer, test Invoice PDF & repeat Reprint Bill
-      await ownerPage.goto("/app/orders", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/orders");
       await ownerPage.locator("table tbody tr", { hasText: orderJson.orderNumber }).first().click();
       await expect(ownerPage.getByRole("button", { name: "Reprint Bill" })).toBeVisible();
 
@@ -383,9 +382,7 @@ test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
       const pubCtx = await browser.newContext();
       const pubPage = await pubCtx.newPage();
       try {
-        await pubPage.goto(`/invoice/${multiOrder.json.publicToken}`, {
-          waitUntil: "networkidle",
-        });
+        await gotoAppIdle(pubPage, `/invoice/${multiOrder.json.publicToken}`);
         await expect(pubPage.locator("body")).toContainText("மசாலா தோசை");
         await expect(pubPage.locator("body")).toContainText("CGST (6%)");
         await expect(pubPage.locator("body")).toContainText("SGST (6%)");

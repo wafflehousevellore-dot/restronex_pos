@@ -1,6 +1,7 @@
 import { test, expect } from "../../fixtures/restronex.fixture";
 import { assertNoUnexpectedBrowserErrors } from "../../helpers/diagnostics";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle, waitForAppNetworkIdle } from "../../helpers/network-idle";
 
 test.describe("C. Dashboard, Statistics, Navigation & Option Switching", () => {
   test("dashboard loads KPIs, date filters, outlet filter dropdown, and sidebar navigation", async ({
@@ -40,7 +41,7 @@ test.describe("C. Dashboard, Statistics, Navigation & Option Switching", () => {
       );
       expect([200, 201]).toContain(orderRes);
 
-      await ownerPage.goto("/app/dashboard", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/dashboard");
       await expect(ownerPage.locator("body")).toContainText(data.restaurantName);
       await expect(ownerPage.locator("body")).toContainText("1 orders");
 
@@ -87,14 +88,14 @@ test.describe("C. Dashboard, Statistics, Navigation & Option Switching", () => {
     diagnostics.attach(sandbox.ownerPage);
     try {
       const { ownerPage, data } = sandbox;
-      await ownerPage.goto("/app/dashboard", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/dashboard");
 
       // Open header OutletSwitcher dropdown and pick secondary outlet
       const headerTrigger = ownerPage.locator("header button", { hasText: data.primaryOutlet.name }).first();
       await expect(headerTrigger).toBeVisible();
       await headerTrigger.click();
       await ownerPage.locator("header button", { hasText: data.secondaryOutlet.name }).first().click();
-      await ownerPage.waitForLoadState("networkidle");
+      await waitForAppNetworkIdle(ownerPage);
 
       // Assert selected outlet stays selected in header after reload (detects AppLayout cookie omission)
       await expect(

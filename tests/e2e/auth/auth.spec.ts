@@ -7,6 +7,7 @@ import {
   signInWithClerkTicket,
 } from "../../helpers/clerk";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle, reloadAppIdle } from "../../helpers/network-idle";
 
 test.describe("A. Authentication, Protected Routes & Roles", () => {
   test("@cross-browser unauthenticated protected routes and APIs redirect or reject cleanly", async ({
@@ -17,7 +18,7 @@ test.describe("A. Authentication, Protected Routes & Roles", () => {
 
     // Protected web routes redirect unauthenticated browsers away from private data
     for (const protectedPath of ["/app/dashboard", "/staff/pos", "/platform"]) {
-      await page.goto(protectedPath, { waitUntil: "networkidle" });
+      await gotoAppIdle(page, protectedPath);
       await expect(page).not.toHaveURL(new RegExp(`${protectedPath.replace("/", "\\/")}$`));
     }
 
@@ -47,10 +48,10 @@ test.describe("A. Authentication, Protected Routes & Roles", () => {
     expect(fapi.organizationEnabled).toBe(true);
     expect(fapi.maxAllowedMemberships).toBeGreaterThanOrEqual(1);
 
-    await page.goto("/owner/login", { waitUntil: "networkidle" });
+    await gotoAppIdle(page, "/owner/login");
     await expect(page.locator("body")).not.toContainText("Application error");
 
-    await page.goto("/staff/login", { waitUntil: "networkidle" });
+    await gotoAppIdle(page, "/staff/login");
     await expect(page.getByText(/Staff/i).first()).toBeVisible();
 
     await assertNoUnexpectedBrowserErrors(diagnostics);
@@ -72,13 +73,13 @@ test.describe("A. Authentication, Protected Routes & Roles", () => {
     try {
       const { ownerPage, ownerCtx, data } = sandbox;
 
-      await ownerPage.goto("/app/dashboard", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/dashboard");
       await expect(ownerPage).toHaveURL(/\/app\/dashboard/);
       await expect(ownerPage.locator("body")).toContainText(data.restaurantName);
       await expect(ownerPage.locator("body")).not.toContainText("Organizations feature required");
 
       // Session persistence across reload
-      await ownerPage.reload({ waitUntil: "networkidle" });
+      await reloadAppIdle(ownerPage);
       await expect(ownerPage).toHaveURL(/\/app\/dashboard/);
       await expect(ownerPage.locator("body")).toContainText(data.restaurantName);
 
@@ -91,7 +92,7 @@ test.describe("A. Authentication, Protected Routes & Roles", () => {
 
       // Invalid credentials via Clerk / Sign-in UI should never grant app access
       await ownerCtx.clearCookies();
-      await ownerPage.goto("/app/dashboard", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/dashboard");
       await expect(ownerPage).not.toHaveURL(/\/app\/dashboard$/);
     } finally {
       await sandbox.cleanup();

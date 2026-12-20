@@ -1,6 +1,7 @@
 import { test, expect } from "../../fixtures/restronex.fixture";
 import { assertNoUnexpectedBrowserErrors } from "../../helpers/diagnostics";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle } from "../../helpers/network-idle";
 
 test.describe("G. Inventory IN/OUT, Suppliers, POs, Wholesale Bulk Sales & Stock Validation", () => {
   test("create ingredient, RESTOCK (+), WASTE (-), insufficient stock validation, and UI verification", async ({
@@ -62,7 +63,7 @@ test.describe("G. Inventory IN/OUT, Suppliers, POs, Wholesale Bulk Sales & Stock
       expect(ledgerResults.outSt).toBe(200);
       expect(ledgerResults.overSt).toBe(400);
 
-      await ownerPage.goto("/app/inventory", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/inventory");
       await expect(ownerPage.locator("body")).toContainText(data.inventory.item1.name);
       await expect(ownerPage.locator("body")).toContainText("15 KG");
 
@@ -101,7 +102,7 @@ test.describe("G. Inventory IN/OUT, Suppliers, POs, Wholesale Bulk Sales & Stock
       );
       const itemId = invCreate?.item?.id || invCreate?.id;
 
-      await ownerPage.goto("/app/inventory?tab=SUPPLIERS", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/inventory?tab=SUPPLIERS");
       await ownerPage.getByRole("button", { name: /Suppliers/i }).first().click();
 
       // Create Supplier via UI modal
@@ -140,7 +141,7 @@ test.describe("G. Inventory IN/OUT, Suppliers, POs, Wholesale Bulk Sales & Stock
         { outletId: outlet1Id, itemId, itemName: data.inventory.item2.name, supplierName: data.supplier.name }
       );
 
-      await ownerPage.goto("/app/inventory?tab=PURCHASES", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/inventory?tab=PURCHASES");
       await expect(ownerPage.locator("body")).toContainText(data.inventory.item2.name);
       await expect(ownerPage.locator("body")).not.toContainText("undefined (1 KG)");
 
@@ -199,7 +200,7 @@ test.describe("G. Inventory IN/OUT, Suppliers, POs, Wholesale Bulk Sales & Stock
       expect(overBulk).toBe(400);
 
       // UI bulk sale flow & immediate invoice preview check (₹NaN detector)
-      await ownerPage.goto("/app/inventory?tab=BULK_SALES", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/inventory?tab=BULK_SALES");
       await ownerPage.getByRole("button", { name: /New Bulk Sale/i }).click();
       await ownerPage.locator('input[placeholder*="Customer / Business Name"]').fill("Wholesale Cafe Buyer");
       await ownerPage.getByRole("button", { name: /Confirm Sale & Deduct Stock/i }).click();

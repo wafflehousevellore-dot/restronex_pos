@@ -1,6 +1,7 @@
 import { test, expect } from "../../fixtures/restronex.fixture";
 import { assertNoUnexpectedBrowserErrors } from "../../helpers/diagnostics";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle } from "../../helpers/network-idle";
 
 test.describe("L. Cross-Browser, Public Website & Responsive Mobile/Tablet UX", () => {
   test("@cross-browser public marketing routes, pricing, solutions & PWA manifest render with zero horizontal overflow", async ({
@@ -18,7 +19,7 @@ test.describe("L. Cross-Browser, Public Website & Responsive Mobile/Tablet UX", 
       "/solutions/qsr",
       "/contact",
     ]) {
-      await page.goto(path, { waitUntil: "networkidle" });
+      await gotoAppIdle(page, path);
       await expect(page.locator("h1").first()).toBeVisible();
 
       const overflow = await page.evaluate(() => ({
@@ -31,7 +32,7 @@ test.describe("L. Cross-Browser, Public Website & Responsive Mobile/Tablet UX", 
     }
 
     // Verify Hero CTA & pricing headings match RestroNex marketing showcase
-    await page.goto("/pricing", { waitUntil: "networkidle" });
+    await gotoAppIdle(page, "/pricing");
     await expect(page.locator("body")).toContainText(/STARTER/i);
     await expect(page.locator("body")).toContainText(/GROWTH/i);
     await expect(page.locator("body")).toContainText(/BUSINESS/i);
@@ -62,7 +63,7 @@ test.describe("L. Cross-Browser, Public Website & Responsive Mobile/Tablet UX", 
       const { table1QrToken, data } = sandbox;
       expect(table1QrToken).toBeTruthy();
 
-      await mobPage.goto(`/order/table/${table1QrToken}`, { waitUntil: "networkidle" });
+      await gotoAppIdle(mobPage, `/order/table/${table1QrToken}`);
       await expect(mobPage.locator("body")).toContainText(data.restaurantName);
       await expect(mobPage.locator("body")).toContainText(data.menu.margheritaName);
 
@@ -113,7 +114,7 @@ test.describe("L. Cross-Browser, Public Website & Responsive Mobile/Tablet UX", 
 
       // Resize authenticated owner page to mobile viewport (390x844)
       await ownerPage.setViewportSize({ width: 390, height: 844 });
-      await ownerPage.goto("/app/dashboard", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/dashboard");
 
       // Mobile bottom nav is visible and functional (scoped away from hidden AppSidebar)
       const bottomNav = ownerPage.locator("nav").filter({ hasText: "More" });

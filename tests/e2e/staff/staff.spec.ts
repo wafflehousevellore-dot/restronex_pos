@@ -2,6 +2,7 @@ import { test, expect } from "../../fixtures/restronex.fixture";
 import { assertNoUnexpectedBrowserErrors } from "../../helpers/diagnostics";
 import { createSyntheticClerkUser, signInWithClerkTicket } from "../../helpers/clerk";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle } from "../../helpers/network-idle";
 
 test.describe("H. Staff Invitations, Portal Login, Outlet Isolation & RBAC", () => {
   test("Invited tab renders Copy Link action for pending staff invitations", async ({
@@ -12,7 +13,7 @@ test.describe("H. Staff Invitations, Portal Login, Outlet Isolation & RBAC", () 
     diagnostics.attach(sandbox.ownerPage);
     try {
       const { ownerPage, data } = sandbox;
-      await ownerPage.goto("/app/staff", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/staff");
       await ownerPage.getByRole("button", { name: /Add \/ Invite Staff/i }).click();
       await ownerPage.locator('input[type="email"]').first().fill(data.cashierEmail);
 
@@ -30,7 +31,7 @@ test.describe("H. Staff Invitations, Portal Login, Outlet Isolation & RBAC", () 
       });
       expect(staffListData.pendingInvitations?.[0]?.rawToken).toBeUndefined();
 
-      await ownerPage.goto("/app/staff", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/staff");
       await ownerPage.getByRole("button", { name: /Invited \(/i }).click();
       const copyBtn = ownerPage.getByRole("button", { name: /Copy Link/i }).first();
       await expect(copyBtn).toBeVisible();
@@ -66,7 +67,7 @@ test.describe("H. Staff Invitations, Portal Login, Outlet Isolation & RBAC", () 
       const cashierClerk = await createSyntheticClerkUser(data.cashierEmail, "E2E", "Cashier");
       createdClerkIds.push(cashierClerk.id);
 
-      await ownerPage.goto("/app/staff", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/staff");
       await ownerPage.getByRole("button", { name: /Add \/ Invite Staff/i }).click();
       await ownerPage.locator('input[type="email"]').first().fill(data.cashierEmail);
       await ownerPage
@@ -109,14 +110,14 @@ test.describe("H. Staff Invitations, Portal Login, Outlet Isolation & RBAC", () 
         await cashierPage.waitForURL(/\/staff\/(pos|dashboard)/, { timeout: 20_000 });
 
         // Staff POS scoped strictly to Outlet 1 (hides Outlet 2 & T99_O2)
-        await cashierPage.goto("/staff/pos", { waitUntil: "networkidle" });
+        await gotoAppIdle(cashierPage, "/staff/pos");
         await expect(cashierPage.locator("body")).toContainText(data.menu.margheritaName);
         await expect(cashierPage.locator("body")).toContainText("T01");
         await expect(cashierPage.locator("body")).not.toContainText("T99_O2");
         await expect(cashierPage.locator("body")).not.toContainText(data.secondaryOutlet.name);
 
         // Staff Dashboard workspace
-        await cashierPage.goto("/staff/dashboard", { waitUntil: "networkidle" });
+        await gotoAppIdle(cashierPage, "/staff/dashboard");
         await expect(cashierPage.locator("body")).toContainText("CASHIER WORKSPACE");
 
         // RBAC Negative Checks (Cashier MUST get 403 on owner/platform endpoints)

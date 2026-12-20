@@ -9,6 +9,7 @@ import {
 } from "../../helpers/clerk";
 import { resolvePlaywrightEnv } from "../../helpers/env";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle, reloadAppIdle } from "../../helpers/network-idle";
 
 test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
   test("self-serve registration -> checkout -> 10-step onboarding -> dashboard activation", async ({
@@ -73,7 +74,7 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
       expect(verify.status).toBe(200);
       expect(verify.body.subscriptionStatus).toBe("ACTIVE");
 
-      await page.goto("/app/onboarding", { waitUntil: "networkidle" });
+      await gotoAppIdle(page, "/app/onboarding");
       await expect(page.locator("body")).not.toContainText("Organizations feature required");
       await expect(page.locator("body")).toContainText(/Step 1 of 10|Step 2 of 10/i);
 
@@ -101,7 +102,7 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
         expect(st).toBe(200);
       }
 
-      await page.goto("/app/dashboard", { waitUntil: "networkidle" });
+      await gotoAppIdle(page, "/app/dashboard");
       await expect(page).toHaveURL(/\/app\/dashboard/);
       await expect(page.locator("body")).toContainText(data.restaurantName);
       await assertNoUnexpectedBrowserErrors(diagnostics);
@@ -120,7 +121,7 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
       const { ownerPage, data } = sandbox;
 
       // Create second organization in /app/organization UI
-      await ownerPage.goto("/app/organization", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/organization");
       await ownerPage.locator('input[placeholder*="Spice Route"]').fill(data.secondaryOrgName);
       const createProm = ownerPage.waitForResponse(
         (r) => r.url().includes("/api/tenants") && r.request().method() === "POST" && !r.url().includes("/select")
@@ -129,7 +130,7 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
       expect((await createProm).status()).toBe(200);
 
       // Return to /app/organization and switch back to primary restaurant
-      await ownerPage.goto("/app/organization", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/organization");
       await expect(ownerPage.locator("body")).toContainText(data.restaurantName);
       await expect(ownerPage.locator("body")).toContainText(data.secondaryOrgName);
 
@@ -144,7 +145,7 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
       expect((await selProm).status()).toBe(200);
 
       // Create secondary outlet in /app/outlets
-      await ownerPage.goto("/app/outlets", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/outlets");
       const addOutletBtn = ownerPage.getByRole("button", { name: /Add New Outlet/i });
       await addOutletBtn.click();
       await ownerPage.locator('input[placeholder*="Indiranagar"], input[placeholder*="Branch Name"], input').first().waitFor();
@@ -164,11 +165,11 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
       }, data.secondaryOutlet);
       expect(createOutletRes.status).toBe(200);
 
-      await ownerPage.reload({ waitUntil: "networkidle" });
+      await reloadAppIdle(ownerPage);
       await expect(ownerPage.locator("body")).toContainText(data.secondaryOutlet.name);
 
       // Business settings save (/app/settings)
-      await ownerPage.goto("/app/settings", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/settings");
       await expect(ownerPage.locator("body")).toContainText(data.restaurantName);
 
       await assertNoUnexpectedBrowserErrors(diagnostics);
@@ -188,7 +189,7 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
     diagnostics.attach(sandbox.ownerPage);
     try {
       const { ownerPage, outlet2Id } = sandbox;
-      await ownerPage.goto("/app/outlets", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/outlets");
       const patchRes = await ownerPage.evaluate(async (id) => {
         const r = await fetch("/api/outlets", {
           method: "PATCH",

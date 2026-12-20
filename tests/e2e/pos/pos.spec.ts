@@ -1,6 +1,7 @@
 import { test, expect } from "../../fixtures/restronex.fixture";
 import { assertNoUnexpectedBrowserErrors } from "../../helpers/diagnostics";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { gotoAppIdle } from "../../helpers/network-idle";
 
 test.describe("E. POS Billing, Tax, Hold/Resume, Payments & Duplicate Protection", () => {
   test("POS item search, quantity controls, hold/resume, cash checkout, invoice & print preview", async ({
@@ -11,7 +12,7 @@ test.describe("E. POS Billing, Tax, Hold/Resume, Payments & Duplicate Protection
     diagnostics.attach(sandbox.ownerPage);
     try {
       const { ownerPage, data } = sandbox;
-      await ownerPage.goto("/app/pos", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/pos");
       await expect(ownerPage.locator("body")).toContainText(data.menu.margheritaName);
 
       // Search & category filtering
@@ -74,7 +75,7 @@ test.describe("E. POS Billing, Tax, Hold/Resume, Payments & Duplicate Protection
     diagnostics.attach(sandbox.ownerPage);
     try {
       const { ownerPage, data } = sandbox;
-      await ownerPage.goto("/app/pos", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/pos");
 
       await ownerPage.getByRole("button", { name: "TAKEAWAY", exact: true }).first().click();
       await ownerPage.locator(`text="${data.menu.margheritaName}"`).first().click(); // ₹299 + 5% = ₹313.95 (has 95 paise)
@@ -171,7 +172,7 @@ test.describe("E. POS Billing, Tax, Hold/Resume, Payments & Duplicate Protection
       expect(addonRes.gStatus).toBeLessThan(400);
       expect(addonRes.linkStatus).toBeLessThan(400);
 
-      await ownerPage.goto("/app/pos", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/pos");
       await ownerPage.getByRole("button", { name: "TAKEAWAY", exact: true }).first().click();
       await ownerPage.locator(`text="${data.menu.margheritaName}"`).first().click();
 
@@ -275,7 +276,7 @@ test.describe("E. POS Billing, Tax, Hold/Resume, Payments & Duplicate Protection
     diagnostics.attach(sandbox18.ownerPage);
     try {
       const { ownerPage, data } = sandbox18;
-      await ownerPage.goto("/app/pos", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/pos");
       await ownerPage.getByRole("button", { name: "TAKEAWAY", exact: true }).first().click();
       await ownerPage.locator(`text="${data.menu.margheritaName}"`).first().click();
 
@@ -311,7 +312,7 @@ test.describe("E. POS Billing, Tax, Hold/Resume, Payments & Duplicate Protection
     diagnostics.attach(sandbox0.ownerPage);
     try {
       const { ownerPage, data } = sandbox0;
-      await ownerPage.goto("/app/pos", { waitUntil: "networkidle" });
+      await gotoAppIdle(ownerPage, "/app/pos");
       await ownerPage.getByRole("button", { name: "TAKEAWAY", exact: true }).first().click();
       await ownerPage.locator(`text="${data.menu.margheritaName}"`).first().click();
 
