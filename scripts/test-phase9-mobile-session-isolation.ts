@@ -43,9 +43,15 @@ async function main() {
     console.log(`  ✓ ${m}`);
   };
 
-  // Loaded at runtime (not a static import) so the web app's typecheck does not pull in
-  // React Native-only files such as the mobile logger (__DEV__).
-  type Scope = typeof import("../apps/mobile/src/lib/session-scope");
+  // Loaded at runtime with locally declared types — no static or `typeof import()` reference —
+  // so the web app's typecheck (incl. Vercel, which installs only the web dependencies) never
+  // resolves React Native-only modules such as AsyncStorage or the mobile logger (__DEV__).
+  type Scope = {
+    setSessionScopeUser: (userId: string | null) => void;
+    menuCacheKey: (userId: string | null, tenantId: string | null | undefined) => string | null;
+    posDraftKey: (userId: string | null, tenantId: string | null | undefined) => string | null;
+    clearUserScopedStorage: () => Promise<number>;
+  };
   const mobileLib = (name: string) => path.join(root, "apps/mobile/src/lib", name);
   const scope: Scope = require(mobileLib("session-scope"));
   const queue: {
