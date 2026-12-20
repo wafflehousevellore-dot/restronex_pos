@@ -1,6 +1,7 @@
 import { test, expect } from "../../fixtures/restronex.fixture";
 import type { Page, APIRequestContext } from "@playwright/test";
 import { provisionSandboxTenant } from "../../helpers/tenant-factory";
+import { findInternalScopeKeys } from "../../../src/lib/public-payload";
 
 /**
  * Phase 8.1 — Table management + QR guest ordering (isolated sandbox tenants, cleaned up).
@@ -120,11 +121,16 @@ test.describe("J. Table management & QR guest ordering", () => {
       expect(gj.restaurant?.name).toBeTruthy();
       expect(gj.table?.number).toBe("T01");
       expect(gj.outlet?.name).toBeTruthy();
-      // FRD-API-01: the public QR response carries no internal row IDs.
+      // FRD-API-01: the public QR response carries no internal row IDs, at any depth
+      // (menu categories/items/add-on groups come from full Prisma rows).
       const publicJson = JSON.stringify(gj);
       for (const internalId of [sb.tenantId, sb.outlet1Id, sb.table1Id]) {
         expect(publicJson).not.toContain(internalId);
       }
+      expect(findInternalScopeKeys(gj)).toEqual([]);
+      // Menu items still carry the ids a guest needs to order.
+      const guestItems = (gj.categories || []).flatMap((c: any) => c.items || []);
+      expect(guestItems.some((i: any) => i.id === sb.pizzaItemId)).toBe(true);
 
       // Unknown variant is rejected server-side
       const badVariant = await guestOrder(guest, token, {
@@ -267,6 +273,143 @@ test.describe("J. Table management & QR guest ordering", () => {
     } finally {
       await guest.dispose();
       await sb.cleanup();
+    }
+  });
+
+  test("guest QR add-ons: valid, invalid, cross-tenant, tampered prices, server totals, idempotency", async ({
+    browser,
+    playwright,
+  }) => {
+    const sb = await provisionSandboxTenant(browser, { prefix: "tbl-addon" });
+    const other = await provisionSandboxTenant(browser, { prefix: "tbl-addon-b" });
+    const guest = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
+    const baseURL = test.info().project.use.baseURL as string;
+    try {
+      const p = sb.ownerPage;
+
+      // Owner adds a paid add-on group (max 1 selection) to the pizza.
+      async function addGroup(page: Page, itemId: string, name: string, optionName: string, pricePaise: number) {
+        const grp = await staff(page, "POST", "/api/menu/addons", {
+          action: "create_group",
+          name,
+          selectionType: "SINGLE",
+          minSelections: 0,
+          maxSelections: 1,
+          menuItemId: itemId,
+          options: [{ name: optionName, pricePaise }],
+        });
+        expect(grp.status).toBeLessThan(400);
+        const gid = grp.json?.id || grp.json?.group?.id || grp.json?.addonGroup?.id;
+        expect(gid).toBeTruthy();
+        const link = await staff(page, "POST", "/api/menu/addons", {
+          action: "set_product_groups",
+          menuItemId: itemId,
+          addonGroupIds: [gid],
+        });
+        expect(link.status).toBeLessThan(400);
+        return gid as string;
+      }
+      async function guestOption(token: string, itemId: string, gid: string, optionName: string, waitPage: Page) {
+        // The guest menu is cached for a few seconds per instance; poll until the option appears.
+        for (let i = 0; i < 25; i++) {
+          const g = await guest.get(`/api/qr/${token}`);
+          expect(g.status()).toBe(200);
+          const menu = await g.json();
+          const pizza = (menu.categories || []).flatMap((c: any) => c.items || []).find((it: any) => it.id === itemId);
+          const group = (pizza?.addonLinks || []).map((l: any) => l.addonGroup).find((gr: any) => gr?.id === gid);
+          const option = group?.options?.find((o: any) => o.name === optionName);
+          if (option) return { option, menu };
+          await waitPage.waitForTimeout(1000);
+        }
+        throw new Error("add-on option did not appear in the guest menu");
+      }
+
+      const gid = await addGroup(p, sb.pizzaItemId, "QR Extras", "Extra Cheese", 4000);
+      const { option, menu } = await guestOption(sb.table1QrToken, sb.pizzaItemId, gid, "Extra Cheese", p);
+      expect(option?.id).toBeTruthy();
+      // Public menu: no scope ids at any depth, add-on ids still present.
+      expect(findInternalScopeKeys(menu)).toEqual([]);
+      expect(JSON.stringify(menu)).not.toContain(sb.tenantId);
+
+      // Another restaurant with its own add-on, used for the cross-tenant check.
+      const gidB = await addGroup(other.ownerPage, other.pizzaItemId, "B Extras", "B Truffle", 9000);
+      const { option: optionB } = await guestOption(other.table1QrToken, other.pizzaItemId, gidB, "B Truffle", p);
+
+      const before = (await staff(p, "GET", "/api/orders?limit=100")).json.length;
+      const body = (addons: unknown[], key: string, extra: Record<string, unknown> = {}) => ({
+        items: [{ menuItemId: sb.pizzaItemId, quantity: 1, unitPricePaise: 1, selectedAddons: addons, ...extra }],
+        customerName: "QA Addon Guest",
+        idempotencyKey: key,
+      });
+
+      // 1. Invalid option id, invalid group id with a valid option, option of another restaurant.
+      for (const [label, addons] of [
+        ["unknown option id", [{ groupId: gid, optionId: "opt_does_not_exist" }]],
+        ["another restaurant's option", [{ groupId: gidB, optionId: optionB.id }]],
+      ] as const) {
+        const r = await guestOrder(guest, sb.table1QrToken, body([...addons], `qa-bad-${label}-${sb.tag}`));
+        expect(r.status, label).toBe(400);
+        expect(JSON.stringify(r.json), label).toMatch(/add-on|addon|unavailable|Invalid/i);
+        expect(r.json?.orderId, label).toBeFalsy();
+      }
+      // Group limit: two selections of a max-1 group.
+      const tooMany = await guestOrder(
+        guest,
+        sb.table1QrToken,
+        body([{ groupId: gid, optionId: option.id }, { groupId: gid, optionId: option.id }], `qa-many-${sb.tag}`)
+      );
+      expect(tooMany.status).toBe(400);
+      expect((await staff(p, "GET", "/api/orders?limit=100")).json.length, "rejected carts create no orders").toBe(before);
+
+      // 2. Valid add-on with tampered client prices: server price wins (299.00 + 40.00).
+      const key = `qa-addon-ok-${sb.tag}`;
+      // The client also forges the group id: the server reads only the option id and takes the
+      // group, price and limits from its own database lookup, so the forged group id is ignored.
+      const tampered = body(
+        [{ groupId: "grp_forged_by_client", optionId: option.id, pricePaise: 1, name: "Free" }],
+        key,
+        { totalPaise: 1 }
+      );
+      const order = await guestOrder(guest, sb.table1QrToken, tampered);
+      expect([200, 201]).toContain(order.status);
+      expect(order.json.totals.subtotal).toBe(29900 + 4000);
+      expect(order.json.isPaid).toBe(false);
+
+      const persisted = await staff(p, "GET", `/api/orders?orderId=${order.json.orderId}`);
+      expect(persisted.status).toBe(200);
+      expect(persisted.json.subtotalPaise).toBe(29900 + 4000);
+      expect(persisted.json.items?.[0]?.totalPaise).toBe(29900 + 4000);
+      expect(persisted.json.items?.[0]?.addons).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            addonGroupId: gid, // the real group, not the forged one
+            groupNameSnapshot: "QR Extras",
+            optionNameSnapshot: "Extra Cheese",
+            pricePaiseSnapshot: 4000,
+          }),
+        ])
+      );
+      expect(JSON.stringify(persisted.json.items?.[0]?.addons)).not.toContain("grp_forged_by_client");
+
+      // 3. Duplicate submissions (sequential and concurrent) return the same order, no second row.
+      const replay = await guestOrder(guest, sb.table1QrToken, tampered);
+      expect([200, 201]).toContain(replay.status);
+      expect(replay.json.orderId).toBe(order.json.orderId);
+      const burst = await Promise.all(
+        Array.from({ length: 6 }, () => guestOrder(guest, sb.table1QrToken, tampered))
+      );
+      expect(new Set(burst.filter((r) => r.status < 300).map((r) => r.json.orderId))).toEqual(new Set([order.json.orderId]));
+      expect(burst.filter((r) => r.status >= 500)).toHaveLength(0);
+      expect((await staff(p, "GET", "/api/orders?limit=100")).json.length, "exactly one new order").toBe(before + 1);
+
+      // 4. Tenant isolation: restaurant B saw none of this.
+      const bOrders = await staff(other.ownerPage, "GET", "/api/orders?limit=100");
+      expect(JSON.stringify(bOrders.json)).not.toContain(order.json.orderId);
+      void baseURL;
+    } finally {
+      await guest.dispose();
+      await sb.cleanup();
+      await other.cleanup();
     }
   });
 

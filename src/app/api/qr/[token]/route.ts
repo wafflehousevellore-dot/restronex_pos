@@ -11,6 +11,7 @@ import { checkPhonePeStatus } from "@/lib/phonepe";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { isPhonePeEnvConfigured, normalizeValidUpiVpa } from "@/lib/upi";
+import { stripInternalScopeIds } from "@/lib/public-payload";
 
 export async function GET(
   _req: NextRequest,
@@ -199,15 +200,20 @@ export async function GET(
   const { id: _outletRowId, ...publicOutlet } = (cachedTableData.outlet ?? {}) as Record<string, unknown>;
   const { id: _restaurantId, ...publicRestaurant } = cachedTableData.restaurant;
   void [_tableId, _tenantId, _outletId, _outletRowId, _restaurantId];
-  const response = NextResponse.json({
-    table: publicTable,
-    outlet: cachedTableData.outlet ? publicOutlet : null,
-    restaurant: publicRestaurant,
-    taxRates: cachedTableData.taxRates,
-    paymentConfig: cachedTableData.paymentConfig,
-    categories: categories || [],
-    activeOrder: cachedTableData.activeOrder,
-  });
+  // Menu rows come from Prisma `include` (full rows), so categories, items, variants and add-on
+  // groups also carry tenantId/outletId; strip those keys at every depth. Row `id`s of menu items,
+  // variants and add-on groups/options stay: the guest needs them to place an order.
+  const response = NextResponse.json(
+    stripInternalScopeIds({
+      table: publicTable,
+      outlet: cachedTableData.outlet ? publicOutlet : null,
+      restaurant: publicRestaurant,
+      taxRates: cachedTableData.taxRates,
+      paymentConfig: cachedTableData.paymentConfig,
+      categories: categories || [],
+      activeOrder: cachedTableData.activeOrder,
+    })
+  );
 
   response.headers.set("Cache-Control", "private, no-store");
   return response;
