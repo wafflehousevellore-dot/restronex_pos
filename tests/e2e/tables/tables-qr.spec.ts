@@ -374,6 +374,21 @@ test.describe("J. Table management & QR guest ordering", () => {
       expect([200, 201]).toContain(order.status);
       expect(order.json.totals.subtotal).toBe(29900 + 4000);
       expect(order.json.isPaid).toBe(false);
+      // FRD-API-01: the other public responses on this route carry no scope ids either.
+      expect(findInternalScopeKeys(order.json)).toEqual([]);
+      for (const internalId of [sb.tenantId, sb.outlet1Id, sb.table1Id]) {
+        expect(JSON.stringify(order.json)).not.toContain(internalId);
+      }
+      const settle = await guest.patch(`/api/qr/${sb.table1QrToken}`, {
+        data: { razorpay_order_id: "order_forged", razorpay_payment_id: "pay_forged", razorpay_signature: "forged" },
+      });
+      expect(settle.status()).toBeGreaterThanOrEqual(400); // forged payment proof is refused
+      expect(settle.status()).toBeLessThan(500);
+      const settleJson = await settle.json().catch(() => ({}));
+      expect(findInternalScopeKeys(settleJson)).toEqual([]);
+      for (const internalId of [sb.tenantId, sb.outlet1Id, sb.table1Id]) {
+        expect(JSON.stringify(settleJson)).not.toContain(internalId);
+      }
 
       const persisted = await staff(p, "GET", `/api/orders?orderId=${order.json.orderId}`);
       expect(persisted.status).toBe(200);
@@ -395,6 +410,7 @@ test.describe("J. Table management & QR guest ordering", () => {
       const replay = await guestOrder(guest, sb.table1QrToken, tampered);
       expect([200, 201]).toContain(replay.status);
       expect(replay.json.orderId).toBe(order.json.orderId);
+      expect(findInternalScopeKeys(replay.json)).toEqual([]);
       const burst = await Promise.all(
         Array.from({ length: 6 }, () => guestOrder(guest, sb.table1QrToken, tampered))
       );
