@@ -1,5 +1,6 @@
 import { getCachedJson, setCachedJson } from "./storage";
 import type { RestroNexApiClient } from "./api-client";
+import { getSessionScopeUser } from "./session-scope";
 
 export type OfflineMutationKind = "INVENTORY_ADJUST" | "BULK_SALE_DRAFT" | "ORDER_STATUS";
 
@@ -10,6 +11,8 @@ export interface OfflineQueueItem {
   endpoint: string;
   method: "POST" | "PATCH";
   tenantId?: string | null;
+  /** Clerk user who queued the action; it is only replayed with that user's session. */
+  ownerUserId?: string | null;
   payload: Record<string, unknown>;
   status: "pending" | "syncing" | "failed";
   errorMessage?: string;
@@ -39,8 +42,14 @@ export async function getOfflineQueue(): Promise<OfflineQueueItem[]> {
   return (await getCachedJson<OfflineQueueItem[]>(QUEUE_KEY)) ?? [];
 }
 
+/** Queue items the given user may replay (legacy items without an owner are treated as theirs). */
+export function isOwnedBy(item: OfflineQueueItem, userId: string | null): boolean {
+  if (!userId) return false;
+  return !item.ownerUserId || item.ownerUserId === userId;
+}
+
 export function enqueueOfflineMutation(
-  item: Omit<OfflineQueueItem, "id" | "status" | "createdAt" | "attempts">
+  item: Omit<OfflineQueueItem, "id" | "status" | "createdAt" | "attempts" | "ownerUserId">
 ): Promise<OfflineQueueItem[]> {
   return withQueueLock(async () => {
     const queue = await getOfflineQueue();
@@ -51,6 +60,7 @@ export function enqueueOfflineMutation(
       ...queue,
       {
         ...item,
+        ownerUserId: getSessionScopeUser(),
         id: generateIdempotencyKey("q"),
         status: "pending",
         createdAt: new Date().toISOString(),
@@ -76,13 +86,18 @@ export function syncOfflineQueue(
 ): Promise<{ synced: number; failed: number; remaining: OfflineQueueItem[] }> {
   return withQueueLock(async () => {
     const queue = await getOfflineQueue();
-    if (queue.length === 0) return { synced: 0, failed: 0, remaining: [] };
+    const userId = getSessionScopeUser();
+    // Another user's queued actions are kept untouched for them: replaying them with this
+    // session would be refused (403) and then dropped, or posted under the wrong person.
+    const others = queue.filter((item) => !isOwnedBy(item, userId));
+    const mine = queue.filter((item) => isOwnedBy(item, userId));
+    if (mine.length === 0) return { synced: 0, failed: 0, remaining: [] };
 
     let synced = 0;
     let failed = 0;
     const remaining: OfflineQueueItem[] = [];
 
-    for (const item of queue) {
+    for (const item of mine) {
       try {
         await client.request(item.endpoint, {
           method: item.method,
@@ -106,7 +121,7 @@ export function syncOfflineQueue(
       }
     }
 
-    await setCachedJson(QUEUE_KEY, remaining);
+    await setCachedJson(QUEUE_KEY, [...others, ...remaining]);
     return { synced, failed, remaining };
   });
 }

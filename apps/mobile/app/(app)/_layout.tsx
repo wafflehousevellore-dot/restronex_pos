@@ -1,6 +1,8 @@
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { Tabs, usePathname, useRouter } from "expo-router";
+import { Redirect, Tabs, usePathname, useRouter } from "expo-router";
+import { useAuth } from "@clerk/clerk-expo";
+import { BrandSplash } from "@/components/BrandSplash";
 import {
   BarChart3,
   Building2,
@@ -84,12 +86,18 @@ export default function AppLayout() {
   const pathname = usePathname();
   const router = useRouter();
   const { context } = useAppSession();
+  const { isLoaded, isSignedIn } = useAuth();
   const role = context?.activeRole;
 
   const canPos = hasMobilePermission(role, "pos.view");
   const canOrders =
     hasMobilePermission(role, "orders.view") || hasMobilePermission(role, "kitchen.view");
   const canInventory = hasMobilePermission(role, "inventory.view");
+
+  // Every in-app screen requires a Clerk session, including when opened by a deep link
+  // (restronexmobile://...) that skips the start gate in app/index.tsx.
+  if (!isLoaded) return <BrandSplash />;
+  if (!isSignedIn) return <Redirect href="/(auth)/login" />;
 
   if (isTablet) {
     const visibleSidebar = SIDEBAR_ITEMS.filter(

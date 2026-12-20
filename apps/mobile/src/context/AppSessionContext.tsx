@@ -29,6 +29,7 @@ import {
   setStoredOutletId,
   setStoredTenantId,
 } from "@/lib/storage";
+import { clearUserScopedStorage, setSessionScopeUser } from "@/lib/session-scope";
 import { ToastBanner, NetworkBanner } from "@/components/ui";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -61,7 +62,7 @@ const AppSessionContext = createContext<AppSessionValue | null>(null);
 export function AppSessionProvider({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
   const { syncFromServer } = useTheme();
-  const { isLoaded, isSignedIn, sessionId, getToken } = useAuth();
+  const { isLoaded, isSignedIn, sessionId, getToken, userId } = useAuth();
   const { session } = useSession();
   const [syncEngine] = useState(() => new CrossPlatformSyncEngine(2000));
   const [syncSnap, setSyncSnap] = useState<SyncSnapshot>(() => syncEngine.getSnapshot());
@@ -134,6 +135,23 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     isOnlineRef.current = isOnline;
   }, [isOnline]);
+
+  // Device-level isolation between people sharing a phone: when the signed-in user changes
+  // (sign-out, revoked/expired session, or a different account signing in), drop every cached
+  // query and per-user device cache before anything is rendered for the new user.
+  const lastScopeUserRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!isLoaded) return;
+    const uid = isSignedIn ? userId ?? null : null;
+    const previous = lastScopeUserRef.current;
+    setSessionScopeUser(uid);
+    if (previous !== undefined && previous !== uid) {
+      qc.clear();
+      void clearUserScopedStorage();
+      logger.info("session_scope_changed", { signedIn: Boolean(uid), switchedUser: Boolean(previous && uid) });
+    }
+    lastScopeUserRef.current = uid;
+  }, [isLoaded, isSignedIn, userId, qc]);
 
   // Clear stale error/expired state immediately whenever sign-in or sessionId changes
   useEffect(() => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useThemeColors } from "@/theme/ThemeProvider";
 import { FlatList, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui";
 import { formatMoney, spacing } from "@/theme/tokens";
 import { getCachedJson, setCachedJson } from "@/lib/storage";
+import { getSessionScopeUser, menuCacheKey, posDraftKey } from "@/lib/session-scope";
 import { generateIdempotencyKey } from "@/lib/offline-queue";
 import { normalizeCreatedOrderResponse, type NormalizedOrderReceipt } from "@/lib/order-response";
 import { shareReceiptText } from "@/lib/printer";
@@ -42,8 +43,6 @@ interface CartLine {
   quantity: number;
 }
 
-const MENU_CACHE_KEY = "restronex_menu_cache_v1";
-const POS_DRAFT_KEY = "restronex_pos_draft_v1";
 
 export default function PosScreen() {
   const colors = useThemeColors();
@@ -68,20 +67,25 @@ export default function PosScreen() {
   const [lastOrder, setLastOrder] = useState<NormalizedOrderReceipt | null>(null);
   const [printStatusMsg, setPrintStatusMsg] = useState<string | null>(null);
   const canDiscount = hasMobilePermission(context?.activeRole, "pos.apply_discount");
+  // Device caches are keyed by signed-in user + restaurant so a shared counter phone never
+  // shows one user's menu or unsent cart to another.
+  const scopeUserId = getSessionScopeUser();
+  const menuKey = menuCacheKey(scopeUserId, context?.activeTenantId);
+  const draftKey = posDraftKey(scopeUserId, context?.activeTenantId);
 
   const menuQuery = useQuery({
-    queryKey: ["menu", context?.activeTenantId],
+    queryKey: ["menu", scopeUserId, context?.activeTenantId],
     queryFn: async () => {
       try {
         const res = await api.get<{ categories?: MenuCategoryDTO[]; items?: MenuItemDTO[] }>(
           API_ENDPOINTS.menu
         );
-        await setCachedJson(MENU_CACHE_KEY, res);
+        if (menuKey) await setCachedJson(menuKey, res);
         return res;
       } catch (err) {
-        const cached = await getCachedJson<{ categories?: MenuCategoryDTO[]; items?: MenuItemDTO[] }>(
-          MENU_CACHE_KEY
-        );
+        const cached = menuKey
+          ? await getCachedJson<{ categories?: MenuCategoryDTO[]; items?: MenuItemDTO[] }>(menuKey)
+          : null;
         if (cached) return cached;
         throw err;
       }
@@ -89,14 +93,22 @@ export default function PosScreen() {
     enabled: Boolean(context?.activeTenantId),
   });
 
+  const draftLoadedFor = useRef<string | null>(null);
   useEffect(() => {
-    void getCachedJson<CartLine[]>(POS_DRAFT_KEY).then((draft) => {
+    if (!draftKey) return;
+    draftLoadedFor.current = null;
+    setCart([]);
+    void getCachedJson<CartLine[]>(draftKey).then((draft) => {
       if (draft && draft.length > 0) setCart(draft);
+      draftLoadedFor.current = draftKey;
     });
-  }, []);
+  }, [draftKey]);
 
   useEffect(() => {
-    void setCachedJson(POS_DRAFT_KEY, cart);
+    // Only persist once this user's draft has been loaded, so an empty initial cart never
+    // overwrites a saved draft, and one user's cart is never written under another key.
+    if (!draftKey || draftLoadedFor.current !== draftKey) return;
+    void setCachedJson(draftKey, cart);
   }, [cart]);
 
   const categories = menuQuery.data?.categories ?? [];
