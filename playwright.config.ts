@@ -34,6 +34,12 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
+        // Opt-in workaround for a local DNS resolver that blocks a third-party host (e.g.
+        // PLAYWRIGHT_HOST_RESOLVER_RULES="MAP cdn.protect.clerk.com 34.212.89.198").
+        // Does not relax any assertion: the request must still succeed.
+        ...(process.env.PLAYWRIGHT_HOST_RESOLVER_RULES
+          ? { launchOptions: { args: [`--host-resolver-rules=${process.env.PLAYWRIGHT_HOST_RESOLVER_RULES}`] } }
+          : {}),
       },
     },
     {
