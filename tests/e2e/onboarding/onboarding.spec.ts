@@ -78,6 +78,16 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
       await expect(page.locator("body")).not.toContainText("Organizations feature required");
       await expect(page.locator("body")).toContainText(/Step 1 of 10|Step 2 of 10/i);
 
+      // Staff added in the wizard (step 6) must be stored with a role that has permissions.
+      // Covers the current option values, a legacy alias, and a privileged value that must be downgraded.
+      const staffTag = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+      const wizardStaff = [
+        { email: `onb-mgr-${staffTag}@example.com`, name: "Wizard Manager", role: "MANAGER", expected: "MANAGER" },
+        { email: `onb-kds-${staffTag}@example.com`, name: "Wizard Chef", role: "KITCHEN_STAFF", expected: "KITCHEN_STAFF" },
+        { email: `onb-legacy-${staffTag}@example.com`, name: "Legacy Manager", role: "OUTLET_MANAGER", expected: "MANAGER" },
+        { email: `onb-escalate-${staffTag}@example.com`, name: "Escalation Attempt", role: "OWNER", expected: "CASHIER" },
+      ];
+
       // Complete 10 steps cleanly via API & verify dashboard loads
       for (const payload of [
         { step: 1, name: data.restaurantName, businessType: "Casual Dining", phone: "+919000001199", email: data.ownerEmail },
@@ -85,7 +95,7 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
         { step: 3, outletName: data.primaryOutlet.name, outletAddress: data.primaryOutlet.address, outletCity: data.primaryOutlet.city, outletPhone: data.primaryOutlet.phone, serviceModes: ["DINE_IN", "TAKEAWAY"] },
         { step: 4, cgstRate: 250, sgstRate: 250, receiptHeader: data.restaurantName, receiptFooter: "Thank you!" },
         { step: 5 },
-        { step: 6, staff: [] },
+        { step: 6, staffList: wizardStaff.map(({ email, name, role }) => ({ email, name, role })) },
         { step: 7, autoSendInvoice: false },
         { step: 8, printerType: "thermal", printerWidth: "80mm" },
         { step: 9, tableCount: 1, enableKOT: true },
@@ -105,6 +115,16 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
       await gotoAppIdle(page, "/app/dashboard");
       await expect(page).toHaveURL(/\/app\/dashboard/);
       await expect(page.locator("body")).toContainText(data.restaurantName);
+
+      const staffRoles = await page.evaluate(async () => {
+        const r = await fetch("/api/staff");
+        const j = await r.json();
+        return { status: r.status, members: (j.memberships || []).map((m: any) => ({ email: m.user?.email, role: m.role })) };
+      });
+      expect(staffRoles.status).toBe(200);
+      for (const st of wizardStaff) {
+        expect(staffRoles.members.find((m: { email?: string }) => m.email === st.email)?.role, st.email).toBe(st.expected);
+      }
       await assertNoUnexpectedBrowserErrors(diagnostics);
     } finally {
       await deleteClerkUser(owner.id);
