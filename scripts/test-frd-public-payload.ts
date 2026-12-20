@@ -95,4 +95,21 @@ for (const b of bodies) {
 }
 ok(`guest QR route: GET goes through the stripper; ${bodies.length} other response bodies carry no scope keys`);
 
+// Guest payment routes are public too (QR token as the credential). Their response bodies are
+// hand-written objects, so a static scan of every `NextResponse.json({ ... })` literal is enough to
+// catch a scope key being added to a body later. (Source-level guard; not an E2E key scan.)
+for (const rel of [
+  "src/app/api/payments/create-intent/route.ts",
+  "src/app/api/payments/phonepe/initiate/route.ts",
+  "src/app/api/payments/phonepe/status/route.ts",
+]) {
+  const src = fs.readFileSync(path.join(__dirname, "..", rel), "utf8");
+  const literals = [...src.matchAll(/NextResponse\.json\(\s*\{([\s\S]*?)\}\s*[,)]/g)].map((m) => m[1]);
+  assert.ok(literals.length >= 3, `${rel}: response literals found`);
+  for (const body of literals) {
+    assert.ok(!/(^|[\s,{])(tenantId|outletId|tableId)\s*:/.test(body), `${rel}: response body carries a scope key: ${body.slice(0, 80)}`);
+  }
+  ok(`${rel.replace("src/app/api/", "")}: ${literals.length} response bodies carry no scope keys (source guard)`);
+}
+
 console.log(`\npublic payload: ${n} checks passed`);

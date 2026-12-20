@@ -131,7 +131,7 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
 | Server total equals persisted total | response `totals.subtotal` = persisted `subtotalPaise` = item `totalPaise` = 33,900 | PASS |
 | Idempotency | same key replayed once and 6 times concurrently: one order id, exactly one new order row, no 5xx | PASS |
 | Tenant isolation | the other restaurant's orders list does not contain the guest order | PASS |
-| Guest payment routes (`create-intent`, `phonepe/initiate`, `phonepe/status`) | responses read in the source: they contain only the order's own id, order number, amounts and gateway fields | **PASS by source inspection; NOT covered by an E2E key check** |
+| Guest payment routes (`create-intent`, `phonepe/initiate`, `phonepe/status`) | responses read in the source: they contain only the order's own id, order number, amounts and gateway fields | **PASS by source inspection plus a static guard** (`test-frd-public-payload.ts` scans every response literal in the three routes, 8/8 checks); **no E2E key scan** |
 
 **FRD-PLAT-01:** the endpoint was only ever an orphan stub (no UI calls it). Behaviour and authorization checks are listed in the register row above. Authentication is unchanged: both handlers still call `getPlatformAdminSession` first.
 
@@ -226,7 +226,7 @@ No P0 or P1 software defect is open on this branch. Open items:
 | FRD-QR-03 | P3 | `qrToken` has no unique constraint; needs a migration |
 | FRD-WEB-01 | P3 | No Content-Security-Policy header; Clerk script loaded on marketing pages |
 | FRD-PLAT-01 | P3 | The 501 is honest, but the Cloudflare policy feature itself does not exist |
-| FRD-API-01 (coverage gap) | P3 | Guest payment routes (`create-intent`, `phonepe/*`) are checked by source inspection only, not by an E2E key scan (needs live or mocked gateway flows) |
+| FRD-API-01 (coverage gap) | P3 | Guest payment routes (`create-intent`, `phonepe/*`) are covered by source inspection and a static response-literal guard, not by an E2E key scan (needs live or mocked gateway flows) |
 | Browser gate | gate | Full run still used the Clerk-Protect DNS workaround; one clean run on router Wi-Fi is required |
 | External | gate | Physical devices, live payments, WhatsApp/Swiggy/Zomato, Supabase backups |
 
