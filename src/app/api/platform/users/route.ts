@@ -7,6 +7,7 @@ import {
   requirePlatformPermissionApi,
 } from "@/lib/platform-auth";
 import { ALL_PLATFORM_ROLES, PlatformRole } from "@/lib/platform-roles";
+import { STAFF_ROLES } from "@/lib/permissions";
 
 export async function GET() {
   const guard = await requirePlatformPermissionApi("platform.admins.manage");
@@ -123,7 +124,9 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "membershipId required" }, { status: 400 });
     }
 
-    const allowedTenantRoles = ["OWNER", "HEAD_OFFICE", "OUTLET_MANAGER", "CASHIER", "WAITER", "KITCHEN_STAFF"];
+    // FRD-AUTH-02: only roles that have a permission set (HEAD_OFFICE / OUTLET_MANAGER have none,
+    // so a member given them could sign in but use nothing; MANAGER etc. were missing).
+    const allowedTenantRoles: readonly string[] = STAFF_ROLES;
     if (action !== "REMOVE_MEMBERSHIP" && (!role || !allowedTenantRoles.includes(role))) {
       return NextResponse.json({ error: "Invalid organization role" }, { status: 400 });
     }

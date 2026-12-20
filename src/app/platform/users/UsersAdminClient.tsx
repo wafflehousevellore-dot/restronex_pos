@@ -4,8 +4,11 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ShieldCheck, Users } from "lucide-react";
+import { STAFF_ROLES } from "@/lib/permissions";
 
-const ROLE_OPTIONS = ["OWNER", "HEAD_OFFICE", "OUTLET_MANAGER", "CASHIER", "WAITER", "KITCHEN_STAFF"];
+// Roles with a permission set (FRD-AUTH-02). A membership still holding an older role without
+// permissions (e.g. OUTLET_MANAGER) is shown as-is so the admin can see it and change it.
+const ROLE_OPTIONS: readonly string[] = STAFF_ROLES;
 
 export default function UsersAdminClient({
   initialUsers,
@@ -134,6 +137,9 @@ export default function UsersAdminClient({
                             onChange={(e) => updateMembershipRole(u.id, m.id, e.target.value)}
                             className="rounded-lg border border-[#E5EBE7] bg-white px-2 py-1 text-[11px] font-semibold text-[#172B25]"
                           >
+                            {!ROLE_OPTIONS.includes(m.role) ? (
+                              <option value={m.role}>{m.role} (no permissions)</option>
+                            ) : null}
                             {ROLE_OPTIONS.map((r) => (
                               <option key={r} value={r}>
                                 {r}
