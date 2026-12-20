@@ -239,7 +239,7 @@ async function main() {
     let passed = 0;
     const pass = (label: string) => {
       passed += 1;
-      console.log(`  [PASS ${passed}/20] ${label}`);
+      console.log(`  [PASS ${passed}/21] ${label}`);
     };
 
     // 1. Invalid Clerk webhook signature rejected (401)
@@ -548,6 +548,66 @@ async function main() {
     assert.equal(res.status, 401, `password sign-in to a Clerk-linked account must be refused, got ${res.status}`);
     pass("Legacy password auth: sign-up disabled, non-Clerk sign-in works, Clerk-linked password refused");
 
+    // FRD-SEC-01: Clerk webhook account linking (real events, real rows). Unverified email: not linked.
+    // Verified email: linked and the stored password cleared. Another Clerk user with the same email as a
+    // bound account: the bound account is left completely alone.
+    {
+      const bcryptjsMod = (await import("bcryptjs")).default;
+      const hash = await bcryptjsMod.hash("Squatter-Pass-1", 4);
+      await adminPool.query(
+        `INSERT INTO "User" ("id","clerkId","email","name","role","isPlatformAdmin","passwordHash","updatedAt") VALUES
+           ('u_wh_a', NULL, 'wh.a@test.local', 'Squatter A', 'OWNER', false, $1, (NOW() AT TIME ZONE 'UTC')),
+           ('u_wh_b', NULL, 'wh.b@test.local', 'Squatter B', 'OWNER', false, $1, (NOW() AT TIME ZONE 'UTC'))`,
+        [hash]
+      );
+      const sendUserCreated = async (eventId: string, clerkId: string, email: string, verified: boolean, firstName: string) => {
+        const r = await clerkWebhookPOST(
+          new NextRequest("http://localhost/api/webhooks/clerk", {
+            method: "POST",
+            headers: { "svix-signature": clerkWebhookMock.validSecret, "svix-id": eventId },
+            body: JSON.stringify({
+              type: "user.created",
+              data: {
+                id: clerkId,
+                email_addresses: [{ email_address: email, verification: { status: verified ? "verified" : "unverified" } }],
+                first_name: firstName,
+                updated_at: Date.now(),
+              },
+            }),
+          })
+        );
+        assert.equal(r.status, 200, `webhook ${eventId} -> ${r.status}`);
+      };
+      const row = async (id: string) =>
+        (await adminPool.query(`SELECT "clerkId","name","email","passwordHash" FROM "User" WHERE id = $1`, [id])).rows[0];
+
+      // (a) unverified email: nothing changes
+      await sendUserCreated("svix_link_unverified", "clk_wh_a", "wh.a@test.local", false, "Real A");
+      let a = await row("u_wh_a");
+      assert.equal(a.clerkId, null, "unverified email must not bind the Clerk user");
+      assert.equal(a.name, "Squatter A");
+      assert.ok(a.passwordHash, "password untouched when the link is refused");
+
+      // (b) verified email: linked, password cleared
+      await sendUserCreated("svix_link_verified", "clk_wh_a", "wh.a@test.local", true, "Real A");
+      a = await row("u_wh_a");
+      assert.equal(a.clerkId, "clk_wh_a");
+      assert.equal(a.name, "Real A");
+      assert.equal(a.passwordHash, null, "linking clears the password a squatter set");
+
+      // (c) intruder: a different Clerk user with the same email as an already-bound account
+      const before = await row("u_owner_a");
+      await sendUserCreated("svix_link_intruder", "clk_intruder", "ownera@alpha.test", true, "Intruder");
+      const after = await row("u_owner_a");
+      assert.deepEqual(after, before, "the bound account is left completely unchanged (clerkId, name, email, password)");
+      assert.equal((await adminPool.query(`SELECT 1 FROM "User" WHERE "clerkId" = 'clk_intruder'`)).rowCount, 0, "no account is created for the intruder either");
+
+      // (d) a brand-new person still gets an account
+      await sendUserCreated("svix_link_new", "clk_wh_new", "wh.new@test.local", true, "Brand New");
+      assert.equal((await adminPool.query(`SELECT 1 FROM "User" WHERE "clerkId" = 'clk_wh_new' AND email = 'wh.new@test.local'`)).rowCount, 1);
+    }
+    pass("Clerk webhook linking: unverified email not linked; verified linked and password cleared; other-Clerk-user email never adopted; new users still created");
+
     // FRD-SEC-01: an OLD legacy session (issued before this release, e.g. to a squatter who registered
     // the owner's email through the unverified legacy sign-up) must stop acting for the account once it
     // is Clerk-linked, while sessions minted by Clerk-verified flows after the build stay valid.
@@ -623,7 +683,7 @@ async function main() {
     assert.equal(unexpectedErrors.length, 0, `Unexpected errors: ${unexpectedErrors.join("\n")}`);
     console.log(
       "IDENTITY_TENANT_OUTLET_RLS_INTEGRATION_PASSED",
-      JSON.stringify({ passed, total: 20, unexpectedErrors: unexpectedErrors.length })
+      JSON.stringify({ passed, total: 21, unexpectedErrors: unexpectedErrors.length })
     );
   } finally {
     if (appPrisma) await appPrisma.$disconnect().catch(() => {});

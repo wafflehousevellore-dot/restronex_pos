@@ -7,7 +7,7 @@
 import assert from "assert";
 import fs from "fs";
 import path from "path";
-import { isLegacySessionAllowedFor, legacySessionTrustEpoch } from "../src/lib/security/legacy-credentials";
+import { decideClerkLink, isLegacySessionAllowedFor, legacySessionTrustEpoch } from "../src/lib/security/legacy-credentials";
 
 let n = 0;
 const ok = (m: string) => {
@@ -74,5 +74,40 @@ assert.ok(/effectiveClerkId\(user\.clerkId\)/.test(signIn));
 const auth = read("src/lib/auth.ts");
 assert.ok(/passwordHash:\s*null/.test(auth));
 ok("sign-up is closed (410), password sign-in refuses Clerk-linked accounts, linking clears any stored password hash");
+
+// ---- decideClerkLink: the single rule for tying a Clerk identity to an existing user row ----
+{
+  type Row = { id: string; clerkId: string | null };
+  const unbound: Row = { id: "r1", clerkId: null };
+  const marker: Row = { id: "r2", clerkId: "$2b$10$" + "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0" };
+  const mine: Row = { id: "r3", clerkId: "user_me" };
+  const theirs: Row = { id: "r4", clerkId: "user_other" };
+  const d = (byClerkId: Row | null, byEmail: Row | null, emailVerified: boolean) =>
+    decideClerkLink({ byClerkId, byEmail, clerkUserId: "user_me", emailVerified });
+
+  assert.deepStrictEqual(d(mine, null, false), { action: "use", user: mine });
+  assert.deepStrictEqual(d(mine, theirs, false), { action: "use", user: mine }, "the row bound to this Clerk user wins over an email match");
+  assert.deepStrictEqual(d(null, null, true), { action: "create" });
+  assert.deepStrictEqual(d(null, mine, false), { action: "use", user: mine });
+  ok("decideClerkLink: bound-to-me rows are used (by Clerk id first), no row means create");
+
+  assert.deepStrictEqual(d(null, theirs, true), { action: "refuse", reason: "BOUND_TO_OTHER_CLERK_USER", user: theirs });
+  assert.deepStrictEqual(d(null, theirs, false), { action: "refuse", reason: "BOUND_TO_OTHER_CLERK_USER", user: theirs });
+  ok("decideClerkLink: a row bound to ANOTHER Clerk user is never adopted, even with a verified email");
+
+  assert.deepStrictEqual(d(null, unbound, false), { action: "refuse", reason: "EMAIL_NOT_VERIFIED", user: unbound });
+  assert.deepStrictEqual(d(null, marker, false), { action: "refuse", reason: "EMAIL_NOT_VERIFIED", user: marker });
+  assert.deepStrictEqual(d(null, unbound, true), { action: "link", user: unbound });
+  assert.deepStrictEqual(d(null, marker, true), { action: "link", user: marker });
+  ok("decideClerkLink: an unbound row (or legacy bcrypt marker) is linked only for a verified email");
+}
+const hook = read("src/app/api/webhooks/clerk/route.ts");
+const staffCb = read("src/app/staff/auth-callback/route.ts");
+for (const [name, src] of [["webhook", hook], ["staff callback", staffCb]] as const) {
+  assert.ok(src.includes("decideClerkLink("), `${name} must use decideClerkLink`);
+  assert.ok(/passwordHash:\s*null/.test(src), `${name} must clear the stored password when linking`);
+  assert.ok(!/findFirst\(\{\s*where:\s*\{\s*OR:/.test(src), `${name} must not look up a user by "clerk id OR email"`);
+}
+ok("webhook and staff callback both use the rule, clear the password on link, and no longer match by 'clerk id OR email'");
 
 console.log(`\nlegacy session guard: ${n} checks passed`);

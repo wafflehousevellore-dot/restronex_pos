@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 import { signLegacySession, verifyLegacySession } from "@/lib/security/jwt";
-import { isLegacySessionAllowedFor } from "@/lib/security/legacy-credentials";
+import { decideClerkLink, isLegacySessionAllowedFor } from "@/lib/security/legacy-credentials";
 import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 
 const COOKIE_NAME = "restronex_session";
@@ -34,6 +34,10 @@ export async function GET(req: NextRequest) {
           "";
         const name = clerkUser?.fullName || (email ? email.split("@")[0] : "Staff Member");
         const normalizedEmail = email ? email.toLowerCase() : "";
+        const primaryEmail =
+          clerkUser?.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
+          clerkUser?.emailAddresses?.[0];
+        const emailVerified = primaryEmail?.verification?.status === "verified";
 
         const foundUser = await withRlsTransaction(
           {
@@ -42,17 +46,21 @@ export async function GET(req: NextRequest) {
             accessMode: "invitation_flow",
           },
           async (tx) => {
-            let dbUser = await tx.user.findFirst({
-              where: {
-                OR: [
-                  { clerkId: clerkUserId },
-                  ...(normalizedEmail ? [{ email: normalizedEmail }] : []),
-                ],
-              },
-            });
+            // FRD-SEC-01: look up by Clerk id first, then by email, and decide with the shared rule
+            // (never adopt a row bound to another Clerk user; bind an unbound row only for a verified email).
+            const byClerkId = await tx.user.findUnique({ where: { clerkId: clerkUserId! } });
+            const byEmail =
+              !byClerkId && normalizedEmail ? await tx.user.findUnique({ where: { email: normalizedEmail } }) : null;
+            const decision = decideClerkLink({ byClerkId, byEmail, clerkUserId: clerkUserId!, emailVerified });
 
-            if (!dbUser && normalizedEmail) {
-              dbUser = await tx.user.create({
+            if (decision.action === "use") return decision.user;
+            if (decision.action === "refuse") {
+              console.warn("[Staff Auth Callback] refused to link Clerk user to an existing account:", decision.reason);
+              return null;
+            }
+            if (decision.action === "create") {
+              if (!normalizedEmail) return null;
+              return tx.user.create({
                 data: {
                   clerkId: clerkUserId,
                   email: normalizedEmail,
@@ -61,19 +69,17 @@ export async function GET(req: NextRequest) {
                   isPlatformAdmin: false,
                 },
               });
-            } else if (dbUser && !dbUser.clerkId) {
-              await applyTransactionRlsContext(tx, {
-                userId: dbUser.id,
-                clerkUserId: null,
-                userEmail: normalizedEmail || dbUser.email.toLowerCase(),
-                accessMode: "invitation_flow",
-              });
-              dbUser = await tx.user.update({
-                where: { id: dbUser.id },
-                data: { clerkId: clerkUserId },
-              });
             }
-            return dbUser;
+            await applyTransactionRlsContext(tx, {
+              userId: decision.user.id,
+              clerkUserId: null,
+              userEmail: normalizedEmail || decision.user.email.toLowerCase(),
+              accessMode: "invitation_flow",
+            });
+            return tx.user.update({
+              where: { id: decision.user.id },
+              data: { clerkId: clerkUserId, passwordHash: null },
+            });
           }
         );
 

@@ -22,6 +22,39 @@ export function effectiveClerkId(value: string | null | undefined): string | nul
   return trimmed;
 }
 
+export type ClerkLinkDecision<T> =
+  | { action: "use"; user: T } // the row is already bound to this Clerk user
+  | { action: "link"; user: T } // unbound row + verified email: bind it and clear any stored password
+  | { action: "create" } // no row for this Clerk user or email
+  | { action: "refuse"; reason: "BOUND_TO_OTHER_CLERK_USER" | "EMAIL_NOT_VERIFIED"; user: T };
+
+/**
+ * FRD-SEC-01: the one rule for tying a Clerk identity to an existing RestroNex user row, shared by the
+ * Clerk webhook and the staff auth callback (getSession implements the same rule inline).
+ *
+ *  1. A row already bound to THIS Clerk user wins (looked up by Clerk id first, never by "id OR email").
+ *  2. A row found only by email that is bound to a DIFFERENT Clerk user is never used, updated or
+ *     returned: a second Clerk account with the same address must not become the first one's owner.
+ *  3. An unbound row (no Clerk id, or only the legacy bcrypt marker) is bound only if Clerk reports the
+ *     email as verified; otherwise it stays untouched. Binding also clears any stored password, so a
+ *     password someone set on that row earlier cannot outlive the verified owner's claim.
+ */
+export function decideClerkLink<T extends { clerkId?: string | null }>(args: {
+  byClerkId: T | null | undefined;
+  byEmail: T | null | undefined;
+  clerkUserId: string;
+  emailVerified: boolean;
+}): ClerkLinkDecision<T> {
+  const { byClerkId, byEmail, clerkUserId, emailVerified } = args;
+  if (byClerkId) return { action: "use", user: byClerkId };
+  if (!byEmail) return { action: "create" };
+  const bound = effectiveClerkId(byEmail.clerkId);
+  if (bound && bound === clerkUserId) return { action: "use", user: byEmail };
+  if (bound) return { action: "refuse", reason: "BOUND_TO_OTHER_CLERK_USER", user: byEmail };
+  if (!emailVerified) return { action: "refuse", reason: "EMAIL_NOT_VERIFIED", user: byEmail };
+  return { action: "link", user: byEmail };
+}
+
 /**
  * Build time of this release in unix seconds (baked in by next.config.ts), or 0 when not running
  * inside a Next build (test scripts), in which case the cutoff below is not enforced.

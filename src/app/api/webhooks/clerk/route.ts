@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyWebhook } from "@clerk/nextjs/webhooks";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 import { provisionTenantWithDefaults } from "@/lib/tenant-provisioning";
+import { decideClerkLink } from "@/lib/security/legacy-credentials";
 
 function parseClerkTimestamp(raw: unknown): Date | null {
   if (typeof raw === "number" && Number.isFinite(raw)) {
@@ -282,12 +283,16 @@ export async function POST(req: NextRequest) {
             },
           });
 
-          let user = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
-          if (!user && email) {
-            user = await tx.user.findUnique({ where: { email } });
-          }
+          // FRD-SEC-01: same linking rule as the staff callback and getSession (see decideClerkLink):
+          // a row bound to ANOTHER Clerk user is left alone (previously its name/avatar/email were
+          // overwritten by this event), and an unbound row is bound only for a verified email, which
+          // also clears any password stored on it.
+          const byClerkId = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
+          const byEmail = !byClerkId && email ? await tx.user.findUnique({ where: { email } }) : null;
+          const emailVerified = u.email_addresses?.[0]?.verification?.status === "verified";
+          const decision = decideClerkLink({ byClerkId, byEmail, clerkUserId, emailVerified });
 
-          if (!user) {
+          if (decision.action === "create") {
             await tx.user.create({
               data: {
                 clerkId: clerkUserId,
@@ -298,21 +303,23 @@ export async function POST(req: NextRequest) {
                 isPlatformAdmin: false,
               },
             });
-          } else if (!user.clerkId) {
+          } else if (decision.action === "refuse") {
+            console.warn("[clerk webhook] user event not applied to an existing account:", decision.reason);
+          } else if (decision.action === "link") {
             await applyTransactionRlsContext(tx, {
-              userId: user.id,
+              userId: decision.user.id,
               clerkUserId,
               userEmail: email ? email.toLowerCase() : null,
               accessMode: "webhook_system",
             });
             await tx.user.update({
-              where: { id: user.id },
-              data: { clerkId: clerkUserId, name, avatarUrl: u.image_url },
+              where: { id: decision.user.id },
+              data: { clerkId: clerkUserId, name, avatarUrl: u.image_url, passwordHash: null },
             });
-          } else if (!eventUpdatedAt || eventUpdatedAt >= user.updatedAt) {
+          } else if (!eventUpdatedAt || eventUpdatedAt >= decision.user.updatedAt) {
             await tx.user.update({
-              where: { id: user.id },
-              data: { name, avatarUrl: u.image_url, email: email || user.email },
+              where: { id: decision.user.id },
+              data: { name, avatarUrl: u.image_url, email: email || decision.user.email },
             });
           }
 
