@@ -12,7 +12,7 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
   - subscription expiry not enforced for sales outside the web pages (FRD-SUB-01);
   - Phase 9 web build would fail on Vercel (FRD-BUILD-01).
 - **One P3 fixed:** pg concurrent-query deprecation, which throws in pg@9 (FRD-DB-01). **Feature added:** Rotate QR code button (FRD-QR-01).
-- **One P1 is fixed on a different branch:** onboarding wizard staff roles, `audit/final-customer-handover` `15afad1`. It is **not merged here**, pending your decision.
+- **One P1 fixed and merged:** onboarding wizard staff roles (`15afad1` from `audit/final-customer-handover`, merged in `52abd69` on your instruction). Merged-code checks: onboarding, staff and auth E2E 13/13 (one environmental DNS-workaround failure passed on re-run); staff-role script 5/5.
 - **Release recommendation:** see §17.
 
 **Software regression on this branch:** browser E2E **42/42** (0 retries, plus 1 opt-in skip); database regression **47/47**; all unit and script suites pass; web and mobile type checks clean; production build passes.
@@ -41,7 +41,7 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
 | B | Tenant/outlet isolation | PASS | RLS suites; E2E staff RBAC; table/QR cross-tenant |
 | B | Role permissions | PASS with defect fixed (FRD-AUTH-02) | `test-frd-assignable-roles.ts` |
 | C Onboarding | Self-serve registration → checkout → 10 steps | PASS | E2E B |
-| C | Wizard staff roles (Manager / Kitchen Chef) | **FAIL** here, fixed on `audit/final-customer-handover` (P1) | not merged into this branch |
+| C | Wizard staff roles (Manager / Kitchen Chef) | **FAIL → FIXED** (P1, merged `52abd69`) | `test-onboarding-staff-roles.ts` 5/5; wizard staff-role E2E PASS |
 | C | Multiple outlets, plan outlet limit | PASS | E2E B |
 | D Super Admin | Guards on all 17 platform routes (+2FA) | PASS | route scan; 403 unauthenticated |
 | D | Assign staff roles | FIXED (FRD-AUTH-02) | |
@@ -73,7 +73,7 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
 ## 4. Functional requirements: verification summary
 | Requirement area | PASS | FAIL (open) | BLOCKED | NOT TESTED | NOT IMPLEMENTED |
 |---|---|---|---|---|---|
-| Auth, roles, isolation | ✔ (after fixes) | wizard roles (P1, fixed on another branch) | Production sign-in on a real phone | — | — |
+| Auth, roles, isolation | ✔ (after fixes, incl. wizard roles) | — | Production sign-in on a real phone | — | — |
 | Onboarding / outlets | ✔ | see above | — | — | — |
 | Super Admin | guards, 2FA, roles | — | — | UI end-to-end | Cloudflare policy action |
 | POS / billing / payments | ✔ | — | live payments | — | — |
@@ -87,7 +87,7 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
 | ID | Sev | Module | Finding | Status |
 |---|---|---|---|---|
 | FRD-SEC-01 | **P0** | Auth | `/api/auth/sign-up` created password users with no email verification; a later Clerk sign-up with the same verified email linked to that row, so the squatter's password signed in as the real owner | **FIXED** `0581083` |
-| FRD-ONB-01 | **P1** | Onboarding | Wizard saves "Manager"/"Kitchen Chef" as roles with no permissions | FIXED on `audit/final-customer-handover` `15afad1`; **not merged here** |
+| FRD-ONB-01 | **P1** | Onboarding | Wizard saves "Manager"/"Kitchen Chef" as roles with no permissions | **FIXED** `15afad1`, merged here in `52abd69` |
 | FRD-SEC-02 | P2 | Tables, inventory UI | Stored XSS in three same-origin print windows; staff-editable text ran as script in whoever printed (e.g. the Owner) | **FIXED** `fd5c2f3` |
 | FRD-AUTH-02 | P2 | Super Admin | Could assign HEAD_OFFICE/OUTLET_MANAGER (no permissions); could not assign MANAGER, INVENTORY_MANAGER, ACCOUNTANT | **FIXED** `b7c0cc6` |
 | FRD-SUB-01 | P2 | Billing | Expired subscription still able to create sales via API/Android | **FIXED** `e2773cd` (POS/Android/wholesale) |
@@ -163,7 +163,7 @@ Caveat: the E2E used the opt-in resolver workaround for `cdn.protect.clerk.com` 
 **BLOCKED:** EC58B printer, Android phone, iPhone browser, real UPI/Razorpay payment. Checklists: `PHASE-9-CLIENT-ACCEPTANCE-CHECKLIST.md`, `PHYSICAL-DEVICE-ACCEPTANCE-CHECKLIST.md` (audit branch), `PHASE-6M-*` (gate session).
 
 ## 14. Outstanding owner actions
-1. Decide whether to merge `audit/final-customer-handover` (P1 onboarding fix `15afad1` + tests) into this branch before release.
+1. ~~Merge the P1 onboarding fix~~: done (`52abd69`).
 2. Confirm router Wi-Fi so the browser gate can run without the DNS workaround.
 3. Approve the reviewed migration for FRD-SUB-02 and FRD-QR-03, if wanted.
 4. Change the existing OUTLET_MANAGER membership to a real role (Super Admin, after deploy).
@@ -173,7 +173,7 @@ Caveat: the E2E used the opt-in resolver workaround for `cdn.protect.clerk.com` 
 8. Approve a Production web deploy of this branch, and publishing APK 1.2.2 (separately gated).
 
 ## 15. Deployment readiness
-- **Web:** this branch is software-ready (all automated gates green locally) once FRD-ONB-01 is merged and the Wi-Fi E2E run is clean. No database migration is required for any fix here.
+- **Web:** this branch (now including FRD-ONB-01, merge `52abd69`) is software-ready, with all automated gates green locally, once a full E2E run on router Wi-Fi is clean. No database migration is required for any fix here.
 - **Android:** APK 1.2.2 (`ff1ac6a2`) is unaffected by the web fixes (it uses the same APIs). Its own gate stays NOT READY TO PUBLISH pending physical tests.
 
 ## 16. Rollback
@@ -182,4 +182,4 @@ Caveat: the E2E used the opt-in resolver workaround for `cdn.protect.clerk.com` 
 - The subscription gate can be rolled back per route by removing `requireSubscription`.
 
 ## 17. Final recommendation
-**Software fixes are verified; Production release is NOT yet approved.** The P0 account-takeover hole exists in Production today, so the highest-priority action is a gated web deploy of this branch, after (a) merging the P1 onboarding fix and (b) one clean full E2E run on router Wi-Fi. Physical-device acceptance and live integrations remain separate owner-run gates.
+**Software fixes are verified; Production release is NOT yet approved.** The P0 account-takeover hole exists in Production today, so the highest-priority action is a gated web deploy of this branch (P1 onboarding fix now merged), after one clean full E2E run on router Wi-Fi. Physical-device acceptance and live integrations remain separate owner-run gates.
