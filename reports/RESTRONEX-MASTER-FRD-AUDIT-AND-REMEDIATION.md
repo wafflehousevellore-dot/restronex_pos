@@ -26,7 +26,7 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
 2. The Clerk webhook and the staff callback linked accounts on an **unverified** email and overwrote name/avatar/email of a row bound to a **different** Clerk user. Fix `f034727`: one shared rule (`decideClerkLink`): Clerk id first; never touch a row bound to another Clerk user; bind an unbound row only for a verified email, clearing its password.
 Proof: identity harness is now **21/21** (new scenario 18 real webhook events, scenario 19 real `getSession`), both fail on the previous code; `scripts/test-frd-legacy-session-guard.ts` 14/14. A first, blunter guard broke staff-callback and invite flows and ~20 harnesses; it was replaced by the build-time rule rather than weakening any test.
 
-**Regression on `f034727` (code-identical to the docs head):** `tsc` 0 errors; `npm run lint` 0 errors, 448 warnings (baseline was 442-444; warnings only); production `next build` succeeds; database/RLS and script suites **52/52 exit 0** (includes identity 21/21, legacy-session guard 14/14, DB-proposals 13/13). **The browser suite has NOT been re-run on this source:** the 47/0/2 result is for `f8095d9`, and auth files changed since. It is held for router Wi-Fi (Mac is on the hotspot, `172.20.10.2`).
+**Regression on `f034727` (code-identical to the docs head):** `tsc` 0 errors; `npm run lint` 0 errors, 448 warnings (baseline was 442-444; warnings only); production `next build` succeeds; database/RLS and script suites **52/52 exit 0** (includes identity 21/21, legacy-session guard 14/14, DB-proposals 13/13). **Browser suite re-run on this source: 47 passed, 0 failed, 2 skipped, 0 retries, exit 0** (production build, port 3010, no DNS workaround). Network was an **iPhone hotspot** with manually configured public DNS, verified by repeated DNS/HTTPS checks as an owner-approved alternative; it is not proof of router-Wi-Fi compatibility (see `FINAL-RELEASE-GATE.md`, Gate 3 addendum 2).
 
 **Reviewed, unapplied database proposals** (`reports/db-proposals/PROPOSALS.md`): FRD-QR-03 unique `Table.qrToken` index (CONCURRENTLY, 14 rows, 0 duplicates) and FRD-SUB-02 SECURITY DEFINER entitlement function with a route patch, verified on a disposable PostgreSQL (13 checks incl. parity with `getEntitlements()` over 15 subscription situations). **Nothing applied to Production or Staging.**
 
@@ -258,7 +258,7 @@ No P0 or P1 software defect is open on this branch. Open items:
 | FRD-WEB-01 | P3 | No Content-Security-Policy header; Clerk script loaded on marketing pages |
 | FRD-PLAT-01 | P3 | The 501 is honest, but the Cloudflare policy feature itself does not exist |
 | FRD-API-01 (coverage gap) | P3 | Guest payment routes (`create-intent`, `phonepe/*`) are covered by source inspection and a static response-literal guard, not by an E2E key scan (needs live or mocked gateway flows) |
-| Browser gate | gate | The 47/0/2 run used the Clerk-Protect DNS workaround and predates `7767c4d`/`f034727`; one clean run on router Wi-Fi on the final source is required (Mac currently on hotspot) |
+| Browser gate | closed with caveat | Clean 47/0/2 on `f034727` with no DNS workaround, on an iPhone hotspot with manual public DNS (approved alternative). Router-Wi-Fi compatibility remains unproven |
 | External | gate | Physical devices, live payments, WhatsApp/Swiggy/Zomato, Supabase backups |
 
 ## 13. Physical-device acceptance

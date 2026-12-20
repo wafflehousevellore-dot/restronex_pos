@@ -66,9 +66,17 @@ Branch `audit/master-frd`, HEAD `bfcd265`. Everything under test was built from 
 | 14 | P0 follow-ups: squatter's old legacy session; unverified-email / other-Clerk-user linking | ✅ `7767c4d`, `f034727`; identity **21/21**, guard **14/14** (both fail on previous code) |
 | 15 | `tsc`, `npm run lint`, `next build` on `f034727` | ✅ 0 type errors; 0 lint errors (448 warnings); build passes |
 | 16 | Database / RLS and script regression on `f034727` | ✅ **52/52 exit 0** |
-| 17 | **Browser suite on the final source** | ⏳ **not re-run**: 47/0/2 was `f8095d9`. Needs router Wi-Fi (Mac on hotspot `172.20.10.2`) |
+| 17 | **Browser suite on the final source** | ✅ **47 passed, 0 failed, 2 skipped (opt-in perf profiles), 0 retries, exit 0** on source `f034727` (HEAD `e9e2067`, docs-only after). **Network: iPhone hotspot (`172.20.10.2`), approved DNS-based alternative, NOT router Wi-Fi.** See addendum 2 |
 | 18 | DB proposals (QR uniqueness, guest-order entitlement) | ✅ reviewed and verified on a disposable DB (13/13); ⏳ **owner approval, NOT applied** |
 | 19 | Exact deploy and rollback plan | ✅ `P0-DEPLOYMENT-AND-ROLLBACK-PLAN.md` |
 | 20 | Owner acceptance checklist | ✅ `OWNER-ACCEPTANCE-CHECKLIST.md`; ⏳ physical tests not performed |
 
 **Addendum verdict:** the P0 takeover is live in Production until a gated deploy. Deploy only after items 12, 17 and owner approval of the plan; no migration is needed for the P0.
+
+## Gate 3 addendum 2: browser gate on the iPhone hotspot (21 Dec 2026)
+Owner-approved alternative to the router-Wi-Fi requirement (DNS-based verification). **This is not proof of router-Wi-Fi compatibility.**
+- Network: iPhone Personal Hotspot, `en0` `172.20.10.2`, gateway `172.20.10.1`.
+- Resolver actually used: `1.1.1.1` / `8.8.8.8`, **set manually on the Wi-Fi network service** (the hotspot's own DNS returns nothing for `*.client.protect.clerk.com`). This is a system setting, not a test or app workaround; it is disclosed because it differs from the DHCP-provided DNS.
+- DNS and HTTPS: 6 rounds over about 3.5 minutes (`browser-gate-2026-12-21-dns-checks.log`) for `cdn.protect.clerk.com` and 3 distinct real `*.client.protect.clerk.com` hosts captured from the app's own pages. Every lookup resolved through the system resolver (addresses rotate between queries) and every HTTPS request verified its certificate (`ssl_verify=0`, HTTP 404 on `/`, expected).
+- No override: `PLAYWRIGHT_HOST_RESOLVER_RULES` unset (log header confirms), `/etc/hosts` has only defaults, no shell-rc or config override.
+- Run: `PLAYWRIGHT_RETRIES=0 npx playwright test --project=chromium` against `next start -p 3010` of the production build (`.next/BUILD_ID` 01:12; source identical to `e9e2067` apart from reports). Working tree clean, no test changes. Result **47 passed, 0 failed, 2 skipped** (`load.perf`, `web-vitals.perf`, opt-in profiles), 11.0 min, process exit code 0 (`browser-gate-2026-12-21-iphone-hotspot.log`). Local PostgreSQL and Staging Clerk dev instance only; nothing deployed, no Production access.
