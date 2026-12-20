@@ -15,7 +15,7 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
 - **One P1 fixed and merged:** onboarding wizard staff roles (`15afad1` from `audit/final-customer-handover`, merged in `52abd69` on your instruction). Merged-code checks: onboarding, staff and auth E2E 13/13 (one environmental DNS-workaround failure passed on re-run); staff-role script 5/5.
 - **Release recommendation:** see §17.
 
-**Software regression on this branch:** browser E2E **42/42** (0 retries, plus 1 opt-in skip); database regression **47/47**; all unit and script suites pass; web and mobile type checks clean; production build passes.
+**Software regression on the final build (source `f8095d9`; later commits are test/doc only):** browser E2E **47 passed, 0 failed, 2 skipped (opt-in profiles), 0 retries**; database/RLS regression **50/50**; all unit and script suites pass; web and mobile type checks clean; ESLint 0 errors; production build passes. See §9 for every earlier failed run on the way here.
 
 ## 2. Repository and architecture inventory
 | Item | Count / fact |
@@ -98,10 +98,11 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
 | FRD-QR-01 | P3 | Tables | No UI to rotate a compromised QR code | **ADDED** `fd5c2f3` |
 | FRD-QR-02 | P3 | Production data | 14 legacy-format QR tokens (48-bit / 20-char) | Owner: rotate them with the new button after deploy |
 | FRD-QR-03 | P3 | DB | `qrToken` has no unique constraint | Needs a migration (BLOCKED) |
-| FRD-PLAT-01 | P3 | Super Admin | Cloudflare usage "policy update" is a stub that reports success | NOT IMPLEMENTED (documented) |
+| FRD-PLAT-01 | P3 | Super Admin | Cloudflare usage "policy update" reported success while doing nothing | **FIXED** `82b19f9`: POST now answers 501 `NOT_IMPLEMENTED`. **PASS**: `test-frd-platform-cloudflare-stub.ts` 4/4 (403 without platform admin on GET and POST, 501 and no "updated" claim, GET summary intact, no UI consumer so no false success toast; fails on the previous code). The *feature itself* stays NOT IMPLEMENTED |
 | FRD-WEB-01 | P3 | Web | No Content-Security-Policy header; Clerk loaded on marketing pages (~127 KB raw) | Open (CSP needs third-party allow-list testing) |
 | FRD-TEST-01 | P2 | Tests | 51 `networkidle` waits broken by Clerk Protect polling | **FIXED** `3f6677b` (helper; no assertion removed) |
-| FRD-API-01 | P3 | Guest QR | Public GET returns internal tenant/outlet/table IDs | Open (no access follows; RLS + token gate writes) |
+| FRD-API-01 | P3 | Guest QR | Public QR response returned internal tenant/outlet/table IDs, at the top level (`82b19f9` fixed only that) and nested in categories, items, add-on links/groups/options and the active order (8 paths) | **FIXED `f8095d9`, PASS** for the QR route (see §6a). Guest payment routes: verified by source inspection only |
+| FRD-WEB-02 | P3 | Web | Pricing page fetched `/api/subscription-plans` twice when a saved plan was restored, and again on every plan click (the effect depended on the state it set). *Requested as "FRD-WEB-01"; renumbered because FRD-WEB-01 is the CSP finding.* | **FIXED** `82b19f9`. **PASS**: `tests/e2e/pricing` 4/4 on the fixed build; on the unchanged release build the saved-plan case fails (2 fetches, expected 1) |
 
 ## 6. Root-cause notes
 - **FRD-SEC-01:** two authentication systems coexisted. The legacy JWT password path was kept for old users, but its sign-up stayed open without email verification. `getSession` linked a verified Clerk identity to any existing row by email and kept that row's password hash.
@@ -109,6 +110,41 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
 - **FRD-SUB-01:** entitlement checks lived in page components (`/app/pos`, dashboard), not in the API routes the Android app uses.
 - **FRD-DB-01:** `Promise.all` over queries inside one interactive transaction sends several queries down one pg connection at once.
 - **FRD-BUILD-01:** a test used `typeof import()` on a React Native module, which pulled it into the web type check.
+
+- **FRD-API-01:** the first fix stripped three top-level objects. The menu comes from Prisma `include` (whole rows), so every nested row also carried `tenantId`/`outletId`. The E2E assertion added with the first fix caught it (tenant id found in the public JSON, run of `82b19f9`: 41 passed, 1 failed, 2 skipped).
+- **FRD-WEB-02:** one effect restored the saved plan and fetched the plans, with `selected` in its dependency list; setting `selected` re-ran it.
+
+## 6a. FRD-API-01, FRD-PLAT-01 and FRD-WEB-02 verification detail
+**FRD-API-01 (public QR payload)**
+| Check | Evidence | Result |
+|---|---|---|
+| No tenantId/outletId/tableId at any depth of `GET /api/qr/[token]` | E2E walks the whole parsed response (`findInternalScopeKeys`) and string-searches it for the real tenant, outlet and table ids | PASS |
+| Same for the guest order response, the idempotent replay, and the payment-settle (PATCH) error response | E2E in the add-on test | PASS |
+| Recursive unit test: 15 nested keys in the fixture, 0 after stripping; input not mutated; menu item / variant / add-on group / option ids and prices preserved; dates, null, empty values pass through; route wiring | `scripts/test-frd-public-payload.ts` 5/5 | PASS |
+| Previous fix really was incomplete | same fixture through the old top-level-only logic leaves 8 nested keys | shown |
+| Shared cached objects not mutated | the helper builds a copy; test asserts the cached rows still hold their `tenantId` | PASS |
+| Server-side menu loading still has its ids | the route reads `cachedTableData.table.tenantId/outletId` unchanged; guest menu loads and orders succeed in E2E | PASS |
+| Add-on groups and option ids still work | guest menu contains group and option ids; order succeeds with them | PASS |
+| Guest order validation | unknown option, another restaurant's option, too many selections: all 400 with no order created | PASS |
+| Client price tampering | client sends `pricePaise: 1`, `unitPricePaise: 1`, `totalPaise: 1`: server total 29,900 + 4,000 (DB prices) | PASS |
+| Forged `groupId` | ignored: the server takes only the option id; stored against the real group id and name | PASS (behaviour documented; my first test assumed rejection and was wrong) |
+| Server total equals persisted total | response `totals.subtotal` = persisted `subtotalPaise` = item `totalPaise` = 33,900 | PASS |
+| Idempotency | same key replayed once and 6 times concurrently: one order id, exactly one new order row, no 5xx | PASS |
+| Tenant isolation | the other restaurant's orders list does not contain the guest order | PASS |
+| Guest payment routes (`create-intent`, `phonepe/initiate`, `phonepe/status`) | responses read in the source: they contain only the order's own id, order number, amounts and gateway fields | **PASS by source inspection; NOT covered by an E2E key check** |
+
+**FRD-PLAT-01:** the endpoint was only ever an orphan stub (no UI calls it). Behaviour and authorization checks are listed in the register row above. Authentication is unchanged: both handlers still call `getPlatformAdminSession` first.
+
+**FRD-WEB-02 (pricing fetch count)**
+| Case | Fixed build | Unchanged release build (`phase7-mobile-pos`, source identical to `c01971d`) |
+|---|---|---|
+| Plain load | 1 fetch, plans shown | 1 fetch, plans shown |
+| Saved plan restored from cookie | 1 fetch, "Selected ✓" shown | **2 fetches (defect reproduced)** |
+| API 500 / empty list | built-in plans shown, no crash | same |
+| Remount (pricing → features → pricing) | 1 fetch per mount | 1 per mount |
+| Click Growth: cookies `restronex_plan` and `restronex_checkout` set, `/get-started?plan=growth&cycle=MONTHLY` opens, no extra fetch | PASS | extra fetch after the click (same defect) |
+React Strict Mode: `reactStrictMode: true` is set, but it double-invokes effects **only in development**. The tests run the production build, where the count is exactly as above; in `next dev` the fixed page would show two fetches per mount by design.
+Test note: my first version clicked `nth(1)` of the "Get Started" buttons, but the page has four of them (three plans plus one more), so it opened Starter; the test was corrected to click inside the Growth card and assert the resulting URL.
 
 ## 7–8. Changes and commits (branch `audit/master-frd`, on top of `3f6677b`)
 | Commit | Files |
@@ -120,6 +156,11 @@ Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** 
 | `52fb3a6` pg | `src/lib/db.ts`, `scripts/test-frd-pg-serialized-queries.ts` |
 | `fd5c2f3` XSS + rotate QR | `src/lib/html-escape.ts`, `src/components/app/tables/TableQrModal.tsx`, `src/components/app/tables/TablesClient.tsx`, `src/components/app/inventory/PurchaseOrderManager.tsx`, `scripts/test-frd-print-window-escaping.ts` |
 | `2a78a23` test alignment | `scripts/test-phase56-security.ts`, `scripts/test-authorization.ts`, `scripts/test-phase59-inventory-rls.ts` |
+| `52abd69` merge | P1 onboarding staff-role fix from `audit/final-customer-handover` (`15afad1`), its tests and the handover reports |
+| `82b19f9` P3s (first pass) | `src/app/api/qr/[token]/route.ts`, `src/app/api/platform/cloudflare-usage/route.ts`, `src/components/marketing/PricingSelector.tsx` |
+| `f8095d9` FRD-API-01 deep strip | `src/lib/public-payload.ts` (new), `src/app/api/qr/[token]/route.ts`, `scripts/test-frd-public-payload.ts`, `tests/e2e/tables/tables-qr.spec.ts` |
+| `afd7129` tests | `tests/e2e/pricing/pricing-plans.spec.ts`, `scripts/test-frd-platform-cloudflare-stub.ts` |
+| `bfcd265` tests | `tests/e2e/tables/tables-qr.spec.ts` (order, replay and PATCH responses) |
 
 Every fix has a regression test that **fails on the previous code**, demonstrated for SEC-01 (E2E), SUB-01 (200 ≠ 402), SEC-02 (unescaped interpolations listed) and roles.
 
@@ -127,14 +168,30 @@ Every fix has a regression test that **fails on the previous code**, demonstrate
 | Suite | Result |
 |---|---|
 | TypeScript (web, also without mobile deps) / mobile | PASS / PASS |
-| ESLint | 0 errors (existing warnings only) |
+| ESLint | 0 errors; `eslint src tests` 442 warnings vs 444 on the release; 0 warnings on lines added by this branch |
 | `next build` | PASS |
-| Browser E2E, full suite, 0 retries | **42 passed, 0 failed**, 1 opt-in skip (8.5 min) |
-| Database regression (disposable PG 17, port 55434) | **47/47** |
+| Browser E2E, full suite, 0 retries, final build (source `f8095d9`) | **47 passed, 0 failed, 2 skipped** (opt-in load + web-vitals profiles), exit 0, 12.3 min |
+| Database / RLS regression, 50 suites incl. `test-postgres-rls` 13, orders 13, identity/tenant/outlet 19/19, payments-checkout-QR 20/20, floor-KDS 22, inventory 10/10, staff-customer 15, authorization all checks (disposable PG 17, port 55600; no clashes with the self-hosting suites) | **50/50** |
 | Unit/script: session isolation 14, Tamil receipt 8, print orchestrator 15, roles 4, pg queue 2, print escaping 4, WhatsApp token 6 | all PASS |
-| Production runtime check during E2E | 0 pg deprecation warnings, 0 unhandled errors in the server log |
+| Local server log during the final E2E | 0 pg deprecation warnings, 0 unhandled errors |
 
-Caveat: the E2E used the opt-in resolver workaround for `cdn.protect.clerk.com` (hotspot DNS). The parallel verification session saw 2 TLS failures per run from that workaround after the host changed IP. **A clean run on router Wi-Fi is still required for the release gate.**
+
+### Run history (every failed, skipped or re-run result)
+| Run | Source | Result | Cause / action |
+|---|---|---|---|
+| E2E full (first) | `fd5c2f3` | 42 passed, 0 failed, 1 skipped | pre-merge baseline |
+| E2E onboarding + staff + auth after merging the P1 fix | `52abd69` | 12 passed, 1 failed; passed on re-run | pinned Clerk Protect IP (hotspot DNS workaround) gave an SSL error |
+| E2E full | `82b19f9` | **41 passed, 1 failed, 2 skipped**, exit 1 | **real**: tenant id inside the public QR JSON, nested ids (FRD-API-01 unresolved) → deep strip `f8095d9` |
+| Pricing + tables/QR, on the rebuilt final source | `f8095d9` | 7 passed, 2 failed | (a) pricing remount test clicked the wrong "Get Started" button (my index mistake, page has 4 buttons) → test corrected; (b) add-on test expected a forged `groupId` to be rejected, but the server ignores client group ids by design → test corrected to assert the real group is stored |
+| Pricing + tables/QR | `f8095d9` | 9 passed | |
+| E2E full, final build | `f8095d9` (+ test-only commits) | **47 passed, 0 failed, 2 skipped**, exit 0 | |
+| Tables spec with response assertions | `bfcd265` | 5 passed | same build |
+| Pricing spec on the unchanged release build | `c01971d` code | 2 passed, **2 failed (the defect)** | saved plan: 2 fetches, after click: 3 |
+| DB regression (earlier, first merged run) | `fd5c2f3` | 43/47: 3 failed from fixtures and old assertions now contradicted by FRD-SEC-01/SUB-01 (updated in `2a78a23`, none relaxed), 1 from a PostgreSQL port clash | |
+| DB regression, final | `f8095d9` | **50/50** | |
+Skipped tests are exactly the two opt-in profiles (`RUN_LOAD_TEST`, `RUN_WEB_VITALS`); no test is skipped, filtered, retried or flaky in the final run (retries disabled).
+
+Caveat: the E2E used the opt-in resolver workaround for `cdn.protect.clerk.com` (hotspot DNS). The parallel verification session saw 2 TLS failures per run from that workaround after the host changed IP. **A clean run on router Wi-Fi is still required for the release gate.** The final full run above had no Clerk TLS errors, but it still used the workaround.
 
 ## 10. Database and security
 - RLS + FORCE RLS 79/79 on Production and Staging; 315 policies; app role NOBYPASSRLS/NOSUPERUSER; 0 security advisors (read-only checks earlier today).
@@ -159,12 +216,26 @@ Caveat: the E2E used the opt-in resolver workaround for `cdn.protect.clerk.com` 
 | Email (transactional) | NOT TESTED |
 | Cloudflare R2 | NOT CONFIGURED (menu images use Supabase Storage, which works) |
 
+## 12a. Unresolved findings (as of the final verified build)
+No P0 or P1 software defect is open on this branch. Open items:
+| ID | Sev | Why it is still open |
+|---|---|---|
+| FRD-SUB-02 | P2 | Guest QR orders are not blocked for an expired subscription; needs a reviewed migration (SECURITY DEFINER check). Not applied |
+| FRD-DATA-01 | P2 | One existing Production membership has a role with no permissions; changing it is an owner decision (possible in Super Admin after deploy) |
+| FRD-QR-02 | P3 | 14 Production QR tokens use the old, shorter formats; rotate with the new button after deploy |
+| FRD-QR-03 | P3 | `qrToken` has no unique constraint; needs a migration |
+| FRD-WEB-01 | P3 | No Content-Security-Policy header; Clerk script loaded on marketing pages |
+| FRD-PLAT-01 | P3 | The 501 is honest, but the Cloudflare policy feature itself does not exist |
+| FRD-API-01 (coverage gap) | P3 | Guest payment routes (`create-intent`, `phonepe/*`) are checked by source inspection only, not by an E2E key scan (needs live or mocked gateway flows) |
+| Browser gate | gate | Full run still used the Clerk-Protect DNS workaround; one clean run on router Wi-Fi is required |
+| External | gate | Physical devices, live payments, WhatsApp/Swiggy/Zomato, Supabase backups |
+
 ## 13. Physical-device acceptance
 **BLOCKED:** EC58B printer, Android phone, iPhone browser, real UPI/Razorpay payment. Checklists: `PHASE-9-CLIENT-ACCEPTANCE-CHECKLIST.md`, `PHYSICAL-DEVICE-ACCEPTANCE-CHECKLIST.md` (audit branch), `PHASE-6M-*` (gate session).
 
 ## 14. Outstanding owner actions
 1. ~~Merge the P1 onboarding fix~~: done (`52abd69`).
-2. Confirm router Wi-Fi so the browser gate can run without the DNS workaround.
+2. Confirm router Wi-Fi so the browser gate can run without the DNS workaround (`FINAL-RELEASE-GATE.md` Gate 3 lists the exact command).
 3. Approve the reviewed migration for FRD-SUB-02 and FRD-QR-03, if wanted.
 4. Change the existing OUTLET_MANAGER membership to a real role (Super Admin, after deploy).
 5. Rotate the 14 legacy QR codes (new button, after deploy) and reprint the stickers.
@@ -182,4 +253,4 @@ Caveat: the E2E used the opt-in resolver workaround for `cdn.protect.clerk.com` 
 - The subscription gate can be rolled back per route by removing `requireSubscription`.
 
 ## 17. Final recommendation
-**Software fixes are verified; Production release is NOT yet approved.** The P0 account-takeover hole exists in Production today, so the highest-priority action is a gated web deploy of this branch (P1 onboarding fix now merged), after one clean full E2E run on router Wi-Fi. Physical-device acceptance and live integrations remain separate owner-run gates.
+**Software fixes are verified on build `f8095d9` (HEAD `bfcd265` adds tests only); Production release is NOT yet approved.** The P0 account-takeover hole exists in Production today, so the highest-priority action is a gated web deploy of this branch (P1 onboarding fix now merged), after one clean full E2E run on router Wi-Fi. Physical-device acceptance and live integrations remain separate owner-run gates.

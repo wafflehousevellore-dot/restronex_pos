@@ -38,3 +38,24 @@ This gate decides two things:
 
 ## APK
 APK 1.2.1 stays unpublished until a physical EC58B print is evidenced (standing rule). The website keeps serving 1.1.0.
+
+## Gate 3 — Deploying `audit/master-frd` (added by the master FRD audit, 21 Dec 2026)
+Branch `audit/master-frd`, HEAD `bfcd265`. Everything under test was built from source `f8095d9`; later commits (`afd7129`, `bfcd265`) add test files only. **Nothing is deployed.** Full evidence: `RESTRONEX-MASTER-FRD-AUDIT-AND-REMEDIATION.md` §6a and §9.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Production build, `tsc` (web and mobile), ESLint | ✅ build passes; 0 type errors; 0 lint errors (`src tests`: 442 warnings vs 444 on the release; 0 on added lines) |
+| 2 | Full browser suite, retries 0, final build | ✅ **47 passed, 0 failed, 2 skipped** (opt-in profiles), exit 0 |
+| 3 | Database / RLS regression | ✅ **50/50** (postgres-rls 13, orders 13, identity 19/19, payments-QR 20/20, floor-KDS 22, inventory 10/10, staff-customer 15, authorization all) |
+| 4 | P0 (legacy password sign-up takeover) | ✅ fixed `0581083`; E2E fails on the old code, passes now |
+| 5 | P1 (wizard staff roles) | ✅ fixed, merged `52abd69` |
+| 6 | Public QR payload has no tenant/outlet/table ids at any depth (FRD-API-01) | ✅ `f8095d9`; recursive unit test and E2E on the GET, order, replay and PATCH responses. Guest payment routes: source inspection only |
+| 7 | Guest add-on ordering: valid, invalid, cross-tenant, tampered prices, totals, idempotency | ✅ E2E |
+| 8 | Cloudflare policy stub honest (501), auth unchanged (FRD-PLAT-01) | ✅ 4/4 |
+| 9 | Pricing fetches once (FRD-WEB-02); defect reproduced on the release build | ✅ 4/4 fixed build; release build fails 2 of 4 |
+| 10 | Database migration, env var or Production setting change required | ✅ none |
+| 11 | **Browser suite on router Wi-Fi without the DNS workaround** | ⏳ **owner/environment**: run `PLAYWRIGHT_RETRIES=0 npx playwright test --project=chromium` against a production build with no `PLAYWRIGHT_HOST_RESOLVER_RULES` |
+| 12 | Owner approval to deploy; deploy from a clean worktree | ⏳ **owner** |
+| 13 | Physical acceptance (EC58B, phone, real payment) | ⏳ BLOCKED |
+
+**Gate 3 verdict:** software gates pass. Deploy after items 11 and 12. Rollback: promote `dpl_H2zyQ9ctnXCSjP6fH8d7BicVw5Fb`.
