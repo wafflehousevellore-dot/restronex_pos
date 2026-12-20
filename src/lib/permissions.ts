@@ -96,6 +96,34 @@ export const STAFF_ROLES = [
 
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
+/** Roles an owner may assign to staff (never OWNER or platform roles). */
+export const ASSIGNABLE_STAFF_ROLES = [
+  "MANAGER",
+  "CASHIER",
+  "KITCHEN_STAFF",
+  "WAITER",
+  "INVENTORY_MANAGER",
+  "ACCOUNTANT",
+] as const;
+
+const STAFF_ROLE_ALIASES: Record<string, (typeof ASSIGNABLE_STAFF_ROLES)[number]> = {
+  OUTLET_MANAGER: "MANAGER",
+  KITCHEN: "KITCHEN_STAFF",
+  CHEF: "KITCHEN_STAFF",
+};
+
+/**
+ * Maps a staff role chosen in a form to a role that has a permission set.
+ * Unknown, privileged or empty input falls back to CASHIER (least privilege that can still work).
+ */
+export function normalizeAssignableStaffRole(input: unknown): (typeof ASSIGNABLE_STAFF_ROLES)[number] {
+  const raw = String(input ?? "").trim().toUpperCase();
+  if ((ASSIGNABLE_STAFF_ROLES as readonly string[]).includes(raw)) {
+    return raw as (typeof ASSIGNABLE_STAFF_ROLES)[number];
+  }
+  return STAFF_ROLE_ALIASES[raw] ?? "CASHIER";
+}
+
 export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, PermissionKey[]> = {
   OWNER: [...ALL_PERMISSIONS],
   MANAGER: [

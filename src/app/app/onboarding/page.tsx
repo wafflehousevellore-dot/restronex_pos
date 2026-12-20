@@ -903,9 +903,9 @@ export default function OnboardingPage() {
                       className="bg-white border border-[#E5EBE7] rounded-xl px-2.5 py-1.5 text-xs text-[#172B25] h-9"
                     >
                       <option value="CASHIER">Cashier</option>
-                      <option value="OUTLET_MANAGER">Manager</option>
+                      <option value="MANAGER">Manager</option>
                       <option value="WAITER">Waiter</option>
-                      <option value="KITCHEN">Kitchen Chef</option>
+                      <option value="KITCHEN_STAFF">Kitchen Chef</option>
                     </select>
                   </div>
                 ))}

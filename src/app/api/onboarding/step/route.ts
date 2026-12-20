@@ -6,6 +6,7 @@ import { getOrganizationMembership } from "@/lib/server-auth";
 import { ensureSeedPlans } from "@/lib/seed";
 import { ensureTenantDefaults, provisionTenantWithDefaults } from "@/lib/tenant-provisioning";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
+import { normalizeAssignableStaffRole } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -383,11 +384,9 @@ export async function POST(req: NextRequest) {
       if (Array.isArray(staffList) && staffList.length > 0) {
         for (const st of staffList) {
           if (!st.email) continue;
-          const rawRole = st.role ? String(st.role).toUpperCase() : "CASHIER";
-          const safeRole =
-            rawRole === "OWNER" || rawRole === "HEAD_OFFICE" || rawRole === "PLATFORM_OWNER"
-              ? "CASHIER"
-              : rawRole;
+          // Only roles with a permission set may be stored; "Manager"/"Kitchen Chef" previously saved
+          // OUTLET_MANAGER/KITCHEN, which have no permissions and locked those staff out.
+          const safeRole = normalizeAssignableStaffRole(st.role);
           await applyTransactionRlsContext(tx, {
             userEmail: String(st.email).toLowerCase(),
             accessMode: "signup_flow",
