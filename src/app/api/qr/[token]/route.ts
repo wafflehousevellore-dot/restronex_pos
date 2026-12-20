@@ -192,10 +192,17 @@ export async function GET(
     30
   );
 
+  // FRD-API-01: this response is public (anyone holding the QR link). Internal row IDs
+  // (tenant, outlet, table, restaurant) are kept server-side for the menu lookup above but
+  // never sent; the guest page only needs display fields, and orders use the QR token.
+  const { id: _tableId, tenantId: _tenantId, outletId: _outletId, ...publicTable } = cachedTableData.table;
+  const { id: _outletRowId, ...publicOutlet } = (cachedTableData.outlet ?? {}) as Record<string, unknown>;
+  const { id: _restaurantId, ...publicRestaurant } = cachedTableData.restaurant;
+  void [_tableId, _tenantId, _outletId, _outletRowId, _restaurantId];
   const response = NextResponse.json({
-    table: cachedTableData.table,
-    outlet: cachedTableData.outlet,
-    restaurant: cachedTableData.restaurant,
+    table: publicTable,
+    outlet: cachedTableData.outlet ? publicOutlet : null,
+    restaurant: publicRestaurant,
     taxRates: cachedTableData.taxRates,
     paymentConfig: cachedTableData.paymentConfig,
     categories: categories || [],

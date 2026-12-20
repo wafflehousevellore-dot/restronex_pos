@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getPlatformAdminSession } from "@/lib/platform-auth";
 import {
   getUsageSummary,
@@ -25,22 +25,22 @@ export async function GET() {
   });
 }
 
-export async function POST(req: NextRequest) {
+/**
+ * FRD-PLAT-01: changing Cloudflare service policies is not implemented. This previously
+ * answered "Service policy updated" without changing anything; it now says so honestly.
+ */
+export async function POST() {
   const auth = await getPlatformAdminSession();
   if (!auth.authorized) {
     return NextResponse.json({ error: "Unauthorized platform access" }, { status: 403 });
   }
-
-  try {
-    const body = await req.json();
-    const { action, service } = body;
-
-    return NextResponse.json({
-      success: true,
-      message: `Service policy updated: ${action} for ${service || "all"}`,
+  return NextResponse.json(
+    {
+      success: false,
+      code: "NOT_IMPLEMENTED",
+      error: "Updating Cloudflare service policies is not available. No change was made.",
       data: getUsageSummary(),
-    });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to update policy" }, { status: 400 });
-  }
+    },
+    { status: 501 }
+  );
 }

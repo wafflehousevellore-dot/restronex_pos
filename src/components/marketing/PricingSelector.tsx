@@ -15,14 +15,19 @@ export default function PricingSelector() {
   const [plans, setPlans] = useState<any[]>(fallbackPlans as any);
   const [selected, setSelected] = useState<string | null>(null);
 
+  // Restore a previously chosen plan once (cookie first, then localStorage). This used to share
+  // an effect with the fetch below and depend on `selected`, so restoring the plan re-ran the
+  // effect and fetched /api/subscription-plans twice (FRD-WEB-02).
   useEffect(() => {
     try {
       const c = document.cookie.split("; ").find((s) => s.startsWith("restronex_plan="));
-      if (c) setSelected(decodeURIComponent(c.split("=")[1] || ""));
-      const ls = localStorage.getItem("restronex_plan");
-      if (ls && !selected) setSelected(ls);
+      const fromCookie = c ? decodeURIComponent(c.split("=")[1] || "") : "";
+      const fromStorage = localStorage.getItem("restronex_plan") || "";
+      if (fromCookie || fromStorage) setSelected(fromCookie || fromStorage);
     } catch {}
+  }, []);
 
+  useEffect(() => {
     fetch("/api/subscription-plans")
       .then((r) => r.json())
       .then((dbPlans) => {
@@ -42,7 +47,7 @@ export default function PricingSelector() {
         }
       })
       .catch(() => {});
-  }, [selected]);
+  }, []);
 
   function selectPlan(slug: string) {
     setSelected(slug);

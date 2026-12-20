@@ -119,7 +119,12 @@ test.describe("J. Table management & QR guest ordering", () => {
       const gj = await g.json();
       expect(gj.restaurant?.name).toBeTruthy();
       expect(gj.table?.number).toBe("T01");
-      expect(gj.table?.outletId).toBe(sb.outlet1Id);
+      expect(gj.outlet?.name).toBeTruthy();
+      // FRD-API-01: the public QR response carries no internal row IDs.
+      const publicJson = JSON.stringify(gj);
+      for (const internalId of [sb.tenantId, sb.outlet1Id, sb.table1Id]) {
+        expect(publicJson).not.toContain(internalId);
+      }
 
       // Unknown variant is rejected server-side
       const badVariant = await guestOrder(guest, token, {
