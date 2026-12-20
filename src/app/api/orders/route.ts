@@ -284,10 +284,13 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
     const d = parsed.data;
 
+    // FRD-SUB-01: new sales need an active subscription (paid period or 7-day grace) on every
+    // client — web POS, Android app and direct API calls — not only on the web POS page.
     const { user, membership } = await requireStaffContext({
       tenantId: body.tenantId || undefined,
       outletId: d.outletId,
       permission: "pos.create_order",
+      requireSubscription: true,
     });
     const tenantId = membership.tenantId;
     const userId = user.id;

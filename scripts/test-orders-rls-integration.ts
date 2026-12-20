@@ -710,6 +710,46 @@ async function main() {
           assert.equal(r.status, 200, "Concurrent burst on PG_POOL_MAX=1 resolved without deadlock");
         }
 
+        // 13. FRD-SUB-01: an expired subscription (past the 7-day grace) cannot create new sales
+        // through the API (web POS, Android app or direct calls); an active tenant still can.
+        await adminPool.query(
+          `UPDATE "Subscription" SET "status" = 'ACTIVE', "currentPeriodEnd" = NOW() - interval '30 days',
+             "gracePeriodEndsAt" = NOW() - interval '23 days' WHERE "tenantId" = 'tenant_b'`
+        );
+        setClerk("clk_owner_b", "org_b");
+        const expiredPost = await ordersRoute.POST(
+          new NextRequest("http://localhost/api/orders", {
+            method: "POST",
+            body: JSON.stringify({
+              outletId: "outlet_b1",
+              type: "TAKEAWAY",
+              paymentMethod: "CASH",
+              idempotencyKey: "idem_expired_sub_b",
+              items: [{ menuItemId: "mi_b1", name: "Beta Burger", quantity: 1, unitPricePaise: 25000 }],
+            }),
+          })
+        );
+        assert.equal(expiredPost.status, 402, "Expired subscription: POST /api/orders refused with 402");
+        const expiredRows = await adminPool.query(`SELECT 1 FROM "Order" WHERE "idempotencyKey" = 'idem_expired_sub_b'`);
+        assert.equal(expiredRows.rowCount, 0, "No order row created for an expired subscription");
+        const expiredGet = await ordersRoute.GET(new NextRequest("http://localhost/api/orders"));
+        assert.equal(expiredGet.status, 200, "Expired tenant can still read its orders (to reconcile and renew)");
+        setClerk("clk_owner_a", "org_a");
+        const activePost = await ordersRoute.POST(
+          new NextRequest("http://localhost/api/orders", {
+            method: "POST",
+            body: JSON.stringify({
+              outletId: "outlet_a1",
+              type: "TAKEAWAY",
+              paymentMethod: "CASH",
+              idempotencyKey: "idem_active_sub_a",
+              items: [{ menuItemId: "mi_a1", name: "Belgian Waffle", quantity: 1, unitPricePaise: 20000 }],
+            }),
+          })
+        );
+        assert.equal(activePost.status, 200, "Active subscription: POST /api/orders still succeeds");
+        console.log("  ✓ FRD-SUB-01: expired subscription -> 402, no order row, reads allowed; active tenant unaffected");
+
         assert.equal(unexpectedErrors.length, 0, `Unexpected async/runtime errors: ${unexpectedErrors.join("; ")}`);
 
         console.log("ORDERS_RLS_INTEGRATION_SUITE_PASSED", {
@@ -717,7 +757,7 @@ async function main() {
           roleTested: "restronex_app (NOBYPASSRLS)",
           pgPoolMax: appPool.options.max,
           nestedTransactionsDetected: 0,
-          scenariosPassed: 12,
+          scenariosPassed: 13,
           unexpectedErrors: unexpectedErrors.length,
         });
       } finally {

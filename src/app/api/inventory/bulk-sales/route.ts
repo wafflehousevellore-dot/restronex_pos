@@ -94,10 +94,12 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    // FRD-SUB-01: a wholesale sale is a sale; it needs an active subscription like POS orders.
     const { user, membership } = await requireStaffContext({
       tenantId: body.tenantId || undefined,
       outletId: rawOutletId,
       permission: "inventory.manage",
+      requireSubscription: true,
     });
     const tenantId = membership.tenantId;
     const userId = user.id;
