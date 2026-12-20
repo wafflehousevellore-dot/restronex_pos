@@ -110,11 +110,20 @@ async function main() {
     await adminPool.query(schemaSql);
     await adminPool.query(fs.readFileSync(MIGRATION_PATH, "utf8"));
 
+    // Paying tenants: wholesale/bulk sales require an active subscription (FRD-SUB-01).
+    await adminPool.query(`
+      INSERT INTO "SubscriptionPlan" ("id", "name", "slug", "priceMonthlyPaise", "priceAnnualPaise", "featuresJson", "maxOutlets", "maxUsers")
+      VALUES ('plan_59_growth', 'Growth', 'growth-59', 199900, 1999000, '["pos","kds","inventory"]', 5, 50);
+    `);
     await adminPool.query(`
       INSERT INTO "Tenant" ("id", "clerkOrgId", "name", "slug", "businessType", "email", "phone", "status", "updatedAt")
       VALUES
         ('ten_59_a', 'org_59_a', 'Tenant 59 A', 'ten-59-a', 'Cafe', 'a@59.test', '+919000000001', 'ACTIVE', now()),
         ('ten_59_b', 'org_59_b', 'Tenant 59 B', 'ten-59-b', 'Cafe', 'b@59.test', '+919000000002', 'ACTIVE', now());
+      INSERT INTO "Subscription" ("id", "tenantId", "planId", "status", "currentPeriodStart", "currentPeriodEnd")
+      VALUES
+        ('sub_59_a', 'ten_59_a', 'plan_59_growth', 'ACTIVE', now() - interval '5 days', now() + interval '30 days'),
+        ('sub_59_b', 'ten_59_b', 'plan_59_growth', 'ACTIVE', now() - interval '5 days', now() + interval '30 days');
       INSERT INTO "Outlet" ("id", "tenantId", "name", "slug", "address", "city", "phone", "status", "updatedAt")
       VALUES
         ('out_59_a1', 'ten_59_a', 'Main A1', 'a1', 'Addr', 'BLR', '900001', 'ACTIVE', now()),

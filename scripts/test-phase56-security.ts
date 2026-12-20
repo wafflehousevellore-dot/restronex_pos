@@ -151,11 +151,14 @@ async function main() {
     assert.equal(effectiveClerkId(null), null);
   });
 
-  await check("C2: sign-up no longer writes pwHash to clerkId/audit metadata", () => {
+  await check("C2: legacy sign-up writes no credentials at all (disabled, FRD-SEC-01)", () => {
     const src = readSource("src/app/api/auth/sign-up/route.ts");
     assert.ok(!src.includes("pwHash"), "sign-up still writes pwHash");
     assert.ok(!src.includes("hash.slice(0, 20)"), "sign-up still stores hash prefix in clerkId");
-    assert.ok(src.includes("passwordHash: hash"), "sign-up must persist hash to passwordHash");
+    // Stronger than the Phase 56 rule (hash only in passwordHash): unverified password
+    // registration enabled an account takeover, so the route must create nothing.
+    assert.ok(!/bcrypt|passwordHash|user\.create|createSession/.test(src), "sign-up must not create users or sessions");
+    assert.ok(src.includes("status: 410"), "sign-up must answer 410 Gone");
   });
 
   await check("C2: audit sanitizers redact hash/password fields", () => {
@@ -249,7 +252,8 @@ async function main() {
   await check("C6: auth routes are rate-limited", () => {
     const rateLimitSrc = readSource("src/lib/rate-limit.ts");
     assert.ok(rateLimitSrc.includes("429"), "rate-limit helper must return 429");
-    for (const rel of ["src/app/api/auth/sign-in/route.ts", "src/app/api/auth/sign-up/route.ts"]) {
+    // Sign-in still accepts passwords for legacy non-Clerk users, so it must stay rate-limited.
+    for (const rel of ["src/app/api/auth/sign-in/route.ts"]) {
       const src = readSource(rel);
       assert.ok(src.includes("checkRateLimit"), `${rel} is not rate-limited`);
       assert.ok(
@@ -257,6 +261,10 @@ async function main() {
         `${rel} does not return 429`
       );
     }
+    // Sign-up no longer does any work (no lookups, no writes), so nothing there needs limiting;
+    // assert it really is inert rather than dropping the check.
+    const signUp = readSource("src/app/api/auth/sign-up/route.ts");
+    assert.ok(!/withRlsTransaction|prisma|findUnique|bcrypt/.test(signUp), "sign-up must be inert (no DB or hashing work)");
   });
 
   // ---------------------------------------------------------------------- C7
@@ -418,11 +426,14 @@ async function main() {
     assert.equal(httpsPref.secure, true);
     assert.equal(httpsPref.sameSite, "lax");
 
-    for (const rel of ["src/app/api/auth/sign-in/route.ts", "src/app/api/auth/sign-up/route.ts"]) {
+    for (const rel of ["src/app/api/auth/sign-in/route.ts"]) {
       const src = readSource(rel);
       assert.ok(src.includes("getSessionCookieOptions"), `${rel} must use getSessionCookieOptions`);
       assert.ok(src.includes("getPreferenceCookieOptions"), `${rel} must use getPreferenceCookieOptions`);
     }
+    // Legacy sign-up is disabled (FRD-SEC-01): it must not set any cookie at all.
+    const signUp = readSource("src/app/api/auth/sign-up/route.ts");
+    assert.ok(!/cookies\.set|Set-Cookie/i.test(signUp), "disabled sign-up must not set cookies");
   });
 
   console.log("==================================================");
