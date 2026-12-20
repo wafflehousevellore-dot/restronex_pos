@@ -15,9 +15,20 @@ const ok = (m: string) => {
   console.log(`  ✓ ${m}`);
 };
 
-type Cmd = { kind: "init" } | { kind: "raster"; bytesPerRow: number; height: number; body: Buffer } | { kind: "lf" } | { kind: "cut" };
+type Cmd =
+  | { kind: "init" }
+  | { kind: "raster"; bytesPerRow: number; height: number; body: Buffer }
+  | { kind: "lf" }
+  | { kind: "cut" }
+  | { kind: "align"; n: number }
+  | { kind: "bold"; on: boolean }
+  | { kind: "text"; text: string };
 
-/** Strict ESC/POS parser for the raster stream: any unknown byte fails the test. */
+/**
+ * Strict ESC/POS parser for the printer stream. Phase 9 mixed encoding sends printable-ASCII
+ * lines as native text and Tamil lines as raster; anything else — including any raw UTF-8
+ * byte (>= 0x80) outside a raster body — fails the test.
+ */
 function parseRasterStream(buf: Buffer): Cmd[] {
   const out: Cmd[] = [];
   let i = 0;
@@ -25,6 +36,17 @@ function parseRasterStream(buf: Buffer): Cmd[] {
     if (buf[i] === 0x1b && buf[i + 1] === 0x40) {
       out.push({ kind: "init" });
       i += 2;
+    } else if (buf[i] === 0x1b && buf[i + 1] === 0x61 && buf[i + 2] <= 2) {
+      out.push({ kind: "align", n: buf[i + 2] });
+      i += 3;
+    } else if (buf[i] === 0x1b && buf[i + 1] === 0x45 && buf[i + 2] <= 1) {
+      out.push({ kind: "bold", on: buf[i + 2] === 1 });
+      i += 3;
+    } else if (buf[i] >= 0x20 && buf[i] <= 0x7e) {
+      let j = i;
+      while (j < buf.length && buf[j] >= 0x20 && buf[j] <= 0x7e) j++;
+      out.push({ kind: "text", text: buf.subarray(i, j).toString("ascii") });
+      i = j;
     } else if (buf[i] === 0x1d && buf[i + 1] === 0x76 && buf[i + 2] === 0x30) {
       const xL = buf[i + 4], xH = buf[i + 5], yL = buf[i + 6], yH = buf[i + 7];
       const bytesPerRow = xL + (xH << 8);
@@ -111,14 +133,20 @@ async function main() {
   assert.strictEqual(cmds[0].kind, "init");
   assert.strictEqual(cmds[cmds.length - 1].kind, "cut");
   const rasters = cmds.filter((c): c is Extract<Cmd, { kind: "raster" }> => c.kind === "raster");
-  assert.ok(rasters.length >= tam.textLines.length, "one raster band per line at least");
+  const tamilLines = tam.textLines.filter((l) => /[^\x20-\x7E]/.test(l));
+  const asciiLines = tam.textLines.filter((l) => l.trim() && !/[^\x20-\x7E]/.test(l));
+  assert.ok(rasters.length >= tamilLines.length, "every Tamil line is rendered as raster");
   assert.ok(rasters.every((r) => r.bytesPerRow === RASTER_WIDTH_DOTS["58mm"] / 8), "58 mm = 48 bytes/row (384 dots)");
   assert.ok(rasters.every((r) => r.height > 0 && r.height <= 255), "band heights within 1..255");
-  ok(`Tamil 58 mm receipt -> pure raster stream (ESC @, ${rasters.length} GS v 0 bands of 384 dots, cut); no raw UTF-8 text bytes; ${ms58} ms`);
+  const texts = cmds.filter((c): c is Extract<Cmd, { kind: "text" }> => c.kind === "text").map((c) => c.text);
+  for (const line of asciiLines) assert.ok(texts.includes(line.replace(/\s+$/, "")), `ASCII line sent as native text: "${line.trim()}"`);
+  assert.ok(texts.every((t) => t.length <= tam.columns), "native text lines fit the 32-column width");
+  assert.ok(texts.some((t) => /Filter Coffee/.test(t)) && texts.some((t) => /^TOTAL\b/.test(t.trim())));
+  ok(`Tamil 58 mm receipt -> mixed stream: ${tamilLines.length} Tamil lines as ${rasters.length} GS v 0 bands (384 dots), ${asciiLines.length} ASCII lines as native text; no raw UTF-8 bytes; ${ms58} ms`);
 
-  // Every content line has ink; price column reaches the right edge on item rows.
+  // Every Tamil line has ink; price column reaches the right edge on item rows.
   const inkRows = rasters.filter((r) => r.body.some((b) => b !== 0)).length;
-  assert.ok(inkRows >= tam.textLines.filter((l) => l.trim()).length - 0, "every non-blank line produced ink");
+  assert.ok(inkRows >= tamilLines.filter((l) => l.trim()).length, "every non-blank Tamil line produced ink");
   const itemBand = rasters.find((r) => {
     // a two-column row: ink in the left third and in the last 8 bytes of a row
     const bpr = r.bytesPerRow;

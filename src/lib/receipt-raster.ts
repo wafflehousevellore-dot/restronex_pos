@@ -197,3 +197,33 @@ export async function rasterizeLines(lines: string[], cols: number, paperWidth: 
   }
   return Buffer.concat(parts);
 }
+
+/** True when the printer's built-in font can print the line exactly (printable ASCII only). */
+export function isNativeTextLine(line: string): boolean {
+  return !/[^\x20-\x7E]/.test(line);
+}
+
+/**
+ * Mixed encoding for receipts that contain some Tamil (non-ASCII) text: lines the printer
+ * font can show are sent as native ESC/POS text (a few bytes each, printed at full speed),
+ * and only lines with Tamil are rendered as raster images. Lines are already padded to
+ * `cols` columns, and font A at `cols` columns spans the full printable width (12 dots per
+ * column), so alignment matches the all-raster layout. Bold follows classifyLine.
+ */
+export async function encodeMixedLines(lines: string[], cols: number, paperWidth: PaperWidth, indexOffset = 0): Promise<Buffer> {
+  const parts: Buffer[] = [Buffer.from([0x1b, 0x61, 0x00])]; // ESC a 0: left (lines carry their own padding)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const layout = classifyLine(line, cols, i + indexOffset);
+    if (isNativeTextLine(line)) {
+      const bold = layout.kind !== "blank" && layout.kind !== "rule" && layout.bold;
+      if (bold) parts.push(Buffer.from([0x1b, 0x45, 0x01]));
+      parts.push(Buffer.from(`${line.replace(/\s+$/, "")}\n`, "ascii"));
+      if (bold) parts.push(Buffer.from([0x1b, 0x45, 0x00]));
+      continue;
+    }
+    const r = await renderLineBitmap(layout, paperWidth);
+    if (r) parts.push(packRaster(r.bits, r.width, r.height));
+  }
+  return Buffer.concat(parts);
+}

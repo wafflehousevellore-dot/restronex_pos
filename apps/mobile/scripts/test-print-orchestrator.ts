@@ -5,7 +5,7 @@
  * It does NOT prove a physical EC58B print.
  */
 import assert from "assert";
-import { createPrintOrchestrator, writeTimeoutMs, CONNECT_TIMEOUT_MS } from "../src/lib/print-orchestrator";
+import { createPrintOrchestrator, writeTimeoutMs, CONNECT_TIMEOUT_MS, COMPATIBILITY_CHUNK_PAUSE_MS } from "../src/lib/print-orchestrator";
 
 let n = 0;
 const ok = (m: string) => {
@@ -23,8 +23,12 @@ type Script = {
   writeDelayMs?: number;
 };
 
-function harness(script: Script, job: any = {}, opts: { remembered?: string | null; nativeNull?: boolean; ackFails?: boolean } = {}) {
-  const calls = { connect: [] as number[], write: 0, posts: [] as any[], acks: [] as any[] };
+function harness(
+  script: Script,
+  job: any = {},
+  opts: { remembered?: string | null; nativeNull?: boolean; ackFails?: boolean; chunkPauseMs?: number } = {}
+) {
+  const calls = { connect: [] as number[], write: 0, posts: [] as any[], acks: [] as any[], pauses: [] as number[] };
   let connected = Boolean(script.connected);
   let failsLeft = script.connectFails ?? 0;
   const native = {
@@ -41,8 +45,9 @@ function harness(script: Script, job: any = {}, opts: { remembered?: string | nu
     disconnect: async () => {
       connected = false;
     },
-    write: async () => {
+    write: async (_b64: string, _status: number, _timeout: number, chunkPauseMs: number) => {
       calls.write += 1;
+      calls.pauses.push(chunkPauseMs);
       if (script.writeDelayMs) await sleep(script.writeDelayMs);
       if (script.writeError) {
         connected = false;
@@ -68,6 +73,7 @@ function harness(script: Script, job: any = {}, opts: { remembered?: string | nu
     api,
     printJobsPath: "/api/print-jobs",
     getRememberedAddress: async () => (opts.remembered === undefined ? "AA:BB:CC:DD:EE:FF" : opts.remembered),
+    ...(opts.chunkPauseMs === undefined ? {} : { getChunkPauseMs: async () => opts.chunkPauseMs! }),
   });
   return { orch, calls };
 }
@@ -79,6 +85,12 @@ async function main() {
   assert.strictEqual(r.status, "PRINTED");
   assert.deepStrictEqual(h.calls.acks, [{ status: "PRINTED", lastError: null }]);
   ok("write OK + valid paper-OK status -> PRINTED, ACK PRINTED once");
+
+  assert.deepStrictEqual(h.calls.pauses, [0]);
+  h = harness({ connected: true }, {}, { chunkPauseMs: COMPATIBILITY_CHUNK_PAUSE_MS });
+  await h.orch.print({ orderId: "o1-compat" });
+  assert.deepStrictEqual(h.calls.pauses, [20]);
+  ok("Bluetooth writes run at full speed by default; compatibility mode paces 20 ms per 512-byte chunk");
 
   h = harness({ connected: true, writeResult: { bytesWritten: 10, statusByte: null } });
   r = await h.orch.print({ orderId: "o2" });

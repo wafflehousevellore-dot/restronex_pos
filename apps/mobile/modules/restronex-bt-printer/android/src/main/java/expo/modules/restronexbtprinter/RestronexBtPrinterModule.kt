@@ -271,13 +271,18 @@ class RestronexBtPrinterModule : Module() {
      * Writes ESC/POS bytes, then asks the printer for its paper-sensor status (DLE EOT 4).
      * Returns { bytesWritten, statusByte } where statusByte is null if the printer did not answer.
      */
-    AsyncFunction("write") Coroutine { base64: String, statusTimeoutMs: Int, writeTimeoutMs: Int ->
+    AsyncFunction("write") Coroutine { base64: String, statusTimeoutMs: Int, writeTimeoutMs: Int, chunkPauseMs: Int ->
       withContext(Dispatchers.IO) {
         val s = socket
         if (s == null || !s.isConnected) {
           throw BtException("ERR_BT_NOT_CONNECTED", "Printer is not connected.")
         }
         val bytes = Base64.decode(base64, Base64.DEFAULT)
+        // RFCOMM is credit-based: write() blocks while the printer cannot accept more data, so no
+        // pause is needed for a conforming printer. chunkPauseMs > 0 is the per-printer
+        // "compatibility mode" for firmware that drops data when fed at full speed (pre-Phase-9
+        // behaviour was a fixed 20 ms after every 512-byte chunk).
+        val pause = chunkPauseMs.coerceIn(0, 50).toLong()
         val task = worker.submit(Callable {
           synchronized(ioLock) {
             val input = s.inputStream
@@ -289,7 +294,7 @@ class RestronexBtPrinterModule : Module() {
               out.write(bytes, i, n)
               out.flush()
               i += n
-              Thread.sleep(20)
+              if (pause > 0) Thread.sleep(pause)
             }
             out.write(byteArrayOf(0x10, 0x04, 0x04))
             out.flush()

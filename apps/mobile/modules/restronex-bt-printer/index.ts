@@ -30,7 +30,8 @@ interface NativeBtPrinter {
   isConnected(): boolean;
   connectedAddress(): string | null;
   disconnect(): Promise<boolean>;
-  write(base64: string, statusTimeoutMs: number, writeTimeoutMs: number): Promise<BtWriteResult>;
+  /** chunkPauseMs: 0 = full speed (RFCOMM flow control); >0 = compatibility pacing per 512-byte chunk. */
+  write(base64: string, statusTimeoutMs: number, writeTimeoutMs: number, chunkPauseMs: number): Promise<BtWriteResult>;
   addListener(event: "onDeviceFound" | "onBondStateChanged", cb: (d: BtDevice) => void): Subscription;
   addListener(event: "onDiscoveryFinished", cb: () => void): Subscription;
   addListener(event: "onDisconnected", cb: (e: { address: string }) => void): Subscription;

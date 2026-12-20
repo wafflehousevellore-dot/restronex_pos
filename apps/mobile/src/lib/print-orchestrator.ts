@@ -18,8 +18,16 @@ export interface NativePrinterLike {
   connectedAddress(): string | null;
   connect(address: string, timeoutMs: number): Promise<unknown>;
   disconnect(): Promise<unknown>;
-  write(base64: string, statusTimeoutMs: number, writeTimeoutMs: number): Promise<{ bytesWritten: number; statusByte: number | null }>;
+  write(
+    base64: string,
+    statusTimeoutMs: number,
+    writeTimeoutMs: number,
+    chunkPauseMs: number
+  ): Promise<{ bytesWritten: number; statusByte: number | null }>;
 }
+
+/** Pacing used by "compatibility mode" (the pre-Phase-9 fixed behaviour). */
+export const COMPATIBILITY_CHUNK_PAUSE_MS = 20;
 
 export interface ApiLike {
   post<T>(path: string, body?: unknown, idempotencyKey?: string): Promise<T>;
@@ -47,6 +55,8 @@ export function createPrintOrchestrator(deps: {
   api: ApiLike;
   printJobsPath: string;
   getRememberedAddress: () => Promise<string | null>;
+  /** 0 = full speed; COMPATIBILITY_CHUNK_PAUSE_MS when the printer is in compatibility mode. */
+  getChunkPauseMs?: () => Promise<number>;
 }) {
   const { native, api, printJobsPath } = deps;
 
@@ -106,7 +116,8 @@ export function createPrintOrchestrator(deps: {
 
     try {
       const bytes = Math.floor((job.escPosBase64.length * 3) / 4);
-      const res = await native!.write(job.escPosBase64, STATUS_TIMEOUT_MS, writeTimeoutMs(bytes));
+      const pauseMs = (await deps.getChunkPauseMs?.().catch(() => 0)) ?? 0;
+      const res = await native!.write(job.escPosBase64, STATUS_TIMEOUT_MS, writeTimeoutMs(bytes), pauseMs);
       const verdict = interpretPaperStatus(res.statusByte);
       await ack(verdict.status, verdict.status === "PRINTED" ? undefined : verdict.message);
       return { status: verdict.status, message: verdict.message, jobId };

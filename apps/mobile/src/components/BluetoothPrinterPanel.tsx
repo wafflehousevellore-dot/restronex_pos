@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Switch, Text, View } from "react-native";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import { useThemeColors } from "@/theme/ThemeProvider";
 import { Badge, Button, Card } from "@/components/ui";
@@ -134,7 +134,12 @@ export function BluetoothPrinterPanel({ api, outletId, serverPrinters, canEdit, 
     setBusy(d.address);
     try {
       await BtPrinterNative!.connect(d.address, CONNECT_TIMEOUT_MS);
-      const p = { name: d.name || d.address, address: d.address };
+      const p: RememberedPrinter = {
+        name: d.name || d.address,
+        address: d.address,
+        // keep the compatibility choice when re-selecting the same printer
+        compatibilityMode: remembered?.address === d.address ? remembered.compatibilityMode : undefined,
+      };
       await rememberPrinter(p);
       setRemembered(p);
       setConnected(true);
@@ -240,6 +245,25 @@ export function BluetoothPrinterPanel({ api, outletId, serverPrinters, canEdit, 
             </View>
           ) : null}
           {lastResult ? <Text style={{ color: c.textSecondary, fontSize: 12 }}>Last test: {lastResult}</Text> : null}
+          {remembered ? (
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: c.textPrimary, fontSize: 13, fontWeight: "700" }}>Compatibility mode</Text>
+                <Text style={{ color: c.textSecondary, fontSize: 11 }}>
+                  Slower printing. Turn on only if receipts come out cut off or garbled.
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Compatibility mode"
+                value={Boolean(remembered.compatibilityMode)}
+                onValueChange={(on) => {
+                  const next = { ...remembered, compatibilityMode: on };
+                  setRemembered(next);
+                  void rememberPrinter(next);
+                }}
+              />
+            </View>
+          ) : null}
         </>
       )}
     </Card>

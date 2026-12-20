@@ -2,7 +2,13 @@ import { PermissionsAndroid, Platform } from "react-native";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import { BtPrinterNative, type BtDevice } from "../../modules/restronex-bt-printer";
 import { getCachedJson, setCachedJson } from "./storage";
-import { createPrintOrchestrator, type ApiLike, type MobilePrintResult, type PrintRequest } from "./print-orchestrator";
+import {
+  COMPATIBILITY_CHUNK_PAUSE_MS,
+  createPrintOrchestrator,
+  type ApiLike,
+  type MobilePrintResult,
+  type PrintRequest,
+} from "./print-orchestrator";
 
 export type { MobilePrintResult } from "./print-orchestrator";
 
@@ -11,6 +17,8 @@ const REMEMBERED_KEY = "restronex_bt_printer";
 export interface RememberedPrinter {
   name: string;
   address: string;
+  /** Slower, paced Bluetooth writes for printers that garble or drop data at full speed. */
+  compatibilityMode?: boolean;
 }
 
 export function isBluetoothPrintingAvailable(): boolean {
@@ -60,6 +68,7 @@ function orchestrator(api: ApiLike) {
     api,
     printJobsPath: API_ENDPOINTS.printJobs,
     getRememberedAddress: async () => (await getRememberedPrinter())?.address ?? null,
+    getChunkPauseMs: async () => ((await getRememberedPrinter())?.compatibilityMode ? COMPATIBILITY_CHUNK_PAUSE_MS : 0),
   });
 }
 

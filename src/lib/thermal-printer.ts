@@ -533,28 +533,30 @@ export function formatThermalReceipt(
 
 /**
  * Printer-ready receipt. ASCII receipts keep the compact native-text ESC/POS stream.
- * Receipts with Tamil (or any non-ASCII) text are rendered as ESC/POS raster lines with the
- * bundled Noto Sans Tamil font, because printer code pages cannot show them. If rendering
- * fails, the text stream is kept so a receipt still prints, and `rendering` says so.
+ * Receipts with Tamil (or any non-ASCII) text use mixed encoding: ASCII lines stay native
+ * text, and only lines containing Tamil are rendered as ESC/POS raster lines with the bundled
+ * Noto Sans Tamil font, because printer code pages cannot show them. (Before Phase 9 every
+ * line was rasterized, ~7x more data and paper-feed time.) If rendering fails, the text
+ * stream is kept so a receipt still prints, and `rendering` says so.
  */
 export async function formatThermalReceiptForPrinter(
   input: ThermalReceiptInput,
   paperWidth: "58mm" | "80mm" = "80mm"
 ): Promise<ReturnType<typeof formatThermalReceipt> & { rendering: "TEXT" | "RASTER" | "TEXT_FALLBACK" }> {
   const formatted = formatThermalReceipt(input, paperWidth);
-  const { needsRasterReceipt, rasterizeLines } = await import("./receipt-raster");
+  const { needsRasterReceipt, encodeMixedLines } = await import("./receipt-raster");
   if (!needsRasterReceipt(formatted.textLines)) return { ...formatted, rendering: "TEXT" };
   try {
     const { preQrLines, qrLines, postQrLines } = formatted.sections;
     const cols = formatted.columns;
     const chunks: Buffer[] = [Buffer.from([0x1b, 0x40])]; // ESC @
-    chunks.push(await rasterizeLines(preQrLines, cols, formatted.paperWidth));
+    chunks.push(await encodeMixedLines(preQrLines, cols, formatted.paperWidth));
     if (input.qrData) {
-      chunks.push(await rasterizeLines(qrLines, cols, formatted.paperWidth, preQrLines.length));
+      chunks.push(await encodeMixedLines(qrLines, cols, formatted.paperWidth, preQrLines.length));
       const qr = buildEscPosQrRasterCentered(input.qrData, formatted.paperWidth === "58mm");
       if (qr.length > 0) chunks.push(qr);
     }
-    chunks.push(await rasterizeLines(postQrLines, cols, formatted.paperWidth, preQrLines.length + qrLines.length));
+    chunks.push(await encodeMixedLines(postQrLines, cols, formatted.paperWidth, preQrLines.length + qrLines.length));
     chunks.push(Buffer.from([0x0a, 0x0a, 0x0a]), Buffer.from([0x1d, 0x56, 0x42, 0x00])); // feed + partial cut
     return { ...formatted, escPosBase64: Buffer.concat(chunks).toString("base64"), rendering: "RASTER" };
   } catch (err) {
