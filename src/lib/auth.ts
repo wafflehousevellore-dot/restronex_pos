@@ -179,6 +179,13 @@ export type AuthDiagnosticCode =
   | "AUTH_IDENTITY_MISMATCH"
   | "AUTH_NO_MEMBERSHIP";
 
+/** The RestroNex user already linked to a verified Clerk user ID (RLS: signup_flow, by clerkId). */
+function findUserByClerkId(clerkUserId: string) {
+  return withRlsTransaction({ clerkUserId, userEmail: null, accessMode: "signup_flow" }, (tx) =>
+    tx.user.findUnique({ where: { clerkId: clerkUserId } })
+  );
+}
+
 async function getSessionUncached(): Promise<{
   user: SessionUser | null;
   userId: string | null;
@@ -196,9 +203,16 @@ async function getSessionUncached(): Promise<{
     let clerkUserId: string | null = authResult?.userId ?? null;
     let orgId: string | null = (authResult as any)?.orgId ?? null;
     let clerkUser: Awaited<ReturnType<typeof currentUser>> = null;
+    // Returning user already linked to this Clerk ID (looked up by the verified session claim).
+    let knownUser: Awaited<ReturnType<typeof findUserByClerkId>> = null;
 
     if (clerkUserId) {
-      clerkUser = await currentUser();
+      // Phase 9: currentUser() is an HTTP call to the Clerk Backend API (~200-400 ms) that ran on
+      // every page render and API request. Its profile data is only needed to provision or link
+      // a user, and for the platform-owner email-verification check, so skip it for a linked,
+      // non-admin user. The session itself is still verified by auth() above.
+      knownUser = await findUserByClerkId(clerkUserId).catch(() => null);
+      if (!knownUser || knownUser.isPlatformAdmin) clerkUser = await currentUser();
     } else {
       const h = await headers();
       const authHeader = h.get("authorization") || h.get("Authorization") || "";
@@ -220,8 +234,13 @@ async function getSessionUncached(): Promise<{
               clerkUserId = verified.sub;
               orgId = (verified as any)?.org_id ?? null;
               try {
-                const client = await clerkClient();
-                clerkUser = await client.users.getUser(clerkUserId);
+                // Same fast path as the cookie session: skip the Clerk Backend API call for a
+                // linked, non-admin user (the JWT signature was just verified locally).
+                knownUser = await findUserByClerkId(clerkUserId).catch(() => null);
+                if (!knownUser || knownUser.isPlatformAdmin) {
+                  const client = await clerkClient();
+                  clerkUser = await client.users.getUser(clerkUserId);
+                }
               } catch {
                 // Non-fatal if user already exists in Postgres; fallback handled below
                 clerkUser = null;
@@ -334,7 +353,7 @@ async function getSessionUncached(): Promise<{
 
       let dbUser: Awaited<ReturnType<typeof provisionOrFindUser>>;
       try {
-        dbUser = await provisionOrFindUser();
+        dbUser = knownUser ?? (await provisionOrFindUser());
       } catch (userErr: any) {
         if (userErr?.code !== "P2002") throw userErr;
         dbUser = await withRlsTransaction(
@@ -461,7 +480,7 @@ async function getSessionUncached(): Promise<{
                     name: org.name || "My Restaurant",
                     slug,
                     businessType: "Restaurant",
-                    email: email || "owner@restronex.local",
+                    email: email || dbUser.email || "owner@restronex.local",
                     phone: "+91 90000 00000",
                     ownerUserId: dbUser.id,
                     ensurePendingSubscription: true,

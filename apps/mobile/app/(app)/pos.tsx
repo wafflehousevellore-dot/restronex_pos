@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useThemeColors } from "@/theme/ThemeProvider";
 import { FlatList, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -109,10 +109,15 @@ export default function PosScreen() {
     // overwrites a saved draft, and one user's cart is never written under another key.
     if (!draftKey || draftLoadedFor.current !== draftKey) return;
     void setCachedJson(draftKey, cart);
-  }, [cart]);
+  }, [cart, draftKey]);
 
-  const categories = menuQuery.data?.categories ?? [];
-  const items = (menuQuery.data?.items ?? []).filter((i) => i.isAvailable !== false);
+  // Stable references: rebuilding these arrays on every render made `filteredItems` (and so
+  // the product grid's data) change on every cart tap and keystroke, re-rendering every card.
+  const categories = useMemo(() => menuQuery.data?.categories ?? [], [menuQuery.data]);
+  const items = useMemo(
+    () => (menuQuery.data?.items ?? []).filter((i) => i.isAvailable !== false),
+    [menuQuery.data]
+  );
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -123,7 +128,7 @@ export default function PosScreen() {
     });
   }, [items, selectedCategory, search]);
 
-  const addToCart = (
+  const addToCart = useCallback((
     item: MenuItemDTO,
     variant?: { id: string; name: string; pricePaise: number },
     addons?: Array<{ id: string; name: string; pricePaise: number }>
@@ -156,7 +161,36 @@ export default function PosScreen() {
         },
       ];
     });
-  };
+  }, []);
+
+  const renderProduct = useCallback(
+    ({ item }: { item: MenuItemDTO }) => (
+      <Pressable
+        style={{ flex: 1 }}
+        onPress={() => {
+          if ((item.variants && item.variants.length > 0) || (item.addons && item.addons.length > 0)) {
+            setSelectedAddonIds([]);
+            setVariantTarget(item);
+          } else {
+            addToCart(item);
+          }
+        }}
+      >
+        <Card style={{ gap: 6, minHeight: 104, justifyContent: "space-between" }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <Badge label={item.isVeg ? "VEG" : "NON-VEG"} tone={item.isVeg ? "success" : "danger"} />
+          </View>
+          <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 14 }} numberOfLines={2}>
+            {item.name}
+          </Text>
+          <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 15 }}>
+            {formatMoney(item.pricePaise)}
+          </Text>
+        </Card>
+      </Pressable>
+    ),
+    [addToCart, colors.primary, colors.textPrimary]
+  );
 
   const updateLineQty = (idx: number, nextQty: number) => {
     setCart((prev) => {
@@ -449,31 +483,11 @@ export default function PosScreen() {
             key={isTablet ? "tablet" : "phone"}
             columnWrapperStyle={{ gap: 10 }}
             contentContainerStyle={{ gap: 10, paddingBottom: 24 }}
-            renderItem={({ item }) => (
-              <Pressable
-                style={{ flex: 1 }}
-                onPress={() => {
-                  if ((item.variants && item.variants.length > 0) || (item.addons && item.addons.length > 0)) {
-                    setSelectedAddonIds([]);
-                    setVariantTarget(item);
-                  } else {
-                    addToCart(item);
-                  }
-                }}
-              >
-                <Card style={{ gap: 6, minHeight: 104, justifyContent: "space-between" }}>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                    <Badge label={item.isVeg ? "VEG" : "NON-VEG"} tone={item.isVeg ? "success" : "danger"} />
-                  </View>
-                  <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 14 }} numberOfLines={2}>
-                    {item.name}
-                  </Text>
-                  <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 15 }}>
-                    {formatMoney(item.pricePaise)}
-                  </Text>
-                </Card>
-              </Pressable>
-            )}
+            renderItem={renderProduct}
+            initialNumToRender={12}
+            maxToRenderPerBatch={12}
+            windowSize={7}
+            removeClippedSubviews
           />
         </View>
 
