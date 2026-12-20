@@ -2,21 +2,24 @@
 
 import React, { useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { 
-  X, 
-  Printer, 
-  Copy, 
-  Check, 
-  ExternalLink, 
-  Sparkles, 
-  Utensils 
+import {
+  X,
+  Printer,
+  Copy,
+  Check,
+  ExternalLink,
+  RefreshCw,
 } from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { escapeHtml } from "@/lib/html-escape";
 
 interface TableQrModalProps {
   table: any | null;
   outletName?: string;
   tenantName?: string;
   onClose: () => void;
+  /** Called with the updated table after its QR code was rotated. */
+  onRotated?: (table: any) => void;
 }
 
 export function TableQrModal({
@@ -24,8 +27,11 @@ export function TableQrModal({
   outletName,
   tenantName,
   onClose,
+  onRotated,
 }: TableQrModalProps) {
   const [copied, setCopied] = useState(false);
+  const [rotating, setRotating] = useState(false);
+  const [rotateError, setRotateError] = useState<string | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
 
   if (!table) return null;
@@ -39,6 +45,35 @@ export function TableQrModal({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleRotate = async () => {
+    if (
+      !window.confirm(
+        `Create a new QR code for table ${table.number}? The current QR code (including any printed stickers) stops working immediately.`
+      )
+    ) {
+      return;
+    }
+    setRotating(true);
+    setRotateError(null);
+    try {
+      const res = await apiFetch("/api/tables", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tableId: table.id, action: "ROTATE_QR" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.table?.qrToken) {
+        setRotateError(json?.error || "Could not rotate the QR code.");
+        return;
+      }
+      onRotated?.(json.table);
+    } catch {
+      setRotateError("Could not rotate the QR code. Check your connection and try again.");
+    } finally {
+      setRotating(false);
+    }
+  };
+
   const handlePrintTent = () => {
     const printContent = printRef.current;
     if (!printContent) return;
@@ -49,7 +84,7 @@ export function TableQrModal({
     win.document.write(`
       <html>
         <head>
-          <title>Table ${table.number} QR Standee - ${outletName || "RestroNex"}</title>
+          <title>Table ${escapeHtml(table.number)} QR Standee - ${escapeHtml(outletName || "RestroNex")}</title>
           <style>
             @page { size: auto; margin: 10mm; }
             body { 
@@ -122,10 +157,10 @@ export function TableQrModal({
         </head>
         <body>
           <div class="tent-card">
-            <div class="brand">${tenantName || outletName || "RESTRONEX"}</div>
-            <div class="outlet">${outletName || "Dine-in"} • ${table.area || "Main Hall"}</div>
-            
-            <div class="table-badge">TABLE ${table.number}</div>
+            <div class="brand">${escapeHtml(tenantName || outletName || "RESTRONEX")}</div>
+            <div class="outlet">${escapeHtml(outletName || "Dine-in")} • ${escapeHtml(table.area || "Main Hall")}</div>
+
+            <div class="table-badge">TABLE ${escapeHtml(table.number)}</div>
 
             <div class="qr-box">
               ${printContent.querySelector("svg")?.outerHTML || ""}
@@ -226,6 +261,22 @@ export function TableQrModal({
               <span>{copied ? "Copied" : "Copy"}</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => void handleRotate()}
+            disabled={rotating}
+            className="w-full py-2 bg-white hover:bg-amber-50 text-[#8A4B08] border border-amber-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            title="Replace this table's QR code (use if a sticker was lost or copied)"
+          >
+            <RefreshCw className={`h-4 w-4 ${rotating ? "animate-spin" : ""}`} />
+            <span>{rotating ? "Rotating…" : "Rotate QR code"}</span>
+          </button>
+          {rotateError ? (
+            <p role="alert" className="text-[11px] text-red-600 text-center">
+              {rotateError}
+            </p>
+          ) : null}
 
           <a
             href={qrUrl}

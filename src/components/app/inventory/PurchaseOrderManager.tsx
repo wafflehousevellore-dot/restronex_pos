@@ -16,6 +16,7 @@ import {
   FileText 
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { escapeHtml } from "@/lib/html-escape";
 
 interface PurchaseOrderManagerProps {
   suppliers: any[];
@@ -269,7 +270,7 @@ export function PurchaseOrderManager({
     win.document.write(`
       <html>
         <head>
-          <title>Purchase Order ${po.poNumber}</title>
+          <title>Purchase Order ${escapeHtml(po.poNumber)}</title>
           <style>
             body { font-family: monospace; padding: 20px; color: #172B25; }
             h2 { margin-bottom: 4px; }
@@ -280,11 +281,11 @@ export function PurchaseOrderManager({
           </style>
         </head>
         <body>
-          <h2>PURCHASE ORDER: ${po.poNumber}</h2>
-          <div>Supplier: <strong>${po.supplier?.name}</strong></div>
-          <div>Phone: ${po.supplier?.phone || "N/A"}</div>
+          <h2>PURCHASE ORDER: ${escapeHtml(po.poNumber)}</h2>
+          <div>Supplier: <strong>${escapeHtml(po.supplier?.name)}</strong></div>
+          <div>Phone: ${escapeHtml(po.supplier?.phone || "N/A")}</div>
           <div>Date: ${new Date(po.createdAt).toLocaleDateString()}</div>
-          ${po.expectedDeliveryDate ? `<div>Expected Delivery: ${po.expectedDeliveryDate}</div>` : ""}
+          ${po.expectedDeliveryDate ? `<div>Expected Delivery: ${escapeHtml(po.expectedDeliveryDate)}</div>` : ""}
           <table>
             <thead>
               <tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Subtotal</th></tr>
@@ -292,8 +293,8 @@ export function PurchaseOrderManager({
             <tbody>
               ${(po.items || []).map((it: any) => `
                 <tr>
-                  <td>${it.productName || it.name || "Item"}</td>
-                  <td>${it.quantity} ${it.unit}</td>
+                  <td>${escapeHtml(it.productName || it.name || "Item")}</td>
+                  <td>${escapeHtml(it.quantity)} ${escapeHtml(it.unit)}</td>
                   <td>${formatINR(it.unitCostPaise ?? it.unitPricePaise ?? 0)}</td>
                   <td>${formatINR(it.totalPaise ?? it.subtotalPaise ?? 0)}</td>
                 </tr>

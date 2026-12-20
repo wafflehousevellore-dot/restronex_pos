@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { apiFetch } from "@/lib/api";
+import { escapeHtml } from "@/lib/html-escape";
 import { 
   Utensils, 
   Layers, 
@@ -295,7 +296,7 @@ export function TablesClient() {
     win.document.write(`
       <html>
         <head>
-          <title>${type === "KOT" ? "Kitchen Order Ticket" : "Guest Bill"} - Table ${table.number}</title>
+          <title>${type === "KOT" ? "Kitchen Order Ticket" : "Guest Bill"} - Table ${escapeHtml(table.number)}</title>
           <style>
             @page { size: 80mm auto; margin: 2mm; }
             body { 
@@ -315,19 +316,19 @@ export function TablesClient() {
           </style>
         </head>
         <body>
-          <div class="center title">${type === "KOT" ? "KITCHEN ORDER TICKET (KOT)" : (currentOutlet?.name || "RESTRONEX")}</div>
-          <div class="center">${type === "KOT" ? "DINE-IN ORDER" : (currentOutlet?.city || "")}</div>
+          <div class="center title">${type === "KOT" ? "KITCHEN ORDER TICKET (KOT)" : escapeHtml(currentOutlet?.name || "RESTRONEX")}</div>
+          <div class="center">${type === "KOT" ? "DINE-IN ORDER" : escapeHtml(currentOutlet?.city || "")}</div>
           <div class="divider"></div>
-          <div><strong>TABLE: ${table.number}</strong> (${table.area || "Main Hall"})</div>
-          <div>ORDER: #${order.orderNumber || order.id.slice(-6).toUpperCase()}</div>
+          <div><strong>TABLE: ${escapeHtml(table.number)}</strong> (${escapeHtml(table.area || "Main Hall")})</div>
+          <div>ORDER: #${escapeHtml(order.orderNumber || order.id.slice(-6).toUpperCase())}</div>
           <div>TIME: ${new Date().toLocaleTimeString()}</div>
-          ${table.waiterName ? `<div>WAITER: ${table.waiterName}</div>` : ""}
+          ${table.waiterName ? `<div>WAITER: ${escapeHtml(table.waiterName)}</div>` : ""}
           <div class="divider"></div>
           ${items
             .map(
               (item: any) => `
             <div class="item-row">
-              <span>${item.quantity}x ${item.name || "Item"}</span>
+              <span>${escapeHtml(item.quantity)}x ${escapeHtml(item.name || "Item")}</span>
               ${type === "BILL" ? `<span>${formatINR(item.pricePaise * item.quantity)}</span>` : ""}
             </div>
           `
@@ -582,6 +583,11 @@ export function TablesClient() {
           outletName={currentOutletName}
           tenantName={tenantName}
           onClose={() => setQrModalTable(null)}
+          onRotated={(updated) => {
+            setQrModalTable({ ...qrModalTable, ...updated });
+            showToast("success", `New QR code created for table ${updated.number}. Print and replace the old sticker.`);
+            void loadData();
+          }}
         />
       )}
 
