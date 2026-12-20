@@ -1,0 +1,185 @@
+# RestroNex — Master FRD Audit & Remediation
+
+Date: 20 Dec 2026. Branch `audit/master-frd` (worktree `master-frd`), built on `fix/phase-9-android-auth-print-perf` @ `3f6677b` (release `f63654a` + Phase 9). Test server port **3010** (3001 avoided). **No Production deployment, configuration, data or migration change was made.**
+
+Status vocabulary: **PASS** (verified with evidence) · **FAIL** · **BLOCKED** (external access/owner action) · **NOT TESTED** · **NOT IMPLEMENTED**.
+
+## 1. Executive summary
+- **One P0 found and fixed:** a pre-registration **account takeover** through the legacy password routes (FRD-SEC-01). It was reproduced on the code Production runs (attacker obtained the victim's user ID) and is closed on this branch. Production check (read-only): no Clerk-linked account carries a password hash, so it has **not been exploited**.
+- **Four P2s fixed:**
+  - stored XSS / privilege escalation in three same-origin print windows (FRD-SEC-02);
+  - Super Admin could assign roles with no permissions (FRD-AUTH-02);
+  - subscription expiry not enforced for sales outside the web pages (FRD-SUB-01);
+  - Phase 9 web build would fail on Vercel (FRD-BUILD-01).
+- **One P3 fixed:** pg concurrent-query deprecation, which throws in pg@9 (FRD-DB-01). **Feature added:** Rotate QR code button (FRD-QR-01).
+- **One P1 is fixed on a different branch:** onboarding wizard staff roles, `audit/final-customer-handover` `15afad1`. It is **not merged here**, pending your decision.
+- **Release recommendation:** see §17.
+
+**Software regression on this branch:** browser E2E **42/42** (0 retries, plus 1 opt-in skip); database regression **47/47**; all unit and script suites pass; web and mobile type checks clean; production build passes.
+
+## 2. Repository and architecture inventory
+| Item | Count / fact |
+|---|---|
+| Web pages (`page.tsx`) | 121 |
+| API routes (`route.ts`) | 125. Largest groups: platform 17, webhooks 8, staff 7, payments 7, customers 6, whatsapp 5, subscription 5, checkout 5 |
+| Prisma models | 79; Supabase migrations 15 (8 applied on Production) |
+| Mobile screens (Expo Router) | 25 (Android package `com.restronex.mobile`, APK 1.2.2 built, not published) |
+| Test assets | 73 `scripts/test-*.ts`, 14 Playwright specs (+3 opt-in perf), 44 database regression suites in the runner |
+| Stack | Next.js 16 (webpack) on Vercel; Supabase PostgreSQL 17 with RLS + FORCE RLS (79/79 tables, 315 policies) through the `restronex_app` role (NOBYPASSRLS); Clerk auth; Razorpay; Sentry |
+| Active work preserved | worktrees `phase9-android-perf` (E2E verification session), `final-handover-audit`, `deploy-fdee668` (handover session's on-hold web deploy, port 3001), 13 older worktrees left untouched; main checkout `restronex` has 421 pre-existing uncommitted changes, not touched |
+
+## 3. Feature inventory and verification matrix
+| Module | Feature | Status | Evidence / note |
+|---|---|---|---|
+| A Public website | Home, pricing, features, legal, download | PASS | Production smoke 200; E2E L (responsive, no horizontal overflow) |
+| A | Lighthouse-class metrics | PASS (local) | Phase 9 profile: public TTFB 1–60 ms, CLS ≤ 0.02 |
+| A | SEO metadata, accessibility audit | NOT TESTED | No accessibility tooling run |
+| B Auth | Clerk email+password, Google, email code, device verification | PASS | E2E A; emulator device tests; Production Clerk config read |
+| B | Legacy password sign-up/sign-in | **FAIL → FIXED** (FRD-SEC-01) | `legacy-auth-takeover.spec.ts` fails on old code, passes now |
+| B | Session expiry, revocation, account switching (Android) | PASS (emulator, Staging) | 13/13 device cases (Phase 9) |
+| B | Protected routes/APIs (401/403) | PASS | E2E A; route-guard scan (125 routes, all guarded or public by design) |
+| B | Tenant/outlet isolation | PASS | RLS suites; E2E staff RBAC; table/QR cross-tenant |
+| B | Role permissions | PASS with defect fixed (FRD-AUTH-02) | `test-frd-assignable-roles.ts` |
+| C Onboarding | Self-serve registration → checkout → 10 steps | PASS | E2E B |
+| C | Wizard staff roles (Manager / Kitchen Chef) | **FAIL** here, fixed on `audit/final-customer-handover` (P1) | not merged into this branch |
+| C | Multiple outlets, plan outlet limit | PASS | E2E B |
+| D Super Admin | Guards on all 17 platform routes (+2FA) | PASS | route scan; 403 unauthenticated |
+| D | Assign staff roles | FIXED (FRD-AUTH-02) | |
+| D | Cloudflare usage "policy update" | NOT IMPLEMENTED | POST returns success but changes nothing (P3) |
+| D | Platform UI end-to-end | NOT TESTED | no Playwright coverage, needs a platform-owner test identity with 2FA |
+| E POS | Search, variants, add-ons, hold/resume, split payment, GST, idempotency | PASS | E2E E; orders RLS suite |
+| E | Subscription enforcement for new sales | **FAIL → FIXED** (FRD-SUB-01) | orders suite scenario 13 (fails on old code) |
+| E | Refund bounds | PASS | E2E J |
+| F Menu | Categories, items, variants, availability, paise precision | PASS | E2E D |
+| F | Image upload (Supabase Storage, MIME/size checks) | PASS (code) | no E2E |
+| G Tables/QR | CRUD, transfer, close, cancel release, opaque tokens, rotation, disable | PASS | E2E J (4 journeys) |
+| G | Rotate QR from the UI | **NOT IMPLEMENTED → ADDED** (FRD-QR-01) | |
+| G | Merge tables | PASS (code) | API only |
+| G | Split table bill | NOT IMPLEMENTED | |
+| G | QR image download | NOT IMPLEMENTED | print only |
+| G | Guest orders blocked when subscription expired | BLOCKED | needs a reviewed migration (public_qr cannot read Subscription) |
+| H KDS | Accept → Preparing → Ready → Completed, rush, live stream | PASS | E2E F |
+| H | Multi-station routing | NOT TESTED | |
+| I Inventory | Stock in/out, suppliers, POs, wholesale, insufficient stock, ledger | PASS | E2E G; DB stock-ledger suites |
+| J Payments | Razorpay order + signature + webhook HMAC + dedupe | PASS (test mode / mock) | E2E J; payment-security + webhook suites |
+| J | Live payments | BLOCKED | no real charges by rule |
+| K Printing | 58/80 mm ESC/POS, Tamil raster, mixed encoding | PASS (software) | Tamil test 8/8; E2E I |
+| K | EC58B physical speed and quality | BLOCKED | no printer |
+| L Android | Fresh install, login, logout, isolation, token refresh | PASS (emulator) / BLOCKED (physical, Production accounts) | Phase 9 + APK 1.2.2 gate |
+| M Reports | Tabs, filters, CSV export | PASS | E2E K |
+| N Integrations | WhatsApp, Swiggy/Zomato, email | NOT CONFIGURED | credentials/approvals missing |
+| N | Sentry | PASS (config) | fallback DSN; alert delivery NOT TESTED |
+
+## 4. Functional requirements: verification summary
+| Requirement area | PASS | FAIL (open) | BLOCKED | NOT TESTED | NOT IMPLEMENTED |
+|---|---|---|---|---|---|
+| Auth, roles, isolation | ✔ (after fixes) | wizard roles (P1, fixed on another branch) | Production sign-in on a real phone | — | — |
+| Onboarding / outlets | ✔ | see above | — | — | — |
+| Super Admin | guards, 2FA, roles | — | — | UI end-to-end | Cloudflare policy action |
+| POS / billing / payments | ✔ | — | live payments | — | — |
+| Menu / tables / QR / KDS | ✔ | — | guest-order subscription gate (migration) | KDS multi-station | split bill, QR image download |
+| Inventory / reports | ✔ | — | — | — | — |
+| Printing | ✔ software | — | EC58B physical | — | — |
+| Android | ✔ emulator | — | physical phone, Production accounts | — | iOS native app |
+| Integrations | Clerk, Razorpay (test), Sentry config | — | WhatsApp, Swiggy, Zomato (NOT CONFIGURED) | email delivery | — |
+
+## 5. Defect register
+| ID | Sev | Module | Finding | Status |
+|---|---|---|---|---|
+| FRD-SEC-01 | **P0** | Auth | `/api/auth/sign-up` created password users with no email verification; a later Clerk sign-up with the same verified email linked to that row, so the squatter's password signed in as the real owner | **FIXED** `0581083` |
+| FRD-ONB-01 | **P1** | Onboarding | Wizard saves "Manager"/"Kitchen Chef" as roles with no permissions | FIXED on `audit/final-customer-handover` `15afad1`; **not merged here** |
+| FRD-SEC-02 | P2 | Tables, inventory UI | Stored XSS in three same-origin print windows; staff-editable text ran as script in whoever printed (e.g. the Owner) | **FIXED** `fd5c2f3` |
+| FRD-AUTH-02 | P2 | Super Admin | Could assign HEAD_OFFICE/OUTLET_MANAGER (no permissions); could not assign MANAGER, INVENTORY_MANAGER, ACCOUNTANT | **FIXED** `b7c0cc6` |
+| FRD-SUB-01 | P2 | Billing | Expired subscription still able to create sales via API/Android | **FIXED** `e2773cd` (POS/Android/wholesale) |
+| FRD-SUB-02 | P2 | Guest QR | Guest orders not gated by subscription; public_qr cannot read Subscription | **BLOCKED**: needs a reviewed migration (SECURITY DEFINER check) |
+| FRD-BUILD-01 | P2 | Build | Phase 9 web build fails wherever mobile deps aren't installed (Vercel) | **FIXED** `6a279cb` |
+| FRD-DATA-01 | P2 | Production data | One active OUTLET_MANAGER membership has zero permissions | Owner decision (change the role in Super Admin; now possible) |
+| FRD-DB-01 | P3 | DB | pg concurrent-query deprecation (breaks on pg@9) | **FIXED** `52fb3a6`: 0 warnings in a full E2E run (was 1 per process) |
+| FRD-QR-01 | P3 | Tables | No UI to rotate a compromised QR code | **ADDED** `fd5c2f3` |
+| FRD-QR-02 | P3 | Production data | 14 legacy-format QR tokens (48-bit / 20-char) | Owner: rotate them with the new button after deploy |
+| FRD-QR-03 | P3 | DB | `qrToken` has no unique constraint | Needs a migration (BLOCKED) |
+| FRD-PLAT-01 | P3 | Super Admin | Cloudflare usage "policy update" is a stub that reports success | NOT IMPLEMENTED (documented) |
+| FRD-WEB-01 | P3 | Web | No Content-Security-Policy header; Clerk loaded on marketing pages (~127 KB raw) | Open (CSP needs third-party allow-list testing) |
+| FRD-TEST-01 | P2 | Tests | 51 `networkidle` waits broken by Clerk Protect polling | **FIXED** `3f6677b` (helper; no assertion removed) |
+| FRD-API-01 | P3 | Guest QR | Public GET returns internal tenant/outlet/table IDs | Open (no access follows; RLS + token gate writes) |
+
+## 6. Root-cause notes
+- **FRD-SEC-01:** two authentication systems coexisted. The legacy JWT password path was kept for old users, but its sign-up stayed open without email verification. `getSession` linked a verified Clerk identity to any existing row by email and kept that row's password hash.
+- **FRD-SEC-02:** print windows are built with `document.write` from template strings, so React's automatic escaping did not apply.
+- **FRD-SUB-01:** entitlement checks lived in page components (`/app/pos`, dashboard), not in the API routes the Android app uses.
+- **FRD-DB-01:** `Promise.all` over queries inside one interactive transaction sends several queries down one pg connection at once.
+- **FRD-BUILD-01:** a test used `typeof import()` on a React Native module, which pulled it into the web type check.
+
+## 7–8. Changes and commits (branch `audit/master-frd`, on top of `3f6677b`)
+| Commit | Files |
+|---|---|
+| `6a279cb` build fix | `scripts/test-phase9-mobile-session-isolation.ts` |
+| `0581083` P0 | `src/app/api/auth/sign-up/route.ts`, `src/app/api/auth/sign-in/route.ts`, `src/lib/auth.ts`, `tests/e2e/auth/legacy-auth-takeover.spec.ts`, `scripts/test-identity-tenant-outlet-rls-integration.ts` |
+| `b7c0cc6` roles | `src/app/api/platform/users/route.ts`, `src/app/platform/users/UsersAdminClient.tsx`, `scripts/test-frd-assignable-roles.ts` |
+| `e2773cd` subscription | `src/app/api/orders/route.ts`, `src/app/api/inventory/bulk-sales/route.ts`, `scripts/test-orders-rls-integration.ts` |
+| `52fb3a6` pg | `src/lib/db.ts`, `scripts/test-frd-pg-serialized-queries.ts` |
+| `fd5c2f3` XSS + rotate QR | `src/lib/html-escape.ts`, `src/components/app/tables/TableQrModal.tsx`, `src/components/app/tables/TablesClient.tsx`, `src/components/app/inventory/PurchaseOrderManager.tsx`, `scripts/test-frd-print-window-escaping.ts` |
+| `2a78a23` test alignment | `scripts/test-phase56-security.ts`, `scripts/test-authorization.ts`, `scripts/test-phase59-inventory-rls.ts` |
+
+Every fix has a regression test that **fails on the previous code**, demonstrated for SEC-01 (E2E), SUB-01 (200 ≠ 402), SEC-02 (unescaped interpolations listed) and roles.
+
+## 9. Test evidence (20 Dec 2026, port 3010, Staging Clerk dev instance, isolated local PostgreSQL)
+| Suite | Result |
+|---|---|
+| TypeScript (web, also without mobile deps) / mobile | PASS / PASS |
+| ESLint | 0 errors (existing warnings only) |
+| `next build` | PASS |
+| Browser E2E, full suite, 0 retries | **42 passed, 0 failed**, 1 opt-in skip (8.5 min) |
+| Database regression (disposable PG 17, port 55434) | **47/47** |
+| Unit/script: session isolation 14, Tamil receipt 8, print orchestrator 15, roles 4, pg queue 2, print escaping 4, WhatsApp token 6 | all PASS |
+| Production runtime check during E2E | 0 pg deprecation warnings, 0 unhandled errors in the server log |
+
+Caveat: the E2E used the opt-in resolver workaround for `cdn.protect.clerk.com` (hotspot DNS). The parallel verification session saw 2 TLS failures per run from that workaround after the host changed IP. **A clean run on router Wi-Fi is still required for the release gate.**
+
+## 10. Database and security
+- RLS + FORCE RLS 79/79 on Production and Staging; 315 policies; app role NOBYPASSRLS/NOSUPERUSER; 0 security advisors (read-only checks earlier today).
+- 125 API routes scanned: each is guarded (staff, platform with 2FA, cron secret, webhook signature) or public by design (health, QR token, invoice token, sign-in, app download).
+- Raw SQL is parameterised everywhere; no `eval`; `dangerouslySetInnerHTML` is used only for static or `JSON.stringify` content.
+- Production (read-only): 0 Clerk-linked users with a password hash, so FRD-SEC-01 has not been exploited. 1 legacy password user (non-Clerk) still works.
+
+## 11. Performance (measured)
+- Phase 9 (same base): authenticated TTFB 380–580 ms → 10–20 ms; POS interaction ≤ 48 ms (≤ 32 ms at 4× CPU throttle); CLS < 0.1 on all profiled pages.
+- Home initial JS 387 KB gzip.
+- Handover load test (local, single server): guest menu 1,482 req/s at p99 152 ms with 0 errors; 25 simultaneous duplicate POS orders produced 1 order.
+- **No claim of 5,000 concurrent users**: not measured on Production infrastructure (Vercel Hobby, Supabase Free).
+
+## 12. External integrations
+| Integration | Status |
+|---|---|
+| Clerk | PASS (Production config verified read-only; device verification works) |
+| Razorpay | PASS in test/mock mode; live: BLOCKED (no real charges) |
+| Sentry | Configured (fallback DSN); alert delivery NOT TESTED |
+| WhatsApp invoices | NOT CONFIGURED (Meta app, verification, template, env) |
+| Swiggy / Zomato | NOT CONFIGURED |
+| Email (transactional) | NOT TESTED |
+| Cloudflare R2 | NOT CONFIGURED (menu images use Supabase Storage, which works) |
+
+## 13. Physical-device acceptance
+**BLOCKED:** EC58B printer, Android phone, iPhone browser, real UPI/Razorpay payment. Checklists: `PHASE-9-CLIENT-ACCEPTANCE-CHECKLIST.md`, `PHYSICAL-DEVICE-ACCEPTANCE-CHECKLIST.md` (audit branch), `PHASE-6M-*` (gate session).
+
+## 14. Outstanding owner actions
+1. Decide whether to merge `audit/final-customer-handover` (P1 onboarding fix `15afad1` + tests) into this branch before release.
+2. Confirm router Wi-Fi so the browser gate can run without the DNS workaround.
+3. Approve the reviewed migration for FRD-SUB-02 and FRD-QR-03, if wanted.
+4. Change the existing OUTLET_MANAGER membership to a real role (Super Admin, after deploy).
+5. Rotate the 14 legacy QR codes (new button, after deploy) and reprint the stickers.
+6. Physical acceptance: EC58B, phone, real payment.
+7. Supabase backups (Free plan: manual only) and the paid-plan decision.
+8. Approve a Production web deploy of this branch, and publishing APK 1.2.2 (separately gated).
+
+## 15. Deployment readiness
+- **Web:** this branch is software-ready (all automated gates green locally) once FRD-ONB-01 is merged and the Wi-Fi E2E run is clean. No database migration is required for any fix here.
+- **Android:** APK 1.2.2 (`ff1ac6a2`) is unaffected by the web fixes (it uses the same APIs). Its own gate stays NOT READY TO PUBLISH pending physical tests.
+
+## 16. Rollback
+- **Web:** promote the current Production deployment `dpl_H2zyQ9ctnXCSjP6fH8d7BicVw5Fb` (no schema change to undo).
+- Disabling legacy sign-up only affects the `/api/auth/sign-up` endpoint; nothing in the live UI uses it (owners sign up through Clerk).
+- The subscription gate can be rolled back per route by removing `requireSubscription`.
+
+## 17. Final recommendation
+**Software fixes are verified; Production release is NOT yet approved.** The P0 account-takeover hole exists in Production today, so the highest-priority action is a gated web deploy of this branch, after (a) merging the P1 onboarding fix and (b) one clean full E2E run on router Wi-Fi. Physical-device acceptance and live integrations remain separate owner-run gates.
