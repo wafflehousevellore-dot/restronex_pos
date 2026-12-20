@@ -104,4 +104,15 @@ The first run of the new spec had **2 failures**. Both were investigated rather 
 - `2285d07` test(e2e): table management and QR guest ordering journeys
 - `548e320` docs(handover): correct staff role list
 
-**Production deploy of `c6de00a`: NOT DONE** (out of scope for Phase 8.1). Recommended before or soon after the first service, through the normal gates.
+## Production deployment (after the audit, on the owner's instruction)
+Approved by the owner after the audit ("Deploy after gates").
+
+| Item | Value |
+|---|---|
+| Source | `c01971d` (= `c6de00a` code + tests/docs), clean worktree `phase81-deploy-c01971d`, 0 local changes, no env files |
+| Gates | `tsc` clean; ESLint 0 errors; full E2E **41/41 PASS** (19.8 min, 0 retries); DB regression 43/43; Staging deploy `dpl_ELQxWY31pCJGYtPbRd4oDoNmDVpW` smoke-tested |
+| Production | `dpl_H2zyQ9ctnXCSjP6fH8d7BicVw5Fb` → www.restronexpos.com |
+| Smoke | health ok (DB healthy); 13 public pages 200; 8 protected APIs 401 (incl. `/api/tables`); invalid QR tokens 404; forged Razorpay webhook 401; refund GET 405; Android route still v1.1.0 (`9472f748…71a1`); Vercel runtime errors: none |
+| Rollback | promote `dpl_GxJdmX5bTMijxJ54mjqwPq2gnyYk` (web only; no DB change in this release) |
+
+No database migration, setting, environment variable or Production configuration was changed.

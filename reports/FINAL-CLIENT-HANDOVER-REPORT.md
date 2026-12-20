@@ -9,10 +9,10 @@ Legend: **PASS** (evidence captured) · **FAIL** · **BLOCKED** (named prerequis
 ## 1. Production identity — PASS
 | Item | Value |
 |---|---|
-| Deployment | `dpl_GxJdmX5bTMijxJ54mjqwPq2gnyYk` (target production, READY), www.restronexpos.com |
+| Deployment | `dpl_H2zyQ9ctnXCSjP6fH8d7BicVw5Fb` (Phase 8.1, source `c01971d`, 20 Dec 2026), www.restronexpos.com — previous: `dpl_GxJdmX5bTMijxJ54mjqwPq2gnyYk` (`bf4e30f`) |
 | Source commit | `bf4e30f5f5e3f42e666868ad608e1c33e036a569` (clean worktree `phase8-deploy-bf4e30f`, 0 changes) |
 | Release | Phase 8 (branch `release/phase-7-mobile-pos`); web `package.json` version 0.1.0 is not used as a release number |
-| Rollback | promote `dpl_5VnuP7wmC4hmewEWyNcuwn1BuTpk` (no DB change to undo) |
+| Rollback | promote `dpl_GxJdmX5bTMijxJ54mjqwPq2gnyYk` (no DB change to undo) |
 | Android on website | v1.1.0 / versionCode 2, SHA-256 `9472f748…71a1`, cert `a0e62adf…0f80` |
 
 ## 2. Production smoke test (read-only) — PASS

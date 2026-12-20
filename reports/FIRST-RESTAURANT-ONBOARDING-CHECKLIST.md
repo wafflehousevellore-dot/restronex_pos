@@ -21,7 +21,7 @@
 **If something fails**
 - Printer: use **Share invoice link / PDF**; record the type and status message shown; do not retry pairing PINs by guessing.
 - Payment/sign-in issue: stop, note the time and screen, check Vercel runtime errors.
-- Severe issue: rollback = promote `dpl_5VnuP7wmC4hmewEWyNcuwn1BuTpk` in Vercel (web only; no DB change).
+- Severe issue: rollback = promote `dpl_GxJdmX5bTMijxJ54mjqwPq2gnyYk` in Vercel (web only; no DB change).
 
 **Tell the owner**
 - WhatsApp invoices are not live yet; share link / PDF instead.
