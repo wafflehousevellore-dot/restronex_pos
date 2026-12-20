@@ -312,7 +312,13 @@ async function getSessionUncached(): Promise<{
                     userEmail: email.toLowerCase(),
                     accessMode: "signup_flow",
                   });
-                  u = await tx.user.update({ where: { id: emailMatch.id }, data: { clerkId: clerkUserId, avatarUrl, name } });
+                  // FRD-SEC-01: the row may have been registered with a password by someone
+                  // else before this verified Clerk owner arrived; drop any password so only
+                  // Clerk can sign in to the linked account.
+                  u = await tx.user.update({
+                    where: { id: emailMatch.id },
+                    data: { clerkId: clerkUserId, avatarUrl, name, passwordHash: null },
+                  });
                 } else {
                   u = emailMatch;
                 }

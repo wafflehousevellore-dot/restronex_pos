@@ -239,7 +239,7 @@ async function main() {
     let passed = 0;
     const pass = (label: string) => {
       passed += 1;
-      console.log(`  [PASS ${passed}/18] ${label}`);
+      console.log(`  [PASS ${passed}/19] ${label}`);
     };
 
     // 1. Invalid Clerk webhook signature rejected (401)
@@ -508,6 +508,7 @@ async function main() {
     pass("Transaction-local GUCs reset after COMMIT and ROLLBACK");
 
     // 17 & 18. Concurrent auth/onboarding/clerk requests & PG_POOL_MAX=1 burst without deadlocks
+    // FRD-SEC-01: unverified password registration is disabled; nothing may be created.
     res = await signUpPOST(
       new NextRequest("http://localhost/api/auth/sign-up", {
         method: "POST",
@@ -515,7 +516,19 @@ async function main() {
         body: JSON.stringify({ name: "Auth User", email: "authuser@test.local", password: "Password123!" }),
       })
     );
-    if (res.status !== 200) throw new Error(`signUpPOST failed (${res.status}): ${await res.text()}`);
+    assert.equal(res.status, 410, `legacy sign-up must be refused, got ${res.status}`);
+    const squat = await adminPool.query(`SELECT 1 FROM "User" WHERE lower(email) = 'authuser@test.local'`);
+    assert.equal(squat.rowCount, 0, "legacy sign-up must not create a user");
+
+    // A pre-existing legacy (non-Clerk) password user can still sign in through the RLS path...
+    const bcryptjs = (await import("bcryptjs")).default;
+    const legacyHash = await bcryptjs.hash("Password123!", 4);
+    await adminPool.query(
+      `INSERT INTO "User" ("id", "clerkId", "email", "name", "role", "isPlatformAdmin", "passwordHash", "updatedAt")
+       VALUES ('u_legacy_pw', NULL, 'authuser@test.local', 'Legacy User', 'OWNER', false, $1, (NOW() AT TIME ZONE 'UTC')),
+              ('u_linked_pw', 'clk_linked_pw', 'linked@test.local', 'Linked User', 'OWNER', false, $1, (NOW() AT TIME ZONE 'UTC'))`,
+      [legacyHash]
+    );
     res = await signInPOST(
       new NextRequest("http://localhost/api/auth/sign-in", {
         method: "POST",
@@ -523,7 +536,17 @@ async function main() {
         body: JSON.stringify({ email: "authuser@test.local", password: "Password123!" }),
       })
     );
-    if (res.status !== 200) throw new Error(`signUpPOST failed (${res.status}): ${await res.text()}`);
+    if (res.status !== 200) throw new Error(`legacy signInPOST failed (${res.status}): ${await res.text()}`);
+    // ...but a password stored on a Clerk-linked account is never accepted.
+    res = await signInPOST(
+      new NextRequest("http://localhost/api/auth/sign-in", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "linked@test.local", password: "Password123!" }),
+      })
+    );
+    assert.equal(res.status, 401, `password sign-in to a Clerk-linked account must be refused, got ${res.status}`);
+    pass("Legacy password auth: sign-up disabled, non-Clerk sign-in works, Clerk-linked password refused");
 
     setActor("clk_owner_a", "tenant_a");
     const [o1, o2, o3] = await Promise.all([
@@ -545,7 +568,7 @@ async function main() {
     assert.equal(unexpectedErrors.length, 0, `Unexpected errors: ${unexpectedErrors.join("\n")}`);
     console.log(
       "IDENTITY_TENANT_OUTLET_RLS_INTEGRATION_PASSED",
-      JSON.stringify({ passed, total: 18, unexpectedErrors: unexpectedErrors.length })
+      JSON.stringify({ passed, total: 19, unexpectedErrors: unexpectedErrors.length })
     );
   } finally {
     if (appPrisma) await appPrisma.$disconnect().catch(() => {});

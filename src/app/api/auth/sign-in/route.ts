@@ -10,7 +10,7 @@ import {
 } from "@/lib/auth";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 import { sanitizeNextPath } from "@/lib/security/safe-redirect";
-import { isLegacyPasswordMarker } from "@/lib/security/legacy-credentials";
+import { effectiveClerkId, isLegacyPasswordMarker } from "@/lib/security/legacy-credentials";
 import {
   buildRateLimitErrorResponse,
   checkRateLimit,
@@ -99,6 +99,17 @@ export async function POST(req: NextRequest) {
     );
 
     const user = authLookup.user;
+    // FRD-SEC-01: an account linked to Clerk signs in only through Clerk (verified email,
+    // device verification, breached-password checks). A password hash stored on such a row
+    // may have been set by someone else before the owner signed up, so it is never accepted.
+    // Same generic response as a wrong password, so this reveals nothing about the account.
+    if (user && effectiveClerkId(user.clerkId)) {
+      console.warn("[sign-in] legacy password sign-in refused for a Clerk-linked account");
+      if (ct.includes("form-urlencoded") || req.headers.get("accept")?.includes("text/html")) {
+        return NextResponse.redirect(new URL(`/sign-in?error=${encodeURIComponent("Invalid credentials")}`, req.url));
+      }
+      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+    }
     if (!user) {
       if (ct.includes("form-urlencoded") || req.headers.get("accept")?.includes("text/html")) {
         return NextResponse.redirect(new URL(`/sign-in?error=${encodeURIComponent("Invalid credentials")}`, req.url));
