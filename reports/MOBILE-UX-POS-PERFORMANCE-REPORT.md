@@ -43,3 +43,11 @@ Before: card-based form, no show/hide, no forgot password, "New Restaurant? Regi
 - Scripts: `test-mobile-ux-perf` 8/8, `test-phase9-mobile-session-isolation` 14, `test-mobile-theme-sync` 8, `test-frd-pg-serialized-queries` 2, `test-frd-legacy-session-guard` 14, `test-frd-assignable-roles` 4.
 - DB/RLS (self-hosted disposable PG 17, `LC_ALL=en_US.UTF-8` required): identity/tenant/outlet 21/21, payments-checkout-QR 20/20, final-app 9/9, menu-inventory, floor-KDS, postgres-rls, orders — all passed; `test-authorization` passed.
 - Not run: the full 50-suite DB batch, login/registration browser tests beyond auth.spec, any on-device test.
+
+## Function region (staged, NOT deployed or measured)
+Verified read-only on 21 Dec 2026: Production functions execute in Vercel `iad1` (response header `x-vercel-id` ends `::iad1::`, build output lists `[iad1]`), and the Supabase database `lyazkknncizzhqzamqmd` is in `eu-west-1` (Ireland). Each sequential database round trip therefore crosses the Atlantic (~75-90 ms); a Home/POS render makes ~25-32 of them, which accounts for the 3-4 s.
+`vercel.json` now sets `"regions": ["dub1"]` (Dublin, the Vercel region next to eu-west-1) so function-to-database trips become a few milliseconds.
+- Takes effect only when deployed to Vercel; it changes where every function runs, so treat it as a Production configuration change needing owner approval.
+- Not measured: no deploy was made. Measure on a Preview deployment first (same Home -> POS tap, cold and warm), then Production.
+- Rollback: remove the `regions` key and redeploy (or promote the previous deployment).
+- Side effects to check after deploy: user-to-function latency from India is expected to improve (Dublin is closer than US East), Clerk/Razorpay webhooks are region-independent, and the daily cron is unaffected.

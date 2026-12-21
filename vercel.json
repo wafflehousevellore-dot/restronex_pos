@@ -5,5 +5,8 @@
       "path": "/api/cron/cleanup-rate-limits",
       "schedule": "17 3 * * *"
     }
+  ],
+  "regions": [
+    "dub1"
   ]
 }
