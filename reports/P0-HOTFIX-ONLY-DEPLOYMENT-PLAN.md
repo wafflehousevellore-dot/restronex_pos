@@ -125,3 +125,28 @@ the hotfix run's other 42 tests exercised the same network without issue.
 
 ## Session impact (unchanged)
 No secret rotates and no cookie is deleted. A legacy `restronex_session` cookie issued before the deploy build is refused only if its account is linked to Clerk; those users sign in with Clerk once. Clerk sessions, the Android app (Clerk Bearer) and non-Clerk legacy password users are unaffected.
+
+---------------------------------------------------------------------------------------------------
+
+# Deployment record (21 Dec 2026, owner-approved SHA `ab7f8b73c11f4f21d133682ba9f8313aa603333a`)
+
+- Deployed from the clean detached worktree `deploy-p0-ab7f8b7` (HEAD = the approved SHA, 0 uncommitted files) with `vercel deploy --environment production` (project link only; no env var, secret, database or payment setting touched).
+- First attempt failed with a transient `fetch failed` before any deployment was created (verified: no new deployment listed); one retry succeeded.
+- **New deployment: `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo`** (`restronex-dcid8456j-wafflehousevellore-4547.vercel.app`), created 21 Dec 2026 10:14 IST, status Ready, target production. Aliases `www.restronexpos.com`, `restronexpos.com`, `restronex.vercel.app` now resolve to it.
+- **Previous Production (rollback target): `dpl_H2zyQ9ctnXCSjP6fH8d7BicVw5Fb`** (`restronex-m6znq8ojp-...`), still Ready.
+- Pre-deploy baseline (read-only GET): health and `/`, `/owner/signup`, `/staff/login`, `/pricing` all 200.
+
+## Post-deployment smoke results (10:18 IST, `https://www.restronexpos.com`)
+| Check | Result |
+|---|---|
+| `GET /api/health` | 200, `{"status":"ok","database":{"status":"healthy"}}` |
+| `/`, `/owner/signup`, `/staff/login`, `/pricing`, `/sign-in` | all 200 |
+| `POST /api/auth/sign-up` (throwaway `.invalid` email) | **410** `LEGACY_SIGNUP_DISABLED`, no Set-Cookie, no account created |
+| `POST /api/auth/sign-in` (unknown account) | 401 generic `Invalid credentials`, no session cookie |
+| `POST /api/webhooks/clerk` without signature | **401** |
+| Vercel runtime errors since deploy | one group: that 401 from the unsigned-webhook probe above; nothing else |
+| Production data (counts only, read-only): users with a Clerk id and a password hash | **0** (12 users, 1 with a password: the legacy non-Clerk user) |
+
+Not performed by me (need a real person's credentials, which I do not enter): Clerk owner sign-in on web and phone, password reset by an
+existing Clerk user, confirmation that an existing signed-in Clerk session survives. The sign-in page itself loads (200). These are on the owner acceptance checklist and should be done now.
+No rollback was needed.
