@@ -79,3 +79,49 @@ No migration, schema, env var, secret or Production setting is part of this hotf
 
 ## Verdict: GO for SHA `ab7f8b7`, pending your explicit approval
 Residual risks: it leaves FRD-API-01 (ids in public QR JSON), FRD-ONB-01 (wizard staff role), staff-sales subscription gate and the other branch fixes undeployed; router-Wi-Fi compatibility of the browser run is unproven (hotspot); one-time re-login for pre-deploy legacy-cookie users.
+
+---------------------------------------------------------------------------------------------------
+
+# Failure-by-failure review of the hotfix browser run (added before approval)
+
+Hotfix run: 42 passed, 5 failed, 2 skipped, **process exit code 1** (`hotfix-p0-takeover-browser-run.log`; full error blocks in
+`hotfix-review-ab7f8b7-failure-details.txt`). Playwright prints one stack frame, the test file line; there is no application frame in any of the five.
+
+Baseline method: the same five tests, same test files, same machine, same DNS (system resolver `1.1.1.1`, no host-rules override), retries 0,
+against a production build of **Production's exact source `c01971d`** (clean detached worktree `baseline-c01971d`, port 3012).
+Result: **the same 5 tests fail on Production's source** (`hotfix-review-baseline-c01971d-five-failures.log`, exit 1). None fails only on the hotfix.
+
+| # | Test | Assertion and error | Classification | Why it is unrelated to the P0 fix |
+|---|---|---|---|---|
+| 1 | `onboarding.spec.ts:15` self-serve registration -> ... -> dashboard | `onboarding.spec.ts:126` expected role `MANAGER`, received `OUTLET_MANAGER` for a wizard-added staff member | **Known baseline application defect** (FRD-ONB-01, P1, fixed only on the full branch) | Fails identically on `c01971d`. The wizard writes the staff role in `onboarding/step`; the hotfix touches no onboarding file. The hotfix diff has no role or membership code |
+| 2 | `pricing-plans.spec.ts:33` saved plan restored without a second fetch | `:38` `fetches.n` expected 1, received 2 | **Known baseline application defect** (FRD-WEB-02) | Fails identically on `c01971d`. Marketing pricing component; no auth code involved |
+| 3 | `pricing-plans.spec.ts:55` remount fetches once per mount | `:73` `fetches.n` expected 2; hotfix received 4, baseline received 3 | **Known baseline application defect** (FRD-WEB-02). The exact surplus count varies run to run (timing of the duplicate fetch), always above the correct value; the fixed branch gives exactly 2 | Fails on `c01971d` too; same component |
+| 4 | `tables-qr.spec.ts:108` guest QR order ... | `:128` public QR JSON must not contain the tenant id; it contains `"tenantId":"ten_..."` | **Known baseline application defect** (FRD-API-01 P3, public QR payload) | Fails identically on `c01971d`. The hotfix does not touch `api/qr/[token]` |
+| 5 | `tables-qr.spec.ts:279` guest QR add-ons ... | `:331` `findInternalScopeKeys(menu)` expected `[]`, received 12 paths (`$.table.tenantId`, `$.categories[0].tenantId`, ...) | **Known baseline application defect** (FRD-API-01, nested ids) | Same as 4 |
+
+None is a test-fixture defect or an environment problem: each reproduces on Production's own code with the same environment, and the error text names
+the exact unfixed behaviour. No test was edited. Remaining caveat: the hotspot network means a failure could in principle also be environmental, but the baseline reproduces all five, and
+the hotfix run's other 42 tests exercised the same network without issue.
+
+## P0 tests run independently on the exact hotfix SHA (`ab7f8b73...`, port 3011, retries 0)
+| Run | Result |
+|---|---|
+| `tests/e2e/auth` (6 tests) + `tests/e2e/staff` (2) + `legacy-auth-takeover` (1) | **9 passed, 0 failed, exit code 0** (`hotfix-review-ab7f8b7-auth-staff.log`) |
+| `legacy-auth-takeover.spec.ts` on **Production source `c01971d`** | **FAILS**: line 66, the attacker's user id equals the victim's (`attackerUserId !== victimUserId` is false). This is the account takeover reproduced on today's Production code; it passes on the hotfix |
+| DB/identity (21/21), legacy-session guard (14/14), phase56 security (27/27) | pass (earlier section) |
+
+(An earlier attempt of these comparison runs was discarded: a path bug in my runner meant the servers never started, so every test failed on connection. It was fixed and rerun; those logs are not used.)
+
+## Final browser results
+- Full suite on the hotfix: 42 passed, 5 failed (all five baseline failures above), 2 skipped (opt-in perf profiles), 0 retries, process exit code **1**.
+- The earlier full-branch run (47 passed, 0 failed, 2 skipped, exit 0) shows these five pass when the other fixes are present.
+- **All P0 security tests pass on the hotfix**; the takeover test fails on Production's source and passes on the hotfix.
+
+## Known limitations
+- Hotfix leaves undeployed: FRD-API-01 (ids in public QR JSON), FRD-ONB-01 (wizard staff role), FRD-WEB-02, the staff-sales subscription gate, print escaping, Rotate QR, roles limit, and all Phase 9 changes.
+- A deploy gate based on "exit code 0" cannot be met by this hotfix (5 known baseline failures); the meaningful gate is "no failure that Production's own source does not already have" plus the P0 tests, which holds.
+- Browser evidence is from an iPhone hotspot with manually configured public DNS, not router Wi-Fi.
+- The count of users holding a pre-deploy legacy cookie cannot be determined (stateless tokens) without a Production query that was not run.
+
+## Session impact (unchanged)
+No secret rotates and no cookie is deleted. A legacy `restronex_session` cookie issued before the deploy build is refused only if its account is linked to Clerk; those users sign in with Clerk once. Clerk sessions, the Android app (Clerk Bearer) and non-Clerk legacy password users are unaffected.

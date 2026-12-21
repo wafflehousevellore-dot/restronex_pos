@@ -1,0 +1,154 @@
+  1) [chromium] › tests/e2e/onboarding/onboarding.spec.ts:15:3 › B. Restaurant Onboarding, Organization & Outlets › self-serve registration -> checkout -> 10-step onboarding -> dashboard activation 
+
+    Error: onb-legacy-1797799307381840@example.com
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "MANAGER"
+    Received: "OUTLET_MANAGER"
+
+      124 |       expect(staffRoles.status).toBe(200);
+      125 |       for (const st of wizardStaff) {
+    > 126 |         expect(staffRoles.members.find((m: { email?: string }) => m.email === st.email)?.role, st.email).toBe(st.expected);
+          |                                                                                                          ^
+      127 |       }
+      128 |       await assertNoUnexpectedBrowserErrors(diagnostics);
+      129 |     } finally {
+        at /Users/ajayg/Documents/RESTRO NEX /master-frd/tests/e2e/onboarding/onboarding.spec.ts:126:106
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/onboarding-onboarding-B-Re-d4dfb-ding---dashboard-activation-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/onboarding-onboarding-B-Re-d4dfb-ding---dashboard-activation-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/onboarding-onboarding-B-Re-d4dfb-ding---dashboard-activation-chromium/error-context.md
+
+  2) [chromium] › tests/e2e/pricing/pricing-plans.spec.ts:33:3 › Pricing plans (FRD-WEB-02) › saved plan restored without a second fetch 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 1
+    Received: 2
+
+      36 |     await gotoAppIdle(page, "/pricing");
+      37 |     await expect(page.getByRole("button", { name: /Selected ✓/ })).toHaveCount(1);
+    > 38 |     expect(fetches.n).toBe(1);
+         |                       ^
+      39 |   });
+      40 |
+      41 |   test("API error and empty list fall back to the built-in plans", async ({ page }) => {
+        at /Users/ajayg/Documents/RESTRO NEX /master-frd/tests/e2e/pricing/pricing-plans.spec.ts:38:23
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/pricing-pricing-plans-Pric-25b16-ored-without-a-second-fetch-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/pricing-pricing-plans-Pric-25b16-ored-without-a-second-fetch-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/pricing-pricing-plans-Pric-25b16-ored-without-a-second-fetch-chromium/error-context.md
+
+  3) [chromium] › tests/e2e/pricing/pricing-plans.spec.ts:55:3 › Pricing plans (FRD-WEB-02) › remount fetches once per mount; selecting a plan stores it and opens checkout 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 2
+    Received: 4
+
+      71 |     expect(cookies.find((c) => c.name === "restronex_plan")?.value).toBe("growth");
+      72 |     expect(decodeURIComponent(cookies.find((c) => c.name === "restronex_checkout")?.value || "")).toContain('"planSlug":"growth"');
+    > 73 |     expect(fetches.n).toBe(2);
+         |                       ^
+      74 |   });
+      75 | });
+      76 |
+        at /Users/ajayg/Documents/RESTRO NEX /master-frd/tests/e2e/pricing/pricing-plans.spec.ts:73:23
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/pricing-pricing-plans-Pric-71ed0-tores-it-and-opens-checkout-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/pricing-pricing-plans-Pric-71ed0-tores-it-and-opens-checkout-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/pricing-pricing-plans-Pric-71ed0-tores-it-and-opens-checkout-chromium/error-context.md
+
+    Error Context: test-results/pricing-pricing-plans-Pric-71ed0-tores-it-and-opens-checkout-chromium/error-context.md
+
+  4) [chromium] › tests/e2e/tables/tables-qr.spec.ts:108:3 › J. Table management & QR guest ordering › guest QR order reaches POS/KDS, is idempotent, server-priced, unpaid until settled; transfer and cancel release tables 
+
+    Error: expect(received).not.toContain(expected) // indexOf
+
+    Expected substring: not "ten_mxwbqwb3_3y6jv08w"
+    Received string:        "{\"table\":{\"id\":\"cmxwbr0300139sslq825iqgiw\",\"number\":\"T01\",\"area\":\"Main Hall\",\"status\":\"AVAILABLE\",\"qrOrderingEnabled\":true,\"tenantId\":\"ten_mxwbqwb3_3y6jv08w\",\"outletId\":\"cmxwbqwb6012zsslqfb5qtc5m\"},\"outlet\":{\"id\":\"cmxwbqwb6012zsslqfb5qtc5m\",\"name\":\"Main Dining tbl-flow-mxwbqppc-ygqc\",\"city\":\"Bengaluru\",\"address\":\"42 MG Road, Church Street\",\"phone\":\"+919000001101\"},\"restaurant\":{\"id\":\"ten_mxwbqwb3_3y6jv08w\",\"name\":\"PW Spice Kitchen tbl-flow-mxwbqppc-ygqc\",\"currency\":\"INR\",\"logoUrl\":null},\"taxRates\":{\"cgstBps\":250,\"sgstBps\":250,\"otherTaxBps\":0,\"totalBps\":500},\"paymentConfig\":{\"isOnlinePaymentEnabled\":true,\"provider\":\"DIRECT_UPI\",\"upiId\":\"pwbistro.tblflowmxwbqppcygqc@okaxis\",\"merchantName\":\"PW Spice Kitchen tbl-flow-mxwbqppc-ygqc\",\"phonepeEnabled\":false,\"razorpayKeyId\":null,\"cashEnabled\":true,\"upiManualEnabled\":true},\"categories\":[{\"id\":\"cmxwbr0hb013bsslqtj0u5tge\",\"tenantId\":\"ten_mxwbqwb3_3y6jv08w\",\"name\":\"Signature Pizzas\",\"slug\":\"signature-pizzas-pcb\",\"parentId\":null,\"sortOrder\":1,\"isActive\":true,\"imageUrl\":null,\"items\":[{\"id\":\"cmxwbr1b9013fsslqe2rbvmdl\",\"tenantId\":\"ten_mxwbqwb3_3y6jv08w\",\"categoryId\":\"cmxwbr0hb013bsslqtj0u5tge\",\"name\":\"Margherita Sourdough\",\"description\":null,\"imageUrl\":null,\"pricePaise\":29900,\"isVeg\":true,\"isActive\":true,\"isSoldOut\":false,\"taxConfigId\":null,\"sku\":null,\"prepTimeMin\":10,\"variants\":[{\"id\":\"cmxwbr1bb013gsslqs1tz2l8d\",\"itemId\":\"cmxwbr1b9013fsslqe2rbvmdl\",\"name\":\"Regular\",\"pricePaise\":29900,\"isActive\":true},{\"id\":\"cmxwbr1bb013hsslq63aguu8a\",\"itemId\":\"cmxwbr1b9013fsslqe2rbvmdl\",\"name\":\"Large\",\"pricePaise\":44900,\"isActive\":true}],\"modifiers\":[],\"addonLinks\":[]}]},{\"id\":\"cmxwbr0vm013dsslq87uedeks\",\"tenantId\":\"ten_mxwbqwb3_3y6jv08w\",\"name\":\"Craft Beverages\",\"slug\":\"craft-beverages-fbx\",\"parentId\":null,\"sortOrder\":2,\"isActive\":true,\"imageUrl\":null,\"items\":[{\"id\":\"cmxwbr1qu013jsslqtmfexezg\",\"tenantId\":\"ten_mxwbqwb3_3y6jv08w\",\"categoryId\":\"cmxwbr0vm013dsslq87uedeks\",\"name\":\"Filter Cold Brew\",\"description\":null,\"imageUrl\":null,\"pricePaise\":15000,\"isVeg\":true,\"isActive\":true,\"isSoldOut\":false,\"taxConfigId\":null,\"sku\":null,\"prepTimeMin\":10,\"variants\":[],\"modifiers\":[],\"addonLinks\":[]}]}],\"activeOrder\":null}"
+
+      126 |       const publicJson = JSON.stringify(gj);
+      127 |       for (const internalId of [sb.tenantId, sb.outlet1Id, sb.table1Id]) {
+    > 128 |         expect(publicJson).not.toContain(internalId);
+          |                                ^
+      129 |       }
+      130 |       expect(findInternalScopeKeys(gj)).toEqual([]);
+      131 |       // Menu items still carry the ids a guest needs to order.
+        at /Users/ajayg/Documents/RESTRO NEX /master-frd/tests/e2e/tables/tables-qr.spec.ts:128:32
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/tables-tables-qr-J-Table-m-2a989-r-and-cancel-release-tables-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/tables-tables-qr-J-Table-m-2a989-r-and-cancel-release-tables-chromium/error-context.md
+
+  5) [chromium] › tests/e2e/tables/tables-qr.spec.ts:279:3 › J. Table management & QR guest ordering › guest QR add-ons: valid, invalid, cross-tenant, tampered prices, server totals, idempotency 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 12
+
+    - Array []
+    + Array [
+    +   "$.table.tenantId",
+    +   "$.table.outletId",
+    +   "$.categories[0].tenantId",
+    +   "$.categories[0].items[0].tenantId",
+    +   "$.categories[0].items[0].addonLinks[0].tenantId",
+    +   "$.categories[0].items[0].addonLinks[0].outletId",
+    +   "$.categories[0].items[0].addonLinks[0].addonGroup.tenantId",
+    +   "$.categories[0].items[0].addonLinks[0].addonGroup.options[0].tenantId",
+    +   "$.categories[1].tenantId",
+    +   "$.categories[1].items[0].tenantId",
+    + ]
+
+      329 |       expect(option?.id).toBeTruthy();
+      330 |       // Public menu: no scope ids at any depth, add-on ids still present.
+    > 331 |       expect(findInternalScopeKeys(menu)).toEqual([]);
+          |                                           ^
+      332 |       expect(JSON.stringify(menu)).not.toContain(sb.tenantId);
+      333 |
+      334 |       // Another restaurant with its own add-on, used for the cross-tenant check.
+        at /Users/ajayg/Documents/RESTRO NEX /master-frd/tests/e2e/tables/tables-qr.spec.ts:331:43
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/tables-tables-qr-J-Table-m-c75aa-s-server-totals-idempotency-chromium/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/tables-tables-qr-J-Table-m-c75aa-s-server-totals-idempotency-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/tables-tables-qr-J-Table-m-c75aa-s-server-totals-idempotency-chromium/error-context.md
+
+    Error Context: test-results/tables-tables-qr-J-Table-m-c75aa-s-server-totals-idempotency-chromium/error-context.md
+
+  5 failed
+    [chromium] › tests/e2e/onboarding/onboarding.spec.ts:15:3 › B. Restaurant Onboarding, Organization & Outlets › self-serve registration -> checkout -> 10-step onboarding -> dashboard activation 
+    [chromium] › tests/e2e/pricing/pricing-plans.spec.ts:33:3 › Pricing plans (FRD-WEB-02) › saved plan restored without a second fetch 
+    [chromium] › tests/e2e/pricing/pricing-plans.spec.ts:55:3 › Pricing plans (FRD-WEB-02) › remount fetches once per mount; selecting a plan stores it and opens checkout 
+    [chromium] › tests/e2e/tables/tables-qr.spec.ts:108:3 › J. Table management & QR guest ordering › guest QR order reaches POS/KDS, is idempotent, server-priced, unpaid until settled; transfer and cancel release tables 
+    [chromium] › tests/e2e/tables/tables-qr.spec.ts:279:3 › J. Table management & QR guest ordering › guest QR add-ons: valid, invalid, cross-tenant, tampered prices, server totals, idempotency 
+  2 skipped
+  42 passed (21.2m)
