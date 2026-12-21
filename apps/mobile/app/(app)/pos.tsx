@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShoppingCart } from "lucide-react-native";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import type {
-  MenuCategoryDTO,
   MenuItemDTO,
   OrderDTO,
   PaymentMethod,
@@ -19,14 +18,17 @@ import {
   Button,
   Card,
   EmptyState,
+  ErrorState,
   Header,
   Input,
   QuantitySelector,
   Screen,
+  Skeleton,
 } from "@/components/ui";
 import { formatMoney, spacing } from "@/theme/tokens";
 import { getCachedJson, setCachedJson } from "@/lib/storage";
-import { getSessionScopeUser, menuCacheKey, posDraftKey } from "@/lib/session-scope";
+import { fetchMenu, menuQueryKey } from "@/lib/menu-query";
+import { getSessionScopeUser, posDraftKey } from "@/lib/session-scope";
 import { generateIdempotencyKey } from "@/lib/offline-queue";
 import { normalizeCreatedOrderResponse, type NormalizedOrderReceipt } from "@/lib/order-response";
 import { shareReceiptText } from "@/lib/printer";
@@ -43,6 +45,38 @@ interface CartLine {
   quantity: number;
 }
 
+
+// Memoized so a cart tap or search keystroke re-renders only the cards whose data changed,
+// not the whole grid.
+const ProductCard = React.memo(function ProductCard({
+  item,
+  onPick,
+}: {
+  item: MenuItemDTO;
+  onPick: (item: MenuItemDTO) => void;
+}) {
+  const colors = useThemeColors();
+  return (
+    <Pressable
+      style={{ flex: 1 }}
+      onPress={() => onPick(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.name}, ${formatMoney(item.pricePaise)}, ${item.isVeg ? "vegetarian" : "non-vegetarian"}. Tap to add`}
+    >
+      <Card style={{ gap: 6, minHeight: 104, justifyContent: "space-between" }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Badge label={item.isVeg ? "VEG" : "NON-VEG"} tone={item.isVeg ? "success" : "danger"} />
+        </View>
+        <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 14 }} numberOfLines={2}>
+          {item.name}
+        </Text>
+        <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 15 }}>
+          {formatMoney(item.pricePaise)}
+        </Text>
+      </Card>
+    </Pressable>
+  );
+});
 
 export default function PosScreen() {
   const colors = useThemeColors();
@@ -70,26 +104,13 @@ export default function PosScreen() {
   // Device caches are keyed by signed-in user + restaurant so a shared counter phone never
   // shows one user's menu or unsent cart to another.
   const scopeUserId = getSessionScopeUser();
-  const menuKey = menuCacheKey(scopeUserId, context?.activeTenantId);
   const draftKey = posDraftKey(scopeUserId, context?.activeTenantId);
 
+  // Same query key + fetcher as the session-time prefetch (src/lib/menu-query.ts), so the
+  // first visit to POS reads the already-warmed cache instead of starting a request.
   const menuQuery = useQuery({
-    queryKey: ["menu", scopeUserId, context?.activeTenantId],
-    queryFn: async () => {
-      try {
-        const res = await api.get<{ categories?: MenuCategoryDTO[]; items?: MenuItemDTO[] }>(
-          API_ENDPOINTS.menu
-        );
-        if (menuKey) await setCachedJson(menuKey, res);
-        return res;
-      } catch (err) {
-        const cached = menuKey
-          ? await getCachedJson<{ categories?: MenuCategoryDTO[]; items?: MenuItemDTO[] }>(menuKey)
-          : null;
-        if (cached) return cached;
-        throw err;
-      }
-    },
+    queryKey: menuQueryKey(scopeUserId, context?.activeTenantId),
+    queryFn: fetchMenu(api, scopeUserId, context?.activeTenantId),
     enabled: Boolean(context?.activeTenantId),
   });
 
@@ -163,33 +184,21 @@ export default function PosScreen() {
     });
   }, []);
 
+  const onPickProduct = useCallback(
+    (item: MenuItemDTO) => {
+      if ((item.variants && item.variants.length > 0) || (item.addons && item.addons.length > 0)) {
+        setSelectedAddonIds([]);
+        setVariantTarget(item);
+      } else {
+        addToCart(item);
+      }
+    },
+    [addToCart]
+  );
+
   const renderProduct = useCallback(
-    ({ item }: { item: MenuItemDTO }) => (
-      <Pressable
-        style={{ flex: 1 }}
-        onPress={() => {
-          if ((item.variants && item.variants.length > 0) || (item.addons && item.addons.length > 0)) {
-            setSelectedAddonIds([]);
-            setVariantTarget(item);
-          } else {
-            addToCart(item);
-          }
-        }}
-      >
-        <Card style={{ gap: 6, minHeight: 104, justifyContent: "space-between" }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <Badge label={item.isVeg ? "VEG" : "NON-VEG"} tone={item.isVeg ? "success" : "danger"} />
-          </View>
-          <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 14 }} numberOfLines={2}>
-            {item.name}
-          </Text>
-          <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 15 }}>
-            {formatMoney(item.pricePaise)}
-          </Text>
-        </Card>
-      </Pressable>
-    ),
-    [addToCart, colors.primary, colors.textPrimary]
+    ({ item }: { item: MenuItemDTO }) => <ProductCard item={item} onPick={onPickProduct} />,
+    [onPickProduct]
   );
 
   const updateLineQty = (idx: number, nextQty: number) => {
@@ -289,7 +298,7 @@ export default function PosScreen() {
       ) : (
         cart.map((line, idx) => (
           <View
-            key={`${line.menuItem.id}_${line.variantId || "base"}`}
+            key={`${line.menuItem.id}_${line.variantId || "base"}_${(line.addonIds || []).slice().sort().join("-")}`}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -476,7 +485,32 @@ export default function PosScreen() {
             </View>
           </ScrollView>
 
+          {menuQuery.isError && !menuQuery.data ? (
+            <ErrorState
+              message={(menuQuery.error as Error)?.message || "Could not load the menu"}
+              onRetry={() => void menuQuery.refetch()}
+            />
+          ) : menuQuery.isPending ? (
+            <View style={{ gap: 10 }}>
+              <Skeleton height={104} />
+              <Skeleton height={104} />
+              <Skeleton height={104} />
+            </View>
+          ) : null}
+
           <FlatList
+            ListEmptyComponent={
+              menuQuery.isPending || (menuQuery.isError && !menuQuery.data) ? (
+                <View />
+              ) : (
+                <EmptyState
+                  title={search.trim() ? "No matching items" : "No items in this category"}
+                  description={
+                    search.trim() ? "Try a different search." : "Pick another category or add items in Menu."
+                  }
+                />
+              )
+            }
             data={filteredItems}
             keyExtractor={(item) => item.id}
             numColumns={isTablet ? 3 : 2}
@@ -488,6 +522,7 @@ export default function PosScreen() {
             maxToRenderPerBatch={12}
             windowSize={7}
             removeClippedSubviews
+            keyboardShouldPersistTaps="handled"
           />
         </View>
 

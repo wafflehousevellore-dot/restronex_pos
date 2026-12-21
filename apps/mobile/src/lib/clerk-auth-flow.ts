@@ -2,7 +2,9 @@ export type AuthStep =
   | "credentials"
   | "first_factor"
   | "second_factor"
-  | "new_password";
+  | "new_password"
+  | "forgot_email"
+  | "forgot_code";
 
 export type SupportedCodeStrategy =
   | "email_code"
@@ -85,6 +87,12 @@ export function formatClerkError(err: unknown): {
   }
   if (code === "verification_expired") {
     return { code, message: "Verification code expired. Tap Resend Code to get a new one." };
+  }
+  if (code === "too_many_requests" || /too many/i.test(rawMessage)) {
+    return { code: "too_many_requests", message: "Too many attempts. Please wait a minute and try again." };
+  }
+  if (code === "strategy_for_user_invalid" || code === "form_identifier_not_found_reset") {
+    return { code, message: "Password reset by email isn't available for this account." };
   }
   if (rawMessage.toLowerCase().includes("network")) {
     return { code: "network_error", message: "Network unavailable. Check your internet connection." };

@@ -30,6 +30,7 @@ import {
   setStoredTenantId,
 } from "@/lib/storage";
 import { clearUserScopedStorage, setSessionScopeUser } from "@/lib/session-scope";
+import { prefetchMenu } from "@/lib/menu-query";
 import { ToastBanner, NetworkBanner } from "@/components/ui";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -45,10 +46,6 @@ interface AppSessionValue {
   sessionExpired: boolean;
   isOnline: boolean;
   pendingSyncCount: number;
-  lastSyncedAt: string | null;
-  isSyncing: boolean;
-  syncTransportMode: SyncTransportMode;
-  lastSyncLatencyMs: number | null;
   refreshContext: () => Promise<void>;
   selectTenant: (tenantId: string) => Promise<void>;
   selectOutlet: (outletId: string) => Promise<void>;
@@ -57,7 +54,22 @@ interface AppSessionValue {
   showToast: (message: string, tone?: "success" | "error") => void;
 }
 
+const LIVE_POLL_KEYS = ["orders", "kds", "dashboard", "tables", "tokens"] as const;
+
 const AppSessionContext = createContext<AppSessionValue | null>(null);
+
+/**
+ * Live-sync telemetry changes on every sync tick. It lives in its own context so a tick never
+ * re-renders every screen that only needs `api`/`context`/`activeOutletId` (the POS screen is
+ * 600+ lines: re-rendering it on each background sync was a measurable source of jank).
+ */
+export interface SyncStatusValue {
+  lastSyncedAt: string | null;
+  isSyncing: boolean;
+  syncTransportMode: SyncTransportMode;
+  lastSyncLatencyMs: number | null;
+}
+const SyncStatusContext = createContext<SyncStatusValue | null>(null);
 
 export function AppSessionProvider({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
@@ -322,6 +334,12 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
   useEffect(() => syncEngine.subscribe(setSyncSnap), [syncEngine]);
 
+  // Warm the POS menu as soon as the restaurant is known (before the cashier taps POS).
+  useEffect(() => {
+    if (!isSignedIn || !context || !activeTenantId || sessionExpired || !isOnline) return;
+    void prefetchMenu(qc, api, userId ?? null, activeTenantId).catch(() => {});
+  }, [isSignedIn, context, activeTenantId, sessionExpired, isOnline, qc, api, userId]);
+
   const triggerLiveSync = useCallback(
     async (reason: SyncReason = "manual", keys?: readonly string[]) => {
       if (!isSignedIn || !isOnlineRef.current || blocked401SessionRef.current) return;
@@ -379,7 +397,9 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         AppState.currentState === "active" &&
         syncEngine.getSnapshot().transportMode !== "sse_live"
       ) {
-        void triggerLiveSync("interval");
+        // Menu, inventory, staff etc. change rarely and have their own staleTime/foreground
+        // refresh: polling them every 10 s re-fetched the POS menu while the cashier was using it.
+        void triggerLiveSync("interval", LIVE_POLL_KEYS);
       }
     }, 10_000);
 
@@ -418,41 +438,75 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     [context, activeOutletId]
   );
 
+  const sessionValue = useMemo<AppSessionValue>(
+    () => ({
+      api,
+      context,
+      activeTenantId,
+      activeOutletId,
+      activeOutlet,
+      loadingContext,
+      contextError,
+      contextErrorCode,
+      sessionExpired,
+      isOnline,
+      pendingSyncCount,
+      refreshContext,
+      selectTenant,
+      selectOutlet,
+      syncNow,
+      triggerLiveSync,
+      showToast,
+    }),
+    [
+      api,
+      context,
+      activeTenantId,
+      activeOutletId,
+      activeOutlet,
+      loadingContext,
+      contextError,
+      contextErrorCode,
+      sessionExpired,
+      isOnline,
+      pendingSyncCount,
+      refreshContext,
+      selectTenant,
+      selectOutlet,
+      syncNow,
+      triggerLiveSync,
+      showToast,
+    ]
+  );
+  const syncStatusValue = useMemo<SyncStatusValue>(
+    () => ({
+      lastSyncedAt: syncSnap.lastSyncedAt,
+      isSyncing: syncSnap.isSyncing,
+      syncTransportMode: syncSnap.transportMode,
+      lastSyncLatencyMs: syncSnap.lastLatencyMs,
+    }),
+    [syncSnap]
+  );
+
   return (
-    <AppSessionContext.Provider
-      value={{
-        api,
-        context,
-        activeTenantId,
-        activeOutletId,
-        activeOutlet,
-        loadingContext,
-        contextError,
-        contextErrorCode,
-        sessionExpired,
-        isOnline,
-        pendingSyncCount,
-        lastSyncedAt: syncSnap.lastSyncedAt,
-        isSyncing: syncSnap.isSyncing,
-        syncTransportMode: syncSnap.transportMode,
-        lastSyncLatencyMs: syncSnap.lastLatencyMs,
-        refreshContext,
-        selectTenant,
-        selectOutlet,
-        syncNow,
-        triggerLiveSync,
-        showToast,
-      }}
-    >
-      <NetworkBanner isOnline={isOnline} pendingCount={pendingSyncCount} />
-      {children}
-      <ToastBanner
-        message={toast?.message ?? null}
-        tone={toast?.tone}
-        onDismiss={() => setToast(null)}
-      />
+    <AppSessionContext.Provider value={sessionValue}>
+      <SyncStatusContext.Provider value={syncStatusValue}>
+        <NetworkBanner isOnline={isOnline} pendingCount={pendingSyncCount} />
+        {children}
+        <ToastBanner
+          message={toast?.message ?? null}
+          tone={toast?.tone}
+          onDismiss={() => setToast(null)}
+        />
+      </SyncStatusContext.Provider>
     </AppSessionContext.Provider>
   );
+}
+
+export function useSyncStatus() {
+  const ctx = useContext(SyncStatusContext);
+  if (!ctx) throw new Error("useSyncStatus must be used inside AppSessionProvider");
+  return ctx;
 }
 
 export function useAppSession() {

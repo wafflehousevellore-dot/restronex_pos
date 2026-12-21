@@ -344,7 +344,7 @@ export function DashboardClient({
   return (
     <div className="space-y-6 text-foreground">
       {/* Top Header Card */}
-      <div className="rounded-3xl border border-border bg-surface p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+      <div className="rounded-3xl border border-border bg-surface p-4 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 rounded-full bg-primary/15 border border-primary/20 px-3 py-1 text-xs font-bold text-primary">
             <Sparkles className="h-3.5 w-3.5" />
@@ -361,14 +361,14 @@ export function DashboardClient({
         </div>
 
         {/* Global Controls: Outlet Switcher & Date Range */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full">
           {/* Outlet Selector Dropdown */}
-          <div className="flex items-center gap-1.5 rounded-2xl border border-border bg-background p-1.5 shadow-2xs">
+          <div className="flex items-center gap-1.5 min-w-0 max-w-full rounded-2xl border border-border bg-background p-1.5 shadow-2xs">
             <Store className="h-4 w-4 text-primary ml-2 shrink-0" />
             <select
               value={selectedOutletId}
               onChange={(e) => handleOutletChange(e.target.value)}
-              className="bg-transparent text-xs font-bold text-foreground focus:outline-none pr-3 py-1 cursor-pointer"
+              className="min-w-0 max-w-full flex-1 truncate bg-transparent text-xs font-bold text-foreground focus:outline-none pr-3 py-1 cursor-pointer"
             >
               <option value="all">🏢 All Outlets (Consolidated)</option>
               {outlets.map((o) => (

@@ -163,6 +163,10 @@ export default function AppLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Hidden tabs stop re-rendering (react-native-screens freeze) so the visible screen
+        // gets all the JS thread; they keep their state and resume instantly when shown.
+        freezeOnBlur: true,
+        tabBarHideOnKeyboard: true,
         tabBarStyle: {
           backgroundColor: colors.primarySurface,
           borderTopColor: colors.border,
@@ -186,6 +190,10 @@ export default function AppLayout() {
         name="pos"
         options={{
           title: "POS",
+          // Mount POS right after Dashboard instead of on first tap, so its (heavy) first
+          // render happens off the user's critical path and the tab switch is instant.
+          lazy: false,
+          tabBarAccessibilityLabel: "POS billing tab",
           tabBarItemStyle: canPos ? undefined : { display: "none" },
           tabBarIcon: ({ color, size }) => <ShoppingBag color={color} size={size} />,
         }}

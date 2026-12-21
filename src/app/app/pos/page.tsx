@@ -25,14 +25,59 @@ export default async function POSPage(){
     accessMode: "tenant_member" as const,
   };
 
-  // Enforce entitlements server-side — do not trust browser, enforce tenant isolation
-  const ent = await getEntitlements(tenantId, {
-    userId,
-    clerkUserId: clerkUserId ?? null,
+  // Enforce entitlements server-side — do not trust browser, enforce tenant isolation.
+  // Mobile navigation latency: tenant, entitlements and (when POS is usable) the whole POS
+  // payload are read in ONE tenant-scoped RLS transaction. Each separate withRlsTransaction
+  // costs BEGIN + set_config + COMMIT round trips to the database, which dominated the ~2 s
+  // route time. The RLS context and every row filter are unchanged.
+  const pageData = await withRlsTransaction(rlsCtx, async (tx) => {
+    const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
+    const ent = await getEntitlements(tenantId, {
+      tx,
+      userId,
+      clerkUserId: clerkUserId ?? null,
+    });
+    if (!ent.hasActiveSubscription || !tenant || !tenant.onboardingComplete) {
+      return { tenant, ent, data: null };
+    }
+    const outlets = await tx.outlet.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" } });
+    const tables = await tx.table.findMany({ where: { tenantId }, orderBy: { number: "asc" } });
+    const menuItems = await tx.menuItem.findMany({
+      where: { tenantId, isActive: true },
+      include: {
+        category: true,
+        addonLinks: {
+          where: { isActive: true },
+          include: {
+            addonGroup: {
+              include: {
+                options: {
+                  where: { isActive: true },
+                  orderBy: { sortOrder: "asc" },
+                },
+              },
+            },
+          },
+          orderBy: { sortOrder: "asc" },
+        },
+      },
+      orderBy: { name: "asc" },
+    });
+    const setting = await tx.restaurantSetting.findUnique({
+      where: { tenantId },
+      select: { receiptHeader: true, gstNumber: true, fssaiNumber: true },
+    });
+    const paymentGateway = await tx.tenantPaymentGatewayConfig.findUnique({
+      where: { tenantId },
+      select: { provider: true, isEnabled: true, keyId: true, merchantName: true },
+    });
+    const taxConfigs = await tx.taxConfig.findMany({
+      where: { tenantId },
+      select: { name: true, rateBps: true, isActive: true },
+    });
+    return { tenant, ent, data: { outlets, tables, menuItems, setting, paymentGateway, taxConfigs } };
   });
-  const tenant = await withRlsTransaction(rlsCtx, (tx) =>
-    tx.tenant.findUnique({ where: { id: tenantId } })
-  );
+  const { tenant, ent } = pageData;
 
   // If no active subscription on this tenant, render an informative In-App Card instead of an abrupt redirect
   if (!ent.hasActiveSubscription) {
@@ -158,49 +203,7 @@ export default async function POSPage(){
   if (!tenant || !tenant.onboardingComplete) {
     redirect("/app/onboarding");
   }
-  const { outlets, tables, menuItems, setting, paymentGateway, taxConfigs } = await withRlsTransaction(
-    rlsCtx,
-    async (tx) => {
-      const [outlets, tables, menuItems, setting, paymentGateway, taxConfigs] = await Promise.all([
-        tx.outlet.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" } }),
-        tx.table.findMany({ where: { tenantId }, orderBy: { number: "asc" } }),
-        tx.menuItem.findMany({
-          where: { tenantId, isActive: true },
-          include: {
-            category: true,
-            addonLinks: {
-              where: { isActive: true },
-              include: {
-                addonGroup: {
-                  include: {
-                    options: {
-                      where: { isActive: true },
-                      orderBy: { sortOrder: "asc" },
-                    },
-                  },
-                },
-              },
-              orderBy: { sortOrder: "asc" },
-            },
-          },
-          orderBy: { name: "asc" },
-        }),
-        tx.restaurantSetting.findUnique({
-          where: { tenantId },
-          select: { receiptHeader: true, gstNumber: true, fssaiNumber: true },
-        }),
-        tx.tenantPaymentGatewayConfig.findUnique({
-          where: { tenantId },
-          select: { provider: true, isEnabled: true, keyId: true, merchantName: true },
-        }),
-        tx.taxConfig.findMany({
-          where: { tenantId },
-          select: { name: true, rateBps: true, isActive: true },
-        }),
-      ]);
-      return { outlets, tables, menuItems, setting, paymentGateway, taxConfigs };
-    }
-  );
+  const { outlets, tables, menuItems, setting, paymentGateway, taxConfigs } = pageData.data!;
   const items = menuItems.map(m=> ({
     id: m.id,
     name: m.name,

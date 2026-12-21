@@ -785,8 +785,12 @@ async function resolveTenantIdUncached(
       : "tenant_discovery";
 
   return withRlsTransaction({ userId, accessMode }, async (tx) => {
-    const verifyActiveMembership = async (tenantId: string): Promise<boolean> => {
-      const tenant = await mapToActiveTenant(tenantId, tx);
+    // Takes the tenant row the caller just resolved in this same transaction instead of
+    // re-reading it by id (two identical queries = two wasted database round trips per page).
+    // Same checks: tenant must exist and be ACTIVE, and the user needs an ACTIVE membership.
+    const verifyActiveMembership = async (
+      tenant: { id: string; status: string } | null
+    ): Promise<boolean> => {
       if (!tenant || tenant.status !== "ACTIVE") return false;
 
       if (options?.allowPlatformAdmin && options?.verifiedPlatformAdmin) {
@@ -810,7 +814,7 @@ async function resolveTenantIdUncached(
       if (!mapped || mapped.status !== "ACTIVE") {
         throw forbiddenAuthError("Forbidden: requested organization does not exist or is inactive");
       }
-      const allowed = await verifyActiveMembership(mapped.id);
+      const allowed = await verifyActiveMembership(mapped);
       if (!allowed) {
         throw forbiddenAuthError("Forbidden: unauthorized tenant access");
       }
@@ -820,7 +824,7 @@ async function resolveTenantIdUncached(
     // 2. Clerk active orgId: validate active membership; do NOT trust unverified orgId or silently fall back
     if (clerkOrgId) {
       const mapped = await mapToActiveTenant(clerkOrgId, tx);
-      if (mapped && (await verifyActiveMembership(mapped.id))) {
+      if (mapped && (await verifyActiveMembership(mapped))) {
         return mapped.id;
       }
       return null;
@@ -829,7 +833,7 @@ async function resolveTenantIdUncached(
     // 3. Active org cookie: validate active membership; do NOT silently fall back if forged/unauthorized
     if (cookieActiveOrg) {
       const mapped = await mapToActiveTenant(cookieActiveOrg, tx);
-      if (mapped && (await verifyActiveMembership(mapped.id))) {
+      if (mapped && (await verifyActiveMembership(mapped))) {
         return mapped.id;
       }
       return null;
