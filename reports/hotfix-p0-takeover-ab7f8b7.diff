@@ -1,0 +1,938 @@
+diff --git a/next.config.ts b/next.config.ts
+index 3e84be4..1373bd0 100644
+--- a/next.config.ts
++++ b/next.config.ts
+@@ -41,6 +41,10 @@ function resolveAllowedCorsOrigin(): string | null {
+ const allowedCorsOrigin = resolveAllowedCorsOrigin();
+ 
+ const nextConfig: NextConfig = {
++  // FRD-SEC-01: build time (unix seconds), baked in at `next build`. Legacy password sessions
++  // minted before this release may not act for a Clerk-linked account (see legacy-credentials.ts).
++  // Not a secret; it is only a timestamp.
++  env: { RESTRONEX_BUILD_EPOCH: String(Math.floor(Date.now() / 1000)) },
+   compress: true,
+   poweredByHeader: false,
+   reactStrictMode: true,
+diff --git a/scripts/test-frd-legacy-session-guard.ts b/scripts/test-frd-legacy-session-guard.ts
+new file mode 100644
+index 0000000..aca12a1
+--- /dev/null
++++ b/scripts/test-frd-legacy-session-guard.ts
+@@ -0,0 +1,113 @@
++/**
++ * FRD-SEC-01: rule for honouring a legacy password session, plus wiring checks.
++ *   npx tsx scripts/test-frd-legacy-session-guard.ts
++ * Pure checks (no database or network). The end-to-end scenario against a real database is
++ * scenario 18 of scripts/test-identity-tenant-outlet-rls-integration.ts.
++ */
++import assert from "assert";
++import fs from "fs";
++import path from "path";
++import { decideClerkLink, isLegacySessionAllowedFor, legacySessionTrustEpoch } from "../src/lib/security/legacy-credentials";
++
++let n = 0;
++const ok = (m: string) => {
++  n += 1;
++  console.log(`  ✓ ${m}`);
++};
++const read = (p: string) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
++
++const EPOCH = 1_800_000_000;
++const OLD = { iat: EPOCH - 10 };
++const NEW = { iat: EPOCH + 10 };
++const nonClerk = { clerkId: null };
++const bcryptMarker = { clerkId: "$2b$10$" + "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0" }; // 7 + 53 = a 60-char bcrypt hash
++const clerkLinked = { clerkId: "user_2abcClerk" };
++
++delete process.env.RESTRONEX_BUILD_EPOCH;
++assert.strictEqual(legacySessionTrustEpoch(), 0);
++assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, OLD), true);
++ok("no build epoch (test scripts, not a Next build): cutoff not enforced");
++
++process.env.RESTRONEX_BUILD_EPOCH = String(EPOCH);
++assert.strictEqual(legacySessionTrustEpoch(), EPOCH);
++assert.strictEqual(isLegacySessionAllowedFor(null, NEW), false);
++assert.strictEqual(isLegacySessionAllowedFor(undefined, NEW), false);
++ok("no user row: refused");
++
++assert.strictEqual(isLegacySessionAllowedFor(nonClerk, OLD), true);
++assert.strictEqual(isLegacySessionAllowedFor(nonClerk, undefined), true);
++assert.strictEqual(isLegacySessionAllowedFor(bcryptMarker, OLD), true);
++ok("non-Clerk legacy accounts (including a bcrypt marker stored in clerkId): old and new sessions work, unchanged");
++
++assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, OLD), false);
++assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, { iat: EPOCH - 1 }), false);
++ok("Clerk-linked account: a session issued before the build is refused (the squatter's session)");
++
++assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, NEW), true);
++assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, { iat: EPOCH }), true);
++ok("Clerk-linked account: a session issued at/after the build (Clerk-verified staff flows) is honoured");
++
++assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, {}), false);
++assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, null), false);
++assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, { iat: Number.NaN }), false);
++ok("Clerk-linked account: a token with no usable issue time is refused");
++
++for (const bad of ["abc", "-5", "0", "NaN"]) {
++  process.env.RESTRONEX_BUILD_EPOCH = bad;
++  assert.strictEqual(legacySessionTrustEpoch(), 0, `epoch "${bad}" treated as unset`);
++}
++delete process.env.RESTRONEX_BUILD_EPOCH;
++ok("malformed epoch values are treated as unset, never as a huge cutoff");
++
++assert.ok(/env:\s*\{\s*RESTRONEX_BUILD_EPOCH:\s*String\(Math\.floor\(Date\.now\(\)\s*\/\s*1000\)\)/.test(read("next.config.ts")));
++ok("next.config.ts bakes the build time into the bundle at `next build`");
++
++for (const f of ["src/lib/auth.ts", "src/app/app/layout.tsx", "src/app/staff/auth-callback/route.ts"]) {
++  assert.ok(/isLegacySessionAllowedFor\(dbUser,\s*decoded\)/.test(read(f)), `${f} must pass the decoded token to the guard`);
++}
++ok("all three places that accept a legacy session apply the rule (getSession, app layout fallback, staff callback)");
++
++const signUp = read("src/app/api/auth/sign-up/route.ts");
++assert.ok(signUp.includes("status: 410") && !/createSession|bcrypt|user\.create/.test(signUp));
++const signIn = read("src/app/api/auth/sign-in/route.ts");
++assert.ok(/effectiveClerkId\(user\.clerkId\)/.test(signIn));
++const auth = read("src/lib/auth.ts");
++assert.ok(/passwordHash:\s*null/.test(auth));
++ok("sign-up is closed (410), password sign-in refuses Clerk-linked accounts, linking clears any stored password hash");
++
++// ---- decideClerkLink: the single rule for tying a Clerk identity to an existing user row ----
++{
++  type Row = { id: string; clerkId: string | null };
++  const unbound: Row = { id: "r1", clerkId: null };
++  const marker: Row = { id: "r2", clerkId: "$2b$10$" + "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0" };
++  const mine: Row = { id: "r3", clerkId: "user_me" };
++  const theirs: Row = { id: "r4", clerkId: "user_other" };
++  const d = (byClerkId: Row | null, byEmail: Row | null, emailVerified: boolean) =>
++    decideClerkLink({ byClerkId, byEmail, clerkUserId: "user_me", emailVerified });
++
++  assert.deepStrictEqual(d(mine, null, false), { action: "use", user: mine });
++  assert.deepStrictEqual(d(mine, theirs, false), { action: "use", user: mine }, "the row bound to this Clerk user wins over an email match");
++  assert.deepStrictEqual(d(null, null, true), { action: "create" });
++  assert.deepStrictEqual(d(null, mine, false), { action: "use", user: mine });
++  ok("decideClerkLink: bound-to-me rows are used (by Clerk id first), no row means create");
++
++  assert.deepStrictEqual(d(null, theirs, true), { action: "refuse", reason: "BOUND_TO_OTHER_CLERK_USER", user: theirs });
++  assert.deepStrictEqual(d(null, theirs, false), { action: "refuse", reason: "BOUND_TO_OTHER_CLERK_USER", user: theirs });
++  ok("decideClerkLink: a row bound to ANOTHER Clerk user is never adopted, even with a verified email");
++
++  assert.deepStrictEqual(d(null, unbound, false), { action: "refuse", reason: "EMAIL_NOT_VERIFIED", user: unbound });
++  assert.deepStrictEqual(d(null, marker, false), { action: "refuse", reason: "EMAIL_NOT_VERIFIED", user: marker });
++  assert.deepStrictEqual(d(null, unbound, true), { action: "link", user: unbound });
++  assert.deepStrictEqual(d(null, marker, true), { action: "link", user: marker });
++  ok("decideClerkLink: an unbound row (or legacy bcrypt marker) is linked only for a verified email");
++}
++const hook = read("src/app/api/webhooks/clerk/route.ts");
++const staffCb = read("src/app/staff/auth-callback/route.ts");
++for (const [name, src] of [["webhook", hook], ["staff callback", staffCb]] as const) {
++  assert.ok(src.includes("decideClerkLink("), `${name} must use decideClerkLink`);
++  assert.ok(/passwordHash:\s*null/.test(src), `${name} must clear the stored password when linking`);
++  assert.ok(!/findFirst\(\{\s*where:\s*\{\s*OR:/.test(src), `${name} must not look up a user by "clerk id OR email"`);
++}
++ok("webhook and staff callback both use the rule, clear the password on link, and no longer match by 'clerk id OR email'");
++
++console.log(`\nlegacy session guard: ${n} checks passed`);
+diff --git a/scripts/test-identity-tenant-outlet-rls-integration.ts b/scripts/test-identity-tenant-outlet-rls-integration.ts
+index 767356d..2767179 100644
+--- a/scripts/test-identity-tenant-outlet-rls-integration.ts
++++ b/scripts/test-identity-tenant-outlet-rls-integration.ts
+@@ -239,7 +239,7 @@ async function main() {
+     let passed = 0;
+     const pass = (label: string) => {
+       passed += 1;
+-      console.log(`  [PASS ${passed}/18] ${label}`);
++      console.log(`  [PASS ${passed}/21] ${label}`);
+     };
+ 
+     // 1. Invalid Clerk webhook signature rejected (401)
+@@ -508,6 +508,7 @@ async function main() {
+     pass("Transaction-local GUCs reset after COMMIT and ROLLBACK");
+ 
+     // 17 & 18. Concurrent auth/onboarding/clerk requests & PG_POOL_MAX=1 burst without deadlocks
++    // FRD-SEC-01: unverified password registration is disabled; nothing may be created.
+     res = await signUpPOST(
+       new NextRequest("http://localhost/api/auth/sign-up", {
+         method: "POST",
+@@ -515,7 +516,19 @@ async function main() {
+         body: JSON.stringify({ name: "Auth User", email: "authuser@test.local", password: "Password123!" }),
+       })
+     );
+-    if (res.status !== 200) throw new Error(`signUpPOST failed (${res.status}): ${await res.text()}`);
++    assert.equal(res.status, 410, `legacy sign-up must be refused, got ${res.status}`);
++    const squat = await adminPool.query(`SELECT 1 FROM "User" WHERE lower(email) = 'authuser@test.local'`);
++    assert.equal(squat.rowCount, 0, "legacy sign-up must not create a user");
++
++    // A pre-existing legacy (non-Clerk) password user can still sign in through the RLS path...
++    const bcryptjs = (await import("bcryptjs")).default;
++    const legacyHash = await bcryptjs.hash("Password123!", 4);
++    await adminPool.query(
++      `INSERT INTO "User" ("id", "clerkId", "email", "name", "role", "isPlatformAdmin", "passwordHash", "updatedAt")
++       VALUES ('u_legacy_pw', NULL, 'authuser@test.local', 'Legacy User', 'OWNER', false, $1, (NOW() AT TIME ZONE 'UTC')),
++              ('u_linked_pw', 'clk_linked_pw', 'linked@test.local', 'Linked User', 'OWNER', false, $1, (NOW() AT TIME ZONE 'UTC'))`,
++      [legacyHash]
++    );
+     res = await signInPOST(
+       new NextRequest("http://localhost/api/auth/sign-in", {
+         method: "POST",
+@@ -523,7 +536,132 @@ async function main() {
+         body: JSON.stringify({ email: "authuser@test.local", password: "Password123!" }),
+       })
+     );
+-    if (res.status !== 200) throw new Error(`signUpPOST failed (${res.status}): ${await res.text()}`);
++    if (res.status !== 200) throw new Error(`legacy signInPOST failed (${res.status}): ${await res.text()}`);
++    // ...but a password stored on a Clerk-linked account is never accepted.
++    res = await signInPOST(
++      new NextRequest("http://localhost/api/auth/sign-in", {
++        method: "POST",
++        headers: { "content-type": "application/json" },
++        body: JSON.stringify({ email: "linked@test.local", password: "Password123!" }),
++      })
++    );
++    assert.equal(res.status, 401, `password sign-in to a Clerk-linked account must be refused, got ${res.status}`);
++    pass("Legacy password auth: sign-up disabled, non-Clerk sign-in works, Clerk-linked password refused");
++
++    // FRD-SEC-01: Clerk webhook account linking (real events, real rows). Unverified email: not linked.
++    // Verified email: linked and the stored password cleared. Another Clerk user with the same email as a
++    // bound account: the bound account is left completely alone.
++    {
++      const bcryptjsMod = (await import("bcryptjs")).default;
++      const hash = await bcryptjsMod.hash("Squatter-Pass-1", 4);
++      await adminPool.query(
++        `INSERT INTO "User" ("id","clerkId","email","name","role","isPlatformAdmin","passwordHash","updatedAt") VALUES
++           ('u_wh_a', NULL, 'wh.a@test.local', 'Squatter A', 'OWNER', false, $1, (NOW() AT TIME ZONE 'UTC')),
++           ('u_wh_b', NULL, 'wh.b@test.local', 'Squatter B', 'OWNER', false, $1, (NOW() AT TIME ZONE 'UTC'))`,
++        [hash]
++      );
++      const sendUserCreated = async (eventId: string, clerkId: string, email: string, verified: boolean, firstName: string) => {
++        const r = await clerkWebhookPOST(
++          new NextRequest("http://localhost/api/webhooks/clerk", {
++            method: "POST",
++            headers: { "svix-signature": clerkWebhookMock.validSecret, "svix-id": eventId },
++            body: JSON.stringify({
++              type: "user.created",
++              data: {
++                id: clerkId,
++                email_addresses: [{ email_address: email, verification: { status: verified ? "verified" : "unverified" } }],
++                first_name: firstName,
++                updated_at: Date.now(),
++              },
++            }),
++          })
++        );
++        assert.equal(r.status, 200, `webhook ${eventId} -> ${r.status}`);
++      };
++      const row = async (id: string) =>
++        (await adminPool.query(`SELECT "clerkId","name","email","passwordHash" FROM "User" WHERE id = $1`, [id])).rows[0];
++
++      // (a) unverified email: nothing changes
++      await sendUserCreated("svix_link_unverified", "clk_wh_a", "wh.a@test.local", false, "Real A");
++      let a = await row("u_wh_a");
++      assert.equal(a.clerkId, null, "unverified email must not bind the Clerk user");
++      assert.equal(a.name, "Squatter A");
++      assert.ok(a.passwordHash, "password untouched when the link is refused");
++
++      // (b) verified email: linked, password cleared
++      await sendUserCreated("svix_link_verified", "clk_wh_a", "wh.a@test.local", true, "Real A");
++      a = await row("u_wh_a");
++      assert.equal(a.clerkId, "clk_wh_a");
++      assert.equal(a.name, "Real A");
++      assert.equal(a.passwordHash, null, "linking clears the password a squatter set");
++
++      // (c) intruder: a different Clerk user with the same email as an already-bound account
++      const before = await row("u_owner_a");
++      await sendUserCreated("svix_link_intruder", "clk_intruder", "ownera@alpha.test", true, "Intruder");
++      const after = await row("u_owner_a");
++      assert.deepEqual(after, before, "the bound account is left completely unchanged (clerkId, name, email, password)");
++      assert.equal((await adminPool.query(`SELECT 1 FROM "User" WHERE "clerkId" = 'clk_intruder'`)).rowCount, 0, "no account is created for the intruder either");
++
++      // (d) a brand-new person still gets an account
++      await sendUserCreated("svix_link_new", "clk_wh_new", "wh.new@test.local", true, "Brand New");
++      assert.equal((await adminPool.query(`SELECT 1 FROM "User" WHERE "clerkId" = 'clk_wh_new' AND email = 'wh.new@test.local'`)).rowCount, 1);
++    }
++    pass("Clerk webhook linking: unverified email not linked; verified linked and password cleared; other-Clerk-user email never adopted; new users still created");
++
++    // FRD-SEC-01: an OLD legacy session (issued before this release, e.g. to a squatter who registered
++    // the owner's email through the unverified legacy sign-up) must stop acting for the account once it
++    // is Clerk-linked, while sessions minted by Clerk-verified flows after the build stay valid.
++    {
++      const { getSession } = await import("../src/lib/auth");
++      const nowSec = Math.floor(Date.now() / 1000);
++      const buildEpoch = nowSec - 600; // "this release was built 10 minutes ago"
++      const tokenIssuedAt = (userId: string, email: string, iat: number) =>
++        // explicit exp: `expiresIn` is relative to iat, so an old iat would make the token already expired
++        jwt.sign({ sub: userId, email, name: "Legacy", isPlatformAdmin: true, iat, exp: nowSec + 3600 }, process.env.JWT_SECRET!);
++      const asLegacy = async (userId: string, email: string, iat: number) => {
++        authState.clerkUserId = null; // no Clerk session: only the cookie is presented
++        authState.orgId = null;
++        authState.cookies = { restronex_session: tokenIssuedAt(userId, email, iat) };
++        return getSession();
++      };
++      const OLD = buildEpoch - 3600; // issued before this release
++      const FRESH = buildEpoch + 60; // issued after this release
++      process.env.RESTRONEX_BUILD_EPOCH = String(buildEpoch);
++      try {
++        // Non-Clerk legacy user: unchanged, old and fresh sessions work; never platform admin.
++        const legacyOld = await asLegacy("u_legacy_pw", "authuser@test.local", OLD);
++        assert.equal(legacyOld.userId, "u_legacy_pw", "legacy session works for a non-Clerk user");
++        assert.equal(legacyOld.user?.isPlatformAdmin, false, "legacy sessions never carry platform-admin rights");
++
++        // Clerk-linked row: an OLD session is refused, a session minted after the build is honoured.
++        const linkedOld = await asLegacy("u_linked_pw", "linked@test.local", OLD);
++        assert.equal(linkedOld.userId, null, "an old legacy session must not act for a Clerk-linked account");
++        assert.equal(linkedOld.user, null);
++        const linkedFresh = await asLegacy("u_linked_pw", "linked@test.local", FRESH);
++        assert.equal(linkedFresh.userId, "u_linked_pw", "a session minted after the build (Clerk-verified flow) is still honoured");
++        assert.equal(linkedFresh.user?.isPlatformAdmin, false);
++
++        // The takeover timeline: unlinked row + squatter's old session, then the real owner links Clerk.
++        await adminPool.query(`UPDATE "User" SET "clerkId" = NULL WHERE id = 'u_linked_pw'`);
++        assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, "u_linked_pw", "before linking the squatter's session works (it is their own account)");
++        await adminPool.query(`UPDATE "User" SET "clerkId" = 'clk_linked_pw' WHERE id = 'u_linked_pw'`);
++        assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, null, "after the owner links Clerk, the same old session is dead immediately");
++
++        // Platform-admin row reached through an old legacy token: refused.
++        await adminPool.query(`UPDATE "User" SET "isPlatformAdmin" = true WHERE id = 'u_linked_pw'`);
++        assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, null);
++        await adminPool.query(`UPDATE "User" SET "isPlatformAdmin" = false WHERE id = 'u_linked_pw'`);
++
++        // A token without an issue time is never trusted for a Clerk-linked row.
++        authState.cookies = { restronex_session: jwt.sign({ sub: "u_linked_pw", email: "linked@test.local", exp: nowSec + 3600 }, process.env.JWT_SECRET!, { noTimestamp: true }) };
++        assert.equal((await getSession()).userId, null, "a legacy token with no iat is refused for a Clerk-linked row");
++      } finally {
++        delete process.env.RESTRONEX_BUILD_EPOCH;
++      }
++      // Outside a Next build (no epoch) the cutoff is not enforced, which keeps script harnesses working.
++      assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, "u_linked_pw");
++    }
++    pass("Legacy sessions: honoured for non-Clerk users; for Clerk-linked users only if minted after the build; never platform admin");
+ 
+     setActor("clk_owner_a", "tenant_a");
+     const [o1, o2, o3] = await Promise.all([
+@@ -545,7 +683,7 @@ async function main() {
+     assert.equal(unexpectedErrors.length, 0, `Unexpected errors: ${unexpectedErrors.join("\n")}`);
+     console.log(
+       "IDENTITY_TENANT_OUTLET_RLS_INTEGRATION_PASSED",
+-      JSON.stringify({ passed, total: 18, unexpectedErrors: unexpectedErrors.length })
++      JSON.stringify({ passed, total: 21, unexpectedErrors: unexpectedErrors.length })
+     );
+   } finally {
+     if (appPrisma) await appPrisma.$disconnect().catch(() => {});
+diff --git a/scripts/test-phase56-security.ts b/scripts/test-phase56-security.ts
+index 8c0fa4b..076a5bc 100644
+--- a/scripts/test-phase56-security.ts
++++ b/scripts/test-phase56-security.ts
+@@ -151,11 +151,14 @@ async function main() {
+     assert.equal(effectiveClerkId(null), null);
+   });
+ 
+-  await check("C2: sign-up no longer writes pwHash to clerkId/audit metadata", () => {
++  await check("C2: legacy sign-up writes no credentials at all (disabled, FRD-SEC-01)", () => {
+     const src = readSource("src/app/api/auth/sign-up/route.ts");
+     assert.ok(!src.includes("pwHash"), "sign-up still writes pwHash");
+     assert.ok(!src.includes("hash.slice(0, 20)"), "sign-up still stores hash prefix in clerkId");
+-    assert.ok(src.includes("passwordHash: hash"), "sign-up must persist hash to passwordHash");
++    // Stronger than the Phase 56 rule (hash only in passwordHash): unverified password
++    // registration enabled an account takeover, so the route must create nothing.
++    assert.ok(!/bcrypt|passwordHash|user\.create|createSession/.test(src), "sign-up must not create users or sessions");
++    assert.ok(src.includes("status: 410"), "sign-up must answer 410 Gone");
+   });
+ 
+   await check("C2: audit sanitizers redact hash/password fields", () => {
+@@ -249,7 +252,8 @@ async function main() {
+   await check("C6: auth routes are rate-limited", () => {
+     const rateLimitSrc = readSource("src/lib/rate-limit.ts");
+     assert.ok(rateLimitSrc.includes("429"), "rate-limit helper must return 429");
+-    for (const rel of ["src/app/api/auth/sign-in/route.ts", "src/app/api/auth/sign-up/route.ts"]) {
++    // Sign-in still accepts passwords for legacy non-Clerk users, so it must stay rate-limited.
++    for (const rel of ["src/app/api/auth/sign-in/route.ts"]) {
+       const src = readSource(rel);
+       assert.ok(src.includes("checkRateLimit"), `${rel} is not rate-limited`);
+       assert.ok(
+@@ -257,6 +261,10 @@ async function main() {
+         `${rel} does not return 429`
+       );
+     }
++    // Sign-up no longer does any work (no lookups, no writes), so nothing there needs limiting;
++    // assert it really is inert rather than dropping the check.
++    const signUp = readSource("src/app/api/auth/sign-up/route.ts");
++    assert.ok(!/withRlsTransaction|prisma|findUnique|bcrypt/.test(signUp), "sign-up must be inert (no DB or hashing work)");
+   });
+ 
+   // ---------------------------------------------------------------------- C7
+@@ -418,11 +426,14 @@ async function main() {
+     assert.equal(httpsPref.secure, true);
+     assert.equal(httpsPref.sameSite, "lax");
+ 
+-    for (const rel of ["src/app/api/auth/sign-in/route.ts", "src/app/api/auth/sign-up/route.ts"]) {
++    for (const rel of ["src/app/api/auth/sign-in/route.ts"]) {
+       const src = readSource(rel);
+       assert.ok(src.includes("getSessionCookieOptions"), `${rel} must use getSessionCookieOptions`);
+       assert.ok(src.includes("getPreferenceCookieOptions"), `${rel} must use getPreferenceCookieOptions`);
+     }
++    // Legacy sign-up is disabled (FRD-SEC-01): it must not set any cookie at all.
++    const signUp = readSource("src/app/api/auth/sign-up/route.ts");
++    assert.ok(!/cookies\.set|Set-Cookie/i.test(signUp), "disabled sign-up must not set cookies");
+   });
+ 
+   console.log("==================================================");
+diff --git a/src/app/api/auth/sign-in/route.ts b/src/app/api/auth/sign-in/route.ts
+index 037f92b..37b2906 100644
+--- a/src/app/api/auth/sign-in/route.ts
++++ b/src/app/api/auth/sign-in/route.ts
+@@ -10,7 +10,7 @@ import {
+ } from "@/lib/auth";
+ import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
+ import { sanitizeNextPath } from "@/lib/security/safe-redirect";
+-import { isLegacyPasswordMarker } from "@/lib/security/legacy-credentials";
++import { effectiveClerkId, isLegacyPasswordMarker } from "@/lib/security/legacy-credentials";
+ import {
+   buildRateLimitErrorResponse,
+   checkRateLimit,
+@@ -99,6 +99,17 @@ export async function POST(req: NextRequest) {
+     );
+ 
+     const user = authLookup.user;
++    // FRD-SEC-01: an account linked to Clerk signs in only through Clerk (verified email,
++    // device verification, breached-password checks). A password hash stored on such a row
++    // may have been set by someone else before the owner signed up, so it is never accepted.
++    // Same generic response as a wrong password, so this reveals nothing about the account.
++    if (user && effectiveClerkId(user.clerkId)) {
++      console.warn("[sign-in] legacy password sign-in refused for a Clerk-linked account");
++      if (ct.includes("form-urlencoded") || req.headers.get("accept")?.includes("text/html")) {
++        return NextResponse.redirect(new URL(`/sign-in?error=${encodeURIComponent("Invalid credentials")}`, req.url));
++      }
++      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
++    }
+     if (!user) {
+       if (ct.includes("form-urlencoded") || req.headers.get("accept")?.includes("text/html")) {
+         return NextResponse.redirect(new URL(`/sign-in?error=${encodeURIComponent("Invalid credentials")}`, req.url));
+diff --git a/src/app/api/auth/sign-up/route.ts b/src/app/api/auth/sign-up/route.ts
+index 32be6df..d3cb405 100644
+--- a/src/app/api/auth/sign-up/route.ts
++++ b/src/app/api/auth/sign-up/route.ts
+@@ -1,116 +1,20 @@
+ import { NextRequest, NextResponse } from "next/server";
+-import { signUpSchema } from "@/lib/validators";
+-import bcrypt from "bcryptjs";
+-import {
+-  createSession,
+-  getPreferenceCookieOptions,
+-  getSessionCookieOptions,
+-  isHttpsFromRequest,
+-} from "@/lib/auth";
+-import { ensureSeedPlans } from "@/lib/seed";
+-import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
+-import { sanitizeNextPath } from "@/lib/security/safe-redirect";
+-import { buildRateLimitErrorResponse, checkRateLimit, getClientIp, type RateLimitResult } from "@/lib/rate-limit";
+ 
+-function rateLimited(result: RateLimitResult): NextResponse {
+-  const err = buildRateLimitErrorResponse(result, "Too many sign-up attempts. Please try again later.");
+-  return NextResponse.json(err.body, { status: err.status, headers: err.headers });
+-}
+-
+-export async function POST(req: NextRequest){
+-  try{
+-    const ip = getClientIp(req);
+-    const ipLimit = await checkRateLimit(`signup:ip:${ip}`, { limit: 10, windowSeconds: 3600 });
+-    if (!ipLimit.allowed) return rateLimited(ipLimit);
+-
+-    await ensureSeedPlans({ rlsContext: { accessMode: "signup_flow" } });
+-    const ct = req.headers.get("content-type") || "";
+-    let data: any;
+-    if (ct.includes("application/json")) data = await req.json();
+-    else if (ct.includes("x-www-form-urlencoded")) { const f=await req.formData(); data=Object.fromEntries(f.entries()); }
+-    else { try{ data=await req.json(); }catch{ const f=await req.formData(); data=Object.fromEntries(f.entries()); } }
+-    const parsed = signUpSchema.safeParse(data);
+-    if(!parsed.success) {
+-      if (ct.includes("form-urlencoded")) return NextResponse.redirect(new URL(`/sign-up?error=${encodeURIComponent(parsed.error.issues[0].message)}`, req.url));
+-      return NextResponse.json({ error: parsed.error.issues[0].message }, { status:400 });
+-    }
+-    const emailLimit = await checkRateLimit(
+-      `signup:id:${parsed.data.email.toLowerCase()}`,
+-      { limit: 5, windowSeconds: 3600 }
+-    );
+-    if (!emailLimit.allowed) return rateLimited(emailLimit);
+-    const hash = await bcrypt.hash(parsed.data.password, 10);
+-    const outcome = await withRlsTransaction(
+-      { userEmail: parsed.data.email.toLowerCase(), accessMode: "signup_flow" },
+-      async (tx) => {
+-        const exists = await tx.user.findUnique({ where: { email: parsed.data.email } });
+-        if (exists) return { conflict: true as const, user: null };
+-        const created = await tx.user.create({
+-          data: {
+-            email: parsed.data.email,
+-            name: parsed.data.name,
+-            role: "OWNER",
+-            isPlatformAdmin: false,
+-            passwordHash: hash,
+-          },
+-        });
+-        await applyTransactionRlsContext(tx, {
+-          userId: created.id,
+-          userEmail: created.email.toLowerCase(),
+-          accessMode: "signup_flow",
+-        });
+-        await tx.auditLog.create({
+-          data: {
+-            userId: created.id,
+-            action: "USER_SIGNUP",
+-            entity: "User",
+-            entityId: created.id,
+-            metadataJson: JSON.stringify({ email: created.email, authProvider: "password" }),
+-          },
+-        });
+-        return { conflict: false as const, user: created };
+-      }
+-    );
+-    if (outcome.conflict || !outcome.user) {
+-      if (ct.includes("form-urlencoded")) return NextResponse.redirect(new URL(`/sign-up?error=${encodeURIComponent("Email already registered. Please sign in.")}`, req.url));
+-      return NextResponse.json({ error: "Email already registered. Please sign in." }, { status:400 });
+-    }
+-    const user = outcome.user;
+-    const isHttps = isHttpsFromRequest(req);
+-    const sessionToken = await createSession(
+-      { id: user.id, email: user.email, name: user.name },
+-      { secure: isHttps }
+-    );
+-    const nextUrl = sanitizeNextPath(
+-      (data.next as string) || req.nextUrl.searchParams.get("next"),
+-      "/app/organization"
+-    );
+-    const rawPlan = (data.plan as string) || req.nextUrl.searchParams.get("plan");
+-    const rawCycle = (data.cycle as string) || req.nextUrl.searchParams.get("cycle");
+-    const plan =
+-      typeof rawPlan === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(rawPlan) ? rawPlan : null;
+-    const normalizedCycle = typeof rawCycle === "string" ? rawCycle.toUpperCase() : "";
+-    const cycle =
+-      normalizedCycle === "MONTHLY" || normalizedCycle === "ANNUAL" ? normalizedCycle : null;
+-    const accept = req.headers.get("accept") || "";
+-    const sessionCookieOpts = getSessionCookieOptions(isHttps) as unknown as Record<string, unknown>;
+-    const prefCookieOpts = getPreferenceCookieOptions(isHttps);
+-
+-    if (ct.includes("form-urlencoded") || accept.includes("text/html")) {
+-      // 303 same-origin redirect. The previous implementation interpolated the
+-      // user-controlled `next` value into <meta refresh> and inline JS, which was
+-      // both an open redirect and a reflected XSS sink. `nextUrl` is sanitized to
+-      // a same-origin relative path and is never written into an HTML template.
+-      const res = NextResponse.redirect(new URL(nextUrl, req.url), 303);
+-      res.cookies.set("restronex_session", sessionToken, sessionCookieOpts);
+-      if (plan) res.cookies.set("restronex_plan", plan, prefCookieOpts);
+-      if (cycle) res.cookies.set("restronex_cycle", cycle, prefCookieOpts);
+-      return res;
+-    }
+-    const jsonRes = NextResponse.json({ ok:true, userId: user.id, next: nextUrl });
+-    jsonRes.cookies.set("restronex_session", sessionToken, sessionCookieOpts);
+-    if (plan) jsonRes.cookies.set("restronex_plan", plan, prefCookieOpts);
+-    if (cycle) jsonRes.cookies.set("restronex_cycle", cycle, prefCookieOpts);
+-    return jsonRes;
+-  }catch(e:any){ return NextResponse.json({ error:e.message },{ status:500}); }
++/**
++ * Legacy password registration is disabled (FRD-SEC-01).
++ *
++ * It created OWNER users with a password and no email verification. A person could register
++ * someone else's email here, and when the real owner later signed up with Clerk (verified email)
++ * the accounts were linked, so the first person's password signed in as the real owner.
++ * All registration goes through Clerk (/owner/signup), which verifies the email address.
++ */
++export async function POST(req: NextRequest) {
++  const ct = req.headers.get("content-type") || "";
++  if (ct.includes("form-urlencoded") || req.headers.get("accept")?.includes("text/html")) {
++    return NextResponse.redirect(new URL("/owner/signup", req.url), 303);
++  }
++  return NextResponse.json(
++    { error: "Password registration is no longer available. Create your account at /owner/signup.", code: "LEGACY_SIGNUP_DISABLED" },
++    { status: 410 }
++  );
+ }
+diff --git a/src/app/api/webhooks/clerk/route.ts b/src/app/api/webhooks/clerk/route.ts
+index 4e0de75..63122d2 100644
+--- a/src/app/api/webhooks/clerk/route.ts
++++ b/src/app/api/webhooks/clerk/route.ts
+@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
+ import { verifyWebhook } from "@clerk/nextjs/webhooks";
+ import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
+ import { provisionTenantWithDefaults } from "@/lib/tenant-provisioning";
++import { decideClerkLink } from "@/lib/security/legacy-credentials";
+ 
+ function parseClerkTimestamp(raw: unknown): Date | null {
+   if (typeof raw === "number" && Number.isFinite(raw)) {
+@@ -282,12 +283,16 @@ export async function POST(req: NextRequest) {
+             },
+           });
+ 
+-          let user = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
+-          if (!user && email) {
+-            user = await tx.user.findUnique({ where: { email } });
+-          }
++          // FRD-SEC-01: same linking rule as the staff callback and getSession (see decideClerkLink):
++          // a row bound to ANOTHER Clerk user is left alone (previously its name/avatar/email were
++          // overwritten by this event), and an unbound row is bound only for a verified email, which
++          // also clears any password stored on it.
++          const byClerkId = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
++          const byEmail = !byClerkId && email ? await tx.user.findUnique({ where: { email } }) : null;
++          const emailVerified = u.email_addresses?.[0]?.verification?.status === "verified";
++          const decision = decideClerkLink({ byClerkId, byEmail, clerkUserId, emailVerified });
+ 
+-          if (!user) {
++          if (decision.action === "create") {
+             await tx.user.create({
+               data: {
+                 clerkId: clerkUserId,
+@@ -298,21 +303,23 @@ export async function POST(req: NextRequest) {
+                 isPlatformAdmin: false,
+               },
+             });
+-          } else if (!user.clerkId) {
++          } else if (decision.action === "refuse") {
++            console.warn("[clerk webhook] user event not applied to an existing account:", decision.reason);
++          } else if (decision.action === "link") {
+             await applyTransactionRlsContext(tx, {
+-              userId: user.id,
++              userId: decision.user.id,
+               clerkUserId,
+               userEmail: email ? email.toLowerCase() : null,
+               accessMode: "webhook_system",
+             });
+             await tx.user.update({
+-              where: { id: user.id },
+-              data: { clerkId: clerkUserId, name, avatarUrl: u.image_url },
++              where: { id: decision.user.id },
++              data: { clerkId: clerkUserId, name, avatarUrl: u.image_url, passwordHash: null },
+             });
+-          } else if (!eventUpdatedAt || eventUpdatedAt >= user.updatedAt) {
++          } else if (!eventUpdatedAt || eventUpdatedAt >= decision.user.updatedAt) {
+             await tx.user.update({
+-              where: { id: user.id },
+-              data: { name, avatarUrl: u.image_url, email: email || user.email },
++              where: { id: decision.user.id },
++              data: { name, avatarUrl: u.image_url, email: email || decision.user.email },
+             });
+           }
+ 
+diff --git a/src/app/app/layout.tsx b/src/app/app/layout.tsx
+index b979af2..4c8be56 100644
+--- a/src/app/app/layout.tsx
++++ b/src/app/app/layout.tsx
+@@ -5,6 +5,7 @@ import { withRlsTransaction } from "@/lib/rls-context";
+ import { redirect } from "next/navigation";
+ import { cookies, headers } from "next/headers";
+ import { verifyLegacySession } from "@/lib/security/jwt";
++import { isLegacySessionAllowedFor } from "@/lib/security/legacy-credentials";
+ 
+ async function getSessionWithTokenFallback(): Promise<{ user: { id:string; email:string; name:string; avatarUrl?:string|null; isPlatformAdmin?:boolean }|null, userId:string|null }>{
+   const base = await getSession();
+@@ -25,9 +26,11 @@ async function getSessionWithTokenFallback(): Promise<{ user: { id:string; email
+         { userId: decoded.sub, accessMode: "tenant_discovery" },
+         (tx) => tx.user.findUnique({ where: { id: decoded.sub } })
+       );
+-      if(dbUser){
++      // FRD-SEC-01: legacy sessions never act for a Clerk-linked account, and (as in getSession)
++      // never carry platform-admin rights.
++      if(dbUser && isLegacySessionAllowedFor(dbUser, decoded)){
+         // Also seed httpOnly cookie for next navigation via response (layout can't set, but POS page will)
+-        return { user: { id:dbUser.id, email:dbUser.email, name:dbUser.name, avatarUrl:dbUser.avatarUrl, isPlatformAdmin:dbUser.isPlatformAdmin }, userId: dbUser.id };
++        return { user: { id:dbUser.id, email:dbUser.email, name:dbUser.name, avatarUrl:dbUser.avatarUrl, isPlatformAdmin:false }, userId: dbUser.id };
+       }
+       }
+     }
+diff --git a/src/app/staff/auth-callback/route.ts b/src/app/staff/auth-callback/route.ts
+index 5fa3690..9ce851e 100644
+--- a/src/app/staff/auth-callback/route.ts
++++ b/src/app/staff/auth-callback/route.ts
+@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
+ import { NextRequest, NextResponse } from "next/server";
+ import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
+ import { signLegacySession, verifyLegacySession } from "@/lib/security/jwt";
++import { decideClerkLink, isLegacySessionAllowedFor } from "@/lib/security/legacy-credentials";
+ import { sanitizeNextPath } from "@/lib/security/safe-redirect";
+ 
+ const COOKIE_NAME = "restronex_session";
+@@ -33,6 +34,10 @@ export async function GET(req: NextRequest) {
+           "";
+         const name = clerkUser?.fullName || (email ? email.split("@")[0] : "Staff Member");
+         const normalizedEmail = email ? email.toLowerCase() : "";
++        const primaryEmail =
++          clerkUser?.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
++          clerkUser?.emailAddresses?.[0];
++        const emailVerified = primaryEmail?.verification?.status === "verified";
+ 
+         const foundUser = await withRlsTransaction(
+           {
+@@ -41,17 +46,21 @@ export async function GET(req: NextRequest) {
+             accessMode: "invitation_flow",
+           },
+           async (tx) => {
+-            let dbUser = await tx.user.findFirst({
+-              where: {
+-                OR: [
+-                  { clerkId: clerkUserId },
+-                  ...(normalizedEmail ? [{ email: normalizedEmail }] : []),
+-                ],
+-              },
+-            });
++            // FRD-SEC-01: look up by Clerk id first, then by email, and decide with the shared rule
++            // (never adopt a row bound to another Clerk user; bind an unbound row only for a verified email).
++            const byClerkId = await tx.user.findUnique({ where: { clerkId: clerkUserId! } });
++            const byEmail =
++              !byClerkId && normalizedEmail ? await tx.user.findUnique({ where: { email: normalizedEmail } }) : null;
++            const decision = decideClerkLink({ byClerkId, byEmail, clerkUserId: clerkUserId!, emailVerified });
+ 
+-            if (!dbUser && normalizedEmail) {
+-              dbUser = await tx.user.create({
++            if (decision.action === "use") return decision.user;
++            if (decision.action === "refuse") {
++              console.warn("[Staff Auth Callback] refused to link Clerk user to an existing account:", decision.reason);
++              return null;
++            }
++            if (decision.action === "create") {
++              if (!normalizedEmail) return null;
++              return tx.user.create({
+                 data: {
+                   clerkId: clerkUserId,
+                   email: normalizedEmail,
+@@ -60,19 +69,17 @@ export async function GET(req: NextRequest) {
+                   isPlatformAdmin: false,
+                 },
+               });
+-            } else if (dbUser && !dbUser.clerkId) {
+-              await applyTransactionRlsContext(tx, {
+-                userId: dbUser.id,
+-                clerkUserId: null,
+-                userEmail: normalizedEmail || dbUser.email.toLowerCase(),
+-                accessMode: "invitation_flow",
+-              });
+-              dbUser = await tx.user.update({
+-                where: { id: dbUser.id },
+-                data: { clerkId: clerkUserId },
+-              });
+             }
+-            return dbUser;
++            await applyTransactionRlsContext(tx, {
++              userId: decision.user.id,
++              clerkUserId: null,
++              userEmail: normalizedEmail || decision.user.email.toLowerCase(),
++              accessMode: "invitation_flow",
++            });
++            return tx.user.update({
++              where: { id: decision.user.id },
++              data: { clerkId: clerkUserId, passwordHash: null },
++            });
+           }
+         );
+ 
+@@ -98,11 +105,13 @@ export async function GET(req: NextRequest) {
+               { userId: decoded.sub, accessMode: "tenant_discovery" },
+               (tx) => tx.user.findUnique({ where: { id: decoded.sub } })
+             );
+-            if (dbUser) {
++            // FRD-SEC-01: a legacy session never acts for a Clerk-linked account, and carries no
++            // platform-admin rights (same rule as getSession).
++            if (dbUser && isLegacySessionAllowedFor(dbUser, decoded)) {
+               userId = dbUser.id;
+               userEmail = dbUser.email;
+               userName = dbUser.name;
+-              isPlatformAdmin = Boolean(dbUser.isPlatformAdmin);
++              isPlatformAdmin = false;
+             }
+           }
+         } catch {}
+diff --git a/src/lib/auth.ts b/src/lib/auth.ts
+index 20603aa..062a425 100644
+--- a/src/lib/auth.ts
++++ b/src/lib/auth.ts
+@@ -5,7 +5,7 @@ import { cache } from "react";
+ import type { Prisma } from "@/generated/prisma/client";
+ import { applyTransactionRlsContext, withOptionalRlsTransaction, withRlsTransaction } from "./rls-context";
+ import { signLegacySession, verifyLegacySession } from "./security/jwt";
+-import { effectiveClerkId } from "./security/legacy-credentials";
++import { effectiveClerkId, isLegacySessionAllowedFor } from "./security/legacy-credentials";
+ import { ensureTenantDefaults, provisionTenantWithDefaults } from "./tenant-provisioning";
+ 
+ const COOKIE_NAME = "restronex_session";
+@@ -293,7 +293,13 @@ async function getSessionUncached(): Promise<{
+                     userEmail: email.toLowerCase(),
+                     accessMode: "signup_flow",
+                   });
+-                  u = await tx.user.update({ where: { id: emailMatch.id }, data: { clerkId: clerkUserId, avatarUrl, name } });
++                  // FRD-SEC-01: the row may have been registered with a password by someone
++                  // else before this verified Clerk owner arrived; drop any password so only
++                  // Clerk can sign in to the linked account.
++                  u = await tx.user.update({
++                    where: { id: emailMatch.id },
++                    data: { clerkId: clerkUserId, avatarUrl, name, passwordHash: null },
++                  });
+                 } else {
+                   u = emailMatch;
+                 }
+@@ -604,6 +610,10 @@ async function getSessionUncached(): Promise<{
+       (tx) => tx.user.findUnique({ where: { id: decoded.sub } })
+     );
+     if (!dbUser) return { user: null, userId: null };
++    // FRD-SEC-01: a legacy session never acts for a Clerk-linked account (see isLegacySessionAllowedFor).
++    if (!isLegacySessionAllowedFor(dbUser, decoded)) {
++      return { user: null, userId: null, authErrorCode: authErrorCode || "AUTH_JWT_INVALID" };
++    }
+     return {
+       user: {
+         id: dbUser.id,
+diff --git a/src/lib/security/jwt.ts b/src/lib/security/jwt.ts
+index 54a2799..5b9a7c0 100644
+--- a/src/lib/security/jwt.ts
++++ b/src/lib/security/jwt.ts
+@@ -28,6 +28,8 @@ export interface LegacySessionPayload {
+   email?: string;
+   name?: string;
+   isPlatformAdmin?: boolean;
++  /** Issued-at (unix seconds); added by jsonwebtoken on sign, present on verified tokens. */
++  iat?: number;
+ }
+ 
+ export function signLegacySession(
+diff --git a/src/lib/security/legacy-credentials.ts b/src/lib/security/legacy-credentials.ts
+index 8933273..4ac858a 100644
+--- a/src/lib/security/legacy-credentials.ts
++++ b/src/lib/security/legacy-credentials.ts
+@@ -21,3 +21,67 @@ export function effectiveClerkId(value: string | null | undefined): string | nul
+   if (!trimmed || isLegacyPasswordMarker(trimmed)) return null;
+   return trimmed;
+ }
++
++export type ClerkLinkDecision<T> =
++  | { action: "use"; user: T } // the row is already bound to this Clerk user
++  | { action: "link"; user: T } // unbound row + verified email: bind it and clear any stored password
++  | { action: "create" } // no row for this Clerk user or email
++  | { action: "refuse"; reason: "BOUND_TO_OTHER_CLERK_USER" | "EMAIL_NOT_VERIFIED"; user: T };
++
++/**
++ * FRD-SEC-01: the one rule for tying a Clerk identity to an existing RestroNex user row, shared by the
++ * Clerk webhook and the staff auth callback (getSession implements the same rule inline).
++ *
++ *  1. A row already bound to THIS Clerk user wins (looked up by Clerk id first, never by "id OR email").
++ *  2. A row found only by email that is bound to a DIFFERENT Clerk user is never used, updated or
++ *     returned: a second Clerk account with the same address must not become the first one's owner.
++ *  3. An unbound row (no Clerk id, or only the legacy bcrypt marker) is bound only if Clerk reports the
++ *     email as verified; otherwise it stays untouched. Binding also clears any stored password, so a
++ *     password someone set on that row earlier cannot outlive the verified owner's claim.
++ */
++export function decideClerkLink<T extends { clerkId?: string | null }>(args: {
++  byClerkId: T | null | undefined;
++  byEmail: T | null | undefined;
++  clerkUserId: string;
++  emailVerified: boolean;
++}): ClerkLinkDecision<T> {
++  const { byClerkId, byEmail, clerkUserId, emailVerified } = args;
++  if (byClerkId) return { action: "use", user: byClerkId };
++  if (!byEmail) return { action: "create" };
++  const bound = effectiveClerkId(byEmail.clerkId);
++  if (bound && bound === clerkUserId) return { action: "use", user: byEmail };
++  if (bound) return { action: "refuse", reason: "BOUND_TO_OTHER_CLERK_USER", user: byEmail };
++  if (!emailVerified) return { action: "refuse", reason: "EMAIL_NOT_VERIFIED", user: byEmail };
++  return { action: "link", user: byEmail };
++}
++
++/**
++ * Build time of this release in unix seconds (baked in by next.config.ts), or 0 when not running
++ * inside a Next build (test scripts), in which case the cutoff below is not enforced.
++ */
++export function legacySessionTrustEpoch(): number {
++  const raw = Number(process.env.RESTRONEX_BUILD_EPOCH || 0);
++  return Number.isFinite(raw) && raw > 0 ? raw : 0;
++}
++
++/**
++ * FRD-SEC-01: may this legacy session (the `restronex_session` JWT, valid 7 days) act for this user?
++ *
++ *  - User row NOT linked to Clerk: yes (unchanged; these are the old password accounts).
++ *  - User row linked to Clerk: only if the session was issued at or after this release's build.
++ *    Before this release, a squatter who registered the owner's email through the unverified legacy
++ *    sign-up held a session that stayed valid after the real owner linked Clerk, for up to 7 days.
++ *    From this release on, the only way to obtain a legacy session for a Clerk-linked row is a
++ *    Clerk-verified flow (staff callback, invitation accept): legacy sign-up is closed and the
++ *    password sign-in refuses linked accounts. So "issued at/after the build" separates the two.
++ */
++export function isLegacySessionAllowedFor(
++  user: { clerkId?: string | null } | null | undefined,
++  payload?: { iat?: number } | null
++): boolean {
++  if (!user) return false;
++  if (!effectiveClerkId(user.clerkId)) return true;
++  const epoch = legacySessionTrustEpoch();
++  if (epoch === 0) return true; // not a Next build (test scripts): cutoff not enforced
++  return typeof payload?.iat === "number" && payload.iat >= epoch;
++}
+diff --git a/tests/e2e/auth/legacy-auth-takeover.spec.ts b/tests/e2e/auth/legacy-auth-takeover.spec.ts
+new file mode 100644
+index 0000000..7f7068f
+--- /dev/null
++++ b/tests/e2e/auth/legacy-auth-takeover.spec.ts
+@@ -0,0 +1,70 @@
++import crypto from "node:crypto";
++import { test, expect } from "../../fixtures/restronex.fixture";
++import { createSyntheticClerkUser, signInWithClerkTicket } from "../../helpers/clerk";
++
++/**
++ * FRD-SEC-01 (P0): pre-registration account takeover through the legacy password routes.
++ *
++ * Attack: someone registers the victim's email through /api/auth/sign-up (no email
++ * verification) with their own password. Later the real owner signs up with Clerk; the
++ * verified Clerk email links to that same User row. The attacker then signs in through
++ * /api/auth/sign-in with their password and gets a session for the victim's user.
++ *
++ * Safe behaviour asserted here: the attacker never obtains a session for the victim's user.
++ */
++test.describe("A2. Legacy password auth cannot take over a Clerk account", () => {
++  test("pre-registered legacy password cannot sign in as the Clerk-verified owner", async ({ browser, playwright }) => {
++    const baseURL = test.info().project.use.baseURL as string;
++    const origin = new URL(baseURL).origin;
++    const tag = crypto.randomBytes(4).toString("hex");
++    const email = `frd.takeover.${tag}+clerk_test@example.com`;
++    const attackerPassword = `Atk-${crypto.randomBytes(9).toString("hex")}`;
++
++    // 1. Attacker pre-registers the victim's email (legacy route).
++    const attacker = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Origin: origin } });
++    const signUp = await attacker.post("/api/auth/sign-up", {
++      data: { name: "Squatter", email, password: attackerPassword },
++    });
++    const legacyRegistrationOpen = signUp.status() < 400;
++    await attacker.dispose();
++
++    // 2. Real owner signs up with Clerk (verified email) and uses the app.
++    const victim = await createSyntheticClerkUser(email, "Real", "Owner");
++    const ctx = await browser.newContext({ baseURL });
++    const page = await ctx.newPage();
++    await signInWithClerkTicket(page, victim.id, "/app/organization");
++    const victimMe = await page.evaluate(async () => {
++      const r = await fetch("/api/user/preferences");
++      return { status: r.status, json: await r.json().catch(() => null) };
++    });
++    expect(victimMe.status).toBe(200);
++    const victimUserId = victimMe.json.userId as string;
++    expect(victimUserId).toBeTruthy();
++    await ctx.close();
++
++    // 3. Attacker tries the legacy sign-in with their own password.
++    const attacker2 = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Origin: origin } });
++    const signIn = await attacker2.post("/api/auth/sign-in", { data: { email, password: attackerPassword } });
++    let attackerUserId: string | null = null;
++    if (signIn.status() < 400) {
++      const me = await attacker2.get("/api/user/preferences");
++      if (me.status() === 200) attackerUserId = (await me.json()).userId ?? null;
++    }
++    await attacker2.dispose();
++
++    test.info().annotations.push({
++      type: "evidence",
++      description: JSON.stringify({
++        legacySignUpStatus: signUp.status(),
++        legacyRegistrationOpen,
++        legacySignInStatus: signIn.status(),
++        attackerGotVictimSession: attackerUserId !== null && attackerUserId === victimUserId,
++      }),
++    });
++
++    // The attacker must never act as the victim's user.
++    expect(attackerUserId === null || attackerUserId !== victimUserId).toBe(true);
++    // Unverified password registration must not exist alongside Clerk.
++    expect(legacyRegistrationOpen).toBe(false);
++  });
++});
