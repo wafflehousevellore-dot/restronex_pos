@@ -8,6 +8,7 @@ import { withRlsTransaction } from "@/lib/rls-context";
 import {
   getTimeZoneDateString,
   getTimeZoneDayBoundsUtc,
+  getTimeZoneHour,
   normalizeTimeZone,
 } from "@/lib/timezone";
 import { DashboardClient } from "@/components/app/dashboard/DashboardClient";
@@ -494,7 +495,7 @@ export default async function Dashboard({
 
     periodOrders.forEach((o) => {
       const orderDate = new Date(o.createdAt);
-      const hourStr = String(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(orderDate));
+      const hourStr = String(getTimeZoneHour(orderDate, tz));
       if (trendBuckets[hourStr]) {
         trendBuckets[hourStr].revenuePaise += o.totalPaise;
         trendBuckets[hourStr].orders++;
