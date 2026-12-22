@@ -13,11 +13,11 @@ Only the hotfix was deployed, to Staging, with the owner's approval. Nothing was
 | Order | Release | Branch | Commit |
 |---|---|---|---|
 | 1 | Security hotfix | `hotfix/security-followup` | `4467cf8d2b6d31930d2d6c074d901599d9bdce71` |
-| 2 | Full candidate **with tonight's fixes** | `fix/handover-billing-and-access` | `61dfd158f8451ea25c5c013751ea39428d98c62c` |
-| 3 | Phone app (contains release 2) | `feature/pwa-mobile-app` | `e75886d032efcab3a02c1df170d150dfbad350f3` |
+| 2 | Full candidate **with tonight's fixes** | `fix/handover-billing-and-access` | `083f6c5f9ea920122c80d17095dc0d4e92589eb1` |
+| 3 | Phone app (contains release 2) | `feature/pwa-mobile-app` | `d91c26663c784d19fc79caa4e7bc4824b2b4ad33` |
 | | Live now | | `ab7f8b7`, `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` |
 
-**Release 2 is settled.** On 22 December the owner chose this version, with the fixes, instead of the older candidate `437bfd8`. That decides which version to release. Each push and deployment still needs its own approval.
+**Release 2 is settled.** On 22 December the owner chose this version, with the fixes, instead of the older candidate `437bfd8`. That decides which version to release. **The owner chose `61dfd15`. One commit was added on top after the Staging check: `083f6c5`, two staff fixes. The owner has not yet approved that addition.** Each push and deployment still needs its own approval.
 
 ## 3. What was fixed tonight
 
@@ -33,18 +33,19 @@ The first five are in the live code. They were found by reading the code and pro
 | The GST rate could not be changed after sign-up | A wrong rate stayed wrong. Now in **Settings → GST on bills** |
 | Refunds could exceed what was paid, and discounts were not checked against the person's role | Money could be lost |
 | Two people clocking in together could erase one record | Wrong attendance |
+| Adding staff without an invitation always failed; a withdrawn invitation link showed an error (found on Staging) | Staff could not be added that way |
 
 **Testing also caught two mistakes in tonight's own fixes. Both are corrected and tested:**
 - Cancelling a restaurant's newest plan in Super Admin did not end its access if an older plan was still running.
 - Inventory and Close the day opened on the newest outlet, not the one shown at the top of the screen.
 
-Changed files, compared with the candidate: 56 files, 1,513 lines added and 395 removed. No package, database, region or deployment setting changed. List them with `git diff --name-only 9ba684f 61dfd15`.
+Changed files, compared with the candidate: 59 files, 1590 lines added, 417 removed. No package, database, region or deployment setting changed. List them with `git diff --name-only 9ba684f 083f6c5`.
 
 ## 4. Test results
 
 Counts come from each test's own summary, not its exit code.
 
-| Check | Release 2, `61dfd15` | Release 3, `e75886d` |
+| Check | Release 2, `083f6c5` | Release 3, `d91c266` |
 |---|---|---|
 | Type check | PASS, 0 errors | PASS, 0 errors |
 | Lint | PASS, 0 errors, 447 warnings | PASS, 0 errors, 440 warnings |
@@ -59,7 +60,7 @@ Counts come from each test's own summary, not its exit code.
 
 - **Blocked suite:** `test-whatsapp-invoice` needs one particular Production restaurant. It stops at once but still reports success, so I do not count it.
 - **Second runs:** all eight failures happened during set-up, when this Mac could not reach Clerk's test service. No single run passed everything.
-- **After the last code change** (which outlet a page starts on), I repeated the type check, build and browser tests, and the two suites that touch that code. The other suites ran just before it.
+- **After the last code change** (the two staff fixes), I repeated the type check, build and every suite. Of the browser tests, only sign-in, staff and onboarding on desktop Chrome were repeated: 13 of 13 and 20 of 20. The full browser counts above are from just before that change. ESLint was repeated on the changed files only.
 - **Runs I threw away:** three earlier browser runs do not count. One lost its connection, one used a build without the sign-in key, and one filled Clerk's limit of 100 test users. The last also showed the wrong-outlet fault described above.
 - The hotfix was not changed tonight. It was built again and its suites repeated: 45 of 46 passed, 1 blocked. Its earlier browser result stands: 44 of 51 browser tests passed. The seven failures are older faults that are also in the live site.
 
@@ -115,7 +116,7 @@ No release needs a database change, so rolling back does not touch data. **Never
 |---|---|
 | Uploads: **cleared.** The hotfix reached Staging on the first attempt at 22:24 | Done |
 | Production backup, restored to a test database. The procedure itself was tested on made-up data and corrected | Owner |
-| Staging: owner, POS, held orders and QR passed for the hotfix; staff and onboarding still to test. Releases 2 and 3 not started. [Results](STAGING-CHECK-HOTFIX-2026-12-22.md) | Owner: a second sign-in |
+| Staging: the hotfix is checked, up to payment. Releases 2 and 3 not started. [Results](STAGING-CHECK-HOTFIX-2026-12-22.md) | Owner: approve release 2 on Staging |
 | Razorpay payment with a test card | Owner's test account |
 | EC58B printer, barcode scanner, Android phone and iPhone | Owner: real devices |
 | WhatsApp, Swiggy and Zomato | Provider approval. These do not block the rest |
