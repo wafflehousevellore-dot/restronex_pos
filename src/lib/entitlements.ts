@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { withOptionalRlsTransaction } from "./rls-context";
+import { findCurrentSubscription } from "@/lib/current-subscription";
 import type { Prisma } from "@/generated/prisma/client";
 
 export type Entitlements = {
@@ -40,11 +41,7 @@ async function getEntitlementsUncached(
       accessMode: "tenant_member",
     },
     (db) =>
-      db.subscription.findFirst({
-        where: { tenantId },
-        orderBy: { currentPeriodEnd: "desc" },
-        include: { plan: true },
-      }),
+      findCurrentSubscription(db, tenantId),
     { tx: options?.tx }
   );
   if (!sub || !sub.plan) {

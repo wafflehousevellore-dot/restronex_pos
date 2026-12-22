@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { activatePaidSubscription } from "@/lib/current-subscription";
 import { getSession, resolveTenantId, setActiveOrgId } from "@/lib/auth";
 import {
   getRazorpayKeyId,
@@ -244,10 +245,7 @@ export async function POST(req: NextRequest) {
         )
       : null);
 
-  const periodDays = normalizedCycle === "ANNUAL" ? 365 : 30;
   const now = new Date();
-  const periodEnd = new Date(now.getTime() + periodDays * 24 * 60 * 60 * 1000);
-  const graceEnd = new Date(periodEnd.getTime() + 7 * 24 * 60 * 60 * 1000);
   const eventId = `sub_settle:${razorpay_payment_id}`;
 
   try {
@@ -371,43 +369,12 @@ export async function POST(req: NextRequest) {
         throw new Error("DUPLICATE_ACTIVATION");
       }
 
-      let subscription = await tx.subscription.findFirst({
-        where: { tenantId: tenantIdForSub, planId: plan.id },
+      const subscription = await activatePaidSubscription(tx, {
+        tenantId: tenantIdForSub,
+        planId: plan.id,
+        billingCycle: normalizedCycle,
+        now,
       });
-
-      if (subscription) {
-        subscription = await tx.subscription.update({
-          where: { id: subscription.id },
-          data: {
-            status: "ACTIVE",
-            billingCycle: normalizedCycle,
-            currentPeriodStart: now,
-            currentPeriodEnd: periodEnd,
-            gracePeriodEndsAt: graceEnd,
-            cancelAtPeriodEnd: false,
-            cancelledAt: null,
-            trialEndsAt: null,
-          },
-        });
-      } else {
-        await tx.subscription.updateMany({
-          where: { tenantId: tenantIdForSub, status: "PENDING" },
-          data: { status: "CANCELLED" },
-        });
-        subscription = await tx.subscription.create({
-          data: {
-            tenantId: tenantIdForSub,
-            planId: plan.id,
-            status: "ACTIVE",
-            billingCycle: normalizedCycle,
-            currentPeriodStart: now,
-            currentPeriodEnd: periodEnd,
-            gracePeriodEndsAt: graceEnd,
-            cancelAtPeriodEnd: false,
-            trialEndsAt: null,
-          },
-        });
-      }
 
       const pendingOrderPay = await tx.subscriptionPayment.findFirst({
         where: { providerPaymentId: razorpay_order_id },

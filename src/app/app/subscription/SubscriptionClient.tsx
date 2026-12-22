@@ -106,6 +106,7 @@ export default function SubscriptionClient() {
                 razorpay_signature: response.razorpay_signature,
                 planSlug: j.plan.slug,
                 billingCycle: j.plan.billingCycle,
+                outletCount: j.outletCount,
               }),
             });
             const vj = await vRes.json();

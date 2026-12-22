@@ -1,3 +1,4 @@
+import { sortSubscriptionsByRelevance } from "@/lib/current-subscription";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   applyTransactionRlsContext,
@@ -193,7 +194,7 @@ export async function resolveUserCustomerJourney(
     );
     const mem = paidMembership || memberships[0];
     const tenant = mem.tenant;
-    const subscriptions = tenant.subscriptions || [];
+    const subscriptions = sortSubscriptionsByRelevance(tenant.subscriptions || [], now);
 
     // Find latest active or past_due subscription
     const activeSub = subscriptions.find(

@@ -163,6 +163,7 @@ export async function POST(req: NextRequest) {
     await withRlsTransaction(
       { userId, tenantId, accessMode: "tenant_member" },
       async (tx) => {
+        const now = new Date();
         const existingSub = await tx.subscription.findFirst({
           where: { tenantId, planId: plan.id, status: { in: ["PENDING", "TRIALING", "ACTIVE"] } },
         });
@@ -175,10 +176,10 @@ export async function POST(req: NextRequest) {
                 planId: plan.id,
                 status: "PENDING",
                 billingCycle: normalizedCycle,
-                currentPeriodStart: new Date(),
-                currentPeriodEnd: new Date(
-                  Date.now() + (normalizedCycle === "ANNUAL" ? 365 : 30) * 24 * 60 * 60 * 1000
-                ),
+                // Nothing is paid yet, so there is no period and no grace: see tenant-provisioning.ts
+                currentPeriodStart: now,
+                currentPeriodEnd: now,
+                gracePeriodEndsAt: now,
               },
             })
           ).id;

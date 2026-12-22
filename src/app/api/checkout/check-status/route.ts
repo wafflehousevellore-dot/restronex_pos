@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { activatePaidSubscription } from "@/lib/current-subscription";
 import { getSession, resolveTenantId, setActiveOrgId } from "@/lib/auth";
 import { isRazorpayConfigured, getRazorpayKeyId, getRazorpayKeySecret } from "@/lib/razorpay";
 import { calcCheckoutTotals } from "@/lib/checkout";
@@ -238,10 +239,7 @@ export async function GET(req: NextRequest) {
       )
     : null;
 
-  const periodDays = billingCycle === "ANNUAL" ? 365 : 30;
   const now = new Date();
-  const periodEnd = new Date(now.getTime() + periodDays * 24 * 60 * 60 * 1000);
-  const graceEnd = new Date(periodEnd.getTime() + 7 * 24 * 60 * 60 * 1000);
   const settlementEventId = `sub_settle:${paymentId}`;
 
   let txResult: { subscriptionId: string; tenantId: string; createdNewTenant: boolean };
@@ -343,39 +341,12 @@ export async function GET(req: NextRequest) {
         await ensureTenantDefaults(tx, tenantIdForSub);
       }
 
-      let sub = await tx.subscription.findFirst({ where: { tenantId: tenantIdForSub, planId: plan.id } });
-      if (sub) {
-        sub = await tx.subscription.update({
-          where: { id: sub.id },
-          data: {
-            status: "ACTIVE",
-            billingCycle,
-            currentPeriodStart: now,
-            currentPeriodEnd: periodEnd,
-            gracePeriodEndsAt: graceEnd,
-            cancelAtPeriodEnd: false,
-            cancelledAt: null,
-            trialEndsAt: null,
-          },
-        });
-      } else {
-        await tx.subscription.updateMany({
-          where: { tenantId: tenantIdForSub, status: "PENDING" },
-          data: { status: "CANCELLED" },
-        });
-        sub = await tx.subscription.create({
-          data: {
-            tenantId: tenantIdForSub,
-            planId: plan.id,
-            status: "ACTIVE",
-            billingCycle,
-            currentPeriodStart: now,
-            currentPeriodEnd: periodEnd,
-            gracePeriodEndsAt: graceEnd,
-            trialEndsAt: null,
-          },
-        });
-      }
+      const sub = await activatePaidSubscription(tx, {
+        tenantId: tenantIdForSub,
+        planId: plan.id,
+        billingCycle,
+        now,
+      });
 
       await tx.subscriptionPayment.create({
         data: {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { activatePaidSubscription } from "@/lib/current-subscription";
 import crypto from "crypto";
 import { getWebhookSecret, verifyWebhookSignature } from "@/lib/razorpay";
 import { calcCheckoutTotals } from "@/lib/checkout";
@@ -288,37 +289,12 @@ export async function POST(req: NextRequest) {
                 },
               });
 
-              const periodDays = billingCycle === "ANNUAL" ? 365 : 30;
-              const newPeriodEnd = new Date(now.getTime() + periodDays * 24 * 60 * 60 * 1000);
-
-              let sub = await tx.subscription.findFirst({
-                where: { tenantId, planId: plan.id },
+              const sub = await activatePaidSubscription(tx, {
+                tenantId: tenantId,
+                planId: plan.id,
+                billingCycle,
+                now,
               });
-
-              if (sub) {
-                sub = await tx.subscription.update({
-                  where: { id: sub.id },
-                  data: {
-                    status: "ACTIVE",
-                    billingCycle,
-                    currentPeriodStart: now,
-                    currentPeriodEnd: newPeriodEnd,
-                    cancelAtPeriodEnd: false,
-                    cancelledAt: null,
-                  },
-                });
-              } else {
-                sub = await tx.subscription.create({
-                  data: {
-                    tenantId,
-                    planId: plan.id,
-                    status: "ACTIVE",
-                    billingCycle,
-                    currentPeriodStart: now,
-                    currentPeriodEnd: newPeriodEnd,
-                  },
-                });
-              }
 
               const existingOrderPay = orderEntity?.id
                 ? await tx.subscriptionPayment.findFirst({
@@ -417,14 +393,9 @@ export async function POST(req: NextRequest) {
           // Never downgrade an unrelated subscription, an already-completed payment,
           // or an active paid subscription whose current period has not expired.
           if (targetSub && subPayment?.status !== "COMPLETED") {
-            const hasCompletedPeriodPayment = await tx.subscriptionPayment.findFirst({
-              where: { subscriptionId: targetSub.id, status: "COMPLETED" },
-              orderBy: { createdAt: "desc" },
-            });
             const isPaidUnexpiredActive =
               targetSub.status === "ACTIVE" &&
               targetSub.currentPeriodEnd > now &&
-              Boolean(hasCompletedPeriodPayment) &&
               eventType === "payment.failed";
 
             if (!isPaidUnexpiredActive && targetSub.status !== "CANCELLED") {

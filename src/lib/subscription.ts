@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { findCurrentSubscription } from "@/lib/current-subscription";
 import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
 export const GRACE_PERIOD_DAYS = 7;
@@ -43,11 +44,7 @@ export async function getTenantSubscriptionEntitlements(
   const { subscription, outletsCount, staffCount } = await withOptionalRlsTransaction(
     ctx,
     async (tx) => {
-      const sub = await tx.subscription.findFirst({
-        where: { tenantId },
-        include: { plan: true },
-        orderBy: { createdAt: "desc" },
-      });
+      const sub = await findCurrentSubscription(tx, tenantId);
       const oCount = await tx.outlet.count({ where: { tenantId } });
       const sCount = await tx.membership.count({ where: { tenantId } });
       return { subscription: sub, outletsCount: oCount, staffCount: sCount };

@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
-import { calculatePlanChange } from "@/lib/subscription";
-import { createMockOrder, getRazorpayKeyId, isRazorpayConfigured, isRazorpayTestMockEnabled } from "@/lib/razorpay";
+import { findCurrentSubscription } from "@/lib/current-subscription";
 
 export async function POST(req: NextRequest) {
   try {
@@ -20,7 +19,7 @@ export async function POST(req: NextRequest) {
     const tenantId = membership.tenantId;
     const userId = user.id;
 
-    const { newPlanSlug, billingCycle = "MONTHLY" } = body;
+    const { newPlanSlug, billingCycle } = body;
     if (!newPlanSlug) return NextResponse.json({ error: "Target planSlug is required" }, { status: 400 });
 
     const rlsCtx = {
@@ -33,11 +32,7 @@ export async function POST(req: NextRequest) {
     };
 
     const prep = await withRlsTransaction(rlsCtx, async (tx) => {
-      const currentSub = await tx.subscription.findFirst({
-        where: { tenantId },
-        include: { plan: true },
-        orderBy: { createdAt: "desc" },
-      });
+      const currentSub = await findCurrentSubscription(tx, tenantId);
 
       if (!currentSub || !currentSub.plan) {
         return { error: "No active subscription found to modify", status: 404 as const };
@@ -63,113 +58,32 @@ export async function POST(req: NextRequest) {
         };
       }
 
-      const now = new Date();
-      const periodEnd = new Date(currentSub.currentPeriodEnd);
-      const totalDays = currentSub.billingCycle === "ANNUAL" ? 365 : 30;
-      const daysRemaining = Math.max(0, Math.ceil((periodEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+      // Switching keeps the current end date, so it is free only when the new plan costs no more for the
+      // same cycle. Anything else is a purchase and goes through checkout, which verifies the payment.
+      const price = (plan: { priceMonthlyPaise: number; priceAnnualPaise: number }) =>
+        currentSub.billingCycle === "ANNUAL" ? plan.priceAnnualPaise : plan.priceMonthlyPaise;
+      const sameCycle = billingCycle === undefined || billingCycle === currentSub.billingCycle;
+      if (!sameCycle || price(newPlan) > price(currentSub.plan)) {
+        return {
+          error: `Moving to ${newPlan.name} needs a payment. Choose the plan on the pricing page to continue.`,
+          status: 409 as const,
+        };
+      }
 
-      const changeCalc = calculatePlanChange({
-        currentPlanPriceMonthlyPaise: currentSub.plan.priceMonthlyPaise,
-        newPlanPriceMonthlyPaise: newPlan.priceMonthlyPaise,
-        currentPlanPriceAnnualPaise: currentSub.plan.priceAnnualPaise,
-        newPlanPriceAnnualPaise: newPlan.priceAnnualPaise,
-        currentBillingCycle: currentSub.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY",
-        billingCycle: (billingCycle as "MONTHLY" | "ANNUAL") || "MONTHLY",
-        daysRemainingInPeriod: daysRemaining,
-        totalDaysInPeriod: totalDays,
-      });
-
-      return { ok: true as const, currentSub, newPlan, changeCalc };
+      return { ok: true as const, currentSub, newPlan };
     });
 
     if ("error" in prep) {
       return NextResponse.json({ error: prep.error }, { status: prep.status });
     }
 
-    const { currentSub, newPlan, changeCalc } = prep;
+    const { currentSub, newPlan } = prep;
 
-    // If upgrade requires immediate proration payment (external Razorpay call outside DB tx)
-    if (changeCalc.isUpgrade && changeCalc.payablePaise > 0) {
-      const receipt = `upg_${tenantId.slice(0, 8)}_${Date.now().toString(36)}`;
-      let razorpayOrder: any;
-
-      if (isRazorpayConfigured()) {
-        try {
-          const auth = Buffer.from(
-            `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`
-          ).toString("base64");
-          const r = await fetch("https://api.razorpay.com/v1/orders", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Basic ${auth}` },
-            body: JSON.stringify({
-              amount: changeCalc.payablePaise,
-              currency: "INR",
-              receipt,
-              notes: {
-                tenantId,
-                userId,
-                planSlug: newPlan.slug,
-                billingCycle,
-                type: "SUBSCRIPTION_PLAN_UPGRADE",
-              },
-            }),
-          });
-          const j = await r.json();
-          if (!r.ok) throw new Error(j.error?.description || "Razorpay upgrade order failed");
-          razorpayOrder = { id: j.id, amount: j.amount, currency: j.currency };
-        } catch (err: any) {
-          if (isRazorpayTestMockEnabled()) {
-            razorpayOrder = createMockOrder({ amountPaise: changeCalc.payablePaise, receipt });
-          } else {
-            return NextResponse.json(
-              { error: err?.message || "Payment gateway temporarily unavailable" },
-              { status: 503 }
-            );
-          }
-        }
-      } else if (isRazorpayTestMockEnabled()) {
-        razorpayOrder = createMockOrder({ amountPaise: changeCalc.payablePaise, receipt });
-      } else {
-        return NextResponse.json(
-          { error: "Razorpay payment gateway is not configured" },
-          { status: 503 }
-        );
-      }
-
-      await withRlsTransaction(rlsCtx, (tx) =>
-        tx.subscriptionPayment.create({
-          data: {
-            subscriptionId: currentSub.id,
-            tenantId,
-            amountPaise: changeCalc.payablePaise,
-            status: "PENDING",
-            provider: "RAZORPAY",
-            providerPaymentId: razorpayOrder.id,
-            razorpayOrderId: razorpayOrder.id,
-            invoiceNumber: `INV-UPG-${Date.now().toString(36).toUpperCase()}`,
-          },
-        })
-      );
-
-      return NextResponse.json({
-        actionRequired: "PAYMENT_REQUIRED",
-        isUpgrade: true,
-        orderId: razorpayOrder.id,
-        amountPaise: changeCalc.payablePaise,
-        currency: "INR",
-        keyId: getRazorpayKeyId(),
-        proratedCreditPaise: changeCalc.proratedCreditPaise,
-        targetPlan: newPlan.name,
-      });
-    }
-
-    // If downgrade or no extra payment required: switch plan atomically
     await withRlsTransaction(rlsCtx, async (tx) => {
       await tx.subscription.update({
         where: { id: currentSub.id },
         data: {
           planId: newPlan.id,
-          billingCycle,
         },
       });
 
@@ -183,7 +97,6 @@ export async function POST(req: NextRequest) {
           metadataJson: JSON.stringify({
             fromPlan: currentSub.plan!.slug,
             toPlan: newPlan.slug,
-            isUpgrade: changeCalc.isUpgrade,
           }),
         },
       });

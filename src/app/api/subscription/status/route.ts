@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { findCurrentSubscription } from "@/lib/current-subscription";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { resolveTenantId } from "@/lib/auth";
 import {
@@ -47,9 +48,9 @@ export async function GET(req: NextRequest) {
         rlsContext: rlsCtx,
       });
 
-      const sub = await tx.subscription.findFirst({
-        where: { tenantId },
-        orderBy: { createdAt: "desc" },
+      const current = await findCurrentSubscription(tx, tenantId);
+      const sub = current && await tx.subscription.findUnique({
+        where: { id: current.id },
         include: {
           plan: true,
           payments: {

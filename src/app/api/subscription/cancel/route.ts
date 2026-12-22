@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { findCurrentSubscription } from "@/lib/current-subscription";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 import { GRACE_PERIOD_DAYS } from "@/lib/subscription";
@@ -29,10 +30,7 @@ export async function POST(req: NextRequest) {
         accessMode: "tenant_member",
       },
       async (tx) => {
-        const subscription = await tx.subscription.findFirst({
-          where: { tenantId },
-          orderBy: { createdAt: "desc" },
-        });
+        const subscription = await findCurrentSubscription(tx, tenantId);
 
         if (!subscription) {
           return { error: "No subscription found", status: 404 as const };

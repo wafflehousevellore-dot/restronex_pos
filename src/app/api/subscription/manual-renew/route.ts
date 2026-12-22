@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
+import { findCurrentSubscription } from "@/lib/current-subscription";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 import { calcCheckoutTotals } from "@/lib/checkout";
 import { createMockOrder, getRazorpayKeyId, isRazorpayConfigured, isRazorpayTestMockEnabled } from "@/lib/razorpay";
@@ -32,11 +33,7 @@ export async function POST(req: NextRequest) {
     };
 
     const prep = await withRlsTransaction(rlsCtx, async (tx) => {
-      const currentSub = await tx.subscription.findFirst({
-        where: { tenantId },
-        include: { plan: true },
-        orderBy: { createdAt: "desc" },
-      });
+      const currentSub = await findCurrentSubscription(tx, tenantId);
 
       if (!currentSub || !currentSub.plan) {
         return { error: "No active or existing subscription found to renew", status: 404 as const };
@@ -133,6 +130,7 @@ export async function POST(req: NextRequest) {
       amountPaise: totals.totalPaise,
       currency: "INR",
       keyId: getRazorpayKeyId(),
+      outletCount: Math.max(1, outletsCount),
       plan: {
         name: currentSub.plan!.name,
         slug: currentSub.plan!.slug,
