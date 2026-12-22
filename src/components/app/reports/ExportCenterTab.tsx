@@ -45,7 +45,7 @@ export function ExportCenterTab({ filters, dateRangeLabel }: ExportCenterTabProp
     {
       id: "gst_tax",
       title: "GSTR-1 Tax Summary (India)",
-      description: "Accountant-ready GST collection matrix showing taxable value, CGST 2.5%, and SGST 2.5% per outlet.",
+      description: "Accountant-ready GST collection matrix showing taxable value, CGST, SGST and the effective rate per outlet.",
       icon: Receipt,
       badge: "Tax & GSTR-1",
       filename: "gst-tax-summary.csv",

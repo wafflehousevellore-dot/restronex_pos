@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
-import { getTimeZoneDayBoundsUtc, getTimeZoneRangeBoundsUtc } from "@/lib/timezone";
+import { getTimeZoneDateString, getTimeZoneDayBoundsUtc, getTimeZoneRangeBoundsUtc } from "@/lib/timezone";
 import { authErrorResponse, getTenantOutletScope, requireStaffContext } from "@/lib/server-auth";
 
 export interface FinanceSummaryData {
@@ -194,7 +194,8 @@ export async function GET(req: NextRequest) {
           where: {
             tenantId,
             status: "PROCESSED",
-            payment: outletOrderFilter,
+            // A fully refunded order is cancelled and already missing from sales
+            payment: { ...outletOrderFilter, order: { status: { not: "CANCELLED" } } },
             createdAt: { gte: bounds.startUtc, lte: bounds.endUtc },
           },
           select: { amountPaise: true, orderId: true },
@@ -263,7 +264,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Daily mapping
-    const dateKey = order.createdAt.toISOString().split("T")[0];
+    const dateKey = getTimeZoneDateString(order.createdAt, timeZone);
     if (!dailyMap[dateKey]) {
       dailyMap[dateKey] = { grossSalesPaise: 0, taxPaise: 0, discountPaise: 0, ordersCount: 0 };
     }

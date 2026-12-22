@@ -6,6 +6,7 @@ import {
   authErrorResponse,
 } from "@/lib/server-auth";
 import { computeEnterpriseReport, DateRangePreset } from "@/lib/enterprise-reporting";
+import { effectiveTaxRate } from "@/lib/tax-rate";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +89,7 @@ export async function GET(req: NextRequest) {
     const startDate = req.nextUrl.searchParams.get("startDate") || undefined;
     const endDate = req.nextUrl.searchParams.get("endDate") || undefined;
 
-    const { tenant, report } = await withRlsTransaction(rlsContext, async (tx) => {
+    const { tenant, report, stockItems } = await withRlsTransaction(rlsContext, async (tx) => {
       const tenant = await tx.tenant.findUnique({
         where: { id: tenantId },
         select: { name: true },
@@ -104,7 +105,14 @@ export async function GET(req: NextRequest) {
         },
         { tx, rlsContext }
       );
-      return { tenant, report };
+      const stockItems =
+        reportType === "inventory_valuation"
+          ? await tx.inventoryItem.findMany({
+              where: { tenantId, ...(outletId ? { OR: [{ outletId }, { outletId: null }] } : {}) },
+              orderBy: { name: "asc" },
+            })
+          : [];
+      return { tenant, report, stockItems };
     });
 
   const outletObj = outletId ? report.outlets.find((o) => o.id === outletId) : null;
@@ -172,8 +180,8 @@ export async function GET(req: NextRequest) {
     const headers = [
       "Outlet Name",
       "Taxable Value (Rs)",
-      "CGST 2.5% (Rs)",
-      "SGST 2.5% (Rs)",
+      "CGST (Rs)",
+      "SGST (Rs)",
       "Total Tax Collected (Rs)",
       "Effective Rate",
     ];
@@ -183,7 +191,7 @@ export async function GET(req: NextRequest) {
       (t.cgstPaise / 100).toFixed(2),
       (t.sgstPaise / 100).toFixed(2),
       (t.taxPaise / 100).toFixed(2),
-      "5.0% GST",
+      `${effectiveTaxRate(t)}%`,
     ]);
     return buildCsvResponse(`gst-tax-summary-${fileDate}.csv`, headers, rows, meta);
   }
@@ -220,14 +228,14 @@ export async function GET(req: NextRequest) {
       "Total Valuation (Rs)",
       "Stock Status",
     ];
-    const rows = report.inventoryAnalytics.lowStockAlerts.map((i) => [
+    const rows = stockItems.map((i) => [
       i.name,
       i.unit,
       i.currentStock,
-      i.threshold,
+      i.lowStockThreshold,
       (i.costPerUnitPaise / 100).toFixed(2),
-      (i.valuationPaise / 100).toFixed(2),
-      i.currentStock <= 0 ? "OUT_OF_STOCK" : "LOW_STOCK",
+      (Math.round(i.currentStock * i.costPerUnitPaise) / 100).toFixed(2),
+      i.currentStock <= 0 ? "OUT_OF_STOCK" : i.currentStock <= i.lowStockThreshold ? "LOW_STOCK" : "IN_STOCK",
     ]);
     return buildCsvResponse(`inventory-valuation-${fileDate}.csv`, headers, rows, meta);
   }

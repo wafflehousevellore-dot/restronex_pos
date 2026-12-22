@@ -60,6 +60,8 @@ export async function closeOutletDayEnd(params: DayEndCloseParams) {
               "BILLED",
             ],
           },
+          // A bill paid at the POS keeps the status BILLED, so only unpaid ones are still open
+          NOT: { status: "BILLED", isPaid: true },
           ...(params.date ? { createdAt: { lte: bounds.endOfDay } } : {}),
         },
       });
@@ -134,6 +136,8 @@ export async function closeOutletDayEnd(params: DayEndCloseParams) {
             tenantId: params.tenantId,
             outletId: params.outletId,
             id: { in: refundOrderIds },
+            // A fully refunded order is cancelled and already missing from sales
+            status: { not: "CANCELLED" },
           },
           select: { id: true },
         });

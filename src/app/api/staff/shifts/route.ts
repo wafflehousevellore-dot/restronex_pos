@@ -214,6 +214,8 @@ export async function POST(req: NextRequest) {
         createdAt: new Date().toISOString(),
       };
 
+      // One JSON list holds every record, so two people saving at once must take turns
+      await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(${`${SHIFTS_PROVIDER}:${tenantId}`}))`;
       const existingConfig = await tx.integrationConfig.findUnique({
         where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
       });
@@ -313,6 +315,8 @@ export async function PATCH(req: NextRequest) {
     };
 
     const targetShift = await withRlsTransaction(rlsCtx, async (tx) => {
+      // One JSON list holds every record, so two people saving at once must take turns
+      await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(${`${SHIFTS_PROVIDER}:${tenantId}`}))`;
       const existingConfig = await tx.integrationConfig.findUnique({
         where: { tenantId_provider: { tenantId, provider: SHIFTS_PROVIDER } },
       });

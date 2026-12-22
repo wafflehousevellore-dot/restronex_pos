@@ -1,5 +1,6 @@
 "use client";
 
+import { effectiveTaxRate } from "@/lib/tax-rate";
 import React from "react";
 import {
   Receipt,
@@ -40,7 +41,7 @@ export function GstTaxReportsTab({ data }: GstTaxReportsTabProps) {
         </div>
 
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-emerald-900 uppercase">CGST Collected (2.5%)</div>
+          <div className="text-[11px] font-bold text-emerald-900 uppercase">CGST Collected</div>
           <div className="text-2xl font-black text-emerald-950 mt-1">
             ₹{Math.round(gt.cgstPaise / 100).toLocaleString()}
           </div>
@@ -48,7 +49,7 @@ export function GstTaxReportsTab({ data }: GstTaxReportsTabProps) {
         </div>
 
         <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-teal-900 uppercase">SGST Collected (2.5%)</div>
+          <div className="text-[11px] font-bold text-teal-900 uppercase">SGST Collected</div>
           <div className="text-2xl font-black text-teal-950 mt-1">
             ₹{Math.round(gt.sgstPaise / 100).toLocaleString()}
           </div>
@@ -92,8 +93,8 @@ export function GstTaxReportsTab({ data }: GstTaxReportsTabProps) {
               <tr>
                 <th className="py-2.5 px-4">Outlet Name</th>
                 <th className="py-2.5 px-3 text-right">Taxable Net Sales</th>
-                <th className="py-2.5 px-3 text-right">CGST 2.5%</th>
-                <th className="py-2.5 px-3 text-right">SGST 2.5%</th>
+                <th className="py-2.5 px-3 text-right">CGST</th>
+                <th className="py-2.5 px-3 text-right">SGST</th>
                 <th className="py-2.5 px-3 text-right">Total Tax Collected</th>
                 <th className="py-2.5 px-4 text-center">Effective Rate</th>
               </tr>
@@ -115,7 +116,7 @@ export function GstTaxReportsTab({ data }: GstTaxReportsTabProps) {
                     ₹{Math.round(t.taxPaise / 100).toLocaleString()}
                   </td>
                   <td className="py-3 px-4 text-center font-bold text-[11px] text-[#718078]">
-                    5.0% GST
+                    {effectiveTaxRate(t)}% GST
                   </td>
                 </tr>
               ))}
@@ -133,7 +134,7 @@ export function GstTaxReportsTab({ data }: GstTaxReportsTabProps) {
           • All figures are aggregated from <b>immutable invoice-level tax snapshots</b> created at POS billing. Changes to current restaurant tax settings never alter historical invoices.
         </p>
         <p className="leading-relaxed">
-          • Standard restaurant rate is <b>5% GST (2.5% CGST + 2.5% SGST)</b> without Input Tax Credit (ITC). Download the GSTR-1 spreadsheet above for monthly accountant filing.
+          • The effective rate is the tax charged divided by taxable sales, using the rates set for your restaurant. Confirm the right rate with your accountant. Download the GSTR-1 spreadsheet above for monthly accountant filing.
         </p>
       </div>
     </div>

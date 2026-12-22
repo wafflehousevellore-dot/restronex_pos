@@ -1266,6 +1266,70 @@ async function main() {
       const full = await sale(0);
       assert.equal(full.status, 200, await full.text());
     });
+
+    // Closing the day, tax and stock files, and attendance
+    const { POST: dayEndPOST } = await import("../src/app/api/day-end/route");
+    const { GET: financeGET } = await import("../src/app/api/finance/route");
+    const { GET: exportGET } = await import("../src/app/api/reports/export/route");
+    const { POST: clockInPOST } = await import("../src/app/api/staff/attendance/route");
+    setAuth("clk_owner_a", "org_a");
+    const get = (handler: (r: NextRequest) => Promise<Response>, url: string) => handler(new NextRequest(`http://localhost${url}`));
+    await check("the day closes when every bill is paid, and stays open while one is not", async () => {
+      await q(`UPDATE "Order" SET status = 'CANCELLED' WHERE "tenantId" = 'tenant_a' AND "isPaid" = false`);
+      const [{ c }] = await q(`SELECT COUNT(*)::int c FROM "Order" WHERE "tenantId" = 'tenant_a' AND "outletId" = 'outlet_a1' AND status = 'BILLED' AND "isPaid"`);
+      assert.ok(c > 0, "needs a paid bill");
+      await q(`UPDATE "Order" SET status = 'BILLED' WHERE "tenantId" = 'tenant_a' AND "isPaid" AND status <> 'CANCELLED'`);
+      const ok = await post(dayEndPOST, "/api/day-end", { outletId: "outlet_a1" });
+      assert.equal(ok.status, 200, await ok.text());
+      await guestOrder("money_qr_open");
+      assert.equal((await post(dayEndPOST, "/api/day-end", { outletId: "outlet_a1" })).status, 409);
+    });
+    await check("a fully refunded bill leaves sales once, not twice", async () => {
+      const net = async () => {
+        const z = (await (await post(dayEndPOST, "/api/day-end", { outletId: "outlet_a1", forceCloseWithOpenOrders: true })).json()).zReport;
+        const f = await (await get(financeGET, "/api/finance?outletId=outlet_a1")).json();
+        return [z.netSalesPaise as number, JSON.stringify(f).match(/"netSalesPaise":(\d+)/)![1]].map(Number);
+      };
+      const sale = await post(ordersPOST, "/api/orders", {
+        outletId: "outlet_a1", type: "TAKEAWAY", paymentMethod: "CASH",
+        items: [{ menuItemId: "item_a1", name: "Paneer Tikka", quantity: 1, unitPricePaise: 25000 }],
+      });
+      assert.equal(sale.status, 200);
+      const saleJson = await sale.json();
+      const [o] = await q(`SELECT o.id, o."totalPaise" AS total, p.id AS pay FROM "Order" o JOIN "Payment" p ON p."orderId" = o.id WHERE o."orderNumber" = $1`, [saleJson.orderNumber]);
+      const before = await net();
+      const { POST: refundPOST } = await import("../src/app/api/payments/refund/route");
+      const r = await post(refundPOST, "/api/payments/refund", { paymentId: o.pay, reason: "test" });
+      assert.equal(r.status, 200, await r.text());
+      assert.deepEqual(await net(), before.map((n) => n - o.total));
+    });
+    await check("the tax file shows the rate charged; the stock file lists every item", async () => {
+      const gst = await (await get(exportGET, "/api/reports/export?type=gst_tax&outletId=outlet_a1")).text();
+      const [row] = await q(`SELECT ROUND(100.0 * SUM("taxPaise") / SUM("subtotalPaise" - "discountPaise"), 1)::text AS rate FROM "Order" WHERE "outletId" = 'outlet_a1' AND status <> 'CANCELLED'`);
+      assert.ok(gst.includes(`${row.rate}%`), `${row.rate} not in ${gst.replace(/\n/g, " | ").slice(-300)}`);
+      assert.ok(!gst.includes("2.5%"));
+      await q(`UPDATE "InventoryItem" SET "currentStock" = 100, "lowStockThreshold" = 5 WHERE id = 'inv_paneer'`);
+      const stockFile = await (await get(exportGET, "/api/reports/export?type=inventory_valuation")).text();
+      assert.match(stockFile, /"Paneer".*"IN_STOCK"/);
+    });
+    await check("two people clocking in at once are both recorded, on the restaurant's clock", async () => {
+      const members = (await q(`SELECT id FROM "Membership" WHERE "tenantId" = 'tenant_a' AND status = 'ACTIVE' ORDER BY id LIMIT 2`)).map((x: any) => x.id);
+      assert.equal(members.length, 2);
+      const ist = new Date(Date.now() + 330 * 60_000);
+      const minutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+      const at = (m: number) => { const x = Math.max(0, Math.min(1439, m)); return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
+      const res = await Promise.all(
+        [at(minutes - 60), at(minutes + 5)].map((scheduledStartTime, i) =>
+          post(clockInPOST, "/api/staff/attendance", { outletId: "outlet_a1", membershipId: members[i], employeeName: `S${i}`, scheduledStartTime })
+        )
+      );
+      const records = await Promise.all(res.map(async (r) => { assert.equal(r.status, 200); return (await r.json()).record; }));
+      assert.equal(records[1].status, "PRESENT");
+      if (minutes > 80) assert.equal(records[0].status, "LATE");
+      assert.equal(records[0].date, ist.toISOString().slice(0, 10));
+      const [cfg] = await q(`SELECT "configJson" AS j FROM "IntegrationConfig" WHERE "tenantId" = 'tenant_a' AND provider ILIKE '%attendance%'`);
+      assert.equal(JSON.parse(cfg.j).length, 2);
+    });
     console.log(`MONEY_RULES ${moneyChecks - failures.length}/${moneyChecks} passed`);
     assert.deepEqual(failures, [], "money rules failed");
 

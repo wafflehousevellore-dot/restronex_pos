@@ -35,7 +35,6 @@ const DEFAULT_SCHEDULES: ScheduledReportItem[] = [
     outletScope: "ALL",
     channel: "IN_APP",
     enabled: true,
-    lastRunAt: new Date(Date.now() - 86400000).toISOString(),
     createdAt: new Date().toISOString(),
   },
   {
@@ -48,7 +47,6 @@ const DEFAULT_SCHEDULES: ScheduledReportItem[] = [
     outletScope: "ALL",
     channel: "IN_APP",
     enabled: true,
-    lastRunAt: new Date(Date.now() - 86400000).toISOString(),
     createdAt: new Date().toISOString(),
   },
   {
@@ -61,7 +59,6 @@ const DEFAULT_SCHEDULES: ScheduledReportItem[] = [
     outletScope: "ALL",
     channel: "IN_APP",
     enabled: true,
-    lastRunAt: new Date(Date.now() - 7 * 86400000).toISOString(),
     createdAt: new Date().toISOString(),
   },
 ];

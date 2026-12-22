@@ -5,6 +5,7 @@ import {
   requireOutletAccess,
   authErrorResponse,
 } from "@/lib/server-auth";
+import { getTimeZoneDayBoundsUtc } from "@/lib/timezone";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
 function httpError(status: number, message: string): Error & { status: number } {
@@ -150,19 +151,6 @@ export async function POST(req: NextRequest) {
     };
 
     const now = new Date();
-    const todayStr = now.toISOString().split("T")[0];
-
-    let status: AttendanceItem["status"] = "PRESENT";
-    if (scheduledStartTime) {
-      const [schedH, schedM] = scheduledStartTime.split(":").map(Number);
-      const scheduledDateObj = new Date(now);
-      scheduledDateObj.setHours(schedH || 9, schedM || 0, 0, 0);
-
-      const diffMinutes = (now.getTime() - scheduledDateObj.getTime()) / (1000 * 60);
-      if (diffMinutes > 15) {
-        status = "LATE";
-      }
-    }
 
     const newRecord = await withRlsTransaction(rlsCtx, async (tx) => {
       const targetMember = await tx.membership.findFirst({
@@ -175,11 +163,19 @@ export async function POST(req: NextRequest) {
 
       const outlet = await tx.outlet.findFirst({
         where: { id: String(outletId), tenantId, status: "ACTIVE" },
-        select: { id: true, name: true },
+        select: { id: true, name: true, tenant: { select: { timeZone: true } } },
       });
       if (!outlet) {
         throw httpError(403, "Target outlet is inactive or does not belong to organization");
       }
+
+      // The day and "late" go by the restaurant's clock; the server's clock is UTC
+      const today = getTimeZoneDayBoundsUtc(null, outlet.tenant?.timeZone, now);
+      const todayStr = today.date;
+      const [schedH, schedM] = String(scheduledStartTime || "").split(":").map(Number);
+      const minutesIntoDay = (now.getTime() - today.startOfDay.getTime()) / 60_000;
+      const status: AttendanceItem["status"] =
+        Number.isFinite(schedH) && minutesIntoDay > schedH * 60 + (schedM || 0) + 15 ? "LATE" : "PRESENT";
 
       const recordId = `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const rec: AttendanceItem = {
@@ -202,6 +198,8 @@ export async function POST(req: NextRequest) {
         createdAt: now.toISOString(),
       };
 
+      // One JSON list holds every record, so two people saving at once must take turns
+      await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(${`${ATTENDANCE_PROVIDER}:${tenantId}`}))`;
       const existingConfig = await tx.integrationConfig.findUnique({
         where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
       });
@@ -293,6 +291,8 @@ export async function PATCH(req: NextRequest) {
     };
 
     const target = await withRlsTransaction(rlsCtx, async (tx) => {
+      // One JSON list holds every record, so two people saving at once must take turns
+      await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(${`${ATTENDANCE_PROVIDER}:${tenantId}`}))`;
       const existingConfig = await tx.integrationConfig.findUnique({
         where: { tenantId_provider: { tenantId, provider: ATTENDANCE_PROVIDER } },
       });

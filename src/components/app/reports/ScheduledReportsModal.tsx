@@ -122,7 +122,7 @@ export function ScheduledReportsModal({ isOpen, onClose, outlets = [] }: Schedul
                 Automated Report Scheduling & Digest Dispatches
               </h3>
               <p className="text-xs text-[#718078]">
-                Durable backend automated reports delivered to leadership and accountant inboxes
+                Automatic sending is not available yet. Use Export to download a report.
               </p>
             </div>
           </div>
@@ -241,7 +241,7 @@ export function ScheduledReportsModal({ isOpen, onClose, outlets = [] }: Schedul
                         s.enabled ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-gray-100 text-gray-700"
                       }`}
                     >
-                      {s.enabled ? "ACTIVE" : "PAUSED"}
+                      {s.enabled ? "SAVED" : "PAUSED"}
                     </span>
                   </div>
                   <div className="text-[11px] text-[#718078] flex items-center gap-2">
@@ -280,7 +280,7 @@ export function ScheduledReportsModal({ isOpen, onClose, outlets = [] }: Schedul
           </div>
 
           <div className="rounded-xl bg-[#F8FAF9] border border-[#E5EBE7] p-3 text-[11px] text-[#718078]">
-            Automated reports are rendered and archived safely within RestroNex and dispatched via configured delivery channels.
+            You can save schedules here, but RestroNex does not send them by email yet.
           </div>
         </div>
 
