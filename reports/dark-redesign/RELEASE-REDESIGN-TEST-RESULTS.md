@@ -12,7 +12,7 @@
 | The six hotfix security tests | PASS, all six |
 | Payment and money rules | PASS, 46 of 46 |
 | All 88 test scripts | 75 pass, 13 cannot pass here (below) |
-| Browser tests: desktop, phone, tablet | Every one of 91 has passed, **but not in one run**: 7 needed a rerun. The opt-in speed test was not run |
+| Browser tests: desktop, phone, tablet | Every one of 91 has passed, **but not in one run**: 6 needed a separate rerun and 2 passed on their automatic retry. The opt-in speed test was not run |
 | Held-orders test, repeated with no retries | PASS, 10 of 10 |
 | 128 pages at 320, 375, 390, 430, 1024 and 1440 px | 768 checks: no light areas, green buttons, low contrast or sideways scrolling. 75 needed a rerun |
 
@@ -22,7 +22,7 @@ Super Admin was checked on the separate copy of the same code (port 3121), becau
 
 | What failed | Cause |
 |---|---|
-| 7 browser tests | Clerk's test service had reached its limit of 100 users and refused new sign-ins. All passed once 10 of our own leftover test users were deleted |
+| 8 browser tests (6 reruns, 2 automatic retries) | Clerk's test service had reached its limit of 100 users and refused new sign-ins. All passed once 10 of our own leftover test users were deleted |
 | 75 page checks | Too many pages opened at once on this Mac (load above 60): time-outs, pages sent back to login, or pages caught while loading. All passed with fewer at a time |
 | Three subscription renewal rules, reported earlier as failing | Our mistake: the test had been run with Staging test settings loaded. With a clean environment it passes |
 | Held-orders test, once, before this branch existed | The screen still showed the first restaurant, whose bills had all been sold, so "0 orders" was correct. The test's switch of user had not taken effect. This is read from a blurred picture, so it is likely rather than proven |
