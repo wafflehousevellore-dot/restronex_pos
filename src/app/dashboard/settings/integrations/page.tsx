@@ -5,5 +5,9 @@ export const metadata = {
 };
 
 export default function DashboardIntegrationsSettingsPage() {
-  return <IntegrationsClient />;
+  return (
+    <div className="w-full min-w-0">
+      <IntegrationsClient />
+    </div>
+  );
 }

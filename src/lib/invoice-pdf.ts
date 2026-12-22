@@ -262,8 +262,8 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
       const fontName = (bold = false) => (bold ? "RestroSansBold" : "RestroSans");
       const fmtPdfINR = (paise: number) => formatINR(paise);
 
-      const primaryColor = "#16845B";
-      const textColor = "#172B25";
+      const primaryColor = "#C2322B";
+      const textColor = "#17181C";
       const mutedColor = "#718078";
       const borderColor = "#E5EBE7";
       const lightBg = "#F8FAF9";
@@ -280,7 +280,7 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
         hasTamilFont,
       });
 
-      doc.fillColor("#E8F5EE");
+      doc.fillColor("#FDECEB");
       const outletLine = [data.outletName, data.outletAddress, data.outletCity].filter(Boolean).join(", ");
       drawMixedText(doc, outletLine || "Modern Dining Experience", 50, 72, {
         width: 340,
@@ -307,7 +307,7 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
       doc.fillColor("#FFFFFF").fontSize(15).font(fontName(true));
       doc.text("TAX INVOICE", 380, 50, { width: 165, align: "right" });
 
-      doc.fillColor("#E8F5EE").fontSize(10).font(fontName(true));
+      doc.fillColor("#FDECEB").fontSize(10).font(fontName(true));
       doc.text(data.invoiceNumber, 380, 70, { width: 165, align: "right" });
 
       doc.fontSize(8).font(fontName(false));
@@ -376,7 +376,7 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
 
       // 3. Itemized Table
       const renderTableHeader = (yPos: number) => {
-        doc.rect(36, yPos, 523, 22).fill("#16845B");
+        doc.rect(36, yPos, 523, 22).fill(primaryColor);
         doc.fillColor("#FFFFFF").fontSize(8).font(fontName(true));
         doc.text("#", 45, yPos + 7);
         doc.text("ITEM DESCRIPTION", 75, yPos + 7);
