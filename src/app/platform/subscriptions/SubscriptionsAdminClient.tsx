@@ -148,7 +148,7 @@ export default function SubscriptionsAdminClient() {
         <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
             <div className="text-[11px] font-bold text-muted-foreground uppercase">Monthly MRR</div>
-            <div className="text-xl font-black text-foreground mt-1">{formatINR(metrics.mrrPaise)}</div>
+            <div className="text-lg sm:text-xl font-black text-foreground mt-1">{formatINR(metrics.mrrPaise)}</div>
             <div className="text-[11px] text-muted-foreground mt-0.5">Recurring SaaS run-rate</div>
           </CardContent>
         </Card>

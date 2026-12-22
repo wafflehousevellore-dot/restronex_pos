@@ -233,7 +233,7 @@ export default function SettingsAdminClient({
         </div>
       )}
 
-      <div className="grid md:grid-cols-2 gap-6">
+      <div className="grid md:grid-cols-2 gap-6 *:min-w-0">
         <Card className="bg-surface border-border shadow-xs">
           <CardHeader>
             <CardTitle className="text-base text-foreground flex items-center gap-2">
@@ -242,21 +242,21 @@ export default function SettingsAdminClient({
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
-            <div className="flex justify-between py-2 border-b border-border">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 border-b border-border">
               <span className="text-muted-foreground">Primary PLATFORM_OWNER Email</span>
-              <span className="font-bold text-foreground">{primaryOwnerEmail}</span>
+              <span className="min-w-0 break-all font-bold text-foreground">{primaryOwnerEmail}</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-border">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 border-b border-border">
               <span className="text-muted-foreground">Clerk Authentication</span>
               <span className="font-bold text-success flex items-center gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5" /> {clerkConfigured ? "Active & Enforced" : "Missing Keys"}
               </span>
             </div>
-            <div className="flex justify-between py-2 border-b border-border">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 border-b border-border">
               <span className="text-muted-foreground">Email Verification</span>
               <span className="font-bold text-success">Verified ✓</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-border">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 border-b border-border">
               <span className="text-muted-foreground">Authenticator 2FA (TOTP)</span>
               {totpEnabled ? (
                 <span className="font-bold text-success">
@@ -272,7 +272,7 @@ export default function SettingsAdminClient({
                 </span>
               )}
             </div>
-            <div className="flex justify-between py-2">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
               <span className="text-muted-foreground">Password Recovery</span>
               <span className="font-semibold text-foreground">Clerk Email OTP Reset Enabled ✓</span>
             </div>
@@ -287,23 +287,23 @@ export default function SettingsAdminClient({
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
-            <div className="flex justify-between py-2 border-b border-border">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 border-b border-border">
               <span className="text-muted-foreground">SaaS Subscription GST Rate</span>
               <span className="font-bold text-foreground">{(gstBps / 100).toFixed(0)}% (CGST 9% + SGST 9%)</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-border">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 border-b border-border">
               <span className="text-muted-foreground">Razorpay API Credentials</span>
               <span className="font-bold text-success">
                 {razorpayConfigured ? (razorpayLiveMode ? "Live Production Mode ✓" : "Configuration Required (Live Keys)") : "Not Configured"}
               </span>
             </div>
-            <div className="flex justify-between py-2 border-b border-border">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 border-b border-border">
               <span className="text-muted-foreground">Razorpay HMAC Webhook Verification</span>
               <span className="font-bold text-success">
                 {webhookConfigured ? "Configured & Enforced ✓" : "Pending Secret"}
               </span>
             </div>
-            <div className="flex justify-between py-2">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
               <span className="text-muted-foreground">Public Admin Signup Creation</span>
               <span className="font-bold text-primary">Blocked Server-Side ✓</span>
             </div>
