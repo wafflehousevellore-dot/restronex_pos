@@ -5,6 +5,8 @@ import { getAuthenticatedUser, type AuthenticatedUser } from "@/lib/server-auth"
 import { createSession } from "@/lib/auth";
 import { clerkClient } from "@clerk/nextjs/server";
 import { cookies } from "next/headers";
+import { decideClerkLink } from "@/lib/security/legacy-credentials";
+import { clerkPrimaryEmail } from "@/lib/security/clerk-email";
 
 function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
@@ -23,6 +25,74 @@ function resolveRoleRedirect(rawRole: string | null | undefined): string {
   return "/staff/dashboard";
 }
 
+/**
+ * FRD-SEC-01: the RestroNex user for a Clerk ID whose session was already verified, using the same
+ * linking rule as getSession, the staff callback and the Clerk webhook. Returns null when the email
+ * belongs to a row bound to another Clerk user, or is not verified, so nobody is signed in as that row.
+ */
+async function resolveUserForClerkId(clerkUserId: string): Promise<AuthenticatedUser | null> {
+  const client = await clerkClient();
+  const clerkUser = await client.users.getUser(clerkUserId);
+  const { email, verified } = clerkPrimaryEmail(clerkUser);
+  const name = clerkUser.fullName || email.split("@")[0] || "Staff Member";
+
+  const dbUser = await withRlsTransaction(
+    { clerkUserId, userEmail: email || null, accessMode: "invitation_flow" },
+    async (tx) => {
+      const byClerkId = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
+      const byEmail = !byClerkId && email ? await tx.user.findUnique({ where: { email } }) : null;
+      const decision = decideClerkLink({ byClerkId, byEmail, clerkUserId, emailVerified: verified });
+
+      if (decision.action === "use") return decision.user;
+      if (decision.action === "refuse") {
+        console.warn("[Accept Invitation] refused to link Clerk user to an existing account:", decision.reason);
+        return null;
+      }
+      if (decision.action === "create") {
+        return tx.user.create({
+          data: {
+            clerkId: clerkUserId,
+            email: verified ? email : `${clerkUserId}@clerk.local`,
+            name,
+            role: "STAFF",
+            isPlatformAdmin: false,
+          },
+        });
+      }
+      await applyTransactionRlsContext(tx, {
+        userId: decision.user.id,
+        clerkUserId: null,
+        userEmail: email,
+        accessMode: "invitation_flow",
+      });
+      return tx.user.update({
+        where: { id: decision.user.id },
+        data: { clerkId: clerkUserId, name, passwordHash: null },
+      });
+    }
+  );
+  if (!dbUser) return null;
+  return {
+    id: dbUser.id,
+    email: dbUser.email,
+    name: dbUser.name,
+    clerkUserId,
+    isPlatformAdmin: Boolean(dbUser.isPlatformAdmin),
+  };
+}
+
+/** Does Clerk report this user's stored email as the verified primary address of their account? */
+async function isEmailVerifiedByClerk(user: AuthenticatedUser): Promise<boolean> {
+  if (!user.clerkUserId) return false;
+  try {
+    const client = await clerkClient();
+    const { email, verified } = clerkPrimaryEmail(await client.users.getUser(user.clerkUserId));
+    return verified && email === user.email.toLowerCase().trim();
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
@@ -38,71 +108,8 @@ export async function POST(req: NextRequest) {
     if (!user && bearerToken) {
       try {
         const { verifyToken } = await import("@clerk/nextjs/server");
-        const payload: any = await verifyToken(bearerToken, {
-          secretKey: process.env.CLERK_SECRET_KEY,
-        });
-        if (payload?.sub) {
-          const clerkId = String(payload.sub);
-          const client = await clerkClient().catch(() => null);
-          const clerkUser = client ? await client.users.getUser(clerkId).catch(() => null) : null;
-          const userEmail = (
-            clerkUser?.emailAddresses?.[0]?.emailAddress ||
-            payload.email ||
-            payload.primary_email ||
-            ""
-          )
-            .toLowerCase()
-            .trim();
-          const userName = clerkUser?.fullName || payload.name || (userEmail ? userEmail.split("@")[0] : "Staff Member");
-
-          const dbUser = await withRlsTransaction(
-            {
-              clerkUserId: clerkId,
-              userEmail: userEmail || null,
-              accessMode: "invitation_flow",
-            },
-            async (tx) => {
-              let found = await tx.user.findFirst({
-                where: { OR: [{ clerkId }, ...(userEmail ? [{ email: userEmail }] : [])] },
-              });
-              if (found) {
-                if (!found.clerkId) {
-                  await applyTransactionRlsContext(tx, {
-                    userId: found.id,
-                    clerkUserId: null,
-                    userEmail: userEmail || found.email.toLowerCase().trim(),
-                    accessMode: "invitation_flow",
-                  });
-                  found = await tx.user.update({
-                    where: { id: found.id },
-                    data: { clerkId, name: userName },
-                  });
-                }
-              } else if (userEmail) {
-                found = await tx.user.create({
-                  data: {
-                    clerkId,
-                    email: userEmail,
-                    name: userName,
-                    role: "STAFF",
-                    isPlatformAdmin: false,
-                  },
-                });
-              }
-              return found;
-            }
-          );
-
-          if (dbUser) {
-            user = {
-              id: dbUser.id,
-              email: dbUser.email,
-              name: dbUser.name,
-              clerkUserId: clerkId,
-              isPlatformAdmin: Boolean(dbUser.isPlatformAdmin),
-            };
-          }
-        }
+        const payload = await verifyToken(bearerToken, { secretKey: process.env.CLERK_SECRET_KEY });
+        if (payload?.sub) user = await resolveUserForClerkId(String(payload.sub));
       } catch (jwtErr) {
         console.warn("[Accept Invitation] verifyToken notice:", jwtErr);
       }
@@ -113,60 +120,8 @@ export async function POST(req: NextRequest) {
       try {
         const client = await clerkClient();
         const reqState = await client.authenticateRequest(req);
-        if (reqState.isSignedIn) {
-          const authedClerkId = reqState.toAuth().userId;
-          if (authedClerkId) {
-            const clerkUser = await client.users.getUser(authedClerkId);
-            const userEmail = (clerkUser.emailAddresses[0]?.emailAddress || "").toLowerCase().trim();
-            const userName = clerkUser.fullName || (userEmail ? userEmail.split("@")[0] : "") || "Staff Member";
-
-            const dbUser = await withRlsTransaction(
-              {
-                clerkUserId: authedClerkId,
-                userEmail: userEmail || null,
-                accessMode: "invitation_flow",
-              },
-              async (tx) => {
-                let found = await tx.user.findFirst({
-                  where: { OR: [{ clerkId: authedClerkId }, ...(userEmail ? [{ email: userEmail }] : [])] },
-                });
-                if (found) {
-                  if (!found.clerkId) {
-                    await applyTransactionRlsContext(tx, {
-                      userId: found.id,
-                      clerkUserId: null,
-                      userEmail: userEmail || found.email.toLowerCase().trim(),
-                      accessMode: "invitation_flow",
-                    });
-                    found = await tx.user.update({
-                      where: { id: found.id },
-                      data: { clerkId: authedClerkId, name: userName },
-                    });
-                  }
-                } else {
-                  found = await tx.user.create({
-                    data: {
-                      clerkId: authedClerkId,
-                      email: userEmail || `${authedClerkId}@clerk.local`,
-                      name: userName,
-                      role: "STAFF",
-                      isPlatformAdmin: false,
-                    },
-                  });
-                }
-                return found;
-              }
-            );
-
-            user = {
-              id: dbUser.id,
-              email: dbUser.email,
-              name: dbUser.name,
-              clerkUserId: authedClerkId,
-              isPlatformAdmin: Boolean(dbUser.isPlatformAdmin),
-            };
-          }
-        }
+        const authedClerkId = reqState.isSignedIn ? reqState.toAuth().userId : null;
+        if (authedClerkId) user = await resolveUserForClerkId(authedClerkId);
       } catch (authErr) {
         console.warn("[Accept Invitation] Clerk authenticateRequest notice:", authErr);
       }
@@ -181,6 +136,8 @@ export async function POST(req: NextRequest) {
 
     const normalizedUserEmail = (user.email || "").toLowerCase().trim();
     const tokenHash = token?.trim() ? hashToken(token.trim()) : null;
+    // Without the emailed token, the email address is the only proof, so it must be a verified one.
+    const mayClaimByEmail = !tokenHash && (await isEmailVerifiedByClerk(user));
 
     const outcome = await withRlsTransaction(
       {
@@ -202,8 +159,8 @@ export async function POST(req: NextRequest) {
           });
         }
 
-        // Fallback: Only when token is omitted, find active pending invitation for authenticated user's email
-        if (!invitation && !tokenHash && normalizedUserEmail) {
+        // Fallback: only when the token is omitted, find a pending invitation for the user's verified email
+        if (!invitation && mayClaimByEmail && normalizedUserEmail) {
           invitation = await tx.staffInvitation.findFirst({
             where: {
               email: normalizedUserEmail,

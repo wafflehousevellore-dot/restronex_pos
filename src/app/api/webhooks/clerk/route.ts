@@ -4,6 +4,7 @@ import { verifyWebhook } from "@clerk/nextjs/webhooks";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 import { provisionTenantWithDefaults } from "@/lib/tenant-provisioning";
 import { decideClerkLink } from "@/lib/security/legacy-credentials";
+import { clerkWebhookPrimaryEmail } from "@/lib/security/clerk-email";
 
 function parseClerkTimestamp(raw: unknown): Date | null {
   if (typeof raw === "number" && Number.isFinite(raw)) {
@@ -233,7 +234,14 @@ export async function POST(req: NextRequest) {
                   await tx.membership.create({
                     data: { userId: user.id, tenantId: tenant.id, role: mappedRole },
                   });
-                } else if (!eventUpdatedAt || eventUpdatedAt >= existing.updatedAt) {
+                } else if (
+                  // Clerk only knows admin/member, so it may grant or withdraw OWNER, never replace a
+                  // role given in the app (CASHIER, MANAGER...). A "created" event only reports that the
+                  // user joined the organization, which the app itself triggers for existing staff.
+                  eventType === "organizationMembership.updated" &&
+                  (mappedRole === "OWNER") !== (existing.role === "OWNER") &&
+                  (!eventUpdatedAt || eventUpdatedAt >= existing.updatedAt)
+                ) {
                   await tx.membership.update({
                     where: { id: existing.id },
                     data: { role: mappedRole },
@@ -253,7 +261,7 @@ export async function POST(req: NextRequest) {
     if (eventType === "user.created" || eventType === "user.updated") {
       const u = evt.data as any;
       const clerkUserId = String(u.id || "");
-      const email = (u.email_addresses?.[0]?.email_address as string | undefined) || "";
+      const { email, verified: emailVerified } = clerkWebhookPrimaryEmail(u);
       const name =
         [u.first_name, u.last_name].filter(Boolean).join(" ") ||
         u.username ||
@@ -289,7 +297,6 @@ export async function POST(req: NextRequest) {
           // also clears any password stored on it.
           const byClerkId = await tx.user.findUnique({ where: { clerkId: clerkUserId } });
           const byEmail = !byClerkId && email ? await tx.user.findUnique({ where: { email } }) : null;
-          const emailVerified = u.email_addresses?.[0]?.verification?.status === "verified";
           const decision = decideClerkLink({ byClerkId, byEmail, clerkUserId, emailVerified });
 
           if (decision.action === "create") {
@@ -319,7 +326,8 @@ export async function POST(req: NextRequest) {
           } else if (!eventUpdatedAt || eventUpdatedAt >= decision.user.updatedAt) {
             await tx.user.update({
               where: { id: decision.user.id },
-              data: { name, avatarUrl: u.image_url, email: email || decision.user.email },
+              // Invitations and account linking go by the stored email, so only a verified one is synced.
+              data: { name, avatarUrl: u.image_url, email: emailVerified ? email : decision.user.email },
             });
           }
 

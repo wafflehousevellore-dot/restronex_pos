@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 import { signLegacySession, verifyLegacySession } from "@/lib/security/jwt";
 import { decideClerkLink, isLegacySessionAllowedFor } from "@/lib/security/legacy-credentials";
+import { clerkPrimaryEmail } from "@/lib/security/clerk-email";
 import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 
 const COOKIE_NAME = "restronex_session";
@@ -20,6 +21,7 @@ export async function GET(req: NextRequest) {
     let userName: string = "";
     let isPlatformAdmin = false;
     let clerkUserId: string | null = null;
+    let storedEmailVerified = false;
 
     // 1. Authenticate via Clerk first
     try {
@@ -28,16 +30,9 @@ export async function GET(req: NextRequest) {
       if (clerkId) {
         clerkUserId = clerkId;
         const clerkUser = await currentUser();
-        const email =
-          clerkUser?.emailAddresses?.[0]?.emailAddress ||
-          clerkUser?.primaryEmailAddress?.emailAddress ||
-          "";
-        const name = clerkUser?.fullName || (email ? email.split("@")[0] : "Staff Member");
-        const normalizedEmail = email ? email.toLowerCase() : "";
-        const primaryEmail =
-          clerkUser?.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
-          clerkUser?.emailAddresses?.[0];
-        const emailVerified = primaryEmail?.verification?.status === "verified";
+        // The address that is matched and the address that is checked must be the same one.
+        const { email: normalizedEmail, verified: emailVerified } = clerkPrimaryEmail(clerkUser);
+        const name = clerkUser?.fullName || (normalizedEmail ? normalizedEmail.split("@")[0] : "Staff Member");
 
         const foundUser = await withRlsTransaction(
           {
@@ -88,6 +83,7 @@ export async function GET(req: NextRequest) {
           userEmail = foundUser.email;
           userName = foundUser.name;
           isPlatformAdmin = Boolean(foundUser.isPlatformAdmin);
+          storedEmailVerified = emailVerified && normalizedEmail === foundUser.email.toLowerCase();
         }
       }
     } catch (clerkErr) {
@@ -168,7 +164,8 @@ export async function GET(req: NextRequest) {
         return NextResponse.redirect(new URL("/app/auth-callback", req.url));
       }
 
-      if (normalizedUserEmail) {
+      // The redirect carries the invitation token, so only a verified owner of the address gets it.
+      if (normalizedUserEmail && storedEmailVerified) {
         const pendingInvite = await withRlsTransaction(
           {
             userId,
