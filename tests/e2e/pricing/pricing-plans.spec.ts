@@ -13,7 +13,9 @@ const PLAN_NAMES = ["STARTER", "GROWTH", "BUSINESS"];
 function countPlanFetches(page: Page) {
   const counter = { n: 0 };
   page.on("request", (r) => {
-    if (new URL(r.url()).pathname === "/api/subscription-plans") counter.n += 1;
+    if (new URL(r.url()).pathname !== "/api/subscription-plans") return;
+    // Only /pricing's own requests: /get-started loads the plans too, right after a plan is chosen.
+    if (new URL(r.frame().url()).pathname === "/pricing") counter.n += 1;
   });
   return counter;
 }
