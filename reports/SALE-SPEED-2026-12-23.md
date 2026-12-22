@@ -1,0 +1,50 @@
+# Sale speed, 23 December 2026
+
+Branch `perf/sale-speed`, based on `e40db94` (release 3). Local only: not pushed, merged or deployed.
+The source change also applies cleanly to release 2 (`b88a262`).
+
+## Cause
+
+One cash sale made 95 trips to the database, one after another, so the wait is roughly trips x distance.
+
+## Changes
+
+1. The invoice PDF is stored after the reply is sent. If the customer gave a phone number it is still made first, because the message needs it. Until it is stored, the invoice link builds the PDF on demand.
+2. The print job is prepared and handed over in one transaction instead of three.
+3. Recipe stock is locked, updated and written to the ledger in one batch per order instead of four trips per ingredient. Same rules and rounding.
+4. The outlet check and the subscription check run side by side when the connection pool allows it.
+
+No database migration, settings change or new package.
+
+## Measured on this Mac (local database, distance simulated)
+
+Median time until the cashier gets the reply:
+
+| Case | Trips before | Trips after | 2 ms before | 2 ms after | 80 ms before | 80 ms after | 130 ms before | 130 ms after |
+|---|---|---|---|---|---|---|---|---|
+| Cash sale | 95 | 69 | 458 / 477 ms | 266 / 277 ms | 8.1 s | 5.8 s | 13.2 s | 9.2 s |
+| Sale with 3 ingredients | 108 | 73 | 495 / 493 ms | 285 / 289 ms | 9.4 s | 6.2 s | 15.3 s | 9.9 s |
+| Table sale | 98 | 72 | 454 / 468 ms | 287 / 283 ms | 8.5 s | 6.6 s | 14.0 s | 9.6 s |
+| Guest bill | 98 | 72 | 526 ms | 287 ms | 8.4 s | 6.0 s | not recorded | 9.5 s |
+| Read orders (not changed) | 37 | 37 | 141 ms | 150 ms | 3.1 s | 3.2 s | not recorded | 5.0 s |
+
+- 2 ms stands for a server next to its database, 80 ms for the live site today (US server, Ireland database), 130 ms for Staging (Dublin server, Mumbai database).
+- The 2 ms columns are old and new code run at the same time, twice with ports swapped (15 rounds each). The guest bill has one complete pair. "Read orders, before" is from the earlier quiet run, because its paired run was disturbed by load.
+- The 80 and 130 ms columns were run at different times (5 rounds each) with other work on the Mac.
+- File storage upload is not included, because it is not configured locally.
+
+## Tests
+
+- 59 of 59 script suites pass. 55 passed in the first full run; the other four:
+  - `test-payment-security` failed because its stand-in database did not know the new batch call. The call was added to the stand-in; no check was removed.
+  - `test-dashboard-counters-rls` and `test-clerk-identity-linking-rls` could not start because leftover Postgres servers held their ports. They pass on other ports.
+  - `test-mobile-ux-perf` needs the mobile app's packages, which this worktree lacks. It passes with them linked.
+- Stock suite: 27 checks, including new ones for a shared ingredient, 10 orders at once, and another restaurant's ingredient.
+- 36 of 36 browser tests pass (billing, printing, stock, pricing, payments, kitchen, tables, staff, reports, dashboard). Six timed out in the first run while the Mac was overloaded (load up to 60) and passed when rerun.
+- During that overload one after-reply PDF save timed out. The error was logged and the sale was not affected.
+
+## Not tested
+
+- Staging or the live site with this change.
+- Saving the PDF after the reply on Vercel with real file storage.
+- A real printer.

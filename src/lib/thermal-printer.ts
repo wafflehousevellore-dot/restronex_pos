@@ -956,38 +956,19 @@ export async function queueAndDispatchBillPrintJob(
         escPosBase64: formatted.escPosBase64,
       };
 
-      return {
-        early: null,
-        order,
-        printer,
-        effectivePrinterName,
-        effectivePrinterType,
+      const receipt = {
         paperWidth,
-        idempotencyKey,
-        contentPayload,
-        formatted,
+        printerName: effectivePrinterName,
+        printerType: effectivePrinterType,
+        escPosBase64: formatted.escPosBase64,
+        textLines: formatted.textLines,
         qrData,
       };
-    });
 
-    if (setup.early) return setup.early;
-    const {
-      order,
-      printer,
-      effectivePrinterName,
-      effectivePrinterType,
-      paperWidth,
-      idempotencyKey,
-      contentPayload,
-      formatted,
-      qrData,
-    } = setup;
-
-    let job;
-    try {
-      job = await runDb((db) =>
-        db.printJob.create({
-          data: {
+      // Without a printer the browser prints, so the job is handed over here (as dispatchPrintJob would)
+      const [job] = await db.printJob.createManyAndReturn({
+        data: [
+          {
             tenantId: order.tenantId,
             outletId: order.outletId,
             printerId: printer?.id || null,
@@ -996,52 +977,59 @@ export async function queueAndDispatchBillPrintJob(
             jobType: "BILL",
             paperWidth,
             contentJson: JSON.stringify(contentPayload),
-            status: "QUEUED",
+            ...(printer
+              ? { status: "QUEUED" }
+              : { status: "PRINT_REQUESTED", attempts: 1, dispatchedAt: new Date() }),
           },
-        })
-      );
-    } catch (createErr: any) {
-      if (createErr?.code === "P2002") {
-        const raceJob = await runDb((db) =>
-          db.printJob.findUnique({
-            where: {
-              tenantId_idempotencyKey: { tenantId: order.tenantId, idempotencyKey },
-            },
-          })
-        );
-        if (raceJob) {
-          return {
+        ],
+        skipDuplicates: true,
+      });
+
+      if (!job) {
+        // Another request queued this bill first
+        const raceJob = await db.printJob.findUniqueOrThrow({
+          where: { tenantId_idempotencyKey: { tenantId: order.tenantId, idempotencyKey } },
+        });
+        return {
+          early: {
+            ...receipt,
             jobId: raceJob.id,
             status: raceJob.status as PrintStatus,
-            paperWidth,
             printerId: raceJob.printerId,
-            printerName: effectivePrinterName,
-            printerType: effectivePrinterType,
             requiresClientDispatch: raceJob.status === "QUEUED" || !raceJob.printerId,
-            escPosBase64: formatted.escPosBase64,
-            textLines: formatted.textLines,
-            qrData,
-          };
-        }
+          },
+        };
       }
-      throw createErr;
-    }
+
+      if (!printer) {
+        await db.order.updateMany({ where: { id: order.id }, data: { printStatus: "PRINT_REQUESTED" } });
+        return {
+          early: {
+            ...receipt,
+            jobId: job.id,
+            status: "PRINT_REQUESTED" as PrintStatus,
+            printerId: null,
+            requiresClientDispatch: true,
+          },
+        };
+      }
+
+      return { early: null, job, printer, receipt };
+    });
+
+    if (setup.early) return setup.early;
+    const { job, printer, receipt } = setup;
 
     const dispatched = await dispatchPrintJob(job.id, options?.transport, {
       rlsContext: options?.rlsContext,
     });
 
     return {
+      ...receipt,
       jobId: job.id,
       status: dispatched.status,
-      paperWidth,
-      printerId: printer?.id || null,
-      printerName: effectivePrinterName,
-      printerType: effectivePrinterType,
+      printerId: printer.id,
       requiresClientDispatch: dispatched.requiresClientDispatch,
-      escPosBase64: formatted.escPosBase64,
-      textLines: formatted.textLines,
-      qrData,
       error: dispatched.error,
     };
   } catch (err: any) {
