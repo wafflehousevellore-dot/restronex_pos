@@ -357,7 +357,7 @@ Roll back if owners cannot sign in, orders cannot be created, one restaurant can
 ### Approvals needed
 | # | Approval | When |
 |---|---|---|
-| A | Order: hotfix first, then candidate | Now |
+| A | Order: hotfix first, then candidate | **Approved by the owner, 22 Dec 2026.** Order only; B to G are still open |
 | B | Pushing the branches to GitHub, if that becomes the upload path | Before step 1 |
 | C | Hotfix to Staging | Uploads work |
 | D | Hotfix Production build, not live | Staging checked, backup restored successfully |
