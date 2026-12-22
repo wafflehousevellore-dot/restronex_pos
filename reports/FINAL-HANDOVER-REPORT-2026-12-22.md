@@ -17,7 +17,7 @@ Nothing was deployed, pushed or merged. No Production data, setting or database 
 | 3 | Phone app (contains release 2) | `feature/pwa-mobile-app` | `e75886d032efcab3a02c1df170d150dfbad350f3` |
 | | Live now | | `ab7f8b7`, `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` |
 
-**This changes release 2.** You approved the order "hotfix, then candidate", when the candidate was `437bfd8`. I recommend releasing the version with tonight's fixes instead, because the defects in section 3 are in the live site today. This needs your approval.
+**Release 2 is settled.** On 22 December the owner chose this version, with the fixes, instead of the older candidate `437bfd8`. That decides which version to release. Each push and deployment still needs its own approval.
 
 ## 3. What was fixed tonight
 
@@ -93,7 +93,7 @@ Tonight's fixes do not slow it down: 20 rounds each, side by side, 25 database m
 
 ## 6. Deploying, backing up and rolling back
 
-Use section 8 of [the readiness report](RELEASE-READINESS-REPORT-2026-12-22.md). It has the exact commands and checks. For release 2, use the commit in section 2 of this report instead of `437bfd8`.
+Use section 8 of [the readiness report](RELEASE-READINESS-REPORT-2026-12-22.md). It has the exact commands and checks. It already names the release 2 commit from section 2.
 
 Every release needs these, in order:
 1. A backup, restored to a test database with matching counts: [backup runbook](BACKUP-AND-RESTORE-RUNBOOK.md). The database is on the free plan, so there are no automatic backups.

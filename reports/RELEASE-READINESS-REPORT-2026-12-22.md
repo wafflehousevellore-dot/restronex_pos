@@ -10,6 +10,8 @@ Nothing was deployed, pushed, merged, migrated or published. Verified by reading
 | Release candidate | `release/next-candidate`, `437bfd8dc35a8cd7a02e5f495a9895a726c2f9de` | Everything, including the hotfix's fixes, the Dublin region and the subscription rule. Later commits change reports only. |
 | Live now | `ab7f8b7` | |
 
+> **Release 2 is now `61dfd15`.** The results in this report are for the older candidate, `437bfd8`. For the version to release, see [the final report](FINAL-HANDOVER-REPORT-2026-12-22.md). Section 8 below already uses the new commit.
+
 ## Release gates
 
 | # | Gate | Hotfix | Candidate |
@@ -255,7 +257,7 @@ No schema change is needed. Both proposals in `reports/db-proposals/` stay unapp
 | Release | Branch | Commit | Function region |
 |---|---|---|---|
 | 1. Hotfix | `hotfix/security-followup` | `4467cf8d2b6d31930d2d6c074d901599d9bdce71` | `iad1` (unchanged) |
-| 2. Candidate | `release/next-candidate` | `437bfd8dc35a8cd7a02e5f495a9895a726c2f9de` | `dub1`, from `vercel.json` |
+| 2. Candidate with fixes | `fix/handover-billing-and-access` | `61dfd158f8451ea25c5c013751ea39428d98c62c` | `dub1`, from `vercel.json` |
 
 Both use the existing build command (`prisma generate && next build --webpack`) and the existing environment variables. Neither has a migration.
 
@@ -277,7 +279,7 @@ git -C "/Users/ajayg/Documents/RESTRO NEX /release-candidate-next" worktree add 
 ```
 For the candidate:
 ```bash
-git -C "/Users/ajayg/Documents/RESTRO NEX /release-candidate-next" worktree add --detach "/Users/ajayg/Documents/RESTRO NEX /deploy-candidate-437bfd8" 437bfd8dc35a8cd7a02e5f495a9895a726c2f9de
+git -C "/Users/ajayg/Documents/RESTRO NEX /release-candidate-next" worktree add --detach "/Users/ajayg/Documents/RESTRO NEX /deploy-candidate-61dfd15" 61dfd158f8451ea25c5c013751ea39428d98c62c
 ```
 Run the remaining commands from inside that folder. Before every deployment, check all three:
 ```bash
@@ -357,7 +359,7 @@ Roll back if owners cannot sign in, orders cannot be created, one restaurant can
 ### Approvals needed
 | # | Approval | When |
 |---|---|---|
-| A | Order: hotfix first, then candidate | **Approved by the owner, 22 Dec 2026.** Order only; B to G are still open |
+| A | Order: hotfix first, then candidate | **Approved by the owner, 22 Dec 2026.** Order only; B to G are still open. **Later that day the owner chose `61dfd15`, the candidate with the billing, POS and report fixes, as release 2** instead of `437bfd8` |
 | B | Pushing the branches to GitHub, if that becomes the upload path | Before step 1 |
 | C | Hotfix to Staging | Uploads work |
 | D | Hotfix Production build, not live | Staging checked, backup restored successfully |
