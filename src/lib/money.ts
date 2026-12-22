@@ -148,16 +148,25 @@ export function resolveInvoiceTaxBreakdown(params: {
 }): TaxBreakdown {
   const { taxConfigs, taxablePaise, recordedTaxPaise, defaultTotalBps = 1800 } = params;
   let rates: ResolvedTaxRates;
-  if (taxConfigs && taxConfigs.length > 0) {
-    rates = resolveTenantTaxRates(taxConfigs, defaultTotalBps);
+  const current = taxConfigs && taxConfigs.length > 0 ? resolveTenantTaxRates(taxConfigs, defaultTotalBps) : null;
+  // The restaurant may have changed its rate since this bill was made. The bill keeps the rate it was
+  // charged at, so today's rate is used only when it explains the saved tax (within rounding).
+  const currentExplainsBill =
+    current !== null &&
+    (recordedTaxPaise <= 0 ||
+      taxablePaise <= 0 ||
+      Math.abs(calcTaxPaise(taxablePaise, current.totalBps) - recordedTaxPaise) <= 2);
+  if (current && currentExplainsBill) {
+    rates = current;
   } else if (recordedTaxPaise <= 0) {
     rates = { cgstBps: 0, sgstBps: 0, otherTaxBps: 0, totalBps: 0 };
   } else if (taxablePaise > 0) {
-    const matchedSlab = COMMON_GST_SLAB_BPS.find(
-      (bps) => calcTaxPaise(taxablePaise, bps) === recordedTaxPaise
-    );
+    const exactBps = Math.max(0, Math.round((recordedTaxPaise * 10000) / taxablePaise));
+    const wholePercentBps = Math.round(exactBps / 100) * 100;
     const totalBps =
-      matchedSlab ?? Math.max(0, Math.round((recordedTaxPaise * 10000) / taxablePaise));
+      [...COMMON_GST_SLAB_BPS, wholePercentBps].find(
+        (bps) => calcTaxPaise(taxablePaise, bps) === recordedTaxPaise
+      ) ?? exactBps;
     const half = Math.floor(totalBps / 2);
     rates = {
       cgstBps: half,

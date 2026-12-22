@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { orderCreateSchema } from "@/lib/validators";
-import { calcOrderTotals, calcTaxBreakdown, resolveTenantTaxRates, type TaxConfigLike } from "@/lib/money";
+import { calcOrderTotals, calcTaxBreakdown, resolveInvoiceTaxBreakdown, resolveTenantTaxRates, type TaxConfigLike } from "@/lib/money";
 import { validateAndPriceCartItems } from "@/lib/addon-pricing";
 import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
 import { generateUnguessableToken } from "@/lib/messaging/invoice-token-service";
@@ -208,32 +208,11 @@ function buildReplayedOrderPayload(
   origin = ""
 ) {
   const afterDiscount = Math.max(0, (existing.subtotalPaise || 0) - (existing.discountPaise || 0));
-  const taxRates = resolveTenantTaxRates(taxConfigs);
-  const computedBreakdown = calcTaxBreakdown(afterDiscount, taxRates);
-  const existingTaxPaise = existing.taxPaise || 0;
-  const taxBreakdown =
-    computedBreakdown.totalTaxPaise === existingTaxPaise
-      ? computedBreakdown
-      : (() => {
-          const cgstPaise =
-            existingTaxPaise > 0 && taxRates.totalBps > 0
-              ? Math.round((existingTaxPaise * taxRates.cgstBps) / taxRates.totalBps)
-              : 0;
-          const sgstPaise =
-            existingTaxPaise > 0 && taxRates.totalBps > 0
-              ? Math.min(
-                  existingTaxPaise - cgstPaise,
-                  Math.round((existingTaxPaise * taxRates.sgstBps) / taxRates.totalBps)
-                )
-              : 0;
-          return {
-            ...taxRates,
-            totalTaxPaise: existingTaxPaise,
-            cgstPaise,
-            sgstPaise,
-            otherTaxPaise: Math.max(0, existingTaxPaise - cgstPaise - sgstPaise),
-          };
-        })();
+  const taxBreakdown = resolveInvoiceTaxBreakdown({
+    taxConfigs,
+    taxablePaise: afterDiscount,
+    recordedTaxPaise: existing.taxPaise || 0,
+  });
   const publicToken = existing.invoice?.publicToken || null;
   const invoiceNumber = existing.invoice?.invoiceNumber;
   const invoicePdfUrl =

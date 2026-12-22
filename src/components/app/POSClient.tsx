@@ -271,6 +271,8 @@ export default function POSClient({
     orderNumber: string;
     tableId: string;
     totalPaise: number;
+    taxPaise: number;
+    discountPaise: number;
     lines: string;
   } | null>(null);
   const cartRef = useRef<POSCartItem[]>([]);
@@ -536,6 +538,8 @@ export default function POSClient({
               orderNumber: order.orderNumber,
               tableId: tableObj.id,
               totalPaise: order.totalPaise,
+              taxPaise: order.taxPaise ?? 0,
+              discountPaise: order.discountPaise ?? 0,
               lines: cartLines(loadedCart),
             });
             setMsg({
@@ -794,9 +798,16 @@ export default function POSClient({
   const cgstPaise = taxBreakdown.cgstPaise;
   const sgstPaise = taxBreakdown.sgstPaise;
   const otherTaxPaise = taxBreakdown.otherTaxPaise;
-  const taxPaise = taxBreakdown.totalTaxPaise;
 
-  const grandTotalPaise = taxablePaise + taxPaise;
+  // A table's saved order is paid as it was ordered, so show its own amounts. Working them out again
+  // after a GST change would make the cashier collect a different amount from the one recorded.
+  const savedOrder =
+    tableOrder && totalDiscountPaise === 0 && cart.length > 0 && cartLines(cart) === tableOrder.lines
+      ? tableOrder
+      : null;
+  const taxPaise = savedOrder ? savedOrder.taxPaise : taxBreakdown.totalTaxPaise;
+  const shownDiscountPaise = savedOrder ? savedOrder.discountPaise : totalDiscountPaise;
+  const grandTotalPaise = savedOrder ? savedOrder.totalPaise : taxablePaise + taxBreakdown.totalTaxPaise;
 
   // Bluetooth Printer Connection
   const handleConnectBluetoothPrinter = async () => {
@@ -1706,15 +1717,15 @@ export default function POSClient({
                 <span className="font-bold text-[#172B25]">{formatINR(subtotalPaise)}</span>
               </div>
 
-              {totalDiscountPaise > 0 && (
+              {shownDiscountPaise > 0 && (
                 <div className="flex justify-between text-emerald-700 font-semibold">
                   <span>Discount</span>
-                  <span>-{formatINR(totalDiscountPaise)}</span>
+                  <span>-{formatINR(shownDiscountPaise)}</span>
                 </div>
               )}
 
               <div className="flex justify-between text-[11px]">
-                <span>{taxSummaryLabel}</span>
+                <span>{savedOrder ? "Taxes (as ordered)" : taxSummaryLabel}</span>
                 <span>{formatINR(taxPaise)}</span>
               </div>
             </div>
@@ -1990,14 +2001,14 @@ export default function POSClient({
                   <span>Subtotal</span>
                   <span className="font-bold text-[#172B25]">{formatINR(subtotalPaise)}</span>
                 </div>
-                {totalDiscountPaise > 0 && (
+                {shownDiscountPaise > 0 && (
                   <div className="flex justify-between text-emerald-700 font-semibold">
                     <span>Discount</span>
-                    <span>-{formatINR(totalDiscountPaise)}</span>
+                    <span>-{formatINR(shownDiscountPaise)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-[11px]">
-                  <span>{taxSummaryLabel}</span>
+                  <span>{savedOrder ? "Taxes (as ordered)" : taxSummaryLabel}</span>
                   <span>{formatINR(taxPaise)}</span>
                 </div>
                 <div className="pt-2 border-t border-[#E5EBE7] flex items-center justify-between">

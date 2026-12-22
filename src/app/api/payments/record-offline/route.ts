@@ -1,3 +1,4 @@
+import { resolveInvoiceTaxBreakdown } from "@/lib/money";
 import { NextRequest, NextResponse } from "next/server";
 import { appCache } from "@/lib/cache";
 import { withRlsTransaction } from "@/lib/rls-context";
@@ -161,6 +162,11 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      const taxConfigs = await tx.taxConfig.findMany({
+        where: { tenantId, isActive: true },
+        select: { name: true, rateBps: true, isActive: true },
+      });
+
       // 3. Audit log
       await tx.auditLog.create({
         data: {
@@ -180,7 +186,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return { status: 200 as const, payment, amountRecorded: paymentAmount, methodLabel, order: updatedOrder, isFullyPaid, invoice };
+      return { status: 200 as const, payment, amountRecorded: paymentAmount, methodLabel, order: updatedOrder, isFullyPaid, invoice, taxConfigs };
     }
   );
 
@@ -225,6 +231,11 @@ export async function POST(req: NextRequest) {
     amountRecorded: result.amountRecorded,
     discountPaise: result.order.discountPaise,
     totals: { subtotal: result.order.subtotalPaise, tax: result.order.taxPaise, total: result.order.totalPaise },
+    taxBreakdown: resolveInvoiceTaxBreakdown({
+      taxConfigs: result.taxConfigs,
+      taxablePaise: Math.max(0, result.order.subtotalPaise - result.order.discountPaise),
+      recordedTaxPaise: result.order.taxPaise,
+    }),
     method: result.methodLabel,
     printJob,
     isGatewayConfirmed: false,

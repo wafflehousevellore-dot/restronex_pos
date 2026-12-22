@@ -241,13 +241,20 @@ test.describe("J. Table management & QR guest ordering", () => {
       // At the POS: choosing the table brings up the guest's own order
       const first = await place("pos");
       const before = await count();
+      // A GST change after ordering must not change what the cashier is told to collect
+      const saved = await paidOrder(first.orderId);
+      expect((await staff(p, "POST", "/api/tax", { tenantId: sb.tenantId, gstPct: 28 })).status).toBe(200);
       await p.goto(`/app/pos?outletId=${sb.outlet1Id}`);
       await p.locator("select", { hasText: "Select Table" }).filter({ visible: true }).first().selectOption(sb.table1Id);
       await expect(p.getByText(`Loaded existing order ${first.orderNumber}`)).toBeVisible();
+      const shown = "₹" + (saved.totalPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      await expect(p.getByText("Taxes (as ordered)").filter({ visible: true }).first()).toBeVisible();
+      await expect(p.locator("div", { has: p.getByText("Net Payable", { exact: true }) }).filter({ visible: true }).last()).toContainText(shown);
       await p.getByRole("button", { name: /^(Pay )?Cash/i }).filter({ visible: true }).first().click();
       await expect.poll(async () => (await paidOrder(first.orderId)).isPaid, { timeout: 20_000 }).toBe(true);
       expect(await count()).toBe(before);
       const paid = await paidOrder(first.orderId);
+      expect(paid.totalPaise).toBe(saved.totalPaise);
       expect(paid.payments.map((x: any) => [x.method, x.amountPaise])).toEqual([["CASH", paid.totalPaise]]);
       await waitForTable(p, sb.outlet1Id, sb.table1Id, (t) => t.status === "AVAILABLE");
 
