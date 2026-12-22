@@ -1,5 +1,5 @@
 "use client";
-import { AuthScreen, authAppearance } from "@/components/auth/AuthScreen";
+import { AuthNotice, AuthScreen, ClerkFormCard, authAppearance } from "@/components/auth/AuthScreen";
 import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 import { SignIn as ClerkSignIn } from "@clerk/nextjs";
 import Link from "next/link";
@@ -37,34 +37,35 @@ export default function SignInPage() {
       subtitle="Sign in to your restaurant"
       notice={
         planInfo.plan && (
-          <div className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm text-foreground">
-            Your <b className="capitalize">{planInfo.plan}</b> plan ({(planInfo.cycle || "MONTHLY").toLowerCase()}) is saved for
-            checkout.{" "}
-            <Link href="/pricing" className="font-semibold text-primary-text underline">
+          <AuthNotice tone="info" title="Your plan is saved for checkout">
+            <b className="capitalize text-foreground">{planInfo.plan}</b>, {(planInfo.cycle || "MONTHLY").toLowerCase()}.{" "}
+            <Link href="/pricing" className="font-semibold text-primary underline">
               Change
             </Link>
-          </div>
+          </AuthNotice>
         )
       }
       footer={
         <>
           Kitchen or restaurant staff?{" "}
-          <Link href="/staff/login" className="font-semibold text-primary-text hover:underline">
+          <Link href="/staff/login" className="font-semibold text-primary hover:underline">
             Staff sign in
           </Link>
         </>
       }
     >
-      <ClerkSignIn
-        routing="path"
-        path="/sign-in"
-        signUpUrl={`/sign-up?plan=${planInfo.plan || ""}&cycle=${planInfo.cycle || ""}&next=${encodeURIComponent(
-          planInfo.next || "/app/auth-callback"
-        )}`}
-        forceRedirectUrl={planInfo.next || "/app/auth-callback"}
-        fallbackRedirectUrl="/app/auth-callback"
-        appearance={authAppearance}
-      />
+      <ClerkFormCard>
+        <ClerkSignIn
+          routing="path"
+          path="/sign-in"
+          signUpUrl={`/sign-up?plan=${planInfo.plan || ""}&cycle=${planInfo.cycle || ""}&next=${encodeURIComponent(
+            planInfo.next || "/app/auth-callback"
+          )}`}
+          forceRedirectUrl={planInfo.next || "/app/auth-callback"}
+          fallbackRedirectUrl="/app/auth-callback"
+          appearance={authAppearance}
+        />
+      </ClerkFormCard>
     </AuthScreen>
   );
 }

@@ -167,28 +167,28 @@ export function IngredientModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-2xs flex items-center justify-center p-3 sm:p-5">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-2xs flex items-center justify-center p-3 sm:p-5">
       <div 
-        className="w-full max-w-2xl bg-[#12141C] rounded-3xl shadow-2xl border border-[#292E3A] overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh] my-auto"
+        className="w-full max-w-2xl bg-surface rounded-2xl shadow-2xl border border-border overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh] my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-5 border-b border-[#292E3A] flex items-center justify-between bg-[#191D27]/70">
+        <div className="p-5 border-b border-border flex items-center justify-between bg-surface-secondary">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-[#F97316]/10 text-[#F97316]">
+            <div className="p-2.5 rounded-2xl bg-primary/10 text-primary">
               <Boxes className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-black text-[#F3F4F6]">
+              <h3 className="text-base font-black text-foreground">
                 {isEditing ? `Edit ${item?.name}` : "New Inventory Item / Product"}
               </h3>
-              <p className="text-xs text-[#9CA3AF]">Stock material, unit conversion &amp; bulk sale parameters</p>
+              <p className="text-xs text-muted-foreground">Stock material, unit conversion &amp; bulk sale parameters</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-[#292E3A] text-[#9CA3AF] hover:text-[#F3F4F6] transition cursor-pointer"
+            className="p-1.5 rounded-xl hover:bg-surface-hover text-muted-foreground hover:text-foreground transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -196,42 +196,42 @@ export function IngredientModal({
 
         {/* Error banner */}
         {error && (
-          <div className="p-3.5 bg-red-50 border-b border-red-200 flex items-center gap-2 text-xs font-semibold text-red-800">
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+          <div className="p-3.5 bg-destructive/10 border-b border-destructive/30 flex items-center gap-2 text-xs font-semibold text-destructive">
+            <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
             <span>{error}</span>
           </div>
         )}
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs text-[#D1D5DB]">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs text-muted-foreground">
           {/* Section 1: Basic Product Information */}
           <div className="space-y-3">
-            <h4 className="font-extrabold text-xs uppercase tracking-wider text-[#9CA3AF] flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-[#F97316]" />
+            <h4 className="font-extrabold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-primary" />
               Basic Identification
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1 sm:col-span-2">
-                <label className="font-bold text-[#D1D5DB]">
-                  Item Name <span className="text-red-500">*</span>
+                <label className="font-bold text-muted-foreground">
+                  Item Name <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
                   placeholder="e.g. Basmati Rice 1121, Whole Milk, Chicken Breast"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-bold text-xs"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-bold text-xs"
                   required
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Category</label>
+                <label className="font-bold text-muted-foreground">Category</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-bold text-xs bg-[#12141C]"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-bold text-xs bg-surface-secondary"
                 >
                   {categoriesList.map((c) => (
                     <option key={c} value={c}>
@@ -242,24 +242,24 @@ export function IngredientModal({
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">SKU / Item Code</label>
+                <label className="font-bold text-muted-foreground">SKU / Item Code</label>
                 <input
                   type="text"
                   placeholder="e.g. RAW-RICE-01"
                   value={sku}
                   onChange={(e) => setSku(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-mono text-xs"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-mono text-xs"
                 />
               </div>
 
               {/* Barcode field with Scan button */}
               <div className="space-y-1 sm:col-span-2">
-                <label className="font-bold text-[#D1D5DB] flex items-center justify-between">
+                <label className="font-bold text-muted-foreground flex items-center justify-between">
                   <span>Barcode (EAN-13 / Code-128 / QR)</span>
                   <button
                     type="button"
                     onClick={() => setShowScanner(true)}
-                    className="text-[#F97316] hover:underline flex items-center gap-1 font-bold cursor-pointer"
+                    className="text-primary hover:underline flex items-center gap-1 font-bold cursor-pointer"
                   >
                     <Barcode className="w-3.5 h-3.5" />
                     Scan with Camera
@@ -271,14 +271,14 @@ export function IngredientModal({
                     placeholder="Scan or enter barcode numbers..."
                     value={barcode}
                     onChange={(e) => setBarcode(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-xl border border-[#292E3A] font-mono text-xs"
+                    className="flex-1 px-3 py-2 rounded-xl border border-border font-mono text-xs"
                   />
                   <button
                     type="button"
                     onClick={() => setShowScanner(true)}
-                    className="px-3 py-2 rounded-xl bg-[#191D27] hover:bg-[#292E3A] border border-[#292E3A] font-bold transition flex items-center gap-1"
+                    className="px-3 py-2 rounded-xl bg-surface-elevated hover:bg-surface-hover border border-border font-bold transition flex items-center gap-1"
                   >
-                    <Barcode className="w-4 h-4 text-[#D1D5DB]" />
+                    <Barcode className="w-4 h-4 text-muted-foreground" />
                   </button>
                 </div>
               </div>
@@ -286,16 +286,16 @@ export function IngredientModal({
           </div>
 
           {/* Section 2: Units & Unit Conversion */}
-          <div className="space-y-3 pt-3 border-t border-[#292E3A]">
-            <h4 className="font-extrabold text-xs uppercase tracking-wider text-[#9CA3AF] flex items-center gap-1.5">
-              <Scale className="w-3.5 h-3.5 text-blue-600" />
+          <div className="space-y-3 pt-3 border-t border-border">
+            <h4 className="font-extrabold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <Scale className="w-3.5 h-3.5 text-info" />
               Units &amp; Conversion Rules
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">
-                  Base Inventory Unit <span className="text-red-500">*</span>
+                <label className="font-bold text-muted-foreground">
+                  Base Inventory Unit <span className="text-destructive">*</span>
                 </label>
                 <select
                   value={unit}
@@ -303,7 +303,7 @@ export function IngredientModal({
                     setUnit(e.target.value);
                     setBaseUnit(e.target.value);
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-bold bg-[#12141C]"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-bold bg-surface-secondary"
                 >
                   {standardUnits.map((u) => (
                     <option key={u} value={u}>
@@ -311,50 +311,50 @@ export function IngredientModal({
                     </option>
                   ))}
                 </select>
-                <span className="text-[10px] text-[#9CA3AF]">Unit stored in physical ledger</span>
+                <span className="text-[11px] text-muted-foreground">Unit stored in physical ledger</span>
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Purchase Inward Unit</label>
+                <label className="font-bold text-muted-foreground">Purchase Inward Unit</label>
                 <input
                   type="text"
                   placeholder="e.g. BAG, BOX, CTN"
                   value={purchaseUnit}
                   onChange={(e) => setPurchaseUnit(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-mono uppercase"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-mono uppercase"
                 />
-                <span className="text-[10px] text-[#9CA3AF]">From supplier invoices</span>
+                <span className="text-[11px] text-muted-foreground">From supplier invoices</span>
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Bulk Selling Unit</label>
+                <label className="font-bold text-muted-foreground">Bulk Selling Unit</label>
                 <input
                   type="text"
                   placeholder="e.g. GRAM, PACKET, KG"
                   value={sellingUnit}
                   onChange={(e) => setSellingUnit(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-mono uppercase"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-mono uppercase"
                 />
-                <span className="text-[10px] text-[#9CA3AF]">Default for bulk sales</span>
+                <span className="text-[11px] text-muted-foreground">Default for bulk sales</span>
               </div>
 
               <div className="space-y-1 sm:col-span-3">
-                <label className="font-bold text-[#D1D5DB]">
+                <label className="font-bold text-muted-foreground">
                   Custom Packaging Conversion Ratio
                 </label>
                 <div className="flex items-center gap-2">
-                  <span className="text-[#9CA3AF] font-bold">1 {purchaseUnit || "Pack"} =</span>
+                  <span className="text-muted-foreground font-bold">1 {purchaseUnit || "Pack"} =</span>
                   <input
                     type="number"
                     step="0.001"
                     min="0.000001"
                     value={conversionRatio}
                     onChange={(e) => setConversionRatio(e.target.value)}
-                    className="w-32 px-3 py-2 rounded-xl border border-[#292E3A] font-mono font-bold"
+                    className="w-32 px-3 py-2 rounded-xl border border-border font-mono font-bold"
                   />
-                  <span className="text-[#D1D5DB] font-bold">{unit} (Base)</span>
+                  <span className="text-muted-foreground font-bold">{unit} (Base)</span>
                 </div>
-                <span className="text-[10px] text-[#9CA3AF]">
+                <span className="text-[11px] text-muted-foreground">
                   Standard metric units (1 KG = 1000 G, 1 L = 1000 ML) convert automatically. Use this ratio for custom bulk packaging.
                 </span>
               </div>
@@ -362,15 +362,15 @@ export function IngredientModal({
           </div>
 
           {/* Section 3: Stock Levels & Valuation */}
-          <div className="space-y-3 pt-3 border-t border-[#292E3A]">
-            <h4 className="font-extrabold text-xs uppercase tracking-wider text-[#9CA3AF] flex items-center gap-1.5">
-              <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+          <div className="space-y-3 pt-3 border-t border-border">
+            <h4 className="font-extrabold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <DollarSign className="w-3.5 h-3.5 text-success" />
               Stock Levels &amp; Valuation
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">
+                <label className="font-bold text-muted-foreground">
                   {isEditing ? "Current Stock Level" : "Initial Opening Stock"}
                 </label>
                 <input
@@ -379,24 +379,24 @@ export function IngredientModal({
                   min="0"
                   value={currentStock}
                   onChange={(e) => setCurrentStock(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-mono font-bold"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-mono font-bold"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Low Stock Alert Threshold</label>
+                <label className="font-bold text-muted-foreground">Low Stock Alert Threshold</label>
                 <input
                   type="number"
                   step="0.1"
                   min="0"
                   value={lowStockThreshold}
                   onChange={(e) => setLowStockThreshold(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-mono"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-mono"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Reorder Level Quantity</label>
+                <label className="font-bold text-muted-foreground">Reorder Level Quantity</label>
                 <input
                   type="number"
                   step="0.1"
@@ -404,24 +404,24 @@ export function IngredientModal({
                   placeholder="Optional target level"
                   value={reorderLevel}
                   onChange={(e) => setReorderLevel(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-mono"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-mono"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Cost Price per {unit} (₹)</label>
+                <label className="font-bold text-muted-foreground">Cost Price per {unit} (₹)</label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
                   value={costRupees}
                   onChange={(e) => setCostRupees(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-mono font-bold"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-mono font-bold"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Bulk Selling Price (₹)</label>
+                <label className="font-bold text-muted-foreground">Bulk Selling Price (₹)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -429,16 +429,16 @@ export function IngredientModal({
                   placeholder="Price for direct sales"
                   value={sellingRupees}
                   onChange={(e) => setSellingRupees(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-mono font-bold text-orange-600"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-mono font-bold text-warning"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Applicable GST Rate</label>
+                <label className="font-bold text-muted-foreground">Applicable GST Rate</label>
                 <select
                   value={taxRateBps}
                   onChange={(e) => setTaxRateBps(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-bold bg-[#12141C]"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-bold bg-surface-secondary"
                 >
                   <option value="0">0% (Nil / Exempted)</option>
                   <option value="500">5% GST (2.5% CGST + 2.5% SGST)</option>
@@ -451,19 +451,19 @@ export function IngredientModal({
           </div>
 
           {/* Section 4: Supplier & Batch Logistics */}
-          <div className="space-y-3 pt-3 border-t border-[#292E3A]">
-            <h4 className="font-extrabold text-xs uppercase tracking-wider text-[#9CA3AF] flex items-center gap-1.5">
-              <Building2 className="w-3.5 h-3.5 text-purple-600" />
+          <div className="space-y-3 pt-3 border-t border-border">
+            <h4 className="font-extrabold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <Building2 className="w-3.5 h-3.5 text-violet" />
               Supplier &amp; Expiry Logistics
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Primary Supplier</label>
+                <label className="font-bold text-muted-foreground">Primary Supplier</label>
                 <select
                   value={supplierId}
                   onChange={(e) => setSupplierId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-bold bg-[#12141C]"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-bold bg-surface-secondary"
                 >
                   <option value="">No Assigned Supplier</option>
                   {suppliers.map((s) => (
@@ -475,23 +475,23 @@ export function IngredientModal({
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Batch / Lot Number</label>
+                <label className="font-bold text-muted-foreground">Batch / Lot Number</label>
                 <input
                   type="text"
                   placeholder="e.g. BATCH-2026-X1"
                   value={batchNumber}
                   onChange={(e) => setBatchNumber(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A] font-mono"
+                  className="w-full px-3 py-2 rounded-xl border border-border font-mono"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-[#D1D5DB]">Expiry Date</label>
+                <label className="font-bold text-muted-foreground">Expiry Date</label>
                 <input
                   type="date"
                   value={expiryDate}
                   onChange={(e) => setExpiryDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[#292E3A]"
+                  className="w-full px-3 py-2 rounded-xl border border-border"
                 />
               </div>
             </div>
@@ -499,11 +499,11 @@ export function IngredientModal({
         </form>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#292E3A] flex items-center justify-between bg-[#191D27]/70">
+        <div className="p-4 border-t border-border flex items-center justify-between bg-surface-secondary">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 border border-[#292E3A] rounded-xl text-xs font-bold text-[#D1D5DB] hover:bg-[#232836] transition cursor-pointer"
+            className="px-4 py-2 border border-border rounded-xl text-xs font-bold text-muted-foreground hover:bg-surface-hover transition cursor-pointer"
           >
             Cancel
           </button>
@@ -511,7 +511,7 @@ export function IngredientModal({
             type="button"
             onClick={handleSubmit}
             disabled={loading}
-            className="px-5 py-2.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-5 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Check className="h-4 w-4" />
             <span>{isEditing ? "Save Product Changes" : "Create Inventory Item"}</span>

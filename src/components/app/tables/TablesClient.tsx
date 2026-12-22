@@ -361,17 +361,17 @@ export function TablesClient() {
   const currentOutletName = outlets.find((o) => o.id === selectedOutlet)?.name || "Main Outlet";
 
   return (
-    <div className="space-y-6 text-[#172B25] pb-12">
+    <div className="space-y-6 text-foreground pb-12">
       {/* Toast Notification */}
       {toast && (
         <div
           className={`fixed top-4 right-4 z-50 p-3.5 rounded-2xl shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-top-2 duration-150 ${
             toast.type === "success"
-              ? "bg-[#172B25] text-white border border-emerald-500/30"
-              : "bg-red-600 text-white border border-red-400"
+              ? "bg-surface-elevated text-foreground border border-success/30"
+              : "bg-destructive text-destructive-foreground border border-destructive"
           }`}
         >
-          {toast.type === "success" ? <Check className="h-4 w-4 text-emerald-400" /> : <X className="h-4 w-4" />}
+          {toast.type === "success" ? <Check className="h-4 w-4 text-success" /> : <X className="h-4 w-4" />}
           <span>{toast.text}</span>
         </div>
       )}
@@ -380,14 +380,14 @@ export function TablesClient() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-black tracking-tight text-[#172B25]">
+            <h1 className="text-2xl font-black tracking-tight text-foreground">
               Floor Plan & Reservations
             </h1>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#16845B]/10 text-[#16845B]">
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
               RestroNex Table Management
             </span>
           </div>
-          <p className="text-xs text-[#718078] mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Real-time interactive floor plan • Table turnover • Live KOT orders • Table reservations & walk-in waitlist
           </p>
         </div>
@@ -398,7 +398,7 @@ export function TablesClient() {
             <select
               value={selectedOutlet}
               onChange={(e) => setSelectedOutlet(e.target.value)}
-              className="rounded-full border border-[#E5EBE7] bg-white px-4 py-2 text-xs font-bold text-[#172B25] focus:outline-none focus:border-[#16845B] shadow-xs cursor-pointer"
+              className="rounded-xl border border-border bg-surface-secondary px-4 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary shadow-xs cursor-pointer"
             >
               {outlets.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -412,10 +412,10 @@ export function TablesClient() {
           <button
             type="button"
             onClick={() => setShowAnalyticsModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#E5EBE7] hover:border-[#16845B] rounded-full text-xs font-bold text-[#172B25] shadow-xs transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-surface-elevated border border-border hover:border-primary rounded-xl text-xs font-bold text-foreground shadow-xs transition cursor-pointer"
             title="Floor Occupancy & Turnover Analytics"
           >
-            <TrendingUp className="h-3.5 w-3.5 text-[#16845B]" />
+            <TrendingUp className="h-3.5 w-3.5 text-success" />
             <span>Turnover Analytics</span>
           </button>
 
@@ -423,7 +423,7 @@ export function TablesClient() {
           <button
             type="button"
             onClick={loadData}
-            className="p-2 rounded-full border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] shadow-xs transition cursor-pointer"
+            className="p-2 rounded-full border border-border bg-surface-elevated text-muted-foreground hover:text-foreground shadow-xs transition cursor-pointer"
             title="Refresh floor status"
           >
             <RefreshCw className="h-4 w-4" />
@@ -432,21 +432,21 @@ export function TablesClient() {
       </div>
 
       {/* Mode Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#E5EBE7] pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-border pb-1 [scrollbar-width:none] *:shrink-0">
         <button
           type="button"
           onClick={() => setActiveTab("FLOOR")}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-xl transition cursor-pointer ${
             activeTab === "FLOOR"
-              ? "bg-[#172B25] text-white shadow-xs"
-              : "text-[#718078] hover:text-[#172B25] hover:bg-gray-100"
+              ? "bg-surface-elevated text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground hover:bg-surface-elevated"
           }`}
         >
           <Utensils className="h-4 w-4" />
           <span>Interactive Floor Plan</span>
           <span
-            className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-              activeTab === "FLOOR" ? "bg-white/20 text-white" : "bg-gray-200 text-gray-700"
+            className={`text-[11px] px-1.5 py-0.2 rounded-full ${
+              activeTab === "FLOOR" ? "bg-surface-hover text-foreground" : "bg-surface-elevated text-foreground"
             }`}
           >
             {tables.length}
@@ -458,8 +458,8 @@ export function TablesClient() {
           onClick={() => setActiveTab("RESERVATIONS")}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-xl transition cursor-pointer ${
             activeTab === "RESERVATIONS"
-              ? "bg-[#172B25] text-white shadow-xs"
-              : "text-[#718078] hover:text-[#172B25] hover:bg-gray-100"
+              ? "bg-surface-elevated text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground hover:bg-surface-elevated"
           }`}
         >
           <CalendarIcon className="h-4 w-4" />
@@ -471,8 +471,8 @@ export function TablesClient() {
           onClick={() => setActiveTab("WAITLIST")}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-xl transition cursor-pointer ${
             activeTab === "WAITLIST"
-              ? "bg-[#172B25] text-white shadow-xs"
-              : "text-[#718078] hover:text-[#172B25] hover:bg-gray-100"
+              ? "bg-surface-elevated text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground hover:bg-surface-elevated"
           }`}
         >
           <Clock className="h-4 w-4" />

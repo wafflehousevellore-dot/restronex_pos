@@ -451,7 +451,7 @@ export function KitchenClient({
   }, [filteredTickets, soundEnabled, loadTickets]);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-950 text-slate-100 overflow-hidden font-sans">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-surface-elevated text-foreground overflow-hidden font-sans">
       {/* 1. KDS Top Bar with Stations & Clock */}
       <KDSHeader
         clockTime={clockTime}
@@ -491,12 +491,12 @@ export function KitchenClient({
       {/* 3. Main Ticket Cards Grid */}
       <main className="flex-1 overflow-y-auto p-4">
         {filteredTickets.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-slate-800 rounded-3xl bg-slate-900/40">
-            <ChefHat className="w-16 h-16 text-slate-700 mb-3 animate-pulse" />
-            <h3 className="text-lg font-black text-slate-300">
+          <div className="h-full flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-border rounded-2xl bg-surface-elevated">
+            <ChefHat className="w-16 h-16 text-foreground mb-3 animate-pulse" />
+            <h3 className="text-lg font-black text-muted-foreground">
               Kitchen Queue is All Clear!
             </h3>
-            <p className="text-xs text-slate-500 max-w-sm mt-1">
+            <p className="text-xs text-muted-foreground max-w-sm mt-1">
               New orders placed via POS, Dine-In Tables, QR Ordering, or Aggregators will appear
               here instantly.
             </p>

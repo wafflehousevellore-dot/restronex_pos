@@ -41,60 +41,60 @@ export default function PrintersFeaturePage() {
     >
       <div className="space-y-10">
         <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-6">
-          <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 sm:p-8 shadow-xs">
-            <div className="flex items-center gap-2.5 text-[#16845B] font-bold text-sm mb-3">
+          <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xs">
+            <div className="flex items-center gap-2.5 text-primary font-bold text-sm mb-3">
               <Printer className="h-5 w-5" />
               <span>Reliable Hardware That Never Misses An Order</span>
             </div>
-            <h2 className="text-xl font-bold text-[#172B25]">Fast, Resilient Printing For High-Pressure Shifts</h2>
-            <p className="mt-2 text-sm text-[#718078] leading-relaxed">
+            <h2 className="text-xl font-bold text-foreground">Fast, Resilient Printing For High-Pressure Shifts</h2>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               RestroNex supports industry-standard ESC/POS protocols across Bluetooth mobile units, counter USB units, and Ethernet kitchen printers. No proprietary printer lock-in.
             </p>
 
             <div className="mt-6 grid sm:grid-cols-2 gap-4">
               {capabilities.map((c) => (
-                <div key={c.title} className="p-4 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9]/60 space-y-1.5">
-                  <div className="flex items-center gap-2 font-bold text-sm text-[#172B25]">
-                    <Check className="h-4 w-4 text-[#16845B] shrink-0" />
+                <div key={c.title} className="p-4 rounded-xl border border-border bg-surface-secondary space-y-1.5">
+                  <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+                    <Check className="h-4 w-4 text-primary shrink-0" />
                     <span>{c.title}</span>
                   </div>
-                  <p className="text-xs text-[#718078] leading-relaxed pl-6">{c.desc}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed pl-6">{c.desc}</p>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 sm:p-8 shadow-xs flex flex-col justify-between">
+          <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xs flex flex-col justify-between">
             <div>
-              <div className="flex items-center gap-2 text-[#16845B] font-bold text-xs uppercase tracking-wider mb-2">
+              <div className="flex items-center gap-2 text-primary font-bold text-xs uppercase tracking-wider mb-2">
                 <Cpu className="h-4 w-4" /> Hardware Compatibility
               </div>
-              <h3 className="text-lg font-bold text-[#172B25]">Standard ESC/POS Protocol Support</h3>
+              <h3 className="text-lg font-bold text-foreground">Standard ESC/POS Protocol Support</h3>
               <div className="mt-4 space-y-3">
                 {categories.map((cat) => (
-                  <div key={cat.name} className="p-3.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9]">
-                    <div className="font-bold text-sm text-[#172B25]">{cat.name}</div>
-                    <div className="text-xs text-[#16845B] font-semibold mt-0.5">{cat.protocol}</div>
-                    <div className="text-xs text-[#718078] mt-1">Best for: {cat.ideal}</div>
+                  <div key={cat.name} className="p-3.5 rounded-xl border border-border bg-surface-secondary">
+                    <div className="font-bold text-sm text-foreground">{cat.name}</div>
+                    <div className="text-xs text-primary font-semibold mt-0.5">{cat.protocol}</div>
+                    <div className="text-xs text-muted-foreground mt-1">Best for: {cat.ideal}</div>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="mt-8 pt-6 border-t border-[#E5EBE7] space-y-3">
-              <div className="flex items-center gap-2 text-xs text-[#16845B] font-semibold">
+            <div className="mt-8 pt-6 border-t border-border space-y-3">
+              <div className="flex items-center gap-2 text-xs text-primary font-semibold">
                 <ShieldCheck className="h-4 w-4" /> Offline Resilient Print Queue Prevents Lost Orders
               </div>
               <div className="flex flex-wrap gap-3">
                 <Link
                   href="/sign-up"
-                  className="rounded-full bg-[#16845B] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#116B49] transition shadow-xs inline-flex items-center gap-1.5"
+                  className="rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover transition shadow-xs inline-flex items-center gap-1.5"
                 >
                   Configure In App <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/pricing"
-                  className="rounded-full border border-[#E5EBE7] bg-white px-6 py-2.5 text-sm font-semibold text-[#172B25] hover:bg-[#F8FAF9] transition shadow-xs"
+                  className="rounded-xl border border-border bg-surface-elevated px-6 py-2.5 text-sm font-semibold text-foreground hover:bg-surface-hover transition shadow-xs"
                 >
                   View Plans
                 </Link>

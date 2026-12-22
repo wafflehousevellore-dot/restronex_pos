@@ -67,21 +67,21 @@ export function KDSHeader({
   isRefreshing,
 }: KDSHeaderProps) {
   return (
-    <header className="bg-slate-900 border-b border-slate-800 text-white px-4 py-2.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shrink-0 shadow-lg select-none">
+    <header className="bg-surface-elevated border-b border-border text-foreground px-4 py-2.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shrink-0 shadow-lg select-none">
       {/* Left: Branding, Station Tabs, and Live Clock */}
       <div className="flex flex-wrap items-center gap-3 flex-1">
-        <div className="flex items-center gap-2 pr-2 border-r border-slate-800">
-          <div className="w-8 h-8 rounded-lg bg-[#16845B] flex items-center justify-center text-white shadow-xs">
+        <div className="flex items-center gap-2 pr-2 border-r border-border">
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground shadow-xs shrink-0">
             <ChefHat className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-sm font-black tracking-tight leading-tight flex items-center gap-1.5">
               <span>RestroNex KDS</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded font-bold bg-slate-800 text-slate-300 border border-slate-700">
+              <span className="text-[11px] px-1.5 py-0.2 rounded font-bold bg-surface-elevated text-muted-foreground border border-border">
                 PRO
               </span>
             </h1>
-            <span className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
+            <span className="text-[11px] text-muted-foreground font-mono flex items-center gap-1">
               <Clock className="w-2.5 h-2.5" />
               {clockTime}
             </span>
@@ -99,8 +99,8 @@ export function KDSHeader({
                 onClick={() => onSelectStation(st.id)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                   isSelected
-                    ? "bg-[#16845B] text-white shadow-xs"
-                    : "bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-white"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "bg-surface-elevated text-muted-foreground hover:bg-surface-hover hover:text-foreground"
                 }`}
               >
                 {st.label}
@@ -114,19 +114,19 @@ export function KDSHeader({
       <div className="flex flex-wrap items-center gap-2 self-end md:self-auto">
         {/* Search Order / Table */}
         <div className="relative min-w-[140px] max-w-[190px]">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
           <input
             type="text"
             placeholder="Search KOT / Table..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full pl-7 pr-6 py-1 text-xs bg-slate-800 border border-slate-700 rounded-lg text-white placeholder:text-slate-500 focus:bg-slate-800 focus:outline-none focus:border-[#16845B]"
+            className="w-full pl-7 pr-6 py-1 text-xs bg-surface-elevated border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:bg-surface-hover focus:outline-none focus:border-primary"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => onSearchChange("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X className="w-3 h-3" />
             </button>
@@ -136,11 +136,11 @@ export function KDSHeader({
         {/* Outlet Switcher if multiple */}
         {outlets.length > 1 && (
           <div className="relative flex items-center">
-            <Building2 className="absolute left-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+            <Building2 className="absolute left-2.5 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
             <select
               value={selectedOutletId}
               onChange={(e) => onSelectOutlet(e.target.value)}
-              className="pl-7 pr-6 py-1 text-xs bg-slate-800 border border-slate-700 rounded-lg text-slate-200 font-semibold focus:outline-none cursor-pointer appearance-none"
+              className="pl-7 pr-6 py-1 text-xs bg-surface-elevated border border-border rounded-lg text-foreground font-semibold focus:outline-none cursor-pointer appearance-none"
             >
               <option value="ALL">All Outlets</option>
               {outlets.map((o) => (
@@ -154,16 +154,16 @@ export function KDSHeader({
 
         {/* Connection Status Indicator */}
         <div
-          className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-bold border ${
+          className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-bold border ${
             isConnected
-              ? "bg-emerald-950/70 border-emerald-800 text-emerald-400"
-              : "bg-amber-950/70 border-amber-800 text-amber-400"
+              ? "bg-success/20 border-success/30 text-success"
+              : "bg-warning/20 border-warning/30 text-warning"
           }`}
           title={isConnected ? "Realtime SSE Active" : "Reconnecting to live order stream..."}
         >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              isConnected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
+              isConnected ? "bg-success animate-pulse" : "bg-warning"
             }`}
           />
           <span className="hidden sm:inline">{isConnected ? "LIVE" : "RECONNECTING"}</span>
@@ -174,7 +174,7 @@ export function KDSHeader({
           <button
             type="button"
             onClick={onUnlockAudio}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-xs transition animate-pulse"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-warning hover:bg-warning/85 text-warning-foreground text-xs font-bold transition"
             title="Click to enable kitchen audio chimes"
           >
             <Volume2 className="w-3.5 h-3.5" />
@@ -186,8 +186,8 @@ export function KDSHeader({
             onClick={onToggleSound}
             className={`p-1.5 rounded-lg border transition ${
               soundEnabled
-                ? "bg-slate-800 border-slate-700 text-[#16845B]"
-                : "bg-slate-800 border-slate-700 text-slate-500"
+                ? "bg-surface-elevated border-border text-primary"
+                : "bg-surface-elevated border-border text-muted-foreground"
             }`}
             title={soundEnabled ? "Mute audio chimes (M)" : "Unmute audio chimes (M)"}
           >
@@ -199,7 +199,7 @@ export function KDSHeader({
         <button
           type="button"
           onClick={onOpenShortcutsModal}
-          className="p-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
+          className="p-1.5 rounded-lg border border-border bg-surface-elevated hover:bg-surface-hover text-muted-foreground hover:text-foreground transition"
           title="Bump Bar Keyboard Shortcuts"
         >
           <Keyboard className="w-4 h-4" />
@@ -209,7 +209,7 @@ export function KDSHeader({
         <button
           type="button"
           onClick={onToggleFullscreen}
-          className="p-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
+          className="p-1.5 rounded-lg border border-border bg-surface-elevated hover:bg-surface-hover text-muted-foreground hover:text-foreground transition"
           title={isFullscreen ? "Exit Fullscreen (F)" : "Enter Fullscreen (F)"}
         >
           {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -220,10 +220,10 @@ export function KDSHeader({
           type="button"
           onClick={onRefresh}
           disabled={isRefreshing}
-          className="p-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition disabled:opacity-50"
+          className="p-1.5 rounded-lg border border-border bg-surface-elevated hover:bg-surface-hover text-muted-foreground hover:text-foreground transition disabled:opacity-50"
           title="Refresh ticket queue"
         >
-          <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#16845B]" : ""}`} />
+          <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-primary" : ""}`} />
         </button>
       </div>
     </header>

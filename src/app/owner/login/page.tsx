@@ -1,6 +1,6 @@
 "use client";
 
-import { AuthLoading, AuthScreen, authAppearance } from "@/components/auth/AuthScreen";
+import { AuthLoading, AuthScreen, ClerkFormCard, authAppearance } from "@/components/auth/AuthScreen";
 import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 import { SignIn as ClerkSignIn, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
@@ -31,19 +31,21 @@ function OwnerLoginContent() {
       footer={
         <>
           Kitchen or restaurant staff?{" "}
-          <Link href="/staff/login" className="font-semibold text-primary-text hover:underline">
+          <Link href="/staff/login" className="font-semibold text-primary hover:underline">
             Staff sign in
           </Link>
         </>
       }
     >
-      <ClerkSignIn
-        routing="hash"
-        signUpUrl="/owner/signup"
-        forceRedirectUrl={next}
-        fallbackRedirectUrl="/app/auth-callback"
-        appearance={authAppearance}
-      />
+      <ClerkFormCard>
+        <ClerkSignIn
+          routing="hash"
+          signUpUrl="/owner/signup"
+          forceRedirectUrl={next}
+          fallbackRedirectUrl="/app/auth-callback"
+          appearance={authAppearance}
+        />
+      </ClerkFormCard>
     </AuthScreen>
   );
 }

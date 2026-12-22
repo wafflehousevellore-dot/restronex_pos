@@ -49,13 +49,13 @@ export function GstRateCard() {
   }
 
   return (
-    <Card className="bg-white border-[#E5EBE7] shadow-xs">
+    <Card className="bg-surface border-border shadow-xs">
       <CardHeader>
-        <CardTitle className="text-[#172B25]">GST on bills</CardTitle>
+        <CardTitle className="text-foreground">GST on bills</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3 text-sm text-[#718078]">
+      <CardContent className="space-y-3 text-sm text-muted-foreground">
         <p>
-          Bills now charge <b className="text-[#172B25]">{current}%</b>, half as CGST and half as SGST. Confirm the right rate with your accountant.
+          Bills now charge <b className="text-foreground">{current}%</b>, half as CGST and half as SGST. Confirm the right rate with your accountant.
         </p>
         <form onSubmit={save} className="flex flex-wrap items-end gap-3">
           <div>
@@ -67,7 +67,7 @@ export function GstRateCard() {
           </Button>
         </form>
         {msg && (
-          <p role="status" className={msg.ok ? "font-semibold text-[#16845B]" : "font-semibold text-red-700"}>
+          <p role="status" className={msg.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>
             {msg.text}
           </p>
         )}

@@ -229,17 +229,17 @@ export function OutletsClient() {
   };
 
   return (
-    <div className="space-y-6 text-[#172B25] pb-12">
+    <div className="space-y-6 text-foreground pb-12">
       {/* Toast Notification */}
       {toast && (
         <div
           className={`fixed top-4 right-4 z-50 p-3.5 rounded-2xl shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-top-2 duration-150 ${
             toast.type === "success"
-              ? "bg-[#172B25] text-white border border-emerald-500/30"
-              : "bg-red-600 text-white border border-red-400"
+              ? "bg-surface-elevated text-foreground border border-success/30"
+              : "bg-destructive text-destructive-foreground border border-destructive"
           }`}
         >
-          {toast.type === "success" ? <Check className="h-4 w-4 text-emerald-400" /> : <X className="h-4 w-4" />}
+          {toast.type === "success" ? <Check className="h-4 w-4 text-success" /> : <X className="h-4 w-4" />}
           <span>{toast.text}</span>
         </div>
       )}
@@ -248,14 +248,14 @@ export function OutletsClient() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-black tracking-tight text-[#172B25]">
+            <h1 className="text-2xl font-black tracking-tight text-foreground">
               Multi-Outlet & Head Office Control
             </h1>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#16845B]/10 text-[#16845B]">
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
               RestroNex Chain Management
             </span>
           </div>
-          <p className="text-xs text-[#718078] mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Enterprise chain overview • Cross-outlet revenue comparison • Central master menu • Multi-branch inventory & franchise standards
           </p>
         </div>
@@ -263,7 +263,7 @@ export function OutletsClient() {
         <button
           type="button"
           onClick={loadData}
-          className="p-2 rounded-full border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] shadow-xs transition cursor-pointer"
+          className="p-2 rounded-full border border-border bg-surface-elevated text-muted-foreground hover:text-foreground shadow-xs transition cursor-pointer"
           title="Refresh chain data"
         >
           <RefreshCw className="h-4 w-4" />

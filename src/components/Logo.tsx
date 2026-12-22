@@ -18,7 +18,7 @@ export function Logo({
       <div
         className={`${
           size === "small" ? "h-8 w-8" : "h-9 w-9"
-        } rounded-[10px] flex items-center justify-center shrink-0 overflow-hidden shadow-xs bg-[#0F1E19]`}
+        } rounded-[10px] flex items-center justify-center shrink-0 overflow-hidden bg-[#0F1E19]`}
       >
         <img
           src="/icon.png"
@@ -33,7 +33,7 @@ export function Logo({
         <div>
           <div
             className={`text-[17px] font-black tracking-tight leading-none flex ${
-              isLight ? "text-foreground" : "text-white"
+              isLight ? "text-foreground" : "text-foreground"
             }`}
           >
             <span>Restro</span>
@@ -56,7 +56,7 @@ export function LogoIcon({ size = 40 }: { size?: number }) {
   return (
     <div
       style={{ width: size, height: size }}
-      className="rounded-[12px] flex items-center justify-center shadow-xs overflow-hidden bg-[#0F1E19]"
+      className="rounded-[12px] flex items-center justify-center shadow-xs overflow-hidden bg-surface-elevated"
     >
       <img
         src="/icon.png"

@@ -138,18 +138,18 @@ export function ShiftManagerView({
   return (
     <div className="space-y-4">
       {/* Header and Filter Controls */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[#E5EBE7] bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           {/* Tab Filter */}
-          <div className="flex items-center rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] p-0.5 text-xs font-semibold">
+          <div className="flex items-center rounded-lg border border-border bg-surface-secondary p-0.5 text-xs font-semibold">
             {(["ALL", "ACTIVE", "CASHIER", "HISTORY"] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setTabFilter(tab)}
                 className={`rounded-md px-2.5 py-1 text-[11px] transition ${
                   tabFilter === tab
-                    ? "bg-white text-[#172B25] shadow-xs"
-                    : "text-[#718078] hover:text-[#172B25]"
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {tab === "ALL" && `All Shifts (${shifts.length})`}
@@ -161,13 +161,13 @@ export function ShiftManagerView({
           </div>
 
           {/* Date Picker */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1 text-xs">
-            <Calendar className="h-3.5 w-3.5 text-[#16845B]" />
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs">
+            <Calendar className="h-3.5 w-3.5 text-primary" />
             <input
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="text-xs font-semibold text-[#172B25] outline-none"
+              className="text-xs font-semibold text-foreground outline-none"
             />
           </div>
 
@@ -175,7 +175,7 @@ export function ShiftManagerView({
           <select
             value={selectedOutlet}
             onChange={(e) => setSelectedOutlet(e.target.value)}
-            className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172B25] outline-none hover:bg-[#F2F5F3]"
+            className="rounded-lg border border-border bg-surface-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground outline-none hover:bg-surface-elevated"
           >
             <option value="ALL">All Outlets</option>
             {outlets.map((o) => (
@@ -189,7 +189,7 @@ export function ShiftManagerView({
           <select
             value={selectedShiftType}
             onChange={(e) => setSelectedShiftType(e.target.value)}
-            className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172B25] outline-none hover:bg-[#F2F5F3]"
+            className="rounded-lg border border-border bg-surface-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground outline-none hover:bg-surface-elevated"
           >
             <option value="ALL">All Presets</option>
             <option value="Morning">Morning (09:00 - 17:00)</option>
@@ -202,7 +202,7 @@ export function ShiftManagerView({
         {isOwnerOrManager && (
           <button
             onClick={onOpenScheduleModal}
-            className="flex items-center gap-1.5 rounded-lg bg-[#16845B] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#116B49] transition shrink-0"
+            className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary-hover transition shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Schedule Shift</span>
@@ -211,11 +211,11 @@ export function ShiftManagerView({
       </div>
 
       {/* Shifts Grid / Table */}
-      <div className="overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-xs">
+      <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E5EBE7] bg-[#F8FAF9] text-[11px] font-bold uppercase tracking-wider text-[#718078]">
+              <tr className="border-b border-border bg-surface-secondary text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 <th className="py-3 px-4">Employee & Role</th>
                 <th className="py-3 px-4">Shift & Timing</th>
                 <th className="py-3 px-4">Outlet</th>
@@ -224,10 +224,10 @@ export function ShiftManagerView({
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5EBE7] text-xs">
+            <tbody className="divide-y divide-border text-xs">
               {filteredShifts.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-[#718078]">
+                  <td colSpan={6} className="py-12 text-center text-muted-foreground">
                     No shift schedules recorded for this date and criteria.
                   </td>
                 </tr>
@@ -237,11 +237,11 @@ export function ShiftManagerView({
                   const isOverOrShort = shift.cashDifferencePaise && shift.cashDifferencePaise !== 0;
 
                   return (
-                    <tr key={shift.id} className="transition hover:bg-[#F8FAF9]">
+                    <tr key={shift.id} className="transition hover:bg-surface-elevated">
                       {/* Employee */}
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#172B25]">{shift.employeeName}</div>
-                        <div className="text-[11px] text-[#718078]">
+                        <div className="font-bold text-foreground">{shift.employeeName}</div>
+                        <div className="text-[11px] text-muted-foreground">
                           {shift.role}
                           {shift.employeeCode && ` • ID: ${shift.employeeCode}`}
                         </div>
@@ -249,22 +249,22 @@ export function ShiftManagerView({
 
                       {/* Shift Timing */}
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-[#172B25]">{shift.shiftName} Shift</div>
-                        <div className="flex items-center gap-1 text-[11px] font-mono text-[#718078]">
+                        <div className="font-semibold text-foreground">{shift.shiftName} Shift</div>
+                        <div className="flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
                           <Clock className="h-3 w-3" />
                           {shift.startTime} – {shift.endTime}
                         </div>
                         {shift.actualStartTime && (
-                          <div className="text-[10px] text-emerald-700">
+                          <div className="text-[11px] text-success">
                             Started: {new Date(shift.actualStartTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </div>
                         )}
                       </td>
 
                       {/* Outlet */}
-                      <td className="py-3.5 px-4 font-semibold text-[#172B25]">
+                      <td className="py-3.5 px-4 font-semibold text-foreground">
                         <span className="flex items-center gap-1">
-                          <Building2 className="h-3.5 w-3.5 text-[#16845B]" />
+                          <Building2 className="h-3.5 w-3.5 text-primary" />
                           {shift.outletName || "Main Outlet"}
                         </span>
                       </td>
@@ -273,30 +273,30 @@ export function ShiftManagerView({
                       <td className="py-3.5 px-4">
                         <div className="space-y-1">
                           {shift.status === "ACTIVE" && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                            <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-bold text-success">
+                              <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
                               Active On Duty
                             </span>
                           )}
                           {shift.status === "SCHEDULED" && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700 border border-sky-200">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-info/10 px-2 py-0.5 text-[11px] font-bold text-info border border-info/30">
                               Scheduled
                             </span>
                           )}
                           {shift.status === "COMPLETED" && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-700">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-surface-secondary px-2 py-0.5 text-[11px] font-bold text-foreground">
                               <Check className="h-3 w-3" /> Closed
                             </span>
                           )}
                           {shift.status === "MISSED" && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive border border-destructive/30">
                               Missed
                             </span>
                           )}
 
                           {shift.breakMinutes ? (
-                            <div className="flex items-center gap-1 text-[10px] text-[#718078]">
-                              <Coffee className="h-3 w-3 text-amber-600" />
+                            <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                              <Coffee className="h-3 w-3 text-warning" />
                               {shift.breakMinutes} mins break
                             </div>
                           ) : null}
@@ -307,21 +307,21 @@ export function ShiftManagerView({
                       <td className="py-3.5 px-4">
                         {isCashier ? (
                           <div className="space-y-0.5 font-mono text-xs">
-                            <div className="text-[#172B25]">
+                            <div className="text-foreground">
                               Float: ₹{((shift.openingPaise || 0) / 100).toLocaleString("en-IN")}
                             </div>
                             {shift.closingPaise !== undefined && shift.closingPaise !== null ? (
                               <div>
-                                <span className="text-[#718078] text-[10px]">Close Count: </span>
-                                <span className="font-bold text-[#172B25]">
+                                <span className="text-muted-foreground text-[11px]">Close Count: </span>
+                                <span className="font-bold text-foreground">
                                   ₹{(shift.closingPaise / 100).toLocaleString("en-IN")}
                                 </span>
                                 {isOverOrShort && (
                                   <div
                                     className={`text-[10px] font-bold ${
                                       shift.cashDifferencePaise! > 0
-                                        ? "text-emerald-700"
-                                        : "text-rose-700"
+                                        ? "text-success"
+                                        : "text-destructive"
                                     }`}
                                   >
                                     {shift.cashDifferencePaise! > 0 ? "Overage: +" : "Shortage: "}
@@ -330,13 +330,13 @@ export function ShiftManagerView({
                                 )}
                               </div>
                             ) : (
-                              <span className="text-[10px] text-amber-700 font-semibold">
+                              <span className="text-[11px] text-warning font-semibold">
                                 Register Open
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-[#718078] italic">General Shift</span>
+                          <span className="text-[11px] text-muted-foreground italic">General Shift</span>
                         )}
                       </td>
 
@@ -346,7 +346,7 @@ export function ShiftManagerView({
                           {shift.status === "SCHEDULED" && (
                             <button
                               onClick={() => handleStartShift(shift.id)}
-                              className="flex items-center gap-1 rounded bg-[#16845B] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#116B49]"
+                              className="flex items-center gap-1 rounded bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground hover:bg-primary-hover"
                             >
                               <Play className="h-3 w-3" />
                               <span>Start</span>
@@ -357,16 +357,16 @@ export function ShiftManagerView({
                             <>
                               <button
                                 onClick={() => handleLogBreak(shift.id)}
-                                className="flex items-center gap-1 rounded border border-[#E5EBE7] bg-white px-2 py-1 text-[11px] font-semibold text-[#172B25] hover:bg-[#F2F5F3]"
+                                className="flex items-center gap-1 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-surface-hover"
                                 title="Log Break"
                               >
-                                <Coffee className="h-3 w-3 text-amber-600" />
+                                <Coffee className="h-3 w-3 text-warning" />
                                 <span>Break</span>
                               </button>
 
                               <button
                                 onClick={() => setReconcilingShift(shift)}
-                                className="flex items-center gap-1 rounded bg-amber-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-amber-700 shadow-xs"
+                                className="flex items-center gap-1 rounded bg-warning px-2 py-1 text-[11px] font-bold text-warning-foreground hover:bg-warning/85 shadow-xs"
                               >
                                 <CheckCircle2 className="h-3 w-3" />
                                 <span>Close & Reconcile</span>
@@ -386,46 +386,46 @@ export function ShiftManagerView({
 
       {/* Reconcile & Close Cashier Register Modal */}
       {reconcilingShift && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="relative flex w-full max-w-md flex-col rounded-2xl border border-[#E5EBE7] bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#E5EBE7] px-6 py-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+          <div className="relative flex w-full max-w-md flex-col rounded-2xl border border-border bg-surface shadow-2xl">
+            <div className="flex items-center justify-between border-b border-border px-6 py-4">
               <div className="flex items-center gap-2">
-                <CreditCard className="h-5 w-5 text-[#16845B]" />
-                <h2 className="text-base font-bold text-[#172B25]">
+                <CreditCard className="h-5 w-5 text-primary" />
+                <h2 className="text-base font-bold text-foreground">
                   Close Cashier Shift & Cash Count
                 </h2>
               </div>
               <button
                 onClick={() => setReconcilingShift(null)}
-                className="rounded-lg p-1.5 text-[#718078] hover:bg-[#F2F5F3] hover:text-[#172B25]"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <form onSubmit={handleCloseRegisterSubmit} className="p-6 space-y-4 text-xs">
-              <div className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] p-3 space-y-2">
-                <div className="font-semibold text-[#172B25] text-sm">
+              <div className="rounded-xl border border-border bg-surface-secondary p-3 space-y-2">
+                <div className="font-semibold text-foreground text-sm">
                   {reconcilingShift.employeeName} ({reconcilingShift.role})
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <div>
-                    <span className="text-[#718078]">Opening Float:</span>{" "}
-                    <span className="font-mono font-bold text-[#172B25]">
+                    <span className="text-muted-foreground">Opening Float:</span>{" "}
+                    <span className="font-mono font-bold text-foreground">
                       ₹{((reconcilingShift.openingPaise || 0) / 100).toLocaleString("en-IN")}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[#718078]">Outlet:</span>{" "}
-                    <span className="font-semibold text-[#172B25]">{reconcilingShift.outletName}</span>
+                    <span className="text-muted-foreground">Outlet:</span>{" "}
+                    <span className="font-semibold text-foreground">{reconcilingShift.outletName}</span>
                   </div>
                 </div>
               </div>
 
               {/* Counted Cash Input */}
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">
-                  Physical Cash Count in Drawer (₹) <span className="text-rose-500">*</span>
+                <label className="font-semibold text-foreground">
+                  Physical Cash Count in Drawer (₹) <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="number"
@@ -434,24 +434,24 @@ export function ShiftManagerView({
                   placeholder="e.g. 17450"
                   value={actualCountedCash}
                   onChange={(e) => setActualCountedCash(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-3 font-mono text-base font-bold text-[#172B25] outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-3 font-mono text-base font-bold text-foreground outline-none focus:border-primary"
                 />
-                <span className="text-[10px] text-[#718078]">
+                <span className="text-[11px] text-muted-foreground">
                   Physically count all currency notes and coins before entering
                 </span>
               </div>
 
               {/* Variance Live Feedback */}
               {actualCountedCash && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900 space-y-1">
+                <div className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-[11px] text-warning space-y-1">
                   <div className="font-bold flex items-center gap-1">
-                    <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
+                    <AlertTriangle className="h-3.5 w-3.5 text-warning" />
                     Register Settlement Calculation
                   </div>
                   <div className="font-mono">
                     Expected in Register: ₹{(((reconcilingShift.openingPaise || 0) + 1245000) / 100).toLocaleString("en-IN")}
                   </div>
-                  <div className="text-[10px] text-amber-800">
+                  <div className="text-[11px] text-warning">
                     Calculated variance will be stamped in permanent audit records.
                   </div>
                 </div>
@@ -459,13 +459,13 @@ export function ShiftManagerView({
 
               {/* Notes */}
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">Handover / Variance Notes</label>
+                <label className="font-semibold text-foreground">Handover / Variance Notes</label>
                 <textarea
                   rows={2}
                   placeholder="Explain any petty cash payments or currency notes discrepancy..."
                   value={reconciliationNotes}
                   onChange={(e) => setReconciliationNotes(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 outline-none focus:border-primary"
                 />
               </div>
 
@@ -474,7 +474,7 @@ export function ShiftManagerView({
                 <button
                   type="submit"
                   disabled={submittingReconcile}
-                  className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-[#16845B] py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#116B49] disabled:opacity-50"
+                  className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary-hover disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span>{submittingReconcile ? "Closing Register..." : "Confirm & Close Register"}</span>
@@ -482,7 +482,7 @@ export function ShiftManagerView({
                 <button
                   type="button"
                   onClick={() => setReconcilingShift(null)}
-                  className="rounded-lg border border-[#E5EBE7] bg-white px-4 py-2.5 font-semibold text-[#172B25] hover:bg-[#F2F5F3]"
+                  className="rounded-lg border border-border bg-surface-elevated px-4 py-2.5 font-semibold text-foreground hover:bg-surface-hover"
                 >
                   Cancel
                 </button>

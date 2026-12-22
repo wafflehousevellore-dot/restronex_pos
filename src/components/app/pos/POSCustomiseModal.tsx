@@ -121,7 +121,7 @@ export function POSCustomiseModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in"
+        className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity animate-in fade-in"
         onClick={onClose}
       />
 
@@ -129,12 +129,12 @@ export function POSCustomiseModal({
       <div
         role="dialog"
         aria-modal="true"
-        className="relative z-50 w-full max-w-lg rounded-3xl border border-[#E5EBE7] bg-white shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-150"
+        className="relative z-50 w-full max-w-lg rounded-2xl border border-border bg-surface shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-150"
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-[#E5EBE7] flex items-center justify-between shrink-0 bg-white">
+        <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between shrink-0 bg-surface">
           <div className="flex items-center gap-3 min-w-0 pr-3">
-            <div className="h-10 w-10 rounded-2xl bg-[#E8F5EE] border border-[#16845B]/20 flex items-center justify-center text-sm font-black text-[#16845B] shrink-0 overflow-hidden">
+            <div className="h-10 w-10 rounded-2xl bg-primary/12 border border-primary/30 flex items-center justify-center text-sm font-black text-primary shrink-0 overflow-hidden">
               {product.imageUrl ? (
                 <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
               ) : (
@@ -143,9 +143,9 @@ export function POSCustomiseModal({
             </div>
 
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-[#172B25] truncate">{product.name}</h2>
-              <div className="text-xs text-[#718078]">
-                Base: <span className="font-bold text-[#172B25]">{formatINR(product.pricePaise)}</span>
+              <h2 className="text-base font-bold text-foreground truncate">{product.name}</h2>
+              <div className="text-xs text-muted-foreground">
+                Base: <span className="font-bold text-foreground">{formatINR(product.pricePaise)}</span>
               </div>
             </div>
           </div>
@@ -153,7 +153,7 @@ export function POSCustomiseModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl border border-[#E5EBE7] text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] transition"
+            className="p-1.5 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-surface-hover transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -162,7 +162,7 @@ export function POSCustomiseModal({
         {/* Scrollable Groups Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 scrollbar-thin">
           {validationError && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+            <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{validationError}</span>
             </div>
@@ -175,21 +175,21 @@ export function POSCustomiseModal({
             const isSingle = group.selectionType === "SINGLE";
 
             return (
-              <div key={group.id} className="rounded-2xl border border-[#E5EBE7] p-3.5 bg-[#F8FAF9]/50 space-y-2.5">
+              <div key={group.id} className="rounded-2xl border border-border p-3.5 bg-surface-secondary space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <div className="font-bold text-xs text-[#172B25]">
+                  <div className="font-bold text-xs text-foreground">
                     {group.name}
                     {group.isRequired ? (
-                      <span className="ml-1.5 rounded-full bg-red-50 text-red-600 text-[10px] font-bold px-2 py-0.5 border border-red-200">
+                      <span className="ml-1.5 rounded-full bg-destructive/10 text-destructive text-[11px] font-bold px-2 py-0.5 border border-destructive/30">
                         Required ({isSingle ? "Choose 1" : `Min ${group.minSelections}`})
                       </span>
                     ) : (
-                      <span className="ml-1.5 text-[10px] text-[#718078] font-normal">
+                      <span className="ml-1.5 text-[11px] text-muted-foreground font-normal">
                         Optional {group.maxSelections ? `(Max ${group.maxSelections})` : ""}
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] font-semibold text-[#718078]">
+                  <span className="text-[11px] font-semibold text-muted-foreground">
                     {selectedIds.length} selected
                   </span>
                 </div>
@@ -207,8 +207,8 @@ export function POSCustomiseModal({
                         className={cn(
                           "flex items-center justify-between p-2.5 rounded-xl border text-left transition select-none cursor-pointer",
                           isSelected
-                            ? "bg-[#E8F5EE] border-[#16845B] text-[#16845B] font-bold shadow-2xs"
-                            : "bg-white border-[#E5EBE7] text-[#172B25] hover:bg-[#F8FAF9]"
+                            ? "bg-primary/12 border-primary text-primary font-bold shadow-2xs"
+                            : "bg-surface border-border text-foreground hover:bg-surface-elevated"
                         )}
                       >
                         <div className="flex items-center gap-2 min-w-0 pr-1">
@@ -217,8 +217,8 @@ export function POSCustomiseModal({
                               "h-4 w-4 flex items-center justify-center border transition shrink-0",
                               isSingle ? "rounded-full" : "rounded-md",
                               isSelected
-                                ? "bg-[#16845B] border-[#16845B] text-white"
-                                : "border-[#A0ACA5] bg-white"
+                                ? "bg-success border-success text-primary-foreground"
+                                : "border-border bg-surface"
                             )}
                           >
                             {isSelected && <Check className="h-3 w-3" />}
@@ -239,7 +239,7 @@ export function POSCustomiseModal({
 
           {/* Cooking Instructions / Line Notes */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#172B25] uppercase tracking-wider">
+            <label className="text-xs font-bold text-foreground uppercase tracking-wider">
               Cooking Instructions / Line Notes
             </label>
             <input
@@ -247,19 +247,19 @@ export function POSCustomiseModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Less spicy, Extra crispy, No onion..."
-              className="w-full h-10 rounded-xl border border-[#E5EBE7] bg-white px-3 text-xs text-[#172B25] placeholder-[#A0ACA5] focus:outline-none focus:border-[#16845B]"
+              className="w-full h-10 rounded-xl border border-border bg-surface-secondary px-3 text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary"
             />
           </div>
         </div>
 
         {/* Footer with Quantity & Price Total */}
-        <div className="p-4 sm:p-5 border-t border-[#E5EBE7] bg-[#F8FAF9] flex items-center justify-between gap-3 shrink-0">
+        <div className="p-4 sm:p-5 border-t border-border bg-surface-secondary flex items-center justify-between gap-3 shrink-0">
           {/* Quantity Controls */}
-          <div className="flex items-center gap-2 bg-white border border-[#E5EBE7] rounded-xl p-1 shadow-2xs">
+          <div className="flex items-center gap-2 bg-surface border border-border rounded-xl p-1 shadow-2xs">
             <button
               type="button"
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              className="h-8 w-8 rounded-lg bg-[#F8FAF9] hover:bg-[#E5EBE7] flex items-center justify-center text-[#172B25] transition"
+              className="h-8 w-8 rounded-lg bg-surface-elevated hover:bg-surface-hover flex items-center justify-center text-foreground transition shrink-0"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
@@ -267,7 +267,7 @@ export function POSCustomiseModal({
             <button
               type="button"
               onClick={() => setQuantity((q) => q + 1)}
-              className="h-8 w-8 rounded-lg bg-[#F8FAF9] hover:bg-[#E5EBE7] flex items-center justify-center text-[#172B25] transition"
+              className="h-8 w-8 rounded-lg bg-surface-elevated hover:bg-surface-hover flex items-center justify-center text-foreground transition shrink-0"
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
@@ -277,7 +277,7 @@ export function POSCustomiseModal({
           <button
             type="button"
             onClick={handleValidateAndSubmit}
-            className="flex-1 rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white py-2.5 px-4 text-xs font-bold shadow-xs hover:shadow-sm transition flex items-center justify-between"
+            className="flex-1 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground py-2.5 px-4 text-xs font-bold shadow-xs hover:shadow-sm transition flex items-center justify-between"
           >
             <span>{editingCartItemId ? "Update Order Item" : "Add to Current Order"}</span>
             <span className="font-black text-sm">{formatINR(lineTotalPaise)}</span>

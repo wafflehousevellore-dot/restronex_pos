@@ -134,15 +134,15 @@ export function OffersMembershipView({
   return (
     <div className="space-y-6">
       {/* 1. Membership Tiers Section */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white shadow-xs overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#E5EBE7] px-6 py-4 bg-[#F8FAF9]">
+      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between border-b border-border px-6 py-4 bg-surface-secondary">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-800">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet/15 text-violet shrink-0">
               <Award className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-black text-[#172B25]">Customer Membership Tiers</h2>
-              <p className="text-xs text-[#718078]">
+              <h2 className="text-base font-black text-foreground">Customer Membership Tiers</h2>
+              <p className="text-xs text-muted-foreground">
                 Automatic tier progression based on lifetime spend with custom multipliers and perks
               </p>
             </div>
@@ -155,9 +155,9 @@ export function OffersMembershipView({
               setEditableTiers(tiers);
               setTierModalOpen(true);
             }}
-            className="rounded-xl border-[#E5EBE7] text-xs font-bold gap-1 cursor-pointer"
+            className="rounded-xl border-border text-xs font-bold gap-1 cursor-pointer"
           >
-            <Edit className="h-3.5 w-3.5 text-[#16845B]" /> Configure Tiers
+            <Edit className="h-3.5 w-3.5 text-primary" /> Configure Tiers
           </Button>
         </div>
 
@@ -165,32 +165,32 @@ export function OffersMembershipView({
           {tiers.map((t) => (
             <div
               key={t.id}
-              className="rounded-2xl border border-[#E5EBE7] bg-white p-4 shadow-2xs hover:shadow-xs transition space-y-3 relative overflow-hidden"
+              className="rounded-2xl border border-border bg-surface p-4 shadow-2xs hover:shadow-xs transition space-y-3 relative overflow-hidden"
             >
               <div className="flex items-center justify-between">
-                <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase border ${t.color}`}>
+                <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase border ${t.color}`}>
                   {t.badge}
                 </span>
-                <span className="text-xs font-black text-amber-600 flex items-center gap-1">
+                <span className="text-xs font-black text-warning flex items-center gap-1">
                   <Sparkles className="h-3.5 w-3.5" /> {t.pointsMultiplier}x Points
                 </span>
               </div>
 
               <div>
-                <h3 className="text-sm font-black text-[#172B25]">{t.name}</h3>
-                <p className="text-xs text-[#718078] mt-0.5">
+                <h3 className="text-sm font-black text-foreground">{t.name}</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Min Spend: <b>₹{Math.round(t.minSpendPaise / 100).toLocaleString()}</b>
                 </p>
               </div>
 
-              <div className="rounded-xl bg-[#F8FAF9] p-2.5 border border-[#E5EBE7] text-xs space-y-1">
-                <div className="flex justify-between font-bold text-[#172B25]">
+              <div className="rounded-xl bg-surface-secondary p-2.5 border border-border text-xs space-y-1">
+                <div className="flex justify-between font-bold text-foreground">
                   <span>Loyalty Boost:</span>
-                  <span className="text-[#16845B]">+{Math.round((t.pointsMultiplier - 1) * 100)}%</span>
+                  <span className="text-primary">+{Math.round((t.pointsMultiplier - 1) * 100)}%</span>
                 </div>
-                <div className="flex justify-between font-bold text-[#172B25]">
+                <div className="flex justify-between font-bold text-foreground">
                   <span>Complimentary Off:</span>
-                  <span className="text-purple-700">{t.discountPercent}%</span>
+                  <span className="text-violet">{t.discountPercent}%</span>
                 </div>
               </div>
             </div>
@@ -199,15 +199,15 @@ export function OffersMembershipView({
       </div>
 
       {/* 2. Promotional Coupons Section */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white shadow-xs overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#E5EBE7] px-6 py-4 bg-[#F8FAF9]">
+      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between border-b border-border px-6 py-4 bg-surface-secondary">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-[#16845B]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-success/15 text-primary shrink-0">
               <Ticket className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-black text-[#172B25]">Promotional Coupons & Vouchers</h2>
-              <p className="text-xs text-[#718078]">
+              <h2 className="text-base font-black text-foreground">Promotional Coupons & Vouchers</h2>
+              <p className="text-xs text-muted-foreground">
                 POS discount promo codes with minimum order values, caps, segment locks and stacking controls
               </p>
             </div>
@@ -216,7 +216,7 @@ export function OffersMembershipView({
           <Button
             size="sm"
             onClick={openCreateCoupon}
-            className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold px-4 shadow-xs cursor-pointer gap-1.5"
+            className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-4 shadow-xs cursor-pointer gap-1.5"
           >
             <Plus className="h-4 w-4" /> Create Coupon
           </Button>
@@ -224,7 +224,7 @@ export function OffersMembershipView({
 
         <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {coupons.length === 0 ? (
-            <div className="col-span-full py-14 text-center text-xs text-[#718078] border border-dashed border-[#E5EBE7] rounded-2xl bg-[#F8FAF9]">
+            <div className="col-span-full py-14 text-center text-xs text-muted-foreground border border-dashed border-border rounded-2xl bg-surface-secondary">
               No promotional coupons configured yet. Click &quot;Create Coupon&quot; to add your first discount code.
             </div>
           ) : (
@@ -232,17 +232,17 @@ export function OffersMembershipView({
               <div
                 key={c.id}
                 className={`rounded-2xl border p-4 shadow-2xs hover:shadow-xs transition space-y-3 relative ${
-                  c.isActive ? "border-[#E5EBE7] bg-white" : "border-gray-200 bg-gray-50/70 opacity-75"
+                  c.isActive ? "border-border bg-surface" : "border-border bg-surface-secondary opacity-75"
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-black px-2.5 py-1 rounded-xl bg-[#E8F5EE] border border-[#16845B]/30 text-[#16845B] tracking-wider">
+                    <span className="font-mono text-sm font-black px-2.5 py-1 rounded-xl bg-primary/12 border border-primary/30 text-primary tracking-wider">
                       {c.code}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
-                        c.isActive ? "bg-emerald-50 text-emerald-800" : "bg-gray-100 text-gray-700"
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
+                        c.isActive ? "bg-success/10 text-success" : "bg-surface-secondary text-foreground"
                       }`}
                     >
                       {c.isActive ? "ACTIVE" : "PAUSED"}
@@ -252,14 +252,14 @@ export function OffersMembershipView({
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => onToggleCoupon(c.id)}
-                      className="p-1 rounded-lg text-[#718078] hover:bg-[#E5EBE7] cursor-pointer"
+                      className="p-1 rounded-lg text-muted-foreground hover:bg-surface-hover cursor-pointer"
                       title={c.isActive ? "Pause Coupon" : "Activate Coupon"}
                     >
-                      {c.isActive ? <CheckCircle2 className="h-4 w-4 text-[#16845B]" /> : <XCircle className="h-4 w-4 text-gray-400" />}
+                      {c.isActive ? <CheckCircle2 className="h-4 w-4 text-success" /> : <XCircle className="h-4 w-4 text-muted-foreground" />}
                     </button>
                     <button
                       onClick={() => openEditCoupon(c)}
-                      className="p-1 rounded-lg text-[#718078] hover:bg-[#E5EBE7] cursor-pointer"
+                      className="p-1 rounded-lg text-muted-foreground hover:bg-surface-hover cursor-pointer"
                       title="Edit Coupon"
                     >
                       <Edit className="h-4 w-4" />
@@ -268,7 +268,7 @@ export function OffersMembershipView({
                       onClick={() => {
                         if (confirm(`Delete coupon "${c.code}"?`)) onDeleteCoupon(c.id);
                       }}
-                      className="p-1 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                      className="p-1 rounded-lg text-destructive hover:bg-destructive/18 cursor-pointer"
                       title="Delete Coupon"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -277,8 +277,8 @@ export function OffersMembershipView({
                 </div>
 
                 <div>
-                  <h3 className="text-xs font-black text-[#172B25]">{c.title}</h3>
-                  <div className="text-base font-black text-emerald-700 mt-1 flex items-center gap-1">
+                  <h3 className="text-xs font-black text-foreground">{c.title}</h3>
+                  <div className="text-base font-black text-success mt-1 flex items-center gap-1">
                     {c.discountType === "PERCENT" ? (
                       <>
                         <Percent className="h-4 w-4" /> {c.discountValue}% OFF
@@ -289,41 +289,41 @@ export function OffersMembershipView({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-[#F8FAF9] p-2.5 border border-[#E5EBE7] text-[11px] space-y-1 text-[#718078]">
+                <div className="rounded-xl bg-surface-secondary p-2.5 border border-border text-[11px] space-y-1 text-muted-foreground">
                   <div className="flex justify-between">
                     <span>Min Order:</span>
-                    <span className="font-bold text-[#172B25]">
+                    <span className="font-bold text-foreground">
                       ₹{Math.round(c.minOrderValuePaise / 100)}
                     </span>
                   </div>
                   {c.maxDiscountPaise > 0 && (
                     <div className="flex justify-between">
                       <span>Max Discount Cap:</span>
-                      <span className="font-bold text-[#172B25]">
+                      <span className="font-bold text-foreground">
                         ₹{Math.round(c.maxDiscountPaise / 100)}
                       </span>
                     </div>
                   )}
                   <div className="flex justify-between">
                     <span>Total Redemptions:</span>
-                    <span className="font-bold text-[#172B25]">
+                    <span className="font-bold text-foreground">
                       {c.usedCount} / {c.usageLimitTotal || "∞"}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span>Expires:</span>
-                    <span className="font-bold text-[#172B25]">
+                    <span className="font-bold text-foreground">
                       {new Date(c.validUntil).toLocaleDateString()}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 font-semibold">
+                <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5 text-foreground font-semibold">
                     Target: {c.applicableSegments?.join(", ") || "ALL"}
                   </span>
                   {c.allowStackingWithLoyalty && (
-                    <span className="rounded-full bg-purple-100 text-purple-800 px-2 py-0.5 font-bold">
+                    <span className="rounded-full bg-violet/15 text-violet px-2 py-0.5 font-bold">
                       Stackable with Loyalty
                     </span>
                   )}
@@ -336,15 +336,15 @@ export function OffersMembershipView({
 
       {/* Coupon Modal */}
       {couponModalOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white border border-[#E5EBE7] shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-[#E5EBE7] px-6 py-4 bg-[#F8FAF9]">
-              <h3 className="text-sm font-black text-[#172B25]">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-surface border border-border shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-border px-6 py-4 bg-surface-secondary">
+              <h3 className="text-sm font-black text-foreground">
                 {editingCoupon ? "Edit Promotional Coupon" : "Create Promotional Coupon"}
               </h3>
               <button
                 onClick={() => setCouponModalOpen(false)}
-                className="rounded-full p-1 text-[#718078] hover:bg-[#E5EBE7]"
+                className="rounded-full p-1 text-muted-foreground hover:bg-surface-hover"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -353,23 +353,23 @@ export function OffersMembershipView({
             <form onSubmit={handleCouponSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Coupon Code</Label>
+                  <Label className="text-xs font-bold text-foreground">Coupon Code</Label>
                   <Input
                     value={couponForm.code}
                     onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
                     placeholder="e.g. FESTIVE20"
-                    className="mt-1 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9 rounded-xl font-mono uppercase font-black"
+                    className="mt-1 bg-surface-secondary border-border text-xs h-9 rounded-xl font-mono uppercase font-black"
                     required
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Discount Type</Label>
+                  <Label className="text-xs font-bold text-foreground">Discount Type</Label>
                   <select
                     value={couponForm.discountType}
                     onChange={(e) =>
                       setCouponForm({ ...couponForm, discountType: e.target.value as any })
                     }
-                    className="mt-1 w-full bg-[#F8FAF9] border border-[#E5EBE7] text-xs h-9 rounded-xl px-3 font-bold"
+                    className="mt-1 w-full bg-surface-secondary border border-border text-xs h-9 rounded-xl px-3 font-bold"
                   >
                     <option value="PERCENT">Percentage Off (%)</option>
                     <option value="FLAT">Flat Rupee Off (₹)</option>
@@ -378,19 +378,19 @@ export function OffersMembershipView({
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-[#172B25]">Offer Title / Description</Label>
+                <Label className="text-xs font-bold text-foreground">Offer Title / Description</Label>
                 <Input
                   value={couponForm.title}
                   onChange={(e) => setCouponForm({ ...couponForm, title: e.target.value })}
                   placeholder="e.g. 20% Off on Weekend Family Feast"
-                  className="mt-1 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9 rounded-xl font-medium"
+                  className="mt-1 bg-surface-secondary border-border text-xs h-9 rounded-xl font-medium"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">
+                  <Label className="text-xs font-bold text-foreground">
                     {couponForm.discountType === "PERCENT" ? "Discount %" : "Discount (₹)"}
                   </Label>
                   <Input
@@ -400,13 +400,13 @@ export function OffersMembershipView({
                     onChange={(e) =>
                       setCouponForm({ ...couponForm, discountValue: Number(e.target.value) })
                     }
-                    className="mt-1 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9 rounded-xl font-bold"
+                    className="mt-1 bg-surface-secondary border-border text-xs h-9 rounded-xl font-bold"
                     required
                   />
                 </div>
 
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Min Bill (₹)</Label>
+                  <Label className="text-xs font-bold text-foreground">Min Bill (₹)</Label>
                   <Input
                     type="number"
                     min={0}
@@ -417,12 +417,12 @@ export function OffersMembershipView({
                         minOrderValuePaise: Number(e.target.value) * 100,
                       })
                     }
-                    className="mt-1 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9 rounded-xl font-bold"
+                    className="mt-1 bg-surface-secondary border-border text-xs h-9 rounded-xl font-bold"
                   />
                 </div>
 
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Max Cap (₹)</Label>
+                  <Label className="text-xs font-bold text-foreground">Max Cap (₹)</Label>
                   <Input
                     type="number"
                     min={0}
@@ -434,35 +434,35 @@ export function OffersMembershipView({
                       })
                     }
                     placeholder="0 = No cap"
-                    className="mt-1 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9 rounded-xl font-bold"
+                    className="mt-1 bg-surface-secondary border-border text-xs h-9 rounded-xl font-bold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Valid From</Label>
+                  <Label className="text-xs font-bold text-foreground">Valid From</Label>
                   <Input
                     type="date"
                     value={couponForm.validFrom}
                     onChange={(e) => setCouponForm({ ...couponForm, validFrom: e.target.value })}
-                    className="mt-1 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9 rounded-xl font-medium"
+                    className="mt-1 bg-surface-secondary border-border text-xs h-9 rounded-xl font-medium"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Valid Until</Label>
+                  <Label className="text-xs font-bold text-foreground">Valid Until</Label>
                   <Input
                     type="date"
                     value={couponForm.validUntil}
                     onChange={(e) => setCouponForm({ ...couponForm, validUntil: e.target.value })}
-                    className="mt-1 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9 rounded-xl font-medium"
+                    className="mt-1 bg-surface-secondary border-border text-xs h-9 rounded-xl font-medium"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Total Redemptions Limit</Label>
+                  <Label className="text-xs font-bold text-foreground">Total Redemptions Limit</Label>
                   <Input
                     type="number"
                     min={1}
@@ -470,17 +470,17 @@ export function OffersMembershipView({
                     onChange={(e) =>
                       setCouponForm({ ...couponForm, usageLimitTotal: Number(e.target.value) })
                     }
-                    className="mt-1 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9 rounded-xl font-bold"
+                    className="mt-1 bg-surface-secondary border-border text-xs h-9 rounded-xl font-bold"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Target Segment</Label>
+                  <Label className="text-xs font-bold text-foreground">Target Segment</Label>
                   <select
                     value={couponForm.applicableSegments[0] || "ALL"}
                     onChange={(e) =>
                       setCouponForm({ ...couponForm, applicableSegments: [e.target.value] })
                     }
-                    className="mt-1 w-full bg-[#F8FAF9] border border-[#E5EBE7] text-xs h-9 rounded-xl px-3 font-bold"
+                    className="mt-1 w-full bg-surface-secondary border border-border text-xs h-9 rounded-xl px-3 font-bold"
                   >
                     <option value="ALL">All Diners</option>
                     <option value="VIP">VIP Diners Only</option>
@@ -490,8 +490,8 @@ export function OffersMembershipView({
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-[#E5EBE7]">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-[#172B25]">
+              <div className="pt-2 border-t border-border">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-foreground">
                   <input
                     type="checkbox"
                     checked={couponForm.allowStackingWithLoyalty}
@@ -501,26 +501,26 @@ export function OffersMembershipView({
                         allowStackingWithLoyalty: e.target.checked,
                       })
                     }
-                    className="h-4 w-4 rounded text-[#16845B]"
+                    className="h-4 w-4 rounded text-primary"
                   />
                   <span>Allow Stacking with Loyalty Points Redemption</span>
                 </label>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#E5EBE7]">
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => setCouponModalOpen(false)}
-                  className="rounded-xl border-[#E5EBE7] text-xs"
+                  className="rounded-xl border-border text-xs"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   size="sm"
-                  className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold px-5"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-5"
                 >
                   {editingCoupon ? "Save Changes" : "Create Coupon"}
                 </Button>
@@ -532,13 +532,13 @@ export function OffersMembershipView({
 
       {/* Tiers Configuration Modal */}
       {tierModalOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-xl rounded-2xl bg-white border border-[#E5EBE7] shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-[#E5EBE7] px-6 py-4 bg-[#F8FAF9]">
-              <h3 className="text-sm font-black text-[#172B25]">Configure Membership Tiers</h3>
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+          <div className="w-full max-w-xl rounded-2xl bg-surface border border-border shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-border px-6 py-4 bg-surface-secondary">
+              <h3 className="text-sm font-black text-foreground">Configure Membership Tiers</h3>
               <button
                 onClick={() => setTierModalOpen(false)}
-                className="rounded-full p-1 text-[#718078] hover:bg-[#E5EBE7]"
+                className="rounded-full p-1 text-muted-foreground hover:bg-surface-hover"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -546,15 +546,15 @@ export function OffersMembershipView({
 
             <form onSubmit={handleSaveTiersSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
               {editableTiers.map((t, idx) => (
-                <div key={t.id} className="p-3.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] space-y-2.5">
+                <div key={t.id} className="p-3.5 rounded-xl border border-border bg-surface-secondary space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-[#172B25]">{t.name}</span>
-                    <span className="text-[10px] font-bold text-[#718078]">Tier #{idx + 1}</span>
+                    <span className="text-xs font-black text-foreground">{t.name}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground">Tier #{idx + 1}</span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2.5">
                     <div>
-                      <Label className="text-[10px] font-bold text-[#718078]">Min Spend (₹)</Label>
+                      <Label className="text-[11px] font-bold text-muted-foreground">Min Spend (₹)</Label>
                       <Input
                         type="number"
                         min={0}
@@ -564,11 +564,11 @@ export function OffersMembershipView({
                           updated[idx].minSpendPaise = Number(e.target.value) * 100;
                           setEditableTiers(updated);
                         }}
-                        className="mt-0.5 bg-white border-[#E5EBE7] text-xs h-8 rounded-lg font-bold"
+                        className="mt-0.5 bg-surface border-border text-xs h-8 rounded-lg font-bold"
                       />
                     </div>
                     <div>
-                      <Label className="text-[10px] font-bold text-[#718078]">Multiplier (x)</Label>
+                      <Label className="text-[11px] font-bold text-muted-foreground">Multiplier (x)</Label>
                       <Input
                         type="number"
                         min={1}
@@ -579,11 +579,11 @@ export function OffersMembershipView({
                           updated[idx].pointsMultiplier = Number(e.target.value);
                           setEditableTiers(updated);
                         }}
-                        className="mt-0.5 bg-white border-[#E5EBE7] text-xs h-8 rounded-lg font-bold"
+                        className="mt-0.5 bg-surface border-border text-xs h-8 rounded-lg font-bold"
                       />
                     </div>
                     <div>
-                      <Label className="text-[10px] font-bold text-[#718078]">Bill Off (%)</Label>
+                      <Label className="text-[11px] font-bold text-muted-foreground">Bill Off (%)</Label>
                       <Input
                         type="number"
                         min={0}
@@ -594,27 +594,27 @@ export function OffersMembershipView({
                           updated[idx].discountPercent = Number(e.target.value);
                           setEditableTiers(updated);
                         }}
-                        className="mt-0.5 bg-white border-[#E5EBE7] text-xs h-8 rounded-lg font-bold"
+                        className="mt-0.5 bg-surface border-border text-xs h-8 rounded-lg font-bold"
                       />
                     </div>
                   </div>
                 </div>
               ))}
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#E5EBE7]">
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => setTierModalOpen(false)}
-                  className="rounded-xl border-[#E5EBE7] text-xs"
+                  className="rounded-xl border-border text-xs"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   size="sm"
-                  className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold px-5"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-5"
                 >
                   Save Tier Rules
                 </Button>

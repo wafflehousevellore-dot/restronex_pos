@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import "./app-dark.css";
 import { brand } from "@/lib/brand";
 import E2BTokenSync from "@/components/E2BTokenSync";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -9,14 +8,11 @@ import JsonLd from "@/components/marketing/JsonLd";
 import { ClerkSessionGuard } from "@/components/auth/ClerkSessionGuard";
 import { PwaProvider } from "@/components/pwa/PwaProvider";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
-import { THEME_INIT_SCRIPT } from "@/lib/app-theme";
+import { APP_THEME_COLOR, THEME_INIT_SCRIPT } from "@/lib/app-theme";
 import { INSTALL_CAPTURE_SCRIPT } from "@/lib/pwa-install";
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F5F6F7" },
-    { media: "(prefers-color-scheme: dark)", color: "#101216" },
-  ],
+  themeColor: APP_THEME_COLOR,
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -100,7 +96,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full" suppressHydrationWarning>
+    <html lang="en" className="dark h-full" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + INSTALL_CAPTURE_SCRIPT }} />
         <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -119,6 +115,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           appearance={{
             variables: {
               colorPrimary: "var(--primary)",
+              colorTextOnPrimaryBackground: "var(--primary-foreground)",
+              colorDanger: "var(--destructive-text)",
+              colorSuccess: "var(--success-text)",
+              colorWarning: "var(--warning-text)",
+              colorNeutral: "var(--foreground)",
               colorBackground: "var(--surface)",
               colorText: "var(--foreground)",
               colorTextSecondary: "var(--muted-foreground)",

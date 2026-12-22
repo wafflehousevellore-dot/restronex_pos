@@ -26,10 +26,10 @@ export default function About() {
       badge="Engineering & Architecture • Made for India"
     >
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 sm:p-8 shadow-xs">
-          <div className="space-y-4 text-sm leading-relaxed text-[#718078]">
+        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xs">
+          <div className="space-y-4 text-sm leading-relaxed text-muted-foreground">
             <p>
-              <strong className="text-[#172B25] font-semibold">RestroNex</strong> is a modern restaurant operating system — multi-tenant, outlet-aware, and tenant-isolated by design. We provide comprehensive operational tooling spanning touch billing, kitchen display systems, recipe-level inventory tracking, table QR ordering, and automated WhatsApp invoices.
+              <strong className="text-foreground font-semibold">RestroNex</strong> is a modern restaurant operating system — multi-tenant, outlet-aware, and tenant-isolated by design. We provide comprehensive operational tooling spanning touch billing, kitchen display systems, recipe-level inventory tracking, table QR ordering, and automated WhatsApp invoices.
             </p>
             <p>
               We prioritize billing accuracy (strict minor-unit paise integer arithmetic), inventory integrity (movement history with raw-ingredient depletion, not just end-of-day guesses), and operational clarity (honest KOT/KDS status updates).
@@ -37,57 +37,57 @@ export default function About() {
             <p>
               Platform administration, restaurant owner, and station staff roles are segregated by strict server-side authorization. Tenant isolation is enforced at the database query level and continuously verified with security tests.
             </p>
-            <div className="pt-3 border-t border-[#E5EBE7] text-xs space-y-1">
-              <div className="font-bold text-[#172B25]">Registered Location</div>
+            <div className="pt-3 border-t border-border text-xs space-y-1">
+              <div className="font-bold text-foreground">Registered Location</div>
               <div>{brand.contact.address}</div>
-              <div className="text-[#16845B] font-medium pt-1">
+              <div className="text-primary font-medium pt-1">
                 Direct Contact: {brand.contact.phone} • {brand.contact.supportEmail}
               </div>
             </div>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 sm:p-8 shadow-xs">
-          <div className="text-base font-bold text-[#172B25]">Core Engineering Principles</div>
-          <ul className="mt-4 space-y-2.5 text-sm text-[#718078]">
+        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xs">
+          <div className="text-base font-bold text-foreground">Core Engineering Principles</div>
+          <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
             <li className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#16845B]" />
+              <span className="h-2 w-2 rounded-full bg-primary" />
               <span>One menu: single source of truth across counter, tables, and online channels</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#16845B]" />
+              <span className="h-2 w-2 rounded-full bg-primary" />
               <span>Financial transactions computed in minor units (paise) with zero rounding error</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#16845B]" />
+              <span className="h-2 w-2 rounded-full bg-primary" />
               <span>Tenant ID never trusted from client input; resolved server-side from auth token</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#16845B]" />
+              <span className="h-2 w-2 rounded-full bg-primary" />
               <span>Cryptographic audit trail for critical financial and administrative operations</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#16845B]" />
+              <span className="h-2 w-2 rounded-full bg-primary" />
               <span>Honest hardware status (LAN, USB, and Bluetooth ESC/POS printers)</span>
             </li>
           </ul>
 
           <div className="mt-8 grid grid-cols-2 gap-4">
-            <div className="rounded-xl bg-[#E8F5EE] border border-[#16845B]/20 p-4 text-center">
-              <div className="text-2xl font-black text-[#16845B]">100%</div>
-              <div className="text-xs font-medium text-[#718078] mt-1">Tenant Isolated</div>
+            <div className="rounded-xl bg-primary/12 border border-primary/30 p-4 text-center">
+              <div className="text-2xl font-black text-primary">100%</div>
+              <div className="text-xs font-medium text-muted-foreground mt-1">Tenant Isolated</div>
             </div>
-            <div className="rounded-xl bg-[#F8FAF9] border border-[#E5EBE7] p-4 text-center">
-              <div className="text-2xl font-black text-[#172B25]">Paise-Exact</div>
-              <div className="text-xs font-medium text-[#718078] mt-1">GST & Tax Arithmetic</div>
+            <div className="rounded-xl bg-surface-secondary border border-border p-4 text-center">
+              <div className="text-2xl font-black text-foreground">Paise-Exact</div>
+              <div className="text-xs font-medium text-muted-foreground mt-1">GST & Tax Arithmetic</div>
             </div>
           </div>
         </div>
       </div>
 
       <div className="mt-8 grid md:grid-cols-2 gap-6">
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white overflow-hidden shadow-xs">
-          <div className="relative aspect-[16/10] w-full bg-[#F8FAF9] border-b border-[#E5EBE7]">
+        <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-xs">
+          <div className="relative aspect-[16/10] w-full bg-surface-secondary border-b border-border">
             <Image
               src="/images/pos-billing-terminal.jpg"
               alt="RestroNex POS touch counter terminal and thermal receipt printer"
@@ -97,12 +97,12 @@ export default function About() {
             />
           </div>
           <div className="p-4 text-xs">
-            <div className="font-bold text-[#172B25]">Touch Counter Billing &amp; Thermal Printing</div>
-            <div className="text-[#718078] mt-1">Built for speed, 80mm/58mm ESC/POS hardware, and instant WhatsApp receipts.</div>
+            <div className="font-bold text-foreground">Touch Counter Billing &amp; Thermal Printing</div>
+            <div className="text-muted-foreground mt-1">Built for speed, 80mm/58mm ESC/POS hardware, and instant WhatsApp receipts.</div>
           </div>
         </div>
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white overflow-hidden shadow-xs">
-          <div className="relative aspect-[16/10] w-full bg-[#F8FAF9] border-b border-[#E5EBE7]">
+        <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-xs">
+          <div className="relative aspect-[16/10] w-full bg-surface-secondary border-b border-border">
             <Image
               src="/images/analytics-inventory-dashboard.jpg"
               alt="RestroNex Multi-Outlet Analytics and Inventory Dashboard"
@@ -112,8 +112,8 @@ export default function About() {
             />
           </div>
           <div className="p-4 text-xs">
-            <div className="font-bold text-[#172B25]">Real-Time Multi-Outlet Visibility</div>
-            <div className="text-[#718078] mt-1">Live sales telemetry, low-stock recipe alerts, and consolidated owner reporting.</div>
+            <div className="font-bold text-foreground">Real-Time Multi-Outlet Visibility</div>
+            <div className="text-muted-foreground mt-1">Live sales telemetry, low-stock recipe alerts, and consolidated owner reporting.</div>
           </div>
         </div>
       </div>

@@ -96,7 +96,7 @@ test.describe("Installable phone app", () => {
       await expect(page.getByRole("heading", { name: "Welcome Back" })).toBeVisible();
       await expect(page.locator('input[name="identifier"]')).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-      expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(15, 16, 20)");
+      expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(17, 19, 24)");
       await expectNoSidewaysScroll(page, `Sign-in at ${width}px`);
       await page.screenshot({ path: testInfo.outputPath(`signin-${width}.png`), fullPage: true });
     }

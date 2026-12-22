@@ -273,12 +273,12 @@ export default function PaymentsClient() {
   });
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-[#172B25]">Payments & Settlements</h1>
-          <p className="text-sm text-[#718078]">
+          <h1 className="text-2xl font-black tracking-tight text-foreground">Payments & Settlements</h1>
+          <p className="text-sm text-muted-foreground">
             Multi-channel revenue ledger, direct merchant gateway isolation, and verified settlements.
           </p>
         </div>
@@ -287,7 +287,7 @@ export default function PaymentsClient() {
             variant="outline"
             onClick={loadData}
             disabled={loading}
-            className="rounded-xl border-[#E5EBE7] bg-white text-xs font-semibold hover:bg-[#F8FAF9]"
+            className="rounded-xl border-border bg-surface text-xs font-semibold hover:bg-surface-elevated"
           >
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -297,78 +297,78 @@ export default function PaymentsClient() {
 
       {/* Financial Metrics Overview */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
-            <div className="text-[11px] font-bold text-[#718078] uppercase">Net Revenue</div>
-            <div className="text-xl font-black text-[#16845B] mt-1">{formatINR(metrics.netSalesPaise)}</div>
-            <div className="text-[10px] text-[#718078] mt-0.5">{metrics.totalSuccessfulCount} total transactions</div>
+            <div className="text-[11px] font-bold text-muted-foreground uppercase">Net Revenue</div>
+            <div className="text-xl font-black text-foreground mt-1">{formatINR(metrics.netSalesPaise)}</div>
+            <div className="text-[11px] text-muted-foreground mt-0.5">{metrics.totalSuccessfulCount} total transactions</div>
           </CardContent>
         </Card>
 
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
-            <div className="text-[11px] font-bold text-[#718078] uppercase flex items-center justify-between">
+            <div className="text-[11px] font-bold text-muted-foreground uppercase flex items-center justify-between">
               <span>Razorpay</span>
-              <ShieldCheck className="h-3.5 w-3.5 text-[#16845B]" />
+              <ShieldCheck className="h-3.5 w-3.5 text-primary" />
             </div>
-            <div className="text-xl font-black text-[#172B25] mt-1">{formatINR(metrics.onlineGatewayPaise)}</div>
-            <div className="text-[10px] text-[#16845B] font-semibold mt-0.5">Direct to Bank</div>
+            <div className="text-xl font-black text-foreground mt-1">{formatINR(metrics.onlineGatewayPaise)}</div>
+            <div className="text-[11px] text-primary font-semibold mt-0.5">Direct to Bank</div>
           </CardContent>
         </Card>
 
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
-            <div className="text-[11px] font-bold text-[#718078] uppercase flex items-center justify-between">
+            <div className="text-[11px] font-bold text-muted-foreground uppercase flex items-center justify-between">
               <span>Cash</span>
-              <Banknote className="h-3.5 w-3.5 text-amber-600" />
+              <Banknote className="h-3.5 w-3.5 text-warning" />
             </div>
-            <div className="text-xl font-black text-[#172B25] mt-1">{formatINR(metrics.cashPaise)}</div>
-            <div className="text-[10px] text-[#718078] mt-0.5">Counter collections</div>
+            <div className="text-xl font-black text-foreground mt-1">{formatINR(metrics.cashPaise)}</div>
+            <div className="text-[11px] text-muted-foreground mt-0.5">Counter collections</div>
           </CardContent>
         </Card>
 
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
-            <div className="text-[11px] font-bold text-[#718078] uppercase flex items-center justify-between">
+            <div className="text-[11px] font-bold text-muted-foreground uppercase flex items-center justify-between">
               <span>Card Machine</span>
-              <CreditCard className="h-3.5 w-3.5 text-blue-600" />
+              <CreditCard className="h-3.5 w-3.5 text-info" />
             </div>
-            <div className="text-xl font-black text-[#172B25] mt-1">{formatINR(metrics.cardTerminalPaise)}</div>
-            <div className="text-[10px] text-[#718078] mt-0.5">External POS terminal</div>
+            <div className="text-xl font-black text-foreground mt-1">{formatINR(metrics.cardTerminalPaise)}</div>
+            <div className="text-[11px] text-muted-foreground mt-0.5">External POS terminal</div>
           </CardContent>
         </Card>
 
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
-            <div className="text-[11px] font-bold text-[#718078] uppercase flex items-center justify-between">
+            <div className="text-[11px] font-bold text-muted-foreground uppercase flex items-center justify-between">
               <span>Direct UPI</span>
-              <Smartphone className="h-3.5 w-3.5 text-purple-600" />
+              <Smartphone className="h-3.5 w-3.5 text-violet" />
             </div>
-            <div className="text-xl font-black text-[#172B25] mt-1">{formatINR(metrics.upiManualPaise)}</div>
-            <div className="text-[10px] text-[#718078] mt-0.5">Staff-verified VPA</div>
+            <div className="text-xl font-black text-foreground mt-1">{formatINR(metrics.upiManualPaise)}</div>
+            <div className="text-[11px] text-muted-foreground mt-0.5">Staff-verified VPA</div>
           </CardContent>
         </Card>
 
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
-            <div className="text-[11px] font-bold text-[#718078] uppercase flex items-center justify-between">
+            <div className="text-[11px] font-bold text-muted-foreground uppercase flex items-center justify-between">
               <span>Refunds</span>
-              <RotateCcw className="h-3.5 w-3.5 text-red-500" />
+              <RotateCcw className="h-3.5 w-3.5 text-destructive" />
             </div>
-            <div className="text-xl font-black text-red-600 mt-1">{formatINR(metrics.totalRefundsPaise)}</div>
-            <div className="text-[10px] text-[#718078] mt-0.5">{metrics.totalRefundsCount || 0} refunds settled</div>
+            <div className="text-xl font-black text-destructive mt-1">{formatINR(metrics.totalRefundsPaise)}</div>
+            <div className="text-[11px] text-muted-foreground mt-0.5">{metrics.totalRefundsCount || 0} refunds settled</div>
           </CardContent>
         </Card>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-[#E5EBE7] gap-6 text-sm font-semibold">
+      <div className="flex border-b border-border gap-6 text-sm font-semibold">
         <button
           onClick={() => setActiveTab("TRANSACTIONS")}
           className={`pb-3 transition border-b-2 cursor-pointer ${
             activeTab === "TRANSACTIONS"
-              ? "border-[#16845B] text-[#16845B]"
-              : "border-transparent text-[#718078] hover:text-[#172B25]"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           Payment Ledger & Transactions
@@ -377,14 +377,14 @@ export default function PaymentsClient() {
           onClick={() => setActiveTab("GATEWAY_CONFIG")}
           className={`pb-3 transition border-b-2 cursor-pointer flex items-center gap-1.5 ${
             activeTab === "GATEWAY_CONFIG"
-              ? "border-[#16845B] text-[#16845B]"
-              : "border-transparent text-[#718078] hover:text-[#172B25]"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <Lock className="h-3.5 w-3.5" />
           Direct Merchant Gateway Credentials
           {gatewayConfig?.isEnabled && (
-            <span className="h-2 w-2 rounded-full bg-[#16845B] ml-1" />
+            <span className="h-2 w-2 rounded-full bg-primary ml-1" />
           )}
         </button>
       </div>
@@ -393,14 +393,14 @@ export default function PaymentsClient() {
       {activeTab === "TRANSACTIONS" && (
         <div className="space-y-4">
           <DayEndCard onClosed={loadData} />
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-[#E5EBE7] shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-3 rounded-2xl border border-border shadow-2xs">
             <div className="relative flex-1 min-w-[240px]">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#718078]" />
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search by order number or payment reference..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9"
+                className="pl-9 bg-surface-secondary border-border text-xs h-9"
               />
             </div>
             <div className="flex flex-wrap gap-1.5 text-xs">
@@ -414,10 +414,10 @@ export default function PaymentsClient() {
                 <button
                   key={f.val}
                   onClick={() => setMethodFilter(f.val)}
-                  className={`px-3 py-1.5 rounded-full border text-xs font-semibold transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                     methodFilter === f.val
-                      ? "bg-[#16845B] text-white border-[#16845B]"
-                      : "bg-[#F8FAF9] border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-surface-secondary border-border text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {f.label}
@@ -426,10 +426,10 @@ export default function PaymentsClient() {
             </div>
           </div>
 
-          <Card className="bg-white border-[#E5EBE7] shadow-xs overflow-hidden">
+          <Card className="bg-surface border-border shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#F8FAF9] border-b border-[#E5EBE7] text-[#718078] font-bold">
+                <thead className="bg-surface-secondary border-b border-border text-muted-foreground font-bold">
                   <tr>
                     <th className="py-3 px-4">Order #</th>
                     <th className="py-3 px-4">Customer</th>
@@ -441,51 +441,51 @@ export default function PaymentsClient() {
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5EBE7]">
+                <tbody className="divide-y divide-border">
                   {payments.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-[#718078]">
+                      <td colSpan={8} className="py-8 text-center text-muted-foreground">
                         No payment transactions match the selected filter.
                       </td>
                     </tr>
                   ) : (
                     payments.map((p: any) => (
-                      <tr key={p.id} className="hover:bg-[#F8FAF9] transition">
-                        <td className="py-3.5 px-4 font-bold text-[#172B25]">
+                      <tr key={p.id} className="hover:bg-surface-elevated transition">
+                        <td className="py-3.5 px-4 font-bold text-foreground">
                           {p.order?.orderNumber || "—"}
                         </td>
-                        <td className="py-3.5 px-4 text-[#718078]">
+                        <td className="py-3.5 px-4 text-muted-foreground">
                           {p.order?.customerName || "Walk-in"}
                           {p.order?.customerPhone ? ` • ${p.order.customerPhone}` : ""}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="font-semibold text-[#172B25] uppercase tracking-wider text-[11px]">
+                          <span className="font-semibold text-foreground uppercase tracking-wider text-[11px]">
                             {p.method}
                           </span>
                         </td>
                         <td className="py-3.5 px-4">
                           {p.isGatewayConfirmed ? (
-                            <span className="inline-flex items-center gap-1 bg-[#E8F5EE] border border-[#16845B]/20 text-[#16845B] text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            <span className="inline-flex items-center gap-1 bg-success/12 border border-success/30 text-success text-[11px] font-bold px-2 py-0.5 rounded-full">
                               <ShieldCheck className="h-3 w-3" /> Gateway Verified
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 bg-[#F8FAF9] border border-[#E5EBE7] text-[#718078] text-[10px] font-medium px-2 py-0.5 rounded-full">
+                            <span className="inline-flex items-center gap-1 bg-surface-secondary border border-border text-muted-foreground text-[11px] font-medium px-2 py-0.5 rounded-full">
                               Staff Recorded
                             </span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 font-bold text-[#172B25]">
+                        <td className="py-3.5 px-4 font-bold text-foreground">
                           {formatINR(p.amountPaise)}
                           {p.refundedPaise > 0 && (
-                            <div className="text-[10px] text-red-600 font-semibold">
+                            <div className="text-[11px] text-destructive font-semibold">
                               Refunded: {formatINR(p.refundedPaise)}
                             </div>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-[11px] text-[#718078]">
+                        <td className="py-3.5 px-4 font-mono text-[11px] text-muted-foreground">
                           {p.razorpayPaymentId || p.reference || "—"}
                         </td>
-                        <td className="py-3.5 px-4 text-[#718078]">
+                        <td className="py-3.5 px-4 text-muted-foreground">
                           {new Date(p.createdAt).toLocaleString("en-IN", {
                             dateStyle: "short",
                             timeStyle: "short",
@@ -501,12 +501,12 @@ export default function PaymentsClient() {
                                 setRefundAmountPaise(p.amountPaise - p.refundedPaise);
                                 setRefundReason("");
                               }}
-                              className="rounded-lg border-red-200 text-red-600 hover:bg-red-50 text-[11px] h-7 px-2.5"
+                              className="rounded-lg border-destructive/30 text-destructive hover:bg-destructive/18 text-[11px] h-7 px-2.5"
                             >
                               Issue Refund
                             </Button>
                           ) : (
-                            <span className="text-[11px] text-[#718078]">Settled</span>
+                            <span className="text-[11px] text-muted-foreground">Settled</span>
                           )}
                         </td>
                       </tr>
@@ -523,14 +523,14 @@ export default function PaymentsClient() {
       {activeTab === "GATEWAY_CONFIG" && (
         <div className="max-w-2xl mx-auto space-y-5">
           {/* Method Switcher */}
-          <div className="flex rounded-full border border-[#E5EBE7] bg-white p-1 max-w-xl shadow-2xs">
+          <div className="flex rounded-full border border-border bg-surface p-1 max-w-xl shadow-2xs">
             <button
               type="button"
               onClick={() => setGatewaySubTab("PHONEPE")}
-              className={`flex-1 py-2 px-3 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 gatewaySubTab === "PHONEPE"
-                  ? "bg-[#16845B] text-white shadow-xs"
-                  : "text-[#718078] hover:text-[#172B25]"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Zap className="h-3.5 w-3.5" />
@@ -539,10 +539,10 @@ export default function PaymentsClient() {
             <button
               type="button"
               onClick={() => setGatewaySubTab("DIRECT_UPI")}
-              className={`py-2 px-3 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 gatewaySubTab === "DIRECT_UPI"
-                  ? "bg-[#16845B] text-white shadow-xs"
-                  : "text-[#718078] hover:text-[#172B25]"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <QrCode className="h-3.5 w-3.5" />
@@ -551,10 +551,10 @@ export default function PaymentsClient() {
             <button
               type="button"
               onClick={() => setGatewaySubTab("RAZORPAY")}
-              className={`py-2 px-3 rounded-full text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 gatewaySubTab === "RAZORPAY"
-                  ? "bg-[#16845B] text-white shadow-xs"
-                  : "text-[#718078] hover:text-[#172B25]"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Lock className="h-3.5 w-3.5" />
@@ -566,8 +566,8 @@ export default function PaymentsClient() {
             <div
               className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between ${
                 gatewayMsg.type === "success"
-                  ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
-                  : "bg-red-50 border-red-200 text-red-700"
+                  ? "bg-success/12 border-success/30 text-success"
+                  : "bg-destructive/10 border-destructive/30 text-destructive"
               }`}
             >
               <span>{gatewayMsg.text}</span>
@@ -579,52 +579,52 @@ export default function PaymentsClient() {
 
           {gatewaySubTab === "PHONEPE" ? (
             /* Option 1: Official PhonePe Payment Gateway (0% Commission, Auto-Verified) */
-            <Card className="bg-white border-[#E5EBE7] shadow-sm">
-              <CardHeader className="border-b border-[#E5EBE7] pb-4 bg-gradient-to-r from-[#F8FAF9] to-[#E8F5EE]/40">
+            <Card className="bg-surface border-border shadow-sm">
+              <CardHeader className="border-b border-border pb-4 bg-gradient-to-r from-background to-primary/10">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-base text-[#172B25] flex items-center gap-2">
-                    <Zap className="h-5 w-5 text-[#16845B]" />
+                  <CardTitle className="text-base text-foreground flex items-center gap-2">
+                    <Zap className="h-5 w-5 text-primary" />
                     PhonePe Payment Gateway (Official Hermes PG v1)
                   </CardTitle>
-                  <span className="text-[11px] font-black px-3 py-1 rounded-full border bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]">
+                  <span className="text-[11px] font-black px-3 py-1 rounded-full border bg-success/12 border-success/30 text-success">
                     0% COMMISSION • AUTO-VERIFIED
                   </span>
                 </div>
-                <p className="text-xs text-[#718078] mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   100% automatic verification for <b>Table QR Ordering</b> and active dining bills with <b>0% middleman fees</b>. Diners pay seamlessly with PhonePe, Google Pay, Paytm, UPI Intent, or Cards, and payments verify automatically with PhonePe secure cryptographic callbacks.
                 </p>
               </CardHeader>
               <CardContent className="pt-6 space-y-5">
                 {gatewayConfig?.provider === "PHONEPE" && gatewayConfig?.isEnabled ? (
-                  <div className="p-3 bg-[#E8F5EE] border border-[#16845B]/30 rounded-xl text-xs text-[#16845B] font-bold flex items-center justify-between">
+                  <div className="p-3 bg-success/12 border border-success/30 rounded-xl text-xs text-success font-bold flex items-center justify-between">
                     <span>🟢 Table Ordering &amp; Online Billing: AUTO-VERIFY ACTIVE</span>
-                    <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30">PhonePe PG v1</span>
+                    <span className="text-[11px] bg-surface px-2 py-0.5 rounded-full border border-primary/30">PhonePe PG v1</span>
                   </div>
                 ) : (
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-semibold flex items-center justify-between">
+                  <div className="p-3 bg-warning/10 border border-warning/30 rounded-xl text-xs text-warning font-semibold flex items-center justify-between">
                     <span>PhonePe PG v1 not activated yet. Enter your Business MID and Salt Key below to enable.</span>
                   </div>
                 )}
 
                 <form onSubmit={handleSavePhonePe} className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-[#172B25]">
-                      PhonePe Merchant ID (MID) <span className="text-red-500">*</span>
+                    <Label className="text-xs font-bold text-foreground">
+                      PhonePe Merchant ID (MID) <span className="text-destructive">*</span>
                     </Label>
                     <Input
                       placeholder="e.g. M1234567890 (Your PhonePe Business MID)"
                       value={phonepeMid}
                       onChange={(e) => setPhonepeMid(e.target.value)}
                       required
-                      className="bg-white border-[#E5EBE7] text-xs h-9 font-mono font-bold"
+                      className="bg-surface border-border text-xs h-9 font-mono font-bold"
                     />
-                    <div className="text-[10px] text-[#718078]">
+                    <div className="text-[11px] text-muted-foreground">
                       Enter your live PhonePe Business Merchant ID (MID) from your PhonePe merchant console.
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-[#172B25]">PhonePe Salt Key / API Secret</Label>
+                    <Label className="text-xs font-bold text-foreground">PhonePe Salt Key / API Secret</Label>
                     <Input
                       type="password"
                       placeholder={
@@ -634,64 +634,64 @@ export default function PaymentsClient() {
                       }
                       value={phonepeSaltKey}
                       onChange={(e) => setPhonepeSaltKey(e.target.value)}
-                      className="bg-white border-[#E5EBE7] text-xs h-9 font-mono"
+                      className="bg-surface border-border text-xs h-9 font-mono"
                     />
-                    <div className="text-[10px] text-[#718078]">
+                    <div className="text-[11px] text-muted-foreground">
                       Encrypted with AES-256-GCM. Provided by PhonePe Business Dashboard.
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-[#172B25]">PhonePe Salt Index</Label>
+                      <Label className="text-xs font-bold text-foreground">PhonePe Salt Index</Label>
                       <Input
                         value={phonepeSaltIndex}
                         onChange={(e) => setPhonepeSaltIndex(e.target.value)}
-                        className="bg-white border-[#E5EBE7] text-xs h-9 font-bold"
+                        className="bg-surface border-border text-xs h-9 font-bold"
                       />
-                      <div className="text-[10px] text-[#718078]">Usually <code>1</code> for PhonePe PG.</div>
+                      <div className="text-[11px] text-muted-foreground">Usually <code>1</code> for PhonePe PG.</div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-[#172B25]">Merchant Payee Name</Label>
+                      <Label className="text-xs font-bold text-foreground">Merchant Payee Name</Label>
                       <Input
                         value={merchantName}
                         onChange={(e) => setMerchantName(e.target.value)}
-                        className="bg-white border-[#E5EBE7] text-xs h-9 font-bold"
+                        className="bg-surface border-border text-xs h-9 font-bold"
                       />
-                      <div className="text-[10px] text-[#718078]">Restaurant display name.</div>
+                      <div className="text-[11px] text-muted-foreground">Restaurant display name.</div>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-[#E5EBE7] space-y-2.5">
-                    <div className="text-xs font-bold text-[#172B25]">Supported In-Person Tender Methods</div>
+                  <div className="pt-2 border-t border-border space-y-2.5">
+                    <div className="text-xs font-bold text-foreground">Supported In-Person Tender Methods</div>
                     <div className="grid grid-cols-3 gap-3">
-                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs cursor-pointer">
+                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border bg-surface-elevated text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={cashEnabled}
                           onChange={(e) => setCashEnabled(e.target.checked)}
-                          className="accent-[#16845B]"
+                          className="accent-primary"
                         />
                         <span>Cash at Counter</span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs cursor-pointer">
+                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border bg-surface-elevated text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={cardTerminalEnabled}
                           onChange={(e) => setCardTerminalEnabled(e.target.checked)}
-                          className="accent-[#16845B]"
+                          className="accent-primary"
                         />
                         <span>Card Machine</span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs cursor-pointer">
+                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border bg-surface-elevated text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={upiManualEnabled}
                           onChange={(e) => setUpiManualEnabled(e.target.checked)}
-                          className="accent-[#16845B]"
+                          className="accent-primary"
                         />
                         <span>Direct Dynamic UPI</span>
                       </label>
@@ -702,7 +702,7 @@ export default function PaymentsClient() {
                     <Button
                       type="submit"
                       disabled={savingPhonePe}
-                      className="w-full bg-[#16845B] hover:bg-[#116B49] text-white rounded-full font-bold text-xs h-10 shadow-xs cursor-pointer"
+                      className="w-full bg-primary hover:bg-primary-hover text-primary-foreground rounded-full font-bold text-xs h-10 shadow-xs cursor-pointer"
                     >
                       {savingPhonePe ? "Activating PhonePe..." : "⚡ Save & Activate PhonePe (0% Fee, Auto-Verified)"}
                     </Button>
@@ -712,58 +712,58 @@ export default function PaymentsClient() {
             </Card>
           ) : gatewaySubTab === "DIRECT_UPI" ? (
             /* Option 2: Direct Dynamic UPI QR */
-            <Card className="bg-white border-[#E5EBE7] shadow-sm">
-              <CardHeader className="border-b border-[#E5EBE7] pb-4 bg-gradient-to-r from-[#F8FAF9] to-[#E8F5EE]/40">
+            <Card className="bg-surface border-border shadow-sm">
+              <CardHeader className="border-b border-border pb-4 bg-gradient-to-r from-background to-primary/10">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-base text-[#172B25] flex items-center gap-2">
-                    <QrCode className="h-5 w-5 text-[#16845B]" />
+                  <CardTitle className="text-base text-foreground flex items-center gap-2">
+                    <QrCode className="h-5 w-5 text-primary" />
                     Direct Dynamic UPI QR (Zero Fee Option)
                   </CardTitle>
-                  <span className="text-[11px] font-black px-3 py-1 rounded-full border bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]">
+                  <span className="text-[11px] font-black px-3 py-1 rounded-full border bg-primary/12 border-primary/30 text-primary">
                     0% COMMISSION
                   </span>
                 </div>
-                <p className="text-xs text-[#718078] mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   All customer payments go <b>100% directly into your bank account instantly</b> via Google Pay, PhonePe, Paytm, or BHIM. RestroNex powers <b>instant 1-tap mobile UPI payments for Table QR ordering</b>, customer while-dining bill settlement, POS dynamic QR codes, and 58mm thermal printed bills. Zero setup friction, 0% gateway fee!
                 </p>
               </CardHeader>
               <CardContent className="pt-6 space-y-5">
                 {gatewayConfig?.provider === "DIRECT_UPI" && gatewayConfig?.isEnabled && gatewayConfig?.upiId ? (
-                  <div className="p-3 bg-[#E8F5EE] border border-[#16845B]/30 rounded-xl text-xs text-[#16845B] font-bold flex items-center justify-between">
+                  <div className="p-3 bg-success/12 border border-success/30 rounded-xl text-xs text-success font-bold flex items-center justify-between">
                     <span>🟢 Table QR Ordering &amp; Direct UPI QR: ACTIVE ({gatewayConfig.upiId})</span>
-                    <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#16845B]/30">GPay • PhonePe • Paytm</span>
+                    <span className="text-[11px] bg-surface px-2 py-0.5 rounded-full border border-primary/30">GPay • PhonePe • Paytm</span>
                   </div>
                 ) : (
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-semibold">
+                  <div className="p-3 bg-warning/10 border border-warning/30 rounded-xl text-xs text-warning font-semibold">
                     Direct Dynamic UPI QR is not configured yet. Enter a valid UPI ID below to enable it for your outlet.
                   </div>
                 )}
                 <form onSubmit={handleSaveDirectUpi} className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-[#172B25]">
-                      Business UPI ID / VPA <span className="text-red-500">*</span>
+                    <Label className="text-xs font-bold text-foreground">
+                      Business UPI ID / VPA <span className="text-destructive">*</span>
                     </Label>
                     <Input
                       placeholder="e.g. yourbusiness@okhdfcbank"
                       value={upiId}
                       onChange={(e) => setUpiId(e.target.value)}
                       required
-                      className="bg-white border-[#E5EBE7] text-xs h-9 font-mono font-bold"
+                      className="bg-surface border-border text-xs h-9 font-mono font-bold"
                     />
-                    <div className="text-[10px] text-[#718078]">
+                    <div className="text-[11px] text-muted-foreground">
                       Found in your Google Pay, PhonePe, Paytm Business, or bank mobile app profile.
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-[#172B25]">Merchant Payee Display Name</Label>
+                    <Label className="text-xs font-bold text-foreground">Merchant Payee Display Name</Label>
                     <Input
                       placeholder="Your Restaurant Name"
                       value={merchantName}
                       onChange={(e) => setMerchantName(e.target.value)}
-                      className="bg-white border-[#E5EBE7] text-xs h-9 font-bold"
+                      className="bg-surface border-border text-xs h-9 font-bold"
                     />
-                    <div className="text-[10px] text-[#718078]">
+                    <div className="text-[11px] text-muted-foreground">
                       The restaurant name displayed on customer UPI apps upon scanning.
                     </div>
                   </div>
@@ -776,8 +776,8 @@ export default function PaymentsClient() {
                       transactionNote: "Sample Bill",
                     });
                     return previewUpiUrl ? (
-                      <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-[#E5EBE7] flex flex-col sm:flex-row items-center gap-4">
-                        <div data-paper className="bg-white p-2 rounded-xl border border-[#E5EBE7] shrink-0 shadow-xs">
+                      <div className="p-4 rounded-2xl bg-surface-secondary border border-border flex flex-col sm:flex-row items-center gap-4">
+                        <div data-paper className="bg-white p-2 rounded-xl border border-border shrink-0 shadow-xs">
                           <QRCodeSVG
                             value={previewUpiUrl}
                             size={112}
@@ -786,55 +786,55 @@ export default function PaymentsClient() {
                             className="mx-auto"
                           />
                         </div>
-                        <div className="text-xs text-[#718078] space-y-1">
-                          <div className="font-bold text-[#172B25] flex items-center gap-1.5 text-xs">
-                            <CheckCircle2 className="h-4 w-4 text-[#16845B]" />
+                        <div className="text-xs text-muted-foreground space-y-1">
+                          <div className="font-bold text-foreground flex items-center gap-1.5 text-xs">
+                            <CheckCircle2 className="h-4 w-4 text-success" />
                             Live Test QR Code Preview
                           </div>
                           <p className="text-[11px] leading-relaxed">
                             Scan with your PhonePe, Google Pay, or Paytm app right now to test. The payment will route directly to <b>{upiId.trim()}</b>.
                           </p>
-                          <div className="text-[10px] font-mono text-[#16845B] pt-0.5">
+                          <div className="text-[11px] font-mono text-primary pt-0.5">
                             Amount: ₹100.00 (Test) • Direct Bank Settlement
                           </div>
                         </div>
                       </div>
                     ) : (
-                      <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-dashed border-[#E5EBE7] text-xs text-[#718078] text-center">
+                      <div className="p-4 rounded-2xl bg-surface-secondary border border-dashed border-border text-xs text-muted-foreground text-center">
                         Enter a valid Business UPI ID above (for example, <code>restaurant@okicici</code>) to preview your live payment QR code.
                       </div>
                     );
                   })()}
 
-                  <div className="pt-2 border-t border-[#E5EBE7] space-y-2.5">
-                    <div className="text-xs font-bold text-[#172B25]">Supported In-Person Tender Methods</div>
+                  <div className="pt-2 border-t border-border space-y-2.5">
+                    <div className="text-xs font-bold text-foreground">Supported In-Person Tender Methods</div>
                     <div className="grid grid-cols-3 gap-3">
-                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs cursor-pointer">
+                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border bg-surface-elevated text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={cashEnabled}
                           onChange={(e) => setCashEnabled(e.target.checked)}
-                          className="accent-[#16845B]"
+                          className="accent-primary"
                         />
                         <span>Cash at Counter</span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs cursor-pointer">
+                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border bg-surface-elevated text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={cardTerminalEnabled}
                           onChange={(e) => setCardTerminalEnabled(e.target.checked)}
-                          className="accent-[#16845B]"
+                          className="accent-primary"
                         />
                         <span>Card Machine</span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs cursor-pointer">
+                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border bg-surface-elevated text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={upiManualEnabled}
                           onChange={(e) => setUpiManualEnabled(e.target.checked)}
-                          className="accent-[#16845B]"
+                          className="accent-primary"
                         />
                         <span>Direct Dynamic UPI QR</span>
                       </label>
@@ -845,7 +845,7 @@ export default function PaymentsClient() {
                     <Button
                       type="submit"
                       disabled={savingUpi}
-                      className="w-full bg-[#16845B] hover:bg-[#116B49] text-white rounded-full font-bold text-xs h-10 shadow-xs cursor-pointer"
+                      className="w-full bg-primary hover:bg-primary-hover text-primary-foreground rounded-full font-bold text-xs h-10 shadow-xs cursor-pointer"
                     >
                       {savingUpi ? "Saving UPI Settings..." : "⚡ Save & Activate Direct Dynamic UPI QR (0% Fee)"}
                     </Button>
@@ -855,75 +855,75 @@ export default function PaymentsClient() {
             </Card>
           ) : (
             /* Razorpay Gateway Card */
-            <Card className="bg-white border-[#E5EBE7] shadow-sm">
-              <CardHeader className="border-b border-[#E5EBE7] pb-4">
+            <Card className="bg-surface border-border shadow-sm">
+              <CardHeader className="border-b border-border pb-4">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-base text-[#172B25] flex items-center gap-2">
-                    <Lock className="h-4 w-4 text-[#16845B]" />
+                  <CardTitle className="text-base text-foreground flex items-center gap-2">
+                    <Lock className="h-4 w-4 text-primary" />
                     Direct Razorpay Merchant Integration
                   </CardTitle>
                   <span
                     className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
                       gatewayConfig?.isEnabled && gatewayConfig?.provider === "RAZORPAY"
-                        ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
-                        : "bg-[#F8FAF9] border-[#E5EBE7] text-[#718078]"
+                        ? "bg-success/12 border-success/30 text-success"
+                        : "bg-surface-secondary border-border text-muted-foreground"
                     }`}
                   >
                     {gatewayConfig?.isEnabled && gatewayConfig?.provider === "RAZORPAY" ? "Gateway Active" : "Optional"}
                   </span>
                 </div>
-                <p className="text-xs text-[#718078] mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Optional: If you wish to accept online cards and netbanking via Razorpay.
                 </p>
               </CardHeader>
               <CardContent className="pt-6 space-y-5">
                 <form onSubmit={handleSaveGateway} className="space-y-4">
-                  <div className="flex items-center justify-between p-3.5 bg-[#F8FAF9] rounded-xl border border-[#E5EBE7]">
+                  <div className="flex items-center justify-between p-3.5 bg-surface-secondary rounded-xl border border-border">
                     <div>
-                      <div className="text-xs font-bold text-[#172B25]">Enable Online Customer Payments</div>
-                      <div className="text-[11px] text-[#718078]">Allow QR ordering and POS customers to pay via Razorpay</div>
+                      <div className="text-xs font-bold text-foreground">Enable Online Customer Payments</div>
+                      <div className="text-[11px] text-muted-foreground">Allow QR ordering and POS customers to pay via Razorpay</div>
                     </div>
                     <input
                       type="checkbox"
                       checked={isGatewayEnabled}
                       onChange={(e) => setIsGatewayEnabled(e.target.checked)}
-                      className="h-4 w-4 rounded accent-[#16845B]"
+                      className="h-4 w-4 rounded accent-primary"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#172B25]">
-                      Razorpay Key ID <span className="text-red-500">*</span>
+                    <Label className="text-xs font-semibold text-foreground">
+                      Razorpay Key ID <span className="text-destructive">*</span>
                     </Label>
                     <Input
                       placeholder="rzp_live_..."
                       value={keyId}
                       onChange={(e) => setKeyId(e.target.value)}
-                      className="bg-white border-[#E5EBE7] text-xs h-9 font-mono"
+                      className="bg-surface border-border text-xs h-9 font-mono"
                     />
-                    <div className="text-[10px] text-[#718078]">Found in your Razorpay Dashboard → Settings → API Keys</div>
+                    <div className="text-[11px] text-muted-foreground">Found in your Razorpay Dashboard → Settings → API Keys</div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#172B25]">
-                      Razorpay Key Secret <span className="text-red-500">*</span>
+                    <Label className="text-xs font-semibold text-foreground">
+                      Razorpay Key Secret <span className="text-destructive">*</span>
                     </Label>
                     <Input
                       type="password"
                       placeholder={gatewayConfig?.hasSecret ? "•••••••••••••••• (Encrypted on Server)" : "Enter Live Key Secret"}
                       value={keySecret}
                       onChange={(e) => setKeySecret(e.target.value)}
-                      className="bg-white border-[#E5EBE7] text-xs h-9 font-mono"
+                      className="bg-surface border-border text-xs h-9 font-mono"
                     />
-                    <div className="text-[10px] text-[#718078]">
+                    <div className="text-[11px] text-muted-foreground">
                       Stored securely using AES-256-GCM encryption. Never exposed to browser.
                     </div>
                   </div>
 
                   {/* Production Webhook URL Card */}
-                  <div className="p-3 bg-[#F8FAF9] rounded-xl border border-[#E5EBE7] space-y-2">
+                  <div className="p-3 bg-surface-secondary rounded-xl border border-border space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold text-[#172B25]">Razorpay Webhook Endpoint</Label>
+                      <Label className="text-xs font-semibold text-foreground">Razorpay Webhook Endpoint</Label>
                       <button
                         type="button"
                         onClick={() => {
@@ -931,70 +931,70 @@ export default function PaymentsClient() {
                           navigator.clipboard.writeText(url);
                           setGatewayMsg({ type: "success", text: "Webhook URL copied to clipboard!" });
                         }}
-                        className="text-[11px] font-bold text-[#16845B] hover:underline cursor-pointer"
+                        className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
                       >
                         Copy URL
                       </button>
                     </div>
-                    <div className="text-xs font-mono bg-white p-2 rounded border border-[#E5EBE7] text-[#172B25] break-all">
+                    <div className="text-xs font-mono bg-surface p-2 rounded border border-border text-foreground break-all">
                       {typeof window !== "undefined" ? `${window.location.origin}/api/webhooks/razorpay` : "https://www.restronexpos.com/api/webhooks/razorpay"}
                     </div>
-                    <div className="text-[10px] text-[#718078]">
+                    <div className="text-[11px] text-muted-foreground">
                       Paste this in Razorpay Dashboard → Settings → Webhooks. Subscribe to: <code>payment.captured</code>, <code>payment.failed</code>, <code>order.paid</code>.
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#172B25]">Webhook Signing Secret</Label>
+                    <Label className="text-xs font-semibold text-foreground">Webhook Signing Secret</Label>
                     <Input
                       type="password"
                       placeholder="Secret configured in your Razorpay Webhook settings"
                       value={webhookSecret}
                       onChange={(e) => setWebhookSecret(e.target.value)}
-                      className="bg-white border-[#E5EBE7] text-xs h-9 font-mono"
+                      className="bg-surface border-border text-xs h-9 font-mono"
                     />
-                    <div className="text-[10px] text-[#718078]">Used for cryptographic HMAC-SHA256 signature verification.</div>
+                    <div className="text-[11px] text-muted-foreground">Used for cryptographic HMAC-SHA256 signature verification.</div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#172B25]">Merchant Display Name</Label>
+                    <Label className="text-xs font-semibold text-foreground">Merchant Display Name</Label>
                     <Input
                       placeholder="Your Restaurant Name"
                       value={merchantName}
                       onChange={(e) => setMerchantName(e.target.value)}
-                      className="bg-white border-[#E5EBE7] text-xs h-9"
+                      className="bg-surface border-border text-xs h-9"
                     />
                   </div>
 
-                  <div className="pt-2 border-t border-[#E5EBE7] space-y-2.5">
-                    <div className="text-xs font-bold text-[#172B25]">Supported In-Person Tender Methods</div>
+                  <div className="pt-2 border-t border-border space-y-2.5">
+                    <div className="text-xs font-bold text-foreground">Supported In-Person Tender Methods</div>
                     <div className="grid grid-cols-3 gap-3">
-                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs cursor-pointer">
+                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border bg-surface-elevated text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={cashEnabled}
                           onChange={(e) => setCashEnabled(e.target.checked)}
-                          className="accent-[#16845B]"
+                          className="accent-primary"
                         />
                         <span>Cash at Counter</span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs cursor-pointer">
+                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border bg-surface-elevated text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={cardTerminalEnabled}
                           onChange={(e) => setCardTerminalEnabled(e.target.checked)}
-                          className="accent-[#16845B]"
+                          className="accent-primary"
                         />
                         <span>Card Machine</span>
                       </label>
 
-                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs cursor-pointer">
+                      <label className="flex items-center gap-2 p-2.5 rounded-xl border border-border bg-surface-elevated text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={upiManualEnabled}
                           onChange={(e) => setUpiManualEnabled(e.target.checked)}
-                          className="accent-[#16845B]"
+                          className="accent-primary"
                         />
                         <span>Direct Staff UPI</span>
                       </label>
@@ -1005,7 +1005,7 @@ export default function PaymentsClient() {
                     <Button
                       type="submit"
                       disabled={savingGateway}
-                      className="w-full rounded-full bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold py-2.5 shadow-xs"
+                      className="w-full rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold py-2.5 shadow-xs"
                     >
                       {savingGateway ? "Verifying Credentials with Razorpay..." : "Save & Verify Razorpay Credentials"}
                     </Button>
@@ -1019,55 +1019,55 @@ export default function PaymentsClient() {
 
       {/* Refund Dialog Modal */}
       {refundingPayment && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full border border-[#E5EBE7] p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E5EBE7] pb-3">
-              <h3 className="font-bold text-base text-[#172B25] flex items-center gap-1.5">
-                <RotateCcw className="h-4 w-4 text-red-600" />
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-2xl max-w-md w-full border border-border p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="font-bold text-base text-foreground flex items-center gap-1.5">
+                <RotateCcw className="h-4 w-4 text-destructive" />
                 Issue Payment Refund
               </h3>
               <button
                 onClick={() => setRefundingPayment(null)}
-                className="text-[#718078] hover:text-[#172B25]"
+                className="text-muted-foreground hover:text-foreground"
               >
                 ✕
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="p-3 bg-[#F8FAF9] rounded-xl border border-[#E5EBE7] space-y-1">
+              <div className="p-3 bg-surface-secondary rounded-xl border border-border space-y-1">
                 <div><b>Order Number:</b> {refundingPayment.order?.orderNumber}</div>
                 <div><b>Payment Method:</b> {refundingPayment.method}</div>
                 <div><b>Max Refundable:</b> {formatINR(refundingPayment.amountPaise - refundingPayment.refundedPaise)}</div>
               </div>
 
               <div>
-                <Label className="text-xs font-semibold text-[#172B25]">Refund Amount (Paise / INR)</Label>
+                <Label className="text-xs font-semibold text-foreground">Refund Amount (Paise / INR)</Label>
                 <Input
                   type="number"
                   value={refundAmountPaise / 100}
                   onChange={(e) => setRefundAmountPaise(Math.round(Number(e.target.value) * 100))}
-                  className="bg-white border-[#E5EBE7] text-xs h-9 mt-1"
+                  className="bg-surface border-border text-xs h-9 mt-1"
                 />
               </div>
 
               <div>
-                <Label className="text-xs font-semibold text-[#172B25]">Reason for Refund</Label>
+                <Label className="text-xs font-semibold text-foreground">Reason for Refund</Label>
                 <Input
                   placeholder="e.g. Order cancelled, item unavailable"
                   value={refundReason}
                   onChange={(e) => setRefundReason(e.target.value)}
-                  className="bg-white border-[#E5EBE7] text-xs h-9 mt-1"
+                  className="bg-surface border-border text-xs h-9 mt-1"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E5EBE7]">
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setRefundingPayment(null)}
-                className="rounded-xl border-[#E5EBE7] text-xs"
+                className="rounded-xl border-border text-xs"
               >
                 Cancel
               </Button>
@@ -1075,7 +1075,7 @@ export default function PaymentsClient() {
                 size="sm"
                 disabled={processingRefund}
                 onClick={handleProcessRefund}
-                className="rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+                className="rounded-xl bg-destructive hover:bg-destructive/85 text-destructive-foreground text-xs font-bold"
               >
                 {processingRefund ? "Processing..." : `Confirm Refund of ${formatINR(refundAmountPaise)}`}
               </Button>

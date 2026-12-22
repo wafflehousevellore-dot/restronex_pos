@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
+import { Logo } from "@/components/Logo";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -158,14 +159,12 @@ export function StaffShell({
             </button>
 
             <Link href="/staff/dashboard" className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-base shadow-3d-sm">
-                RN
-              </div>
+              <Logo showText={false} size="small" />
               <div>
                 <span className="font-extrabold text-base tracking-tight text-foreground flex items-center gap-1.5">
-                  RestroNex <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-primary/15 text-primary">STAFF</span>
+                  RestroNex <span className="max-[380px]:hidden text-xs font-semibold px-2 py-0.5 rounded-md bg-primary/15 text-primary">STAFF</span>
                 </span>
-                <p className="text-[11px] text-muted-foreground truncate max-w-[140px] sm:max-w-[200px]">
+                <p className="text-[11px] text-muted-foreground truncate max-w-[110px] sm:max-w-[200px]">
                   {membership.tenant.name}
                 </p>
               </div>
@@ -182,7 +181,7 @@ export function StaffShell({
                   value={membership.tenant.id}
                   onChange={(e) => handleOrgSwitch(e.target.value)}
                   disabled={switchingOrg}
-                  className="text-xs bg-background border border-[#D2DFD8] rounded-xl px-2.5 py-1.5 text-foreground font-medium focus:ring-1 focus:ring-primary outline-none"
+                  className="text-xs bg-background border border-border rounded-xl px-2.5 py-1.5 text-foreground font-medium focus:ring-1 focus:ring-primary outline-none"
                 >
                   {allMemberships.map((m) => (
                     <option key={m.tenant.id} value={m.tenant.id}>
@@ -195,7 +194,7 @@ export function StaffShell({
 
             {/* Authorized Outlet Selector */}
             {membership.authorizedOutlets.length > 1 ? (
-              <div className="flex items-center gap-1 bg-[#F0F5F2] rounded-xl px-2.5 py-1.5 border border-[#D2DFD8]">
+              <div className="flex items-center gap-1 bg-surface-secondary rounded-xl px-2.5 py-1.5 border border-border">
                 <Store className="w-3.5 h-3.5 text-primary" />
                 <select
                   value={activeOutlet?.id || ""}
@@ -211,7 +210,7 @@ export function StaffShell({
                 </select>
               </div>
             ) : activeOutlet ? (
-              <div className="hidden sm:flex items-center gap-1.5 bg-[#F0F5F2] rounded-xl px-2.5 py-1 text-xs text-foreground font-medium border border-[#D2DFD8]">
+              <div className="hidden sm:flex items-center gap-1.5 bg-surface-secondary rounded-xl px-2.5 py-1 text-xs text-foreground font-medium border border-border">
                 <Store className="w-3.5 h-3.5 text-primary" />
                 <span>{activeOutlet.name}</span>
               </div>
@@ -224,17 +223,17 @@ export function StaffShell({
             </span>
 
             {/* User Profile & Sign Out */}
-            <div className="flex items-center gap-2 pl-2 border-l border-border">
+            <div className="flex items-center gap-2 sm:pl-2 sm:border-l border-border">
               <div className="text-right hidden sm:block">
                 <p className="text-xs font-bold text-foreground leading-tight">
                   {user.name}
                 </p>
-                <p className="text-[10px] text-[#6F8279]">{user.email}</p>
+                <p className="text-[11px] text-muted-foreground">{user.email}</p>
               </div>
 
               <button
                 onClick={handleSignOut}
-                className="p-2 rounded-xl text-[#6F8279] hover:text-red-600 hover:bg-red-50 transition"
+                className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/18 transition"
                 title="Sign out of staff workspace"
               >
                 <LogOut className="w-4 h-4" />
@@ -244,7 +243,7 @@ export function StaffShell({
         </div>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden lg:flex border-t border-border bg-[#FAFCFB]">
+        <nav className="hidden lg:flex border-t border-border bg-surface-secondary">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-1 py-1.5 w-full">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -255,7 +254,7 @@ export function StaffShell({
                   href={item.href}
                   className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
                     active
-                      ? "bg-primary text-white shadow-xs"
+                      ? "bg-primary text-primary-foreground shadow-xs"
                       : "text-muted-foreground hover:bg-primary/15 hover:text-primary"
                   }`}
                 >
@@ -280,8 +279,8 @@ export function StaffShell({
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition ${
                     active
-                      ? "bg-primary text-white"
-                      : "text-muted-foreground hover:bg-[#F0F5F2]"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-surface-elevated"
                   }`}
                 >
                   <Icon className="w-4 h-4" />

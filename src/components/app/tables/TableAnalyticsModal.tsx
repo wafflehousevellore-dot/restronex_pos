@@ -56,26 +56,26 @@ export function TableAnalyticsModal({
   }, {});
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4">
       <div 
-        className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-[#E5EBE7] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-lg bg-surface rounded-2xl shadow-2xl border border-border overflow-hidden animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 border-b border-[#E5EBE7] flex items-center justify-between bg-[#F4F6F5]">
+        <div className="p-4 border-b border-border flex items-center justify-between bg-surface-secondary">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-[#16845B]/10 text-[#16845B]">
+            <div className="p-2 rounded-xl bg-success/10 text-success">
               <TrendingUp className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-sm font-black text-[#172B25]">Table Turnover & Floor Analytics</h3>
-              <p className="text-xs text-[#718078]">Real-time dining floor metrics & occupancy</p>
+              <h3 className="text-sm font-black text-foreground">Table Turnover & Floor Analytics</h3>
+              <p className="text-xs text-muted-foreground">Real-time dining floor metrics & occupancy</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-gray-200 text-[#718078] hover:text-[#172B25] transition cursor-pointer"
+            className="p-1.5 rounded-full hover:bg-surface-hover text-muted-foreground hover:text-foreground transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -85,32 +85,32 @@ export function TableAnalyticsModal({
         <div className="p-5 space-y-5">
           {/* Top 3 Metric Cards */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 bg-gray-50 rounded-2xl border border-[#E5EBE7] text-center">
-              <span className="text-[10px] font-bold uppercase text-[#718078]">Occupancy</span>
-              <div className="text-2xl font-black text-[#172B25] mt-1">{occupancyRate}%</div>
-              <span className="text-[11px] text-[#718078]">
+            <div className="p-3 bg-surface-secondary rounded-2xl border border-border text-center">
+              <span className="text-[11px] font-bold uppercase text-muted-foreground">Occupancy</span>
+              <div className="text-2xl font-black text-foreground mt-1">{occupancyRate}%</div>
+              <span className="text-[11px] text-muted-foreground">
                 {occupiedSeats} / {totalSeats} seats
               </span>
             </div>
 
-            <div className="p-3 bg-emerald-50/40 rounded-2xl border border-emerald-100 text-center">
-              <span className="text-[10px] font-bold uppercase text-emerald-800">Active Sales</span>
-              <div className="text-xl font-black text-[#16845B] mt-1 truncate">
+            <div className="p-3 bg-success/6 rounded-2xl border border-success/30 text-center">
+              <span className="text-[11px] font-bold uppercase text-success">Active Sales</span>
+              <div className="text-xl font-black text-foreground mt-1 truncate">
                 {formatINR(totalRevenuePaise)}
               </div>
-              <span className="text-[11px] text-emerald-700 font-medium">On floor now</span>
+              <span className="text-[11px] text-success font-medium">On floor now</span>
             </div>
 
-            <div className="p-3 bg-blue-50/40 rounded-2xl border border-blue-100 text-center">
-              <span className="text-[10px] font-bold uppercase text-blue-800">Occupied Tables</span>
-              <div className="text-2xl font-black text-blue-700 mt-1">{occupiedTables}</div>
-              <span className="text-[11px] text-blue-600 font-medium">Of {totalTables} tables</span>
+            <div className="p-3 bg-info/6 rounded-2xl border border-info/30 text-center">
+              <span className="text-[11px] font-bold uppercase text-info">Occupied Tables</span>
+              <div className="text-2xl font-black text-info mt-1">{occupiedTables}</div>
+              <span className="text-[11px] text-info font-medium">Of {totalTables} tables</span>
             </div>
           </div>
 
           {/* Area Performance Breakdown */}
           <div className="space-y-2">
-            <h4 className="text-xs font-black uppercase tracking-wider text-[#718078]">
+            <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
               Dining Area Performance
             </h4>
 
@@ -121,23 +121,23 @@ export function TableAnalyticsModal({
                 return (
                   <div
                     key={area}
-                    className="p-3 bg-white rounded-xl border border-[#E5EBE7] shadow-2xs space-y-1.5"
+                    className="p-3 bg-surface rounded-xl border border-border shadow-2xs space-y-1.5"
                   >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-extrabold text-[#172B25]">{area}</span>
-                      <span className="font-bold text-[#16845B]">{formatINR(stats.revenuePaise)}</span>
+                      <span className="font-extrabold text-foreground">{area}</span>
+                      <span className="font-bold text-foreground">{formatINR(stats.revenuePaise)}</span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-[#718078]">
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>
                         {stats.tables} tables • {stats.occupiedSeats}/{stats.seats} seats
                       </span>
-                      <span className="font-bold text-[#172B25]">{areaPct}% utilized</span>
+                      <span className="font-bold text-foreground">{areaPct}% utilized</span>
                     </div>
 
-                    <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                    <div className="w-full bg-surface-secondary rounded-full h-1.5 overflow-hidden">
                       <div
-                        className="bg-[#16845B] h-full rounded-full transition-all duration-300"
+                        className="bg-primary h-full rounded-full transition-all duration-300"
                         style={{ width: `${Math.min(areaPct, 100)}%` }}
                       />
                     </div>
@@ -149,11 +149,11 @@ export function TableAnalyticsModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-gray-50 border-t border-[#E5EBE7] flex justify-end">
+        <div className="p-4 bg-surface-secondary border-t border-border flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-[#172B25] hover:bg-black text-white rounded-xl text-xs font-bold transition cursor-pointer"
+            className="px-4 py-2 bg-surface-elevated hover:bg-surface-hover text-foreground rounded-xl text-xs font-bold transition cursor-pointer"
           >
             Done
           </button>

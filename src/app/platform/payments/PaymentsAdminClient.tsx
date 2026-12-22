@@ -71,17 +71,17 @@ export default function PaymentsAdminClient({
   }
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-[#172B25]">SaaS Payments &amp; Transactions Ledger</h1>
-          <p className="text-sm text-[#718078]">
+          <h1 className="text-2xl font-black text-foreground">SaaS Payments &amp; Transactions Ledger</h1>
+          <p className="text-sm text-muted-foreground">
             Transaction-level audit of all incoming SaaS subscription payments, gateway orders, and refunds.
           </p>
         </div>
         {actionMsg && (
-          <span className="text-xs font-bold text-[#16845B] bg-[#E8F5EE] border border-[#16845B]/20 px-3.5 py-1.5 rounded-full">
+          <span className="text-xs font-bold text-primary bg-primary/12 border border-primary/30 px-3.5 py-1.5 rounded-full">
             {actionMsg}
           </span>
         )}
@@ -89,49 +89,49 @@ export default function PaymentsAdminClient({
 
       {/* Summary KPI Cards */}
       <div className="grid sm:grid-cols-3 gap-4">
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#718078]">Total Volume Collected</span>
-            <div className="text-2xl font-black text-[#16845B] mt-1">{formatINR(summary.completedPaise)}</div>
-            <div className="text-xs text-[#718078] mt-1">{summary.completedCount} verified transactions</div>
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Volume Collected</span>
+            <div className="text-2xl font-black text-foreground mt-1">{formatINR(summary.completedPaise)}</div>
+            <div className="text-xs text-muted-foreground mt-1">{summary.completedCount} verified transactions</div>
           </CardContent>
         </Card>
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#718078]">Total Payment Attempts</span>
-            <div className="text-2xl font-black text-[#172B25] mt-1">{summary.totalCount}</div>
-            <div className="text-xs text-[#718078] mt-1">Initiated via checkout &amp; renewals</div>
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Payment Attempts</span>
+            <div className="text-2xl font-black text-foreground mt-1">{summary.totalCount}</div>
+            <div className="text-xs text-muted-foreground mt-1">Initiated via checkout &amp; renewals</div>
           </CardContent>
         </Card>
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#718078]">Refunds Conceded</span>
-            <div className="text-2xl font-black text-amber-700 mt-1">{formatINR(summary.refundPaise)}</div>
-            <div className="text-xs text-[#718078] mt-1">Processed support refunds</div>
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Refunds Conceded</span>
+            <div className="text-2xl font-black text-warning mt-1">{formatINR(summary.refundPaise)}</div>
+            <div className="text-xs text-muted-foreground mt-1">Processed support refunds</div>
           </CardContent>
         </Card>
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white p-4 shadow-xs flex flex-wrap gap-3 items-center justify-between">
+      <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs flex flex-wrap gap-3 items-center justify-between">
         <div className="relative flex-1 min-w-[260px]">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#718078]" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             type="text"
             placeholder="Search by Payment ID, Razorpay Ref, or Restaurant..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs font-medium text-[#172B25] placeholder:text-[#718078] focus:outline-hidden focus:border-[#16845B] focus:bg-white transition"
+            className="w-full pl-10 pr-4 py-2 rounded-xl border border-border bg-surface-secondary text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:border-primary focus:bg-surface-elevated transition"
           />
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5 bg-[#F8FAF9] border border-[#E5EBE7] px-3 py-1.5 rounded-xl">
-            <span className="text-[#718078] font-semibold">Status:</span>
+          <div className="flex items-center gap-1.5 bg-surface-secondary border border-border px-3 py-1.5 rounded-xl">
+            <span className="text-muted-foreground font-semibold">Status:</span>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent font-bold text-[#172B25] focus:outline-hidden"
+              className="bg-transparent font-bold text-foreground focus:outline-hidden"
             >
               <option value="ALL">All Payments</option>
               <option value="COMPLETED">Completed</option>
@@ -140,17 +140,17 @@ export default function PaymentsAdminClient({
               <option value="REFUNDED">Refunded</option>
             </select>
           </div>
-          <div className="text-[#718078] font-semibold px-2">
+          <div className="text-muted-foreground font-semibold px-2">
             Showing {filtered.length} of {payments.length}
           </div>
         </div>
       </div>
 
       {/* Transaction Table */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white shadow-xs overflow-hidden">
+      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8FAF9] border-b border-[#E5EBE7] text-[#718078] uppercase font-bold tracking-wider">
+            <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase font-bold tracking-wider">
               <tr>
                 <th className="px-4 py-3">Timestamp</th>
                 <th className="px-4 py-3">Restaurant</th>
@@ -161,10 +161,10 @@ export default function PaymentsAdminClient({
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5EBE7]">
+            <tbody className="divide-y divide-border">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-[#718078]">
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                     No payments match the search criteria.
                   </td>
                 </tr>
@@ -172,35 +172,35 @@ export default function PaymentsAdminClient({
                 filtered.map((p) => {
                   const refId = p.providerPaymentId || p.razorpayPaymentId || p.id;
                   return (
-                    <tr key={p.id} className="hover:bg-[#F8FAF9]/80 transition">
-                      <td className="px-4 py-3 whitespace-nowrap text-[#718078]">
+                    <tr key={p.id} className="hover:bg-surface-elevated transition">
+                      <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                         {new Date(p.createdAt).toLocaleString("en-IN", {
                           dateStyle: "medium",
                           timeStyle: "short",
                         })}
                       </td>
-                      <td className="px-4 py-3 font-bold text-[#172B25]">
+                      <td className="px-4 py-3 font-bold text-foreground">
                         {p.subscription?.tenant?.name || "Unknown Tenant"}
                       </td>
-                      <td className="px-4 py-3 text-[#718078]">
+                      <td className="px-4 py-3 text-muted-foreground">
                         {p.subscription?.plan?.name || "Direct"}
                       </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-[#172B25]">
+                      <td className="px-4 py-3 font-mono text-[11px] text-foreground">
                         {refId}
                       </td>
-                      <td className="px-4 py-3 text-right font-black text-[#172B25]">
+                      <td className="px-4 py-3 text-right font-black text-foreground">
                         {formatINR(p.amountPaise)}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                             p.status === "COMPLETED"
-                              ? "bg-[#E8F5EE] text-[#16845B]"
+                              ? "bg-success/12 text-success"
                               : p.status === "REFUNDED"
-                              ? "bg-amber-100 text-amber-800"
+                              ? "bg-warning/15 text-warning"
                               : p.status === "FAILED"
-                              ? "bg-red-100 text-red-700"
-                              : "bg-[#F8FAF9] text-[#718078] border border-[#E5EBE7]"
+                              ? "bg-destructive/15 text-destructive"
+                              : "bg-surface-secondary text-muted-foreground border border-border"
                           }`}
                         >
                           {p.status}
@@ -211,7 +211,7 @@ export default function PaymentsAdminClient({
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="text-xs text-red-700 hover:text-red-900 hover:bg-red-50 font-bold"
+                            className="text-xs text-destructive hover:text-destructive hover:bg-destructive/18 font-bold"
                             disabled={busyId === p.id}
                             onClick={() => handleRefund(p)}
                           >
@@ -219,7 +219,7 @@ export default function PaymentsAdminClient({
                             Refund
                           </Button>
                         ) : (
-                          <span className="text-[#718078]">—</span>
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </td>
                     </tr>

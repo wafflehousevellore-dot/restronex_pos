@@ -4,7 +4,6 @@ import React from "react";
 import { Monitor, Moon, RotateCcw, Sun, Check } from "lucide-react";
 import {
   useRestroNexTheme,
-  type AccentPreset,
   type AppearanceMode,
   type DensityMode,
   type TextScaleMode,
@@ -12,16 +11,9 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const MODES: Array<{ id: AppearanceMode; label: string; desc: string; Icon: any }> = [
-  { id: "LIGHT", label: "Light Mode", desc: "Crisp daylight surfaces & emerald accents", Icon: Sun },
-  { id: "DARK", label: "Dark Mode", desc: "Low-glare forest slate for night shifts", Icon: Moon },
-  { id: "SYSTEM", label: "System Default", desc: "Automatically follows OS/browser theme", Icon: Monitor },
-];
-
-const ACCENTS: Array<{ id: AccentPreset; label: string; swatch: string }> = [
-  { id: "EMERALD", label: "RestroNex Emerald", swatch: "#16845B" },
-  { id: "TEAL", label: "Ocean Teal", swatch: "#0F766E" },
-  { id: "FOREST", label: "Deep Forest", swatch: "#15803D" },
-  { id: "AMBER", label: "Warm Amber", swatch: "#B45309" },
+  { id: "LIGHT", label: "Light Mode", desc: "White surfaces for very bright rooms", Icon: Sun },
+  { id: "DARK", label: "Dark Mode", desc: "The RestroNex charcoal look, used by default", Icon: Moon },
+  { id: "SYSTEM", label: "System Default", desc: "Follows this device's own setting", Icon: Monitor },
 ];
 
 export default function AppearanceSettingsPage() {
@@ -70,33 +62,6 @@ export default function AppearanceSettingsPage() {
                 </div>
                 <div className="mt-3 font-bold text-sm">{label}</div>
                 <div className="text-xs text-muted-foreground mt-1">{desc}</div>
-              </button>
-            );
-          })}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Brand Accent Color</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {ACCENTS.map((acc) => {
-            const active = preferences.accent === acc.id;
-            return (
-              <button
-                key={acc.id}
-                type="button"
-                onClick={() => void updatePreferences({ accent: acc.id })}
-                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition ${
-                  active ? "border-primary ring-2 ring-primary/30" : "border-border bg-card"
-                }`}
-              >
-                <span
-                  className="h-6 w-6 rounded-full shrink-0"
-                  style={{ backgroundColor: acc.swatch }}
-                />
-                <span className="text-xs font-bold">{acc.label}</span>
               </button>
             );
           })}

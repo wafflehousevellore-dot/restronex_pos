@@ -132,13 +132,13 @@ export default function MarketplaceAddonsSection() {
               <button
                 key={mod.id}
                 onClick={() => setActiveTab(idx)}
-                className={`inline-flex items-center gap-2 px-5 py-3 rounded-full text-xs sm:text-sm font-bold transition-all duration-200 ${
+                className={`inline-flex items-center gap-2 px-5 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 ${
                   isSelected
-                    ? "bg-primary text-white shadow-md shadow-[#16845B]/20 scale-[1.02]"
+                    ? "bg-primary text-primary-foreground shadow-md shadow-primary/20 scale-[1.02]"
                     : "bg-surface text-muted-foreground border border-border hover:border-primary/40 hover:text-foreground"
                 }`}
               >
-                <Icon className={`h-4 w-4 ${isSelected ? "text-white" : "text-primary"}`} />
+                <Icon className={`h-4 w-4 ${isSelected ? "text-foreground" : "text-primary"}`} />
                 <span>{mod.tabTitle}</span>
               </button>
             );
@@ -146,7 +146,7 @@ export default function MarketplaceAddonsSection() {
         </div>
 
         {/* Active Content Showcase */}
-        <div className="mt-10 rounded-3xl bg-surface border border-border p-6 sm:p-10 shadow-xs">
+        <div className="mt-10 rounded-2xl bg-surface border border-border p-6 sm:p-10 shadow-xs">
           <div className="grid lg:grid-cols-2 gap-10 items-center">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-primary/15 text-primary mb-4">
@@ -172,7 +172,7 @@ export default function MarketplaceAddonsSection() {
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <Link
                   href={activeModule.ctaLink}
-                  className="rounded-full bg-primary px-6 py-3 text-xs sm:text-sm font-bold text-white hover:bg-primary-hover transition shadow-xs flex items-center gap-2"
+                  className="rounded-xl bg-primary px-6 py-3 text-xs sm:text-sm font-bold text-primary-foreground hover:bg-primary-hover transition shadow-xs flex items-center gap-2"
                 >
                   <span>{activeModule.ctaText}</span>
                   <ArrowRight className="h-4 w-4" />

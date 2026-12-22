@@ -126,30 +126,30 @@ export default async function POSPage(){
       : pricingPlans[1].priceMonthly;
 
     return (
-      <div className="max-w-3xl mx-auto space-y-6 py-6 text-[#172B25]">
-        <div className="rounded-3xl border border-[#E5EBE7] bg-white p-8 shadow-sm">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-900 mb-4">
-            <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" /> Subscription Required for POS
+      <div className="max-w-3xl mx-auto space-y-6 py-6 text-foreground">
+        <div className="rounded-2xl border border-border bg-surface p-8 shadow-sm">
+          <div className="inline-flex items-center gap-2 rounded-full border border-warning/30 bg-warning/10 px-3.5 py-1 text-xs font-semibold text-warning mb-4">
+            <span className="h-2 w-2 rounded-full bg-warning animate-pulse" /> Subscription Required for POS
           </div>
-          <h1 className="text-2xl font-black text-[#172B25] tracking-tight">
+          <h1 className="text-2xl font-black text-foreground tracking-tight">
             Activate POS Billing for {tenant?.name || "this Organization"}
           </h1>
-          <p className="mt-2 text-sm text-[#718078] leading-relaxed">
+          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
             Live billing, KOT generation, and table ordering require an active restaurant plan. Choose a plan below to activate your POS terminal instantly.
           </p>
 
           {otherActiveMemberships.length > 0 && (
-            <div className="mt-6 rounded-2xl border border-[#16845B]/20 bg-[#E8F5EE] p-4">
-              <div className="text-xs font-bold text-[#16845B] uppercase tracking-wider">
+            <div className="mt-6 rounded-2xl border border-success/30 bg-success/12 p-4">
+              <div className="text-xs font-bold text-success uppercase tracking-wider">
                 Active Organization Available
               </div>
-              <p className="text-xs text-[#172B25] mt-1">
+              <p className="text-xs text-foreground mt-1">
                 You already have an active subscription for <b>{otherActiveMemberships[0].tenant.name}</b> ({otherActiveMemberships[0].tenant.subscriptions[0]?.plan?.name || "Active"} Plan).
               </p>
               <div className="mt-3">
                 <Link
                   href="/app/organization"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#16845B] px-5 py-2 text-xs font-bold text-white hover:bg-[#116B49] shadow-xs transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground hover:bg-primary-hover shadow-xs transition"
                 >
                   Switch to {otherActiveMemberships[0].tenant.name} →
                 </Link>
@@ -158,28 +158,28 @@ export default async function POSPage(){
           )}
 
           <div className="mt-6 grid sm:grid-cols-2 gap-4">
-            <div className="rounded-2xl border-2 border-[#16845B] bg-white p-5 shadow-xs relative">
-              <span className="absolute -top-2.5 right-4 rounded-full bg-[#16845B] text-white text-[10px] font-bold px-2.5 py-0.5">
+            <div className="rounded-2xl border-2 border-primary bg-surface p-5 shadow-xs relative">
+              <span className="absolute -top-2.5 right-4 rounded-full bg-primary text-primary-foreground text-[11px] font-bold px-2.5 py-0.5">
                 RECOMMENDED
               </span>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#718078]">Growth Plan</div>
-              <div className="text-2xl font-black text-[#172B25] mt-1">₹{growthRupees} <span className="text-xs font-normal text-[#718078]">/ month + GST</span></div>
-              <p className="text-xs text-[#718078] mt-2">Up to 5 outlets • 25 staff accounts • Inventory • Advanced reports</p>
+              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Growth Plan</div>
+              <div className="text-2xl font-black text-foreground mt-1">₹{growthRupees} <span className="text-xs font-normal text-muted-foreground">/ month + GST</span></div>
+              <p className="text-xs text-muted-foreground mt-2">Up to 5 outlets • 25 staff accounts • Inventory • Advanced reports</p>
               <Link
                 href="/checkout?plan=growth&cycle=MONTHLY"
-                className="mt-4 block w-full rounded-xl bg-[#16845B] py-2.5 text-center text-xs font-bold text-white hover:bg-[#116B49] shadow-xs transition"
+                className="mt-4 block w-full rounded-xl bg-primary py-2.5 text-center text-xs font-bold text-primary-foreground hover:bg-primary-hover shadow-xs transition"
               >
                 Subscribe to Growth →
               </Link>
             </div>
 
-            <div className="rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9] p-5 shadow-2xs">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#718078]">Starter Plan</div>
-              <div className="text-2xl font-black text-[#172B25] mt-1">₹{starterRupees} <span className="text-xs font-normal text-[#718078]">/ month + GST</span></div>
-              <p className="text-xs text-[#718078] mt-2">1 outlet • 5 staff • Core POS billing • Essential reports</p>
+            <div className="rounded-2xl border border-border bg-surface-secondary p-5 shadow-2xs">
+              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Starter Plan</div>
+              <div className="text-2xl font-black text-foreground mt-1">₹{starterRupees} <span className="text-xs font-normal text-muted-foreground">/ month + GST</span></div>
+              <p className="text-xs text-muted-foreground mt-2">1 outlet • 5 staff • Core POS billing • Essential reports</p>
               <Link
                 href="/checkout?plan=starter&cycle=MONTHLY"
-                className="mt-4 block w-full rounded-xl border border-[#E5EBE7] bg-white py-2.5 text-center text-xs font-bold text-[#172B25] hover:bg-[#F8FAF9] shadow-2xs transition"
+                className="mt-4 block w-full rounded-xl border border-border bg-surface py-2.5 text-center text-xs font-bold text-foreground hover:bg-surface-elevated shadow-2xs transition"
               >
                 Subscribe to Starter →
               </Link>
@@ -187,9 +187,9 @@ export default async function POSPage(){
           </div>
 
           {!tenant?.onboardingComplete && (
-            <div className="mt-6 pt-6 border-t border-[#E5EBE7] flex items-center justify-between text-xs text-[#718078]">
+            <div className="mt-6 pt-6 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
               <span>Setting up your restaurant details?</span>
-              <Link href="/app/onboarding" className="font-bold text-[#16845B] hover:underline">
+              <Link href="/app/onboarding" className="font-bold text-primary hover:underline">
                 Continue 8-Step Onboarding →
               </Link>
             </div>

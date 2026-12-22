@@ -42,19 +42,19 @@ export function OrderMetricsCards({
       value: metrics.total,
       icon: ShoppingBag,
       color: "text-foreground",
-      bgColor: "bg-surface-secondary",
+      bgColor: "bg-surface",
       borderColor: "border-border",
-      activeRing: "ring-2 ring-slate-800 border-transparent",
+      activeRing: "ring-2 ring-primary border-transparent",
     },
     {
       id: "NEW",
       label: "New Orders",
       value: metrics.new,
       icon: BellRing,
-      color: "text-amber-600 dark:text-amber-400",
-      bgColor: "bg-amber-500/12",
-      borderColor: "border-amber-500/25",
-      activeRing: "ring-2 ring-amber-600 border-transparent",
+      color: "text-warning ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      activeRing: "ring-2 ring-warning border-transparent",
       highlight: metrics.new > 0,
     },
     {
@@ -62,30 +62,30 @@ export function OrderMetricsCards({
       label: "Accepted",
       value: metrics.accepted,
       icon: Clock,
-      color: "text-blue-600 dark:text-blue-400",
-      bgColor: "bg-blue-500/12",
-      borderColor: "border-blue-500/25",
-      activeRing: "ring-2 ring-blue-600 border-transparent",
+      color: "text-info ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      activeRing: "ring-2 ring-info border-transparent",
     },
     {
       id: "PREPARING",
       label: "Preparing",
       value: metrics.preparing,
       icon: ChefHat,
-      color: "text-purple-600 dark:text-purple-400",
-      bgColor: "bg-purple-500/12",
-      borderColor: "border-purple-500/25",
-      activeRing: "ring-2 ring-purple-600 border-transparent",
+      color: "text-violet ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      activeRing: "ring-2 ring-violet border-transparent",
     },
     {
       id: "READY",
       label: "Ready for Pickup",
       value: metrics.ready,
       icon: CheckCircle2,
-      color: "text-emerald-600 dark:text-emerald-400",
-      bgColor: "bg-emerald-500/12",
-      borderColor: "border-emerald-500/25",
-      activeRing: "ring-2 ring-emerald-600 border-transparent",
+      color: "text-success ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      activeRing: "ring-2 ring-success border-transparent",
       highlight: metrics.ready > 0,
     },
     {
@@ -93,20 +93,20 @@ export function OrderMetricsCards({
       label: "Completed",
       value: metrics.completed,
       icon: CheckCheck,
-      color: "text-teal-700 dark:text-teal-300",
-      bgColor: "bg-teal-500/12",
-      borderColor: "border-teal-500/25",
-      activeRing: "ring-2 ring-teal-600 border-transparent",
+      color: "text-success ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      activeRing: "ring-2 ring-success border-transparent",
     },
     {
       id: "CANCELLED",
       label: "Cancelled",
       value: metrics.cancelled,
       icon: XCircle,
-      color: "text-rose-600 dark:text-rose-400",
-      bgColor: "bg-rose-500/12",
-      borderColor: "border-rose-500/25",
-      activeRing: "ring-2 ring-rose-600 border-transparent",
+      color: "text-destructive ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      activeRing: "ring-2 ring-destructive border-transparent",
     },
     {
       id: "REVENUE",
@@ -115,8 +115,8 @@ export function OrderMetricsCards({
       isText: true,
       icon: IndianRupee,
       color: "text-primary",
-      bgColor: "bg-primary/12",
-      borderColor: "border-primary/20",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
       activeRing: "",
       nonFilterable: true,
     },
@@ -145,13 +145,12 @@ export function OrderMetricsCards({
                 ? card.activeRing + " shadow-sm"
                 : card.nonFilterable
                 ? "cursor-default"
-                : "hover:border-slate-400 hover:shadow-xs cursor-pointer"
+                : "hover:bg-surface-elevated cursor-pointer"
             }`}
           >
             {card.highlight && (
               <span className="absolute top-2 right-2 flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-warning"></span>
               </span>
             )}
 
@@ -159,11 +158,11 @@ export function OrderMetricsCards({
               <span className="text-[11px] font-semibold text-muted-foreground truncate pr-1">
                 {card.label}
               </span>
-              <Icon className={`w-3.5 h-3.5 ${card.color} shrink-0 opacity-80`} />
+              <Icon className={`w-3.5 h-3.5 ${card.color} shrink-0`} />
             </div>
 
             <div className="mt-1.5">
-              <span className={`text-base font-black tracking-tight ${card.color}`}>
+              <span className={`text-base font-black tracking-tight tabular-nums ${card.highlight ? card.color : "text-foreground"}`}>
                 {card.value}
               </span>
             </div>

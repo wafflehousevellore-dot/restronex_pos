@@ -117,7 +117,7 @@ export default function SubscriptionClient() {
               setActionMsg({ type: "error", text: vj.error || "Payment verification failed" });
             }
           },
-          theme: { color: "#16845B" },
+          theme: { color: "#FF574F" },
         };
         const rzp = new window.Razorpay(options);
         rzp.open();
@@ -157,18 +157,18 @@ export default function SubscriptionClient() {
   const sub = subData?.subscription;
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-[#172B25]">Subscription &amp; Billing Portal</h1>
-          <p className="text-sm text-[#718078]">
+          <h1 className="text-2xl font-black tracking-tight text-foreground">Subscription &amp; Billing Portal</h1>
+          <p className="text-sm text-muted-foreground">
             SaaS plan entitlements, outlet allowances, payment receipts, and contract renewal controls.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/checkout">
-            <Button className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold shadow-xs">
+            <Button className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs">
               Checkout &amp; Plans →
             </Button>
           </Link>
@@ -179,8 +179,8 @@ export default function SubscriptionClient() {
         <div
           className={`p-4 rounded-2xl text-xs font-semibold border ${
             actionMsg.type === "success"
-              ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
-              : "bg-red-50 border-red-200 text-red-700"
+              ? "bg-success/12 border-success/30 text-success"
+              : "bg-destructive/10 border-destructive/30 text-destructive"
           }`}
         >
           {actionMsg.text}
@@ -189,9 +189,9 @@ export default function SubscriptionClient() {
 
       {/* Lifecycle Warning Banners */}
       {ent && ent.status === "PAST_DUE" && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 flex items-center justify-between gap-3">
+        <div className="rounded-2xl border border-warning/30 bg-warning/10 p-4 text-xs text-warning flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+            <AlertTriangle className="h-5 w-5 text-warning shrink-0" />
             <div>
               <strong>Grace Period Active:</strong> Your plan expired, but operational access is protected for{" "}
               <strong>{ent.graceDaysRemaining} more days</strong>. Renew now to prevent POS interruption.
@@ -201,7 +201,7 @@ export default function SubscriptionClient() {
             size="sm"
             onClick={handleManualRenew}
             disabled={renewing}
-            className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0"
+            className="rounded-xl bg-warning hover:bg-warning/85 text-warning-foreground text-xs font-bold shrink-0"
           >
             Renew Now
           </Button>
@@ -209,9 +209,9 @@ export default function SubscriptionClient() {
       )}
 
       {ent && ent.status === "EXPIRED" && (
-        <div className="rounded-2xl border border-red-300 bg-red-50 p-4 text-xs text-red-900 flex items-center justify-between gap-3">
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="h-5 w-5 text-red-600 shrink-0" />
+            <ShieldAlert className="h-5 w-5 text-destructive shrink-0" />
             <div>
               <strong>Subscription Expired:</strong> POS order creation is paused. All menu items, recipes, invoices, and reports remain 100% safe. Renew to restore billing immediately.
             </div>
@@ -220,7 +220,7 @@ export default function SubscriptionClient() {
             size="sm"
             onClick={handleManualRenew}
             disabled={renewing}
-            className="rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shrink-0"
+            className="rounded-xl bg-destructive hover:bg-destructive/85 text-destructive-foreground text-xs font-bold shrink-0"
           >
             Reactivate Plan
           </Button>
@@ -228,47 +228,47 @@ export default function SubscriptionClient() {
       )}
 
       {loading && !subData && (
-        <div className="p-8 text-center bg-white border border-[#E5EBE7] rounded-2xl text-xs text-[#718078]">
+        <div className="p-8 text-center bg-surface border border-border rounded-2xl text-xs text-muted-foreground">
           Loading subscription details...
         </div>
       )}
 
       {/* Active Subscription Status Banner */}
       {sub && ent ? (
-        <Card className="bg-white border-[#E5EBE7] shadow-sm">
-          <CardHeader className="border-b border-[#E5EBE7] pb-4">
+        <Card className="bg-surface border-border shadow-sm">
+          <CardHeader className="border-b border-border pb-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-[#E8F5EE] border border-[#16845B]/20 grid place-items-center text-[#16845B]">
+                <div className="h-10 w-10 rounded-xl bg-primary/12 border border-primary/30 grid place-items-center text-primary shrink-0">
                   <Zap className="h-5 w-5" />
                 </div>
                 <div>
-                  <div className="text-base font-black text-[#172B25] flex items-center gap-2">
+                  <div className="text-base font-black text-foreground flex items-center gap-2">
                     <span>{ent.plan?.name || "Standard"} Plan</span>
                     <span
-                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase ${
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border uppercase ${
                         ent.status === "ACTIVE"
-                          ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
+                          ? "bg-success/12 border-success/30 text-success"
                           : ent.status === "PAST_DUE"
-                          ? "bg-amber-50 border-amber-200 text-amber-700"
-                          : "bg-red-50 border-red-200 text-red-600"
+                          ? "bg-warning/10 border-warning/30 text-warning"
+                          : "bg-destructive/10 border-destructive/30 text-destructive"
                       }`}
                     >
                       {ent.status}
                     </span>
                   </div>
-                  <div className="text-xs text-[#718078] mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Billed {ent.billingCycle?.toLowerCase()} • {ent.daysRemaining} days remaining in current period
                   </div>
                 </div>
               </div>
 
               {/* Renewal / Cancel Actions */}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   onClick={handleManualRenew}
                   disabled={renewing}
-                  className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold px-4 h-9 shadow-xs cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-4 h-9 shadow-xs cursor-pointer"
                 >
                   {renewing ? "Connecting..." : "Renew Subscription (One-Time)"}
                 </Button>
@@ -277,7 +277,7 @@ export default function SubscriptionClient() {
                     variant="outline"
                     onClick={handleCancelSubscription}
                     disabled={cancelling}
-                    className="rounded-xl border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold h-9"
+                    className="rounded-xl border-destructive/30 text-destructive hover:bg-destructive/18 text-xs font-semibold h-9"
                   >
                     Cancel Plan
                   </Button>
@@ -287,34 +287,34 @@ export default function SubscriptionClient() {
           </CardHeader>
 
           <CardContent className="pt-4 grid sm:grid-cols-3 gap-4 text-xs">
-            <div className="p-3 bg-[#F8FAF9] rounded-xl border border-[#E5EBE7]">
-              <div className="text-[#718078] font-medium">Period End Date</div>
-              <div className="text-sm font-bold text-[#172B25] mt-1">
+            <div className="p-3 bg-surface-secondary rounded-xl border border-border">
+              <div className="text-muted-foreground font-medium">Period End Date</div>
+              <div className="text-sm font-bold text-foreground mt-1">
                 {new Date(sub.currentPeriodEnd).toLocaleDateString("en-IN", {
                   dateStyle: "long",
                 })}
               </div>
               {sub.cancelAtPeriodEnd ? (
-                <div className="text-[11px] text-amber-700 font-bold mt-1">
+                <div className="text-[11px] text-warning font-bold mt-1">
                   Access active until period end. Will not auto-renew.
                 </div>
               ) : (
-                <div className="text-[11px] text-[#16845B] font-semibold mt-1">
+                <div className="text-[11px] text-success font-semibold mt-1">
                   Active recurring billing cycle
                 </div>
               )}
             </div>
 
-            <div className="p-3 bg-[#F8FAF9] rounded-xl border border-[#E5EBE7]">
-              <div className="text-[#718078] font-medium">Outlet Allowance</div>
-              <div className="text-sm font-bold text-[#172B25] mt-1">
+            <div className="p-3 bg-surface-secondary rounded-xl border border-border">
+              <div className="text-muted-foreground font-medium">Outlet Allowance</div>
+              <div className="text-sm font-bold text-foreground mt-1">
                 {ent.currentOutletsCount} / {ent.plan?.maxOutlets} Outlets registered
               </div>
               <div className="text-[11px] font-semibold mt-1">
                 {ent.canAddOutlet ? (
-                  <span className="text-[#16845B]">✓ Can add more outlets</span>
+                  <span className="text-primary">✓ Can add more outlets</span>
                 ) : (
-                  <Link href="/checkout?change=true" className="text-amber-700 underline font-bold flex items-center gap-1">
+                  <Link href="/checkout?change=true" className="text-warning underline font-bold flex items-center gap-1">
                     <span>Limit reached • Upgrade Plan</span>
                     <ArrowUpRight className="h-3 w-3" />
                   </Link>
@@ -322,26 +322,26 @@ export default function SubscriptionClient() {
               </div>
             </div>
 
-            <div className="p-3 bg-[#F8FAF9] rounded-xl border border-[#E5EBE7]">
-              <div className="text-[#718078] font-medium">Staff Account Allowance</div>
-              <div className="text-sm font-bold text-[#172B25] mt-1">
+            <div className="p-3 bg-surface-secondary rounded-xl border border-border">
+              <div className="text-muted-foreground font-medium">Staff Account Allowance</div>
+              <div className="text-sm font-bold text-foreground mt-1">
                 {ent.currentStaffCount} / {ent.plan?.maxUsers} Staff accounts
               </div>
-              <div className="text-[11px] text-[#16845B] font-semibold mt-1">
+              <div className="text-[11px] text-primary font-semibold mt-1">
                 {ent.canAddStaff ? "✓ Can add staff members" : "Staff capacity reached"}
               </div>
             </div>
           </CardContent>
         </Card>
       ) : (
-        <Card className="p-6 text-center bg-white border-[#E5EBE7]">
-          <div className="text-sm text-[#718078]">No active subscription found. Choose a plan below to activate.</div>
+        <Card className="p-6 text-center bg-surface border-border">
+          <div className="text-sm text-muted-foreground">No active subscription found. Choose a plan below to activate.</div>
         </Card>
       )}
 
       {/* Plans Selection Grid */}
       <div>
-        <h2 className="text-base font-black text-[#172B25] mb-3">Available SaaS Subscription Tiers</h2>
+        <h2 className="text-base font-black text-foreground mb-3">Available SaaS Subscription Tiers</h2>
         <div className="grid sm:grid-cols-3 gap-6">
           {plans.map((p: any) => {
             const isCurrentPlan = sub?.plan?.id === p.id;
@@ -357,36 +357,36 @@ export default function SubscriptionClient() {
             return (
               <Card
                 key={p.id}
-                className={`bg-white border transition shadow-xs flex flex-col justify-between ${
+                className={`bg-surface border transition shadow-xs flex flex-col justify-between ${
                   isCurrentPlan
-                    ? "border-2 border-[#16845B] ring-4 ring-[#16845B]/10 relative"
-                    : "border-[#E5EBE7] hover:shadow-sm"
+                    ? "border-2 border-primary ring-4 ring-primary/30 relative"
+                    : "border-border hover:shadow-sm"
                 }`}
               >
                 <div>
                   <CardHeader>
                     {isCurrentPlan ? (
-                      <span className="w-fit text-[10px] font-bold text-[#16845B] bg-[#E8F5EE] border border-[#16845B]/20 px-2 py-0.5 rounded-full mb-2">
+                      <span className="w-fit text-[11px] font-bold text-success bg-success/12 border border-success/30 px-2 py-0.5 rounded-full mb-2">
                         CURRENT ACTIVE PLAN
                       </span>
                     ) : isFeatured ? (
-                      <span className="w-fit text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full mb-2">
+                      <span className="w-fit text-[11px] font-bold text-warning bg-warning/10 border border-warning/30 px-2 py-0.5 rounded-full mb-2">
                         RECOMMENDED
                       </span>
                     ) : null}
-                    <CardTitle className="text-lg text-[#172B25]">{p.name}</CardTitle>
+                    <CardTitle className="text-lg text-foreground">{p.name}</CardTitle>
                     <div className="mt-1 flex items-baseline gap-1">
-                      <span className="text-2xl font-black text-[#172B25]">{formatINR(p.priceMonthlyPaise)}</span>
-                      <span className="text-xs text-[#718078]">/month + 18% GST</span>
+                      <span className="text-2xl font-black text-foreground">{formatINR(p.priceMonthlyPaise)}</span>
+                      <span className="text-xs text-muted-foreground">/month + 18% GST</span>
                     </div>
-                    <div className="text-[11px] text-[#718078] mt-0.5">
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
                       {formatINR(p.priceAnnualPaise)}/year (+ GST) • {p.maxOutlets} outlet{p.maxOutlets > 1 ? "s" : ""} • {p.maxUsers} staff
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-2 text-xs">
                     {features.slice(0, 5).map((f: string) => (
-                      <div key={f} className="flex items-center gap-2 text-[#718078]">
-                        <Check className="h-3.5 w-3.5 text-[#16845B] shrink-0" />
+                      <div key={f} className="flex items-center gap-2 text-muted-foreground">
+                        <Check className="h-3.5 w-3.5 text-success shrink-0" />
                         <span>{f}</span>
                       </div>
                     ))}
@@ -398,8 +398,8 @@ export default function SubscriptionClient() {
                     <Button
                       className={`w-full rounded-xl text-xs font-bold py-2.5 transition ${
                         isCurrentPlan
-                          ? "bg-[#16845B] text-white shadow-xs"
-                          : "border border-[#E5EBE7] bg-[#F8FAF9] text-[#172B25] hover:bg-white"
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "border border-border bg-surface-secondary text-foreground hover:bg-surface-elevated"
                       }`}
                     >
                       {isCurrentPlan ? "Renew or Manage" : `Switch to ${p.name}`}
@@ -415,11 +415,11 @@ export default function SubscriptionClient() {
       {/* Payment History Table & Receipt Modal */}
       {sub?.payments && sub.payments.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-base font-black text-[#172B25]">Subscription Billing History &amp; Receipts</h2>
-          <Card className="bg-white border-[#E5EBE7] shadow-xs overflow-hidden">
+          <h2 className="text-base font-black text-foreground">Subscription Billing History &amp; Receipts</h2>
+          <Card className="bg-surface border-border shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#F8FAF9] border-b border-[#E5EBE7] text-[#718078] font-bold">
+                <thead className="bg-surface-secondary border-b border-border text-muted-foreground font-bold">
                   <tr>
                     <th className="py-3 px-4">Invoice #</th>
                     <th className="py-3 px-4">Amount</th>
@@ -430,35 +430,35 @@ export default function SubscriptionClient() {
                     <th className="py-3 px-4 text-center">Receipt</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5EBE7]">
+                <tbody className="divide-y divide-border">
                   {sub.payments.map((p: any) => (
-                    <tr key={p.id} className="hover:bg-[#F8FAF9] transition">
-                      <td className="py-3.5 px-4 font-bold text-[#172B25] font-mono">
+                    <tr key={p.id} className="hover:bg-surface-elevated transition">
+                      <td className="py-3.5 px-4 font-bold text-foreground font-mono">
                         {p.invoiceNumber || p.id.slice(0, 10)}
                       </td>
-                      <td className="py-3.5 px-4 font-bold text-[#16845B]">
+                      <td className="py-3.5 px-4 font-bold text-foreground">
                         {formatINR(p.amountPaise)}
                       </td>
-                      <td className="py-3.5 px-4 uppercase font-semibold text-[#718078]">
+                      <td className="py-3.5 px-4 uppercase font-semibold text-muted-foreground">
                         {p.provider}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#718078]">
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-muted-foreground">
                         {p.razorpayOrderId || p.providerPaymentId || "—"}
                       </td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             p.status === "COMPLETED"
-                              ? "bg-[#E8F5EE] text-[#16845B]"
+                              ? "bg-success/12 text-success"
                               : p.status === "PENDING"
-                              ? "bg-amber-50 text-amber-700"
-                              : "bg-red-50 text-red-700"
+                              ? "bg-warning/10 text-warning"
+                              : "bg-destructive/10 text-destructive"
                           }`}
                         >
                           {p.status}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-[#718078]">
+                      <td className="py-3.5 px-4 text-muted-foreground">
                         {new Date(p.createdAt).toLocaleDateString("en-IN", {
                           dateStyle: "medium",
                         })}
@@ -468,14 +468,14 @@ export default function SubscriptionClient() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="text-xs font-bold text-[#16845B] hover:bg-[#E8F5EE]"
+                            className="text-xs font-bold text-primary hover:bg-primary/20"
                             onClick={() => setSelectedInvoice(p)}
                           >
                             <FileText className="h-3.5 w-3.5 mr-1" />
                             Tax Invoice
                           </Button>
                         ) : (
-                          <span className="text-[#718078]">—</span>
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </td>
                     </tr>
@@ -489,12 +489,12 @@ export default function SubscriptionClient() {
 
       {/* Receipt Modal */}
       {selectedInvoice && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E5EBE7] shadow-xl max-w-lg w-full p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-[#E5EBE7] pb-3">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-2xl border border-border shadow-xl max-w-lg w-full p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-[#16845B]" />
-                <h3 className="font-black text-[#172B25]">SaaS Subscription Tax Receipt</h3>
+                <FileText className="h-5 w-5 text-primary" />
+                <h3 className="font-black text-foreground">SaaS Subscription Tax Receipt</h3>
               </div>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold" onClick={() => window.print()}>
@@ -503,7 +503,7 @@ export default function SubscriptionClient() {
                 </Button>
                 <button
                   onClick={() => setSelectedInvoice(null)}
-                  className="rounded-full p-1.5 text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9]"
+                  className="rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-surface-hover"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -512,24 +512,24 @@ export default function SubscriptionClient() {
 
             <div className="text-xs space-y-2">
               <div className="flex justify-between">
-                <span className="text-[#718078]">Receipt Ref:</span>
-                <strong className="font-mono text-[#172B25]">{selectedInvoice.providerPaymentId || selectedInvoice.id}</strong>
+                <span className="text-muted-foreground">Receipt Ref:</span>
+                <strong className="font-mono text-foreground">{selectedInvoice.providerPaymentId || selectedInvoice.id}</strong>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#718078]">Date:</span>
+                <span className="text-muted-foreground">Date:</span>
                 <span>{new Date(selectedInvoice.createdAt).toLocaleDateString("en-IN", { dateStyle: "long" })}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#718078]">Plan:</span>
+                <span className="text-muted-foreground">Plan:</span>
                 <strong>{sub?.plan?.name || "Standard"}</strong>
               </div>
-              <div className="flex justify-between border-t border-[#E5EBE7] pt-2 text-sm font-black">
+              <div className="flex justify-between border-t border-border pt-2 text-sm font-black">
                 <span>Total Amount Paid (GST Incl):</span>
-                <span className="text-[#16845B]">{formatINR(selectedInvoice.amountPaise)}</span>
+                <span className="text-foreground">{formatINR(selectedInvoice.amountPaise)}</span>
               </div>
             </div>
 
-            <div className="text-[11px] text-[#718078] bg-[#F8FAF9] p-3 rounded-xl border border-[#E5EBE7]">
+            <div className="text-[11px] text-muted-foreground bg-surface-secondary p-3 rounded-xl border border-border">
               Supplier: RestroNex Technologies Pvt Ltd • GSTIN: 33AAACR1234F1Z5 • SAC: 998313 (IT Software Licensing)
             </div>
           </div>

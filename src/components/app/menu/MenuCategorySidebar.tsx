@@ -48,19 +48,19 @@ export function MenuCategorySidebar({
   );
 
   return (
-    <div className="w-full lg:w-64 bg-white rounded-xl border border-slate-200 shadow-2xs p-3 flex flex-col shrink-0">
+    <div className="w-full lg:w-64 bg-surface rounded-xl border border-border shadow-2xs p-3 flex flex-col shrink-0">
       {/* Header & Add Category Button */}
-      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border">
         <div className="flex items-center gap-1.5">
-          <FolderTree className="w-4 h-4 text-[#16845B]" />
-          <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+          <FolderTree className="w-4 h-4 text-primary" />
+          <span className="text-xs font-black text-foreground uppercase tracking-wider">
             Categories ({categories.length})
           </span>
         </div>
         <button
           type="button"
           onClick={onOpenCreateCategory}
-          className="p-1 rounded-lg bg-[#E8F5EE] hover:bg-[#16845B] hover:text-white text-[#16845B] text-xs font-bold transition flex items-center gap-1 shadow-2xs"
+          className="p-1 rounded-lg bg-primary/12 hover:bg-primary hover:text-foreground text-primary text-xs font-bold transition flex items-center gap-1 shadow-2xs"
           title="Create New Category"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -70,19 +70,19 @@ export function MenuCategorySidebar({
 
       {/* Category Search Input */}
       <div className="relative my-2.5">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
         <input
           type="text"
           placeholder="Filter categories..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-8 pr-6 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#16845B] transition"
+          className="w-full pl-8 pr-6 py-1.5 text-xs bg-surface-secondary border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-primary transition"
         />
         {search && (
           <button
             type="button"
             onClick={() => setSearch("")}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground"
           >
             <X className="w-3 h-3" />
           </button>
@@ -97,8 +97,8 @@ export function MenuCategorySidebar({
           onClick={() => onSelectCategory("ALL")}
           className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition text-left cursor-pointer ${
             selectedCategoryId === "ALL"
-              ? "bg-[#16845B] text-white shadow-xs"
-              : "text-slate-700 hover:bg-slate-50"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "text-foreground hover:bg-surface-elevated"
           }`}
         >
           <div className="flex items-center gap-2 truncate">
@@ -106,10 +106,10 @@ export function MenuCategorySidebar({
             <span className="truncate">All Categories</span>
           </div>
           <span
-            className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+            className={`text-[11px] font-bold px-1.5 py-0.2 rounded-full ${
               selectedCategoryId === "ALL"
-                ? "bg-white/25 text-white"
-                : "bg-slate-100 text-slate-600"
+                ? "bg-white/30 text-primary-foreground"
+                : "bg-surface-secondary text-muted-foreground"
             }`}
           >
             {totalProductsCount}
@@ -118,7 +118,7 @@ export function MenuCategorySidebar({
 
         {/* Individual Categories */}
         {filteredCategories.length === 0 ? (
-          <p className="text-[11px] text-slate-400 py-4 text-center">No categories found</p>
+          <p className="text-[11px] text-muted-foreground py-4 text-center">No categories found</p>
         ) : (
           filteredCategories.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;
@@ -129,8 +129,8 @@ export function MenuCategorySidebar({
                 key={cat.id}
                 className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-left ${
                   isSelected
-                    ? "bg-[#16845B] text-white shadow-xs"
-                    : "text-slate-700 hover:bg-slate-50"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-foreground hover:bg-surface-elevated"
                 }`}
               >
                 <button
@@ -140,10 +140,10 @@ export function MenuCategorySidebar({
                 >
                   <span className="truncate font-medium">{cat.name}</span>
                   <span
-                    className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full shrink-0 ${
+                    className={`text-[11px] font-bold px-1.5 py-0.2 rounded-full shrink-0 ${
                       isSelected
-                        ? "bg-white/25 text-white"
-                        : "bg-slate-100 text-slate-600"
+                        ? "bg-white/30 text-primary-foreground"
+                        : "bg-surface-secondary text-muted-foreground"
                     }`}
                   >
                     {count}
@@ -153,7 +153,7 @@ export function MenuCategorySidebar({
                 {/* Edit & Delete Action Icons (hover-revealed) */}
                 <div
                   className={`flex items-center gap-0.5 shrink-0 ${
-                    isSelected ? "text-white" : "opacity-0 group-hover:opacity-100 transition"
+                    isSelected ? "text-foreground" : "opacity-0 group-hover:opacity-100 transition"
                   }`}
                 >
                   <button
@@ -163,7 +163,7 @@ export function MenuCategorySidebar({
                       onOpenEditCategory(cat);
                     }}
                     className={`p-1 rounded hover:bg-black/10 transition ${
-                      isSelected ? "text-white" : "text-slate-400 hover:text-slate-700"
+                      isSelected ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                     }`}
                     title="Edit category"
                   >
@@ -176,7 +176,7 @@ export function MenuCategorySidebar({
                       onDeleteCategory(cat);
                     }}
                     className={`p-1 rounded hover:bg-black/10 transition ${
-                      isSelected ? "text-white" : "text-slate-400 hover:text-rose-600"
+                      isSelected ? "text-foreground" : "text-muted-foreground hover:text-destructive"
                     }`}
                     title="Delete category"
                   >

@@ -268,20 +268,20 @@ export function StaffClient() {
   const openShiftsCount = shifts.filter((s) => s.status === "ACTIVE" && (s.cashierShiftId || s.openingPaise)).length;
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       {/* Toast Notification */}
       {toast && (
         <div
           className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border p-3.5 shadow-xl transition-all ${
             toast.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-              : "border-rose-200 bg-rose-50 text-rose-900"
+              ? "border-success/30 bg-success/10 text-success"
+              : "border-destructive/30 bg-destructive/10 text-destructive"
           }`}
         >
           {toast.type === "success" ? (
-            <Check className="h-4 w-4 text-emerald-600" />
+            <Check className="h-4 w-4 text-success" />
           ) : (
-            <AlertCircle className="h-4 w-4 text-rose-600" />
+            <AlertCircle className="h-4 w-4 text-destructive" />
           )}
           <span className="text-xs font-semibold">{toast.message}</span>
           <button
@@ -295,10 +295,10 @@ export function StaffClient() {
 
       {/* Page Header */}
       <div>
-        <h1 className="text-2xl font-black tracking-tight text-[#172B25]">
+        <h1 className="text-2xl font-black tracking-tight text-foreground">
           Enterprise Staff & Team Management
         </h1>
-        <p className="text-xs text-[#718078] mt-0.5">
+        <p className="text-xs text-muted-foreground mt-0.5">
           Comprehensive employee directory, role-based access control, shift schedules, daily timeclock, and audit trails.
         </p>
       </div>

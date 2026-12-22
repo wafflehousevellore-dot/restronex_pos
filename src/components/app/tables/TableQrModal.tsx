@@ -95,11 +95,11 @@ export function TableQrModal({
               min-height: 90vh;
               margin: 0;
               background: #fff;
-              color: #172B25;
+              color: #111318;
             }
             .tent-card {
               width: 320px;
-              border: 3px solid #172B25;
+              border: 3px solid #111318;
               border-radius: 24px;
               padding: 24px 20px;
               text-align: center;
@@ -110,16 +110,16 @@ export function TableQrModal({
               font-weight: 800;
               text-transform: uppercase;
               letter-spacing: 2px;
-              color: #16845B;
+              color: #C2322B;
             }
             .outlet {
               font-size: 11px;
-              color: #718078;
+              color: #5F636B;
               margin-bottom: 16px;
             }
             .table-badge {
               display: inline-block;
-              background: #172B25;
+              background: #111318;
               color: #fff;
               font-size: 20px;
               font-weight: 900;
@@ -129,7 +129,7 @@ export function TableQrModal({
             }
             .qr-box {
               padding: 16px;
-              background: #F4F6F5;
+              background: #F4F4F6;
               border-radius: 18px;
               display: inline-block;
               margin-bottom: 16px;
@@ -141,7 +141,7 @@ export function TableQrModal({
             }
             .cta-sub {
               font-size: 12px;
-              color: #718078;
+              color: #5F636B;
               margin-bottom: 16px;
               line-height: 1.4;
             }
@@ -186,20 +186,20 @@ export function TableQrModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4">
       <div 
-        className="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-[#E5EBE7] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-sm bg-surface rounded-2xl shadow-2xl border border-border overflow-hidden animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="p-3.5 border-b border-[#E5EBE7] flex items-center justify-between bg-[#F4F6F5]">
-          <span className="text-xs font-black uppercase tracking-wider text-[#172B25]">
+        <div className="p-3.5 border-b border-border flex items-center justify-between bg-surface-secondary">
+          <span className="text-xs font-black uppercase tracking-wider text-foreground">
             Contactless Table Tent
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-full hover:bg-gray-200 text-[#718078] hover:text-[#172B25] transition cursor-pointer"
+            className="p-1 rounded-full hover:bg-surface-hover text-muted-foreground hover:text-foreground transition cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -209,19 +209,19 @@ export function TableQrModal({
         <div className="p-6 text-center space-y-4" ref={printRef}>
           {/* Restaurant & Table Info */}
           <div>
-            <div className="text-xs font-extrabold uppercase tracking-widest text-[#16845B]">
+            <div className="text-xs font-extrabold uppercase tracking-widest text-primary">
               {tenantName || outletName || "RESTRO NEX"}
             </div>
-            <div className="text-[11px] text-[#718078] mt-0.5">
+            <div className="text-[11px] text-muted-foreground mt-0.5">
               {outletName || "Dining Area"} • {table.area || "Main Hall"}
             </div>
-            <div className="inline-block mt-3 px-4 py-1 rounded-full bg-[#172B25] text-white text-base font-black">
+            <div className="inline-block mt-3 px-4 py-1 rounded-full bg-surface-elevated text-foreground text-base font-black">
               TABLE {table.number}
             </div>
           </div>
 
           {/* QR Code */}
-          <div data-paper className="p-4 bg-[#F4F6F5] rounded-3xl inline-block border border-[#E5EBE7] shadow-inner">
+          <div data-paper className="p-4 bg-surface-secondary rounded-2xl inline-block border border-border shadow-inner">
             <QRCodeSVG
               value={qrUrl}
               size={180}
@@ -233,20 +233,20 @@ export function TableQrModal({
 
           {/* Instructions */}
           <div>
-            <h4 className="text-sm font-black text-[#172B25]">Scan to View Menu & Order</h4>
-            <p className="text-xs text-[#718078] max-w-xs mx-auto mt-1">
+            <h4 className="text-sm font-black text-foreground">Scan to View Menu & Order</h4>
+            <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
               Point smartphone camera to explore contactless menu, order food and pay effortlessly.
             </p>
           </div>
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 bg-gray-50 border-t border-[#E5EBE7] space-y-2">
+        <div className="p-4 bg-surface-secondary border-t border-border space-y-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handlePrintTent}
-              className="flex-1 py-2 bg-[#16845B] hover:bg-[#126b49] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+              className="flex-1 py-2 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>Print Table Tent</span>
@@ -254,10 +254,10 @@ export function TableQrModal({
             <button
               type="button"
               onClick={handleCopyLink}
-              className="px-3.5 py-2 bg-white hover:bg-gray-100 text-[#172B25] border border-[#E5EBE7] rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 bg-surface-elevated hover:bg-surface-hover text-foreground border border-border rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
               title="Copy QR Order Link"
             >
-              {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+              {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
               <span>{copied ? "Copied" : "Copy"}</span>
             </button>
           </div>
@@ -266,14 +266,14 @@ export function TableQrModal({
             type="button"
             onClick={() => void handleRotate()}
             disabled={rotating}
-            className="w-full py-2 bg-white hover:bg-amber-50 text-[#8A4B08] border border-amber-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="w-full py-2 bg-surface hover:bg-warning/18 text-warning border border-warning/30 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
             title="Replace this table's QR code (use if a sticker was lost or copied)"
           >
             <RefreshCw className={`h-4 w-4 ${rotating ? "animate-spin" : ""}`} />
             <span>{rotating ? "Rotating…" : "Rotate QR code"}</span>
           </button>
           {rotateError ? (
-            <p role="alert" className="text-[11px] text-red-600 text-center">
+            <p role="alert" className="text-[11px] text-destructive text-center">
               {rotateError}
             </p>
           ) : null}
@@ -282,7 +282,7 @@ export function TableQrModal({
             href={qrUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full py-1.5 text-center text-[11px] font-semibold text-[#718078] hover:text-[#16845B] flex items-center justify-center gap-1 transition"
+            className="w-full py-1.5 text-center text-[11px] font-semibold text-muted-foreground hover:text-primary flex items-center justify-center gap-1 transition"
           >
             <span>Preview Customer Order Screen</span>
             <ExternalLink className="h-3 w-3" />

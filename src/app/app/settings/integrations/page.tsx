@@ -23,13 +23,13 @@ export default function WhatsAppAndPrintingSettingsPage() {
   }, []);
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-[#172B25]">
+          <h1 className="text-2xl font-black tracking-tight text-foreground">
             Integrations &amp; Customer Invoicing Hub
           </h1>
-          <p className="text-sm text-[#718078]">
+          <p className="text-sm text-muted-foreground">
             Manage delivery channels, official WhatsApp billing, transactional SMS gateways, delivery tracking, and thermal receipt printers.
           </p>
         </div>
@@ -38,7 +38,7 @@ export default function WhatsAppAndPrintingSettingsPage() {
           <select
             value={selectedOutletId}
             onChange={(e) => setSelectedOutletId(e.target.value)}
-            className="rounded-full border border-[#E5EBE7] bg-white px-4 py-2 text-xs font-bold text-[#172B25] shadow-xs"
+            className="rounded-xl border border-border bg-surface-secondary px-4 py-2 text-xs font-bold text-foreground shadow-xs"
           >
             <option value="">All Outlets / Organization Default</option>
             {outlets.map((o) => (
@@ -50,14 +50,14 @@ export default function WhatsAppAndPrintingSettingsPage() {
         )}
       </div>
 
-      <div className="flex gap-2 border-b border-[#E5EBE7] pb-3 flex-wrap">
+      <div className="flex gap-2 border-b border-border pb-3 flex-wrap">
         <button
           type="button"
           onClick={() => setTab("aggregators")}
-          className={`rounded-full px-5 py-2 text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+          className={`rounded-xl px-5 py-2 text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
             tab === "aggregators"
-              ? "bg-[#16845B] text-white shadow-xs"
-              : "bg-white border border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-surface border border-border text-muted-foreground hover:text-foreground"
           }`}
         >
           <Bike className="h-3.5 w-3.5" /> Channels &amp; QR Ordering
@@ -65,10 +65,10 @@ export default function WhatsAppAndPrintingSettingsPage() {
         <button
           type="button"
           onClick={() => setTab("whatsapp")}
-          className={`rounded-full px-5 py-2 text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+          className={`rounded-xl px-5 py-2 text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
             tab === "whatsapp"
-              ? "bg-[#16845B] text-white shadow-xs"
-              : "bg-white border border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-surface border border-border text-muted-foreground hover:text-foreground"
           }`}
         >
           <MessageSquare className="h-3.5 w-3.5" /> WhatsApp Invoicing
@@ -76,10 +76,10 @@ export default function WhatsAppAndPrintingSettingsPage() {
         <button
           type="button"
           onClick={() => setTab("sms")}
-          className={`rounded-full px-5 py-2 text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+          className={`rounded-xl px-5 py-2 text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
             tab === "sms"
-              ? "bg-[#16845B] text-white shadow-xs"
-              : "bg-white border border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-surface border border-border text-muted-foreground hover:text-foreground"
           }`}
         >
           <Send className="h-3.5 w-3.5" /> SMS Gateway
@@ -87,10 +87,10 @@ export default function WhatsAppAndPrintingSettingsPage() {
         <button
           type="button"
           onClick={() => setTab("logs")}
-          className={`rounded-full px-5 py-2 text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+          className={`rounded-xl px-5 py-2 text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
             tab === "logs"
-              ? "bg-[#16845B] text-white shadow-xs"
-              : "bg-white border border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-surface border border-border text-muted-foreground hover:text-foreground"
           }`}
         >
           <ListOrdered className="h-3.5 w-3.5" /> Delivery Logs &amp; Audit
@@ -98,10 +98,10 @@ export default function WhatsAppAndPrintingSettingsPage() {
         <button
           type="button"
           onClick={() => setTab("printing")}
-          className={`rounded-full px-5 py-2 text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+          className={`rounded-xl px-5 py-2 text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
             tab === "printing"
-              ? "bg-[#16845B] text-white shadow-xs"
-              : "bg-white border border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-surface border border-border text-muted-foreground hover:text-foreground"
           }`}
         >
           <Printer className="h-3.5 w-3.5" /> Thermal Receipt Printers

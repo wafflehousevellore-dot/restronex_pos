@@ -43,7 +43,7 @@ export function StaffTabsNav({
   ];
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#E5EBE7] pb-3">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3">
       {/* Tab Navigation Buttons */}
       <div className="flex flex-wrap items-center gap-1.5">
         {tabs.map((t) => {
@@ -55,11 +55,11 @@ export function StaffTabsNav({
               onClick={() => onTabChange(t.id)}
               className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
                 isActive
-                  ? "bg-[#16845B] text-white shadow-xs"
-                  : "bg-white text-[#55655D] border border-[#E5EBE7] hover:bg-[#F2F5F3] hover:text-[#172B25]"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-surface text-muted-foreground border border-border hover:bg-surface-elevated hover:text-foreground"
               }`}
             >
-              <Icon className={`h-4 w-4 ${isActive ? "text-white" : "text-[#718078]"}`} />
+              <Icon className={`h-4 w-4 ${isActive ? "text-foreground" : "text-muted-foreground"}`} />
               <span>{t.label}</span>
             </button>
           );
@@ -71,10 +71,10 @@ export function StaffTabsNav({
         {onExportClick && (
           <button
             onClick={onExportClick}
-            className="flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-xs font-semibold text-[#172B25] shadow-xs hover:bg-[#F2F5F3]"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 py-2 text-xs font-semibold text-foreground shadow-xs hover:bg-surface-hover"
             title="Download CSV"
           >
-            <Download className="h-3.5 w-3.5 text-[#718078]" />
+            <Download className="h-3.5 w-3.5 text-muted-foreground" />
             <span>Export CSV</span>
           </button>
         )}
@@ -82,9 +82,9 @@ export function StaffTabsNav({
         {isOwnerOrManager && activeTab === "roles" && (
           <button
             onClick={onCreateRoleClick}
-            className="flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-xs font-semibold text-[#172B25] shadow-xs hover:bg-[#F2F5F3]"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 py-2 text-xs font-semibold text-foreground shadow-xs hover:bg-surface-hover"
           >
-            <Plus className="h-3.5 w-3.5 text-[#16845B]" />
+            <Plus className="h-3.5 w-3.5 text-primary" />
             <span>New Custom Role</span>
           </button>
         )}
@@ -92,7 +92,7 @@ export function StaffTabsNav({
         {isOwnerOrManager && activeTab === "shifts" && (
           <button
             onClick={onScheduleShiftClick}
-            className="flex items-center gap-1.5 rounded-lg bg-[#16845B] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#116B49] transition"
+            className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary-hover transition"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
             <span>Schedule Shift</span>
@@ -102,7 +102,7 @@ export function StaffTabsNav({
         {isOwnerOrManager && (
           <button
             onClick={onInviteClick}
-            className="flex items-center gap-1.5 rounded-lg bg-[#16845B] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#116B49] transition"
+            className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary-hover transition"
           >
             <UserPlus className="h-3.5 w-3.5" />
             <span>+ Add / Invite Staff</span>

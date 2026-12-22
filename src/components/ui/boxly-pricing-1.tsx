@@ -57,23 +57,23 @@ const tiers: PricingTier[] = [
 
 export default function PricingSection() {
   return (
-    <div className="min-h-screen bg-[#F8FAF9] px-4 text-[#172B25]">
+    <div className="min-h-screen bg-background px-4 text-foreground">
       <div className="mx-auto max-w-6xl py-16 sm:py-20">
         <div className="mb-10 grid grid-cols-1 items-center gap-6 px-4 md:grid-cols-12 md:px-10">
           <div className="md:col-span-8">
-            <p className="mb-4 w-fit rounded-full border border-[#16845B]/20 bg-[#E8F5EE] px-3.5 py-1 text-xs font-semibold tracking-wide text-[#16845B]">
+            <p className="mb-4 w-fit rounded-full border border-primary/30 bg-primary/12 px-3.5 py-1 text-xs font-semibold tracking-wide text-primary">
               SIMPLE, SCALABLE PRICING
             </p>
-            <h2 className="text-3xl font-black tracking-tight text-[#172B25] md:text-5xl">
-              Plans that fit your <span className="text-[#718078]">growth</span>
+            <h2 className="text-3xl font-black tracking-tight text-foreground md:text-5xl">
+              Plans that fit your <span className="text-muted-foreground">growth</span>
             </h2>
-            <p className="mt-3 text-sm text-[#718078] max-w-xl">
+            <p className="mt-3 text-sm text-muted-foreground max-w-xl">
               Transparent tiers tailored for modern SaaS and dining operations.
             </p>
           </div>
           <div className="md:col-span-4 md:mt-auto">
-            <div className="flex items-center gap-2 text-xs text-[#718078]">
-              <Sparkles className="h-3.5 w-3.5 text-[#16845B]" /> Trusted by industry leaders
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Trusted by industry leaders
             </div>
           </div>
         </div>
@@ -84,27 +84,27 @@ export default function PricingSection() {
               key={tier.name}
               className={`rounded-2xl border p-6 flex flex-col justify-between ${
                 tier.featured
-                  ? "border-2 border-[#16845B] bg-[#E8F5EE]/40 shadow-md"
-                  : "border-[#E5EBE7] bg-white shadow-xs"
+                  ? "border-2 border-primary bg-primary/12 shadow-md"
+                  : "border-border bg-surface shadow-xs"
               }`}
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <h3 className={`text-xl font-black ${tier.featured ? "text-[#16845B]" : "text-[#172B25]"}`}>
+                  <h3 className={`text-xl font-black ${tier.featured ? "text-primary" : "text-foreground"}`}>
                     {tier.name}
                   </h3>
                   {tier.featured && (
-                    <span className="rounded-full bg-[#16845B] text-white text-[10px] font-bold px-2.5 py-0.5">
+                    <span className="rounded-full bg-primary text-primary-foreground text-[11px] font-bold px-2.5 py-0.5">
                       POPULAR
                     </span>
                   )}
                 </div>
-                <p className="mt-2 text-xs text-[#718078]">{tier.description}</p>
-                <div className="mt-4 text-3xl font-black text-[#172B25]">{tier.price}</div>
-                <ul className="mt-6 space-y-2.5 text-xs text-[#718078]">
+                <p className="mt-2 text-xs text-muted-foreground">{tier.description}</p>
+                <div className="mt-4 text-3xl font-black text-foreground">{tier.price}</div>
+                <ul className="mt-6 space-y-2.5 text-xs text-muted-foreground">
                   {tier.features.map((f) => (
                     <li key={f} className="flex items-center gap-2">
-                      <Check className="h-4 w-4 text-[#16845B] shrink-0" />
+                      <Check className="h-4 w-4 text-primary shrink-0" />
                       <span>{f}</span>
                     </li>
                   ))}
@@ -113,8 +113,8 @@ export default function PricingSection() {
               <Button
                 className={`mt-8 w-full rounded-full py-5 text-xs font-bold ${
                   tier.featured
-                    ? "bg-[#16845B] hover:bg-[#116B49] text-white"
-                    : "bg-[#172B25] hover:bg-black text-white"
+                    ? "bg-primary hover:bg-primary-hover text-primary-foreground"
+                    : "bg-surface-elevated hover:bg-surface-hover text-foreground"
                 }`}
               >
                 {tier.cta} <ArrowRight className="h-3.5 w-3.5 ml-1" />

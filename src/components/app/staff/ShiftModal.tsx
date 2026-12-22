@@ -110,17 +110,17 @@ export function ShiftModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl border border-[#E5EBE7] bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl border border-border bg-surface shadow-2xl">
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-[#E5EBE7] px-6 py-4">
+        <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <div className="flex items-center gap-2">
-            <CalendarPlus className="h-5 w-5 text-[#16845B]" />
-            <h2 className="text-base font-bold text-[#172B25]">Schedule Work Shift</h2>
+            <CalendarPlus className="h-5 w-5 text-primary" />
+            <h2 className="text-base font-bold text-foreground">Schedule Work Shift</h2>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#718078] hover:bg-[#F2F5F3] hover:text-[#172B25]"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground"
           >
             <X className="h-5 w-5" />
           </button>
@@ -130,7 +130,7 @@ export function ShiftModal({
         <div className="flex-1 overflow-y-auto p-6">
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             {errorMsg && (
-              <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-rose-700 font-semibold">
+              <div className="rounded-lg bg-destructive/10 border border-destructive/30 p-3 text-destructive font-semibold">
                 {errorMsg}
               </div>
             )}
@@ -138,8 +138,8 @@ export function ShiftModal({
             {/* Staff Member & Outlet Selection */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">
-                  Employee <span className="text-rose-500">*</span>
+                <label className="font-semibold text-foreground">
+                  Employee <span className="text-destructive">*</span>
                 </label>
                 <select
                   required
@@ -149,7 +149,7 @@ export function ShiftModal({
                     const m = members.find((x) => x.id === e.target.value);
                     if (m?.outletId) setOutletId(m.outletId);
                   }}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 font-semibold text-[#172B25] outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 font-semibold text-foreground outline-none focus:border-primary"
                 >
                   <option value="">Select Employee...</option>
                   {members.map((m) => (
@@ -161,14 +161,14 @@ export function ShiftModal({
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">
-                  Outlet Location <span className="text-rose-500">*</span>
+                <label className="font-semibold text-foreground">
+                  Outlet Location <span className="text-destructive">*</span>
                 </label>
                 <select
                   required
                   value={outletId}
                   onChange={(e) => setOutletId(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 font-semibold text-[#172B25] outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 font-semibold text-foreground outline-none focus:border-primary"
                 >
                   <option value="">Select Outlet...</option>
                   {outlets.map((o) => (
@@ -182,7 +182,7 @@ export function ShiftModal({
 
             {/* Shift Type Quick Select */}
             <div className="space-y-1">
-              <label className="font-semibold text-[#172B25]">Shift Preset</label>
+              <label className="font-semibold text-foreground">Shift Preset</label>
               <div className="grid grid-cols-4 gap-2">
                 {(["Morning", "Evening", "Night", "Full Day"] as const).map((preset) => (
                   <button
@@ -191,8 +191,8 @@ export function ShiftModal({
                     onClick={() => handleShiftTypeChange(preset)}
                     className={`rounded-lg border py-2 text-center text-xs font-semibold transition ${
                       shiftName === preset
-                        ? "border-[#16845B] bg-[#16845B]/10 text-[#16845B]"
-                        : "border-[#E5EBE7] bg-white text-[#55655D] hover:bg-[#F8FAF9]"
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-surface text-muted-foreground hover:bg-surface-elevated"
                     }`}
                   >
                     {preset}
@@ -204,57 +204,57 @@ export function ShiftModal({
             {/* Date and Times */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">Date</label>
+                <label className="font-semibold text-foreground">Date</label>
                 <input
                   type="date"
                   required
                   value={scheduledDate}
                   onChange={(e) => setScheduledDate(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 outline-none focus:border-primary"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">Start Time</label>
+                <label className="font-semibold text-foreground">Start Time</label>
                 <input
                   type="time"
                   required
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 outline-none focus:border-primary"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">End Time</label>
+                <label className="font-semibold text-foreground">End Time</label>
                 <input
                   type="time"
                   required
                   value={endTime}
                   onChange={(e) => setEndTime(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 outline-none focus:border-primary"
                 />
               </div>
             </div>
 
             {/* Cashier Drawer Option */}
-            <div className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] p-3 space-y-3">
-              <label className="flex items-center gap-2 font-semibold text-[#172B25] cursor-pointer">
+            <div className="rounded-xl border border-border bg-surface-secondary p-3 space-y-3">
+              <label className="flex items-center gap-2 font-semibold text-foreground cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isCashierShift}
                   onChange={(e) => setIsCashierShift(e.target.checked)}
-                  className="h-3.5 w-3.5 text-[#16845B]"
+                  className="h-3.5 w-3.5 text-primary"
                 />
                 <span className="flex items-center gap-1.5">
-                  <CreditCard className="h-4 w-4 text-[#16845B]" />
+                  <CreditCard className="h-4 w-4 text-primary" />
                   Open Cashier Register & Cash Float
                 </span>
               </label>
 
               {isCashierShift && (
                 <div className="pt-1">
-                  <label className="text-[11px] font-semibold text-[#718078]">
+                  <label className="text-[11px] font-semibold text-muted-foreground">
                     Opening Cash Float (₹)
                   </label>
                   <input
@@ -263,9 +263,9 @@ export function ShiftModal({
                     placeholder="5000"
                     value={openingFloat}
                     onChange={(e) => setOpeningFloat(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#E5EBE7] bg-white p-2 font-mono text-xs text-[#172B25]"
+                    className="mt-1 w-full rounded-lg border border-border bg-surface-secondary p-2 font-mono text-xs text-foreground"
                   />
-                  <span className="text-[10px] text-[#718078]">
+                  <span className="text-[11px] text-muted-foreground">
                     Amount placed in the physical cash drawer at start of shift
                   </span>
                 </div>
@@ -274,13 +274,13 @@ export function ShiftModal({
 
             {/* Notes */}
             <div className="space-y-1">
-              <label className="font-semibold text-[#172B25]">Operational Notes</label>
+              <label className="font-semibold text-foreground">Operational Notes</label>
               <textarea
                 rows={2}
                 placeholder="Station assignment, special events, handover notes..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 outline-none focus:border-[#16845B]"
+                className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 outline-none focus:border-primary"
               />
             </div>
 
@@ -289,7 +289,7 @@ export function ShiftModal({
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-[#16845B] py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#116B49] disabled:opacity-50"
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary-hover disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>{submitting ? "Scheduling..." : "Confirm & Schedule Shift"}</span>
@@ -297,7 +297,7 @@ export function ShiftModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-[#E5EBE7] bg-white px-4 py-2.5 font-semibold text-[#172B25] hover:bg-[#F2F5F3]"
+                className="rounded-lg border border-border bg-surface-elevated px-4 py-2.5 font-semibold text-foreground hover:bg-surface-hover"
               >
                 Cancel
               </button>

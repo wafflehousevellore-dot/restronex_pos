@@ -102,8 +102,8 @@ const variantStyles: Record<StatusVariant, { badge: string; dot: string }> = {
     dot: "bg-destructive",
   },
   purple: {
-    badge: "bg-purple-500/12 text-purple-700 dark:text-purple-300 border-purple-500/25",
-    dot: "bg-purple-500",
+    badge: "bg-violet/18 text-violet border-violet/40",
+    dot: "bg-violet",
   },
   neutral: {
     badge: "bg-surface-secondary text-muted-foreground border-border",

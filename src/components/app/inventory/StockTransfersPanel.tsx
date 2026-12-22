@@ -20,12 +20,12 @@ interface StockTransfersPanelProps {
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  PENDING: "bg-amber-500/15 text-amber-400 border-amber-500/30",
-  DISPATCHED: "bg-sky-500/15 text-sky-400 border-sky-500/30",
-  PARTIALLY_RECEIVED: "bg-purple-500/15 text-purple-400 border-purple-500/30",
-  RECEIVED: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-  CANCELLED: "bg-rose-500/15 text-rose-400 border-rose-500/30",
-  REJECTED: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+  PENDING: "bg-warning/15 text-warning border-warning/30",
+  DISPATCHED: "bg-info/15 text-info border-info/30",
+  PARTIALLY_RECEIVED: "bg-violet/15 text-violet border-violet/30",
+  RECEIVED: "bg-success/15 text-success border-success/30",
+  CANCELLED: "bg-destructive/15 text-destructive border-destructive/30",
+  REJECTED: "bg-destructive/15 text-destructive border-destructive/30",
 };
 
 export function StockTransfersPanel({
@@ -132,7 +132,7 @@ export function StockTransfersPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#12141C] p-3.5 rounded-2xl border border-[#292E3A]">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-3.5 rounded-2xl border border-border">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {["ALL", "PENDING", "DISPATCHED", "PARTIALLY_RECEIVED", "RECEIVED", "CANCELLED"].map((st) => (
             <button
@@ -141,8 +141,8 @@ export function StockTransfersPanel({
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 statusFilter === st
-                  ? "bg-[#F97316] text-white"
-                  : "bg-[#191D27] text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#232836]"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-surface-secondary text-muted-foreground hover:text-foreground hover:bg-surface-hover"
               }`}
             >
               {st === "ALL" ? "All Transfers" : st.replace(/_/g, " ")}
@@ -154,7 +154,7 @@ export function StockTransfersPanel({
           <button
             type="button"
             onClick={loadTransfers}
-            className="p-2 rounded-xl bg-[#191D27] border border-[#292E3A] text-[#9CA3AF] hover:text-[#F3F4F6] transition cursor-pointer"
+            className="p-2 rounded-xl bg-surface-elevated border border-border text-muted-foreground hover:text-foreground transition cursor-pointer"
             title="Refresh transfers"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -162,7 +162,7 @@ export function StockTransfersPanel({
           <button
             type="button"
             onClick={onOpenNewTransfer}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-4 py-2 text-xs font-bold transition cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>New Transfer</span>
@@ -171,61 +171,61 @@ export function StockTransfersPanel({
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-4 py-2.5 text-xs font-semibold text-rose-400">
+        <div className="rounded-xl bg-destructive/10 border border-destructive/30 px-4 py-2.5 text-xs font-semibold text-destructive">
           {errorMsg}
         </div>
       )}
 
       {loading ? (
-        <div className="bg-[#12141C] rounded-2xl border border-[#292E3A] p-8 text-center text-xs text-[#9CA3AF]">
+        <div className="bg-surface rounded-2xl border border-border p-8 text-center text-xs text-muted-foreground">
           Loading outlet transfers...
         </div>
       ) : transfers.length === 0 ? (
-        <div className="bg-[#12141C] rounded-3xl border border-[#292E3A] p-10 text-center space-y-3">
-          <div className="h-12 w-12 rounded-2xl bg-[#F97316]/15 text-[#F97316] mx-auto flex items-center justify-center">
+        <div className="bg-surface rounded-2xl border border-border p-10 text-center space-y-3">
+          <div className="h-12 w-12 rounded-2xl bg-primary/15 text-primary mx-auto flex items-center justify-center shrink-0">
             <ArrowRightLeft className="h-6 w-6" />
           </div>
-          <h3 className="text-base font-black text-[#F3F4F6]">No Outlet Transfers</h3>
-          <p className="text-xs text-[#9CA3AF] max-w-md mx-auto">
+          <h3 className="text-base font-black text-foreground">No Outlet Transfers</h3>
+          <p className="text-xs text-muted-foreground max-w-md mx-auto">
             Create an inter-outlet stock transfer to dispatch and receive inventory across your branches with full audit tracking.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {transfers.map((tr) => {
-            const badge = STATUS_BADGE[tr.status] || "bg-[#191D27] text-[#9CA3AF] border-[#292E3A]";
+            const badge = STATUS_BADGE[tr.status] || "bg-surface-secondary text-muted-foreground border-border";
             const isBusy = busyId === tr.id;
             return (
               <div
                 key={tr.id}
-                className="bg-[#12141C] rounded-2xl border border-[#292E3A] p-4 space-y-3"
+                className="bg-surface rounded-2xl border border-border p-4 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-black text-[#F3F4F6]">{tr.transferNumber}</span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badge}`}>
+                      <span className="text-sm font-black text-foreground">{tr.transferNumber}</span>
+                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${badge}`}>
                         {tr.status.replace(/_/g, " ")}
                       </span>
                     </div>
-                    <p className="text-xs text-[#9CA3AF] mt-1">
-                      <span className="font-semibold text-[#F3F4F6]">{tr.fromOutlet?.name || "Source"}</span>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      <span className="font-semibold text-foreground">{tr.fromOutlet?.name || "Source"}</span>
                       {" -> "}
-                      <span className="font-semibold text-[#F3F4F6]">{tr.toOutlet?.name || "Destination"}</span>
+                      <span className="font-semibold text-foreground">{tr.toOutlet?.name || "Destination"}</span>
                     </p>
                   </div>
-                  <span className="text-[11px] text-[#9CA3AF]">
+                  <span className="text-[11px] text-muted-foreground">
                     {new Date(tr.createdAt).toLocaleDateString()}
                   </span>
                 </div>
 
-                <div className="bg-[#191D27] rounded-xl p-2.5 space-y-1.5 border border-[#292E3A]">
+                <div className="bg-surface-secondary rounded-xl p-2.5 space-y-1.5 border border-border">
                   {(tr.items || []).map((it: any) => (
                     <div key={it.id} className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#F3F4F6] truncate pr-2">
+                      <span className="font-semibold text-foreground truncate pr-2">
                         {it.inventoryItem?.name || it.inventoryItemId}
                       </span>
-                      <span className="text-[#9CA3AF] whitespace-nowrap">
+                      <span className="text-muted-foreground whitespace-nowrap">
                         {Number(it.receivedQty || 0) > 0
                           ? `${it.receivedQty}/${it.quantity} ${it.unit} rcvd`
                           : `${it.quantity} ${it.unit}`}
@@ -234,7 +234,7 @@ export function StockTransfersPanel({
                   ))}
                 </div>
 
-                {tr.notes && <p className="text-[11px] text-[#9CA3AF] italic">{tr.notes}</p>}
+                {tr.notes && <p className="text-[11px] text-muted-foreground italic">{tr.notes}</p>}
 
                 <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                   {tr.status === "PENDING" && (
@@ -243,7 +243,7 @@ export function StockTransfersPanel({
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleAction(tr.id, "CANCEL")}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-destructive/30 text-destructive hover:bg-destructive/10 text-xs font-bold transition cursor-pointer disabled:opacity-50"
                       >
                         <XCircle className="h-3.5 w-3.5" />
                         <span>Cancel</span>
@@ -252,7 +252,7 @@ export function StockTransfersPanel({
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleAction(tr.id, "DISPATCH")}
-                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold transition cursor-pointer disabled:opacity-50"
                       >
                         <Send className="h-3.5 w-3.5" />
                         <span>Dispatch Stock</span>
@@ -264,14 +264,14 @@ export function StockTransfersPanel({
                       type="button"
                       disabled={isBusy}
                       onClick={() => openReceiveModal(tr)}
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold transition cursor-pointer disabled:opacity-50"
                     >
                       <PackageCheck className="h-3.5 w-3.5" />
                       <span>Receive Stock</span>
                     </button>
                   )}
                   {tr.status === "RECEIVED" && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-success">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       <span>Completed</span>
                     </span>
@@ -285,13 +285,13 @@ export function StockTransfersPanel({
 
       {receivingTransfer && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#12141C] border border-[#292E3A] rounded-2xl w-full max-w-md p-5 space-y-4">
-            <h3 className="text-base font-black text-[#F3F4F6]">
+          <div className="bg-surface border border-border rounded-2xl w-full max-w-md p-5 space-y-4">
+            <h3 className="text-base font-black text-foreground">
               Receive Transfer {receivingTransfer.transferNumber}
             </h3>
-            <p className="text-xs text-[#9CA3AF]">
+            <p className="text-xs text-muted-foreground">
               Enter received quantities (supports partial receiving into{" "}
-              <span className="text-[#F3F4F6] font-semibold">
+              <span className="text-foreground font-semibold">
                 {receivingTransfer.toOutlet?.name}
               </span>
               ).
@@ -305,13 +305,13 @@ export function StockTransfersPanel({
                 return (
                   <div
                     key={it.id}
-                    className="flex items-center justify-between gap-3 bg-[#191D27] p-3 rounded-xl border border-[#292E3A]"
+                    className="flex items-center justify-between gap-3 bg-surface-secondary p-3 rounded-xl border border-border"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#F3F4F6] truncate">
+                      <div className="text-xs font-bold text-foreground truncate">
                         {it.inventoryItem?.name}
                       </div>
-                      <div className="text-[11px] text-[#9CA3AF]">
+                      <div className="text-[11px] text-muted-foreground">
                         Remaining: {remaining} {it.unit}
                       </div>
                     </div>
@@ -324,7 +324,7 @@ export function StockTransfersPanel({
                       onChange={(e) =>
                         setReceiveQtyMap((prev) => ({ ...prev, [it.id]: e.target.value }))
                       }
-                      className="w-24 px-2.5 py-1.5 rounded-lg bg-[#090A0F] border border-[#292E3A] text-xs font-bold text-[#F3F4F6] text-right focus:outline-none focus:border-[#F97316]"
+                      className="w-24 px-2.5 py-1.5 rounded-lg bg-background border border-border text-xs font-bold text-foreground text-right focus:outline-none focus:border-primary"
                     />
                   </div>
                 );
@@ -333,14 +333,14 @@ export function StockTransfersPanel({
                 <button
                   type="button"
                   onClick={() => setReceivingTransfer(null)}
-                  className="px-4 py-2 rounded-xl border border-[#292E3A] text-xs font-bold text-[#9CA3AF] hover:text-[#F3F4F6] cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-border text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busyId === receivingTransfer.id}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-xs font-bold text-primary-foreground cursor-pointer disabled:opacity-50"
                 >
                   {busyId === receivingTransfer.id ? "Receiving..." : "Confirm Receipt"}
                 </button>

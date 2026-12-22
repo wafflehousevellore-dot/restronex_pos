@@ -118,7 +118,7 @@ export function KDSTicketCard({
     const raw = (ticket.order.channel || ticket.order.type || "").toUpperCase();
     if (raw.includes("SWIGGY") || ticket.order.aggregatorOrderId?.startsWith("SWG")) {
       return (
-        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-orange-500 text-white flex items-center gap-1 shadow-2xs">
+        <span className="px-2 py-0.5 rounded text-[11px] font-black uppercase bg-warning text-warning-foreground flex items-center gap-1 shadow-2xs">
           <Utensils className="w-2.5 h-2.5" />
           SWIGGY
         </span>
@@ -126,7 +126,7 @@ export function KDSTicketCard({
     }
     if (raw.includes("ZOMATO") || ticket.order.aggregatorOrderId?.startsWith("ZOM")) {
       return (
-        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-rose-600 text-white flex items-center gap-1 shadow-2xs">
+        <span className="px-2 py-0.5 rounded text-[11px] font-black uppercase bg-destructive text-destructive-foreground flex items-center gap-1 shadow-2xs">
           <Utensils className="w-2.5 h-2.5" />
           ZOMATO
         </span>
@@ -134,7 +134,7 @@ export function KDSTicketCard({
     }
     if (raw.includes("QR") || ticket.order.type === "QR") {
       return (
-        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-indigo-600 text-white flex items-center gap-1 shadow-2xs">
+        <span className="px-2 py-0.5 rounded text-[11px] font-black uppercase bg-info text-info-foreground flex items-center gap-1 shadow-2xs">
           <Smartphone className="w-2.5 h-2.5" />
           QR ORDER
         </span>
@@ -142,14 +142,14 @@ export function KDSTicketCard({
     }
     if (raw.includes("ONLINE") || raw.includes("WEBSITE")) {
       return (
-        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-blue-600 text-white flex items-center gap-1 shadow-2xs">
+        <span className="px-2 py-0.5 rounded text-[11px] font-black uppercase bg-info text-info-foreground flex items-center gap-1 shadow-2xs">
           <Globe className="w-2.5 h-2.5" />
           WEBSITE
         </span>
       );
     }
     return (
-      <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-700 text-slate-100 flex items-center gap-1">
+      <span className="px-2 py-0.5 rounded text-[11px] font-black uppercase bg-surface-elevated text-foreground flex items-center gap-1">
         <Receipt className="w-2.5 h-2.5" />
         POS
       </span>
@@ -162,29 +162,29 @@ export function KDSTicketCard({
     <div
       className={`bg-surface rounded-2xl border-2 flex flex-col justify-between overflow-hidden shadow-sm transition relative select-none ${
         isRush
-          ? "border-rose-500 ring-2 ring-rose-500/30"
+          ? "border-destructive ring-2 ring-destructive/30"
           : isDelayed
-          ? "border-rose-400 bg-rose-500/12"
+          ? "border-destructive bg-destructive/12"
           : ticket.status === "READY"
-          ? "border-emerald-500"
+          ? "border-success"
           : "border-border"
       }`}
     >
       {/* 1. Header with Status, Order Number, Table & Timer */}
       <div
-        className={`p-3 text-white flex items-start justify-between gap-2 border-b transition ${
+        className={`p-3 text-foreground flex items-start justify-between gap-2 border-b transition ${
           isDelayed
-            ? "bg-rose-700 border-rose-800"
+            ? "bg-destructive/22 border-destructive/50"
             : isWarning
-            ? "bg-amber-600 border-amber-700"
+            ? "bg-warning/20 border-warning/45"
             : ticket.status === "READY"
-            ? "bg-emerald-700 border-emerald-800"
+            ? "bg-success/20 border-success/45"
             : ticket.status === "PREPARING"
-            ? "bg-purple-700 border-purple-800"
-            : "bg-slate-900 border-slate-800"
+            ? "bg-violet/28 border-violet/50"
+            : "bg-surface-elevated border-border"
         }`}
       >
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-xs font-black tracking-wider font-mono">
               #{cardIndex}
@@ -194,24 +194,24 @@ export function KDSTicketCard({
             </span>
             {getSourceBadge()}
             {isRush && (
-              <span className="px-1.5 py-0.2 rounded text-[10px] font-black uppercase bg-rose-500 text-white animate-pulse flex items-center gap-0.5">
+              <span className="px-1.5 py-0.2 rounded text-[11px] font-black uppercase bg-destructive text-destructive-foreground flex items-center gap-0.5">
                 <Flame className="w-2.5 h-2.5" />
                 RUSH
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-semibold text-white/90">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-foreground">
             {ticket.order.table ? (
-              <span className="px-2 py-0.5 rounded bg-black/25 font-bold">
+              <span className="px-2 py-0.5 rounded bg-background/60 font-bold whitespace-nowrap">
                 Table {ticket.order.table.number}
               </span>
             ) : (
-              <span className="px-2 py-0.5 rounded bg-black/25 font-bold uppercase">
+              <span className="px-2 py-0.5 rounded bg-background/60 font-bold whitespace-nowrap uppercase">
                 {ticket.order.type}
               </span>
             )}
-            <span className="text-[11px] opacity-80">
+            <span className="text-[11px] text-foreground/80">
               Station: {ticket.station}
             </span>
           </div>
@@ -220,16 +220,18 @@ export function KDSTicketCard({
         {/* Live Preparation Timer */}
         <div className="text-right shrink-0">
           <div
-            className={`flex items-center gap-1 font-mono font-black text-sm px-2 py-0.5 rounded ${
-              isDelayed ? "bg-surface text-rose-600 dark:text-rose-400 animate-pulse" : "bg-black/30 text-white"
+            className={`flex items-center gap-1 font-mono font-black text-base tabular-nums whitespace-nowrap px-2 py-0.5 rounded-lg ${
+              isDelayed ? "bg-destructive text-destructive-foreground" : isWarning ? "bg-warning text-warning-foreground" : "bg-background/70 text-foreground"
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
             <span>
-              {String(elapsedMinutes).padStart(2, "0")}:{String(elapsedSeconds).padStart(2, "0")}
+              {elapsedMinutes > 99
+                ? `${Math.floor(elapsedMinutes / 60)}h ${elapsedMinutes % 60}m`
+                : `${String(elapsedMinutes).padStart(2, "0")}:${String(elapsedSeconds).padStart(2, "0")}`}
             </span>
           </div>
-          <span className="text-[10px] opacity-75 block mt-0.5">
+          <span className="text-[11px] text-foreground/80 block mt-0.5">
             {isDelayed ? "OVERDUE" : `Target: ${targetMinutes}m`}
           </span>
         </div>
@@ -246,7 +248,7 @@ export function KDSTicketCard({
               onClick={() => toggleItemCompleted(item.id)}
               className={`p-2 rounded-xl border transition cursor-pointer flex items-start gap-2.5 ${
                 isDone
-                  ? "bg-surface-secondary/80 border-border opacity-60 line-through text-slate-400"
+                  ? "bg-surface-secondary/80 border-border opacity-60 line-through text-muted-foreground"
                   : "bg-surface-secondary border-border hover:border-border text-foreground"
               }`}
             >
@@ -255,20 +257,20 @@ export function KDSTicketCard({
                 checked={isDone}
                 onClick={(e) => e.stopPropagation()}
                 onChange={() => toggleItemCompleted(item.id)}
-                className="accent-[#16845B] w-4 h-4 rounded mt-0.5 cursor-pointer shrink-0"
+                className="accent-primary w-4 h-4 rounded mt-0.5 cursor-pointer shrink-0"
               />
 
               <div className="flex-1 space-y-0.5">
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="w-6 h-6 rounded-md bg-slate-900 text-white font-black text-xs flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-md bg-surface-elevated text-foreground font-black text-xs flex items-center justify-center shrink-0">
                       {item.quantity}×
                     </span>
-                    <span className="font-black text-sm text-foreground tracking-tight">
+                    <span className="font-bold text-base leading-tight text-foreground">
                       {item.name}
                     </span>
                     {item.variantName && (
-                      <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-surface-secondary text-foreground">
+                      <span className="px-1.5 py-0.2 rounded text-[11px] font-bold bg-surface-secondary text-foreground">
                         {item.variantName}
                       </span>
                     )}
@@ -288,7 +290,7 @@ export function KDSTicketCard({
 
                 {/* Item-level special note */}
                 {item.notes && (
-                  <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-500/12 px-2 py-0.5 rounded border border-amber-500/25 mt-1">
+                  <p className="text-[11px] font-bold text-warning bg-warning/12 px-2 py-0.5 rounded border border-warning/25 mt-1">
                     Special: {item.notes}
                   </p>
                 )}
@@ -299,8 +301,8 @@ export function KDSTicketCard({
 
         {/* Global Order Special Instructions */}
         {ticket.order.notes && (
-          <div className="p-2.5 bg-amber-100/70 border border-amber-300 rounded-xl text-amber-950 font-bold text-xs">
-            <span className="block text-[10px] uppercase tracking-wider text-amber-800 dark:text-amber-300">
+          <div className="p-2.5 bg-warning/11 border border-warning/30 rounded-xl text-warning font-bold text-xs">
+            <span className="block text-[11px] uppercase tracking-wider text-warning ">
               Kitchen Instructions:
             </span>
             <p>{ticket.order.notes}</p>
@@ -315,7 +317,7 @@ export function KDSTicketCard({
           <button
             type="button"
             onClick={() => onReprintKot(ticket)}
-            className="p-2 rounded-lg border border-border bg-surface hover:bg-surface-secondary text-foreground transition"
+            className="p-2 rounded-lg border border-border bg-surface hover:bg-surface-hover text-foreground transition"
             title={`Reprint KOT (Reprinted ${ticket.reprintCount} times)`}
           >
             <Printer className="w-4 h-4 text-muted-foreground" />
@@ -327,8 +329,8 @@ export function KDSTicketCard({
             onClick={() => onTogglePriority(ticket)}
             className={`p-2 rounded-lg border transition ${
               isRush
-                ? "bg-rose-600 border-rose-600 text-white"
-                : "bg-surface border-border text-muted-foreground hover:text-rose-600 hover:bg-rose-500/12"
+                ? "bg-destructive border-destructive text-destructive-foreground"
+                : "bg-surface border-border text-muted-foreground hover:text-destructive hover:bg-destructive/12"
             }`}
             title="Toggle Rush Priority"
           >
@@ -341,15 +343,7 @@ export function KDSTicketCard({
           type="button"
           disabled={isUpdating}
           onClick={handleStatusProgression}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider text-white shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-            ticket.status === "RECEIVED"
-              ? "bg-blue-600 hover:bg-blue-700"
-              : ticket.status === "ACCEPTED"
-              ? "bg-purple-600 hover:bg-purple-700"
-              : ticket.status === "PREPARING"
-              ? "bg-emerald-600 hover:bg-emerald-700"
-              : "bg-teal-600 hover:bg-teal-700"
-          }`}
+          className={`flex-1 min-h-11 px-3 rounded-xl text-sm font-bold text-primary-foreground shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 bg-primary hover:bg-primary-hover`}
         >
           {ticket.status === "RECEIVED" && (
             <>

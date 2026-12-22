@@ -1,6 +1,6 @@
 "use client";
 
-import { AuthLoading, AuthScreen, authAppearance } from "@/components/auth/AuthScreen";
+import { AuthLoading, AuthScreen, ClerkFormCard, authAppearance } from "@/components/auth/AuthScreen";
 import { SignUp as ClerkSignUp } from "@clerk/nextjs";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -12,13 +12,15 @@ function OwnerSignupContent() {
 
   return (
     <AuthScreen title="Create Your Restaurant Workspace" subtitle="Set up billing, kitchen and stock in one place">
-      <ClerkSignUp
-        routing="hash"
-        signInUrl="/owner/login"
-        forceRedirectUrl={next}
-        fallbackRedirectUrl="/checkout"
-        appearance={authAppearance}
-      />
+      <ClerkFormCard>
+        <ClerkSignUp
+          routing="hash"
+          signInUrl="/owner/login"
+          forceRedirectUrl={next}
+          fallbackRedirectUrl="/checkout"
+          appearance={authAppearance}
+        />
+      </ClerkFormCard>
     </AuthScreen>
   );
 }

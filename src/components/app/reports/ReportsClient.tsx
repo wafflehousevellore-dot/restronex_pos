@@ -68,20 +68,20 @@ export function ReportsClient() {
   };
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       {/* Page Title & Scope Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-[#172B25]">
+          <h1 className="text-2xl font-black tracking-tight text-foreground">
             Enterprise Reports, Analytics & Financial Intelligence
           </h1>
-          <p className="text-sm text-[#718078]">
+          <p className="text-sm text-muted-foreground">
             Executive dashboards, sales velocity, GSTR-1 tax, inventory valuation, cash variance & audit trails
           </p>
         </div>
         {data && (
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-white border border-[#E5EBE7] px-3.5 py-1 text-xs text-[#718078] font-bold shadow-2xs">
+            <span className="rounded-full bg-surface border border-border px-3.5 py-1 text-xs text-muted-foreground font-bold shadow-2xs">
               Period: {data.dateRange.label}
             </span>
           </div>
@@ -108,7 +108,7 @@ export function ReportsClient() {
 
       {/* Active Tab Panel */}
       {loading && !data ? (
-        <div className="py-24 text-center text-xs text-[#718078] animate-pulse">
+        <div className="py-24 text-center text-xs text-muted-foreground animate-pulse">
           Computing enterprise analytics from authorized database records...
         </div>
       ) : data ? (
@@ -127,14 +127,14 @@ export function ReportsClient() {
             <ExportCenterTab filters={filters} dateRangeLabel={data.dateRange.label} />
           )}
           {activeTab === "SCHEDULES" && (
-            <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 text-center space-y-3">
-              <h3 className="text-base font-black text-[#172B25]">Scheduled Reports & Automation</h3>
-              <p className="text-xs text-[#718078] max-w-md mx-auto">
+            <div className="rounded-2xl border border-border bg-surface p-6 text-center space-y-3">
+              <h3 className="text-base font-black text-foreground">Scheduled Reports & Automation</h3>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
                 Configure automated end-of-day sales Z-reports, weekly financial digests, and low stock alert dispatches.
               </p>
               <button
                 onClick={() => setScheduledModalOpen(true)}
-                className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold px-5 py-2.5 shadow-xs cursor-pointer"
+                className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-5 py-2.5 shadow-xs cursor-pointer"
               >
                 Manage Scheduled Dispatches
               </button>

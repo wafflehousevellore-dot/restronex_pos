@@ -33,49 +33,49 @@ export default function ChainsSolutionPage() {
       badge="Enterprise Chain Architecture • RestroNex"
     >
       <div className="space-y-10">
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 sm:p-8 shadow-xs">
-          <div className="flex items-center gap-2.5 text-[#16845B] font-bold text-sm mb-3">
+        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xs">
+          <div className="flex items-center gap-2.5 text-primary font-bold text-sm mb-3">
             <Building2 className="h-5 w-5" />
             <span>Scale Without Operational Chaos</span>
           </div>
-          <h2 className="text-xl font-bold text-[#172B25]">Designed for Multi-Branch Franchises & Growing Restaurant Groups</h2>
-          <p className="mt-2 text-sm text-[#718078] leading-relaxed max-w-3xl">
+          <h2 className="text-xl font-bold text-foreground">Designed for Multi-Branch Franchises & Growing Restaurant Groups</h2>
+          <p className="mt-2 text-sm text-muted-foreground leading-relaxed max-w-3xl">
             Opening your 2nd, 5th, or 20th outlet should not mean managing disconnected spreadsheets and fragmented billing tools. RestroNex provides a single tenant architecture with outlet-level partitioning.
           </p>
 
           <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {highlights.map((h) => (
-              <div key={h.title} className="p-4 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9]/60 space-y-2">
-                <div className="flex items-center gap-2 font-bold text-sm text-[#172B25]">
-                  <Check className="h-4 w-4 text-[#16845B] shrink-0" />
+              <div key={h.title} className="p-4 rounded-xl border border-border bg-surface-secondary space-y-2">
+                <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+                  <Check className="h-4 w-4 text-primary shrink-0" />
                   <span>{h.title}</span>
                 </div>
-                <p className="text-xs text-[#718078] leading-relaxed pl-6">{h.desc}</p>
+                <p className="text-xs text-muted-foreground leading-relaxed pl-6">{h.desc}</p>
               </div>
             ))}
           </div>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 shadow-xs flex items-center gap-4">
-            <div className="p-3 rounded-2xl bg-[#E8F5EE] text-[#16845B] shrink-0">
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs flex items-center gap-4">
+            <div className="p-3 rounded-2xl bg-primary/12 text-primary shrink-0">
               <BarChart3 className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-[#172B25]">Consolidated P&L Reporting</h3>
-              <p className="text-xs text-[#718078] mt-1">
+              <h3 className="font-bold text-sm text-foreground">Consolidated P&L Reporting</h3>
+              <p className="text-xs text-muted-foreground mt-1">
                 View group-level GMV, total GST liability, and outlet-by-outlet sales performance in a single consolidated report.
               </p>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 shadow-xs flex items-center gap-4">
-            <div className="p-3 rounded-2xl bg-[#E8F5EE] text-[#16845B] shrink-0">
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs flex items-center gap-4">
+            <div className="p-3 rounded-2xl bg-primary/12 text-primary shrink-0">
               <Network className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-[#172B25]">Commissary & Central Kitchen</h3>
-              <p className="text-xs text-[#718078] mt-1">
+              <h3 className="font-bold text-sm text-foreground">Commissary & Central Kitchen</h3>
+              <p className="text-xs text-muted-foreground mt-1">
                 Produce semi-finished sauces, gravies, and bakery bases centrally and track stock indents dispatched to retail outlets.
               </p>
             </div>

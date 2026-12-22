@@ -198,14 +198,14 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
   }
 
   return (
-    <div className="space-y-5 text-[#172B25]">
+    <div className="space-y-5 text-foreground">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {outlets.length > 0 && selectedOutletId === undefined && (
             <select
               value={filterOutletId}
               onChange={(e) => setFilterOutletId(e.target.value)}
-              className="rounded-full border border-[#E5EBE7] bg-white px-4 py-2 text-xs font-bold text-[#172B25]"
+              className="rounded-xl border border-border bg-surface-secondary px-4 py-2 text-xs font-bold text-foreground"
             >
               <option value="">All Outlets</option>
               {outlets.map((o) => (
@@ -220,14 +220,14 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
           <button
             type="button"
             onClick={() => setIsAdding(!isAdding)}
-            className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-5 py-2 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+            className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-5 py-2 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="h-4 w-4" /> Connect Printer
           </button>
           <button
             type="button"
             onClick={() => loadData(filterOutletId)}
-            className="p-2 rounded-full border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] cursor-pointer"
+            className="p-2 rounded-full border border-border bg-surface-elevated text-muted-foreground hover:text-foreground cursor-pointer"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -235,10 +235,10 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
       </div>
 
       {/* Honest Browser & Hardware Compatibility Architecture Box */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9] p-4 flex items-start gap-3 text-xs">
-        <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-        <div className="space-y-1 text-[#718078]">
-          <div className="font-bold text-[#172B25]">Thermal Hardware Compatibility &amp; Honest Status Architecture</div>
+      <div className="rounded-2xl border border-border bg-surface-secondary p-4 flex items-start gap-3 text-xs">
+        <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+        <div className="space-y-1 text-muted-foreground">
+          <div className="font-bold text-foreground">Thermal Hardware Compatibility &amp; Honest Status Architecture</div>
           <p>
             Silent background printing is supported cleanly via <b>Network LAN (Port 9100)</b>, <b>Local Print Bridge Agent</b> (recommended for USB/Serial/OS printers), and <b>Chrome WebUSB</b>. Browser OS print dialogs cannot detect paper-out or hardware state — RestroNex honestly displays <b>PRINT_REQUESTED</b> instead of faking <b>PRINTED</b> whenever hardware feedback is unavailable.
           </p>
@@ -249,8 +249,8 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
         <div
           className={`p-3.5 rounded-2xl border text-xs font-bold flex justify-between items-center ${
             statusBanner.type === "success"
-              ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
-              : "bg-red-50 border-red-200 text-red-700"
+              ? "bg-success/12 border-success/30 text-success"
+              : "bg-destructive/10 border-destructive/30 text-destructive"
           }`}
         >
           <span>{statusBanner.text}</span>
@@ -259,29 +259,29 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
       )}
 
       {isAdding && (
-        <Card className="bg-white border-[#E5EBE7] shadow-sm">
-          <CardHeader className="pb-3 border-b border-[#E5EBE7]">
-            <CardTitle className="text-base font-bold text-[#172B25]">Connect Outlet Thermal Printer</CardTitle>
+        <Card className="bg-surface border-border shadow-sm">
+          <CardHeader className="pb-3 border-b border-border">
+            <CardTitle className="text-base font-bold text-foreground">Connect Outlet Thermal Printer</CardTitle>
           </CardHeader>
           <CardContent className="pt-4">
             <form onSubmit={handleAddPrinter} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <Label className="text-xs font-semibold text-[#718078]">Printer Name *</Label>
+                  <Label className="text-xs font-semibold text-muted-foreground">Printer Name *</Label>
                   <Input
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="e.g. Counter Thermal 80mm"
-                    className="bg-white border-[#E5EBE7] mt-1"
+                    className="bg-surface border-border mt-1"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-semibold text-[#718078]">Connection Method</Label>
+                  <Label className="text-xs font-semibold text-muted-foreground">Connection Method</Label>
                   <select
                     value={form.type}
                     onChange={(e) => setForm({ ...form, type: e.target.value })}
-                    className="mt-1 w-full h-10 rounded-xl border border-[#E5EBE7] bg-white px-3 text-xs font-bold text-[#172B25]"
+                    className="mt-1 w-full h-10 rounded-xl border border-border bg-surface-secondary px-3 text-xs font-bold text-foreground"
                   >
                     <option value="USB_THERMAL">USB Thermal (WebUSB)</option>
                     <option value="NETWORK_LAN">Network / LAN (Port 9100)</option>
@@ -291,11 +291,11 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                   </select>
                 </div>
                 <div>
-                  <Label className="text-xs font-semibold text-[#718078]">Paper Width</Label>
+                  <Label className="text-xs font-semibold text-muted-foreground">Paper Width</Label>
                   <select
                     value={form.paperWidth}
                     onChange={(e) => setForm({ ...form, paperWidth: e.target.value })}
-                    className="mt-1 w-full h-10 rounded-xl border border-[#E5EBE7] bg-white px-3 text-xs font-bold text-[#172B25]"
+                    className="mt-1 w-full h-10 rounded-xl border border-border bg-surface-secondary px-3 text-xs font-bold text-foreground"
                   >
                     <option value="80mm">80mm (48 cols — Standard)</option>
                     <option value="58mm">58mm (32 cols — Compact)</option>
@@ -306,12 +306,12 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <Label className="text-xs font-semibold text-[#718078]">Address / Device ID</Label>
+                    <Label className="text-xs font-semibold text-muted-foreground">Address / Device ID</Label>
                     {(form.type === "USB_THERMAL" || form.type === "BLUETOOTH_THERMAL") && (
                       <button
                         type="button"
                         onClick={handleDiscover}
-                        className="text-[11px] text-[#16845B] font-bold underline cursor-pointer"
+                        className="text-[11px] text-primary font-bold underline cursor-pointer"
                       >
                         Discover Device
                       </button>
@@ -321,24 +321,24 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                     value={form.connectionString}
                     onChange={(e) => setForm({ ...form, connectionString: e.target.value })}
                     placeholder={form.type === "NETWORK_LAN" ? "192.168.1.200:9100" : "Device ID / MAC / Queue"}
-                    className="bg-white border-[#E5EBE7] font-mono text-xs"
+                    className="bg-surface border-border font-mono text-xs"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-semibold text-[#718078] mb-1 block">Bridge URL (Optional)</Label>
+                  <Label className="text-xs font-semibold text-muted-foreground mb-1 block">Bridge URL (Optional)</Label>
                   <Input
                     value={form.bridgeUrl}
                     onChange={(e) => setForm({ ...form, bridgeUrl: e.target.value })}
                     placeholder="http://127.0.0.1:9111"
-                    className="bg-white border-[#E5EBE7] font-mono text-xs"
+                    className="bg-surface border-border font-mono text-xs"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-semibold text-[#718078] mb-1 block">Target Outlet</Label>
+                  <Label className="text-xs font-semibold text-muted-foreground mb-1 block">Target Outlet</Label>
                   <select
                     value={form.outletId}
                     onChange={(e) => setForm({ ...form, outletId: e.target.value })}
-                    className="w-full h-10 rounded-xl border border-[#E5EBE7] bg-white px-3 text-xs font-bold text-[#172B25]"
+                    className="w-full h-10 rounded-xl border border-border bg-surface-secondary px-3 text-xs font-bold text-foreground"
                   >
                     {outlets.map((o) => (
                       <option key={o.id} value={o.id}>
@@ -355,7 +355,7 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                     type="checkbox"
                     checked={form.isDefaultBilling}
                     onChange={(e) => setForm({ ...form, isDefaultBilling: e.target.checked })}
-                    className="h-4 w-4 rounded text-[#16845B]"
+                    className="h-4 w-4 rounded text-primary"
                   />
                   <span>Default Outlet Billing Printer</span>
                 </label>
@@ -364,7 +364,7 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                     type="checkbox"
                     checked={form.autoPrintEnabled}
                     onChange={(e) => setForm({ ...form, autoPrintEnabled: e.target.checked })}
-                    className="h-4 w-4 rounded text-[#16845B]"
+                    className="h-4 w-4 rounded text-primary"
                   />
                   <span>Automatic Printing ON</span>
                 </label>
@@ -373,14 +373,14 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
               <div className="flex gap-2">
                 <button
                   type="submit"
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 py-2 text-xs font-bold cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 py-2 text-xs font-bold cursor-pointer"
                 >
                   Save Printer
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsAdding(false)}
-                  className="rounded-full border border-[#E5EBE7] bg-white px-5 py-2 text-xs font-bold text-[#718078]"
+                  className="rounded-xl border border-border bg-surface-elevated px-5 py-2 text-xs font-bold text-muted-foreground"
                 >
                   Cancel
                 </button>
@@ -395,47 +395,47 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
           const isBT = p.type === "BLUETOOTH_THERMAL";
           const isLAN = p.type === "NETWORK_LAN";
           return (
-            <Card key={p.id} className="bg-white border-[#E5EBE7] shadow-xs flex flex-col justify-between">
+            <Card key={p.id} className="bg-surface border-border shadow-xs flex flex-col justify-between">
               <CardContent className="pt-5 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2.5 rounded-xl bg-[#E8F5EE] text-[#16845B]">
+                    <div className="p-2.5 rounded-xl bg-primary/12 text-primary">
                       {isBT ? <Bluetooth className="h-5 w-5" /> : isLAN ? <Wifi className="h-5 w-5" /> : <Usb className="h-5 w-5" />}
                     </div>
                     <div>
-                      <h3 className="font-extrabold text-sm text-[#172B25] flex items-center gap-1.5">
+                      <h3 className="font-extrabold text-sm text-foreground flex items-center gap-1.5">
                         <span>{p.name}</span>
                         {p.isDefaultBilling && (
-                          <Star className="h-3.5 w-3.5 fill-[#16845B] text-[#16845B]" />
+                          <Star className="h-3.5 w-3.5 fill-primary text-primary" />
                         )}
                       </h3>
-                      <p className="text-[11px] text-[#718078]">
+                      <p className="text-[11px] text-muted-foreground">
                         {p.outlet?.name || "Outlet"} • {p.paperWidth}
                       </p>
                     </div>
                   </div>
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-black uppercase ${
                       p.status === "CONNECTED"
-                        ? "bg-[#E8F5EE] text-[#16845B] border-[#16845B]/30"
-                        : "bg-red-50 text-red-700 border-red-200"
+                        ? "bg-success/12 text-success border-success/30"
+                        : "bg-destructive/10 text-destructive border-destructive/30"
                     }`}
                   >
                     {p.status}
                   </span>
                 </div>
 
-                <div className="text-xs text-[#718078] bg-[#F8FAF9] p-2.5 rounded-xl border border-[#E5EBE7] space-y-1.5">
+                <div className="text-xs text-muted-foreground bg-surface-secondary p-2.5 rounded-xl border border-border space-y-1.5">
                   <div className="flex justify-between">
                     <span>Protocol:</span>
-                    <b className="text-[#172B25] font-mono">{p.type}</b>
+                    <b className="text-foreground font-mono">{p.type}</b>
                   </div>
                   <div className="flex justify-between">
                     <span>Paper Width:</span>
                     <select
                       value={p.paperWidth}
                       onChange={(e) => updatePrinter(p.id, { paperWidth: e.target.value })}
-                      className="font-bold text-[#172B25] bg-transparent text-right cursor-pointer"
+                      className="font-bold text-foreground bg-transparent text-right cursor-pointer"
                     >
                       <option value="80mm">80mm</option>
                       <option value="58mm">58mm</option>
@@ -446,8 +446,8 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                     <button
                       type="button"
                       onClick={() => updatePrinter(p.id, { autoPrintEnabled: !p.autoPrintEnabled })}
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
-                        p.autoPrintEnabled ? "bg-[#16845B] text-white" : "bg-slate-200 text-slate-700"
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer ${
+                        p.autoPrintEnabled ? "bg-primary text-primary-foreground" : "bg-surface-elevated text-foreground"
                       }`}
                     >
                       {p.autoPrintEnabled ? "ON" : "OFF"}
@@ -458,8 +458,8 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                     <button
                       type="button"
                       onClick={() => updatePrinter(p.id, { qrEnabled: !p.qrEnabled })}
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
-                        p.qrEnabled !== false ? "bg-[#16845B] text-white" : "bg-slate-200 text-slate-700"
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer ${
+                        p.qrEnabled !== false ? "bg-primary text-primary-foreground" : "bg-surface-elevated text-foreground"
                       }`}
                     >
                       {p.qrEnabled !== false ? "ON" : "OFF"}
@@ -471,7 +471,7 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                   <button
                     type="button"
                     onClick={() => triggerTestPrint(p)}
-                    className="flex-1 rounded-full bg-[#16845B] hover:bg-[#116B49] text-white py-2 text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground py-2 text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" /> Test Print
                   </button>
@@ -486,7 +486,7 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                           setStatusBanner({ type: "error", text: r.error || "Pairing cancelled" });
                         }
                       }}
-                      className="rounded-full border border-[#16845B]/30 bg-[#E8F5EE] px-3 py-2 text-[11px] font-bold text-[#16845B] hover:bg-[#d8ede1] cursor-pointer"
+                      className="rounded-xl border border-primary/30 bg-primary/12 px-3 py-2 text-[11px] font-bold text-primary hover:bg-primary/20 cursor-pointer"
                       title="Pair or re-connect Web Bluetooth in this browser"
                     >
                       Reconnect
@@ -496,7 +496,7 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                     <button
                       type="button"
                       onClick={() => updatePrinter(p.id, { isDefaultBilling: true })}
-                      className="rounded-full border border-[#E5EBE7] px-3 py-2 text-[11px] font-bold text-[#172B25] hover:bg-[#F8FAF9] cursor-pointer"
+                      className="rounded-xl border border-border px-3 py-2 text-[11px] font-bold text-foreground hover:bg-surface-hover cursor-pointer"
                     >
                       Set Default
                     </button>
@@ -504,7 +504,7 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                   <button
                     type="button"
                     onClick={() => deletePrinter(p.id)}
-                    className="p-2 rounded-full border border-[#E5EBE7] text-red-600 hover:bg-red-50 transition cursor-pointer"
+                    className="p-2 rounded-full border border-border text-destructive hover:bg-destructive/18 transition cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -515,27 +515,27 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
         })}
 
         {printers.length === 0 && !loading && (
-          <div className="col-span-full text-center py-10 bg-white rounded-2xl border border-dashed border-[#E5EBE7] space-y-2">
-            <Printer className="h-8 w-8 text-[#718078] mx-auto" />
-            <p className="text-sm text-[#718078]">No printers configured for this outlet yet.</p>
+          <div className="col-span-full text-center py-10 bg-surface rounded-2xl border border-dashed border-border space-y-2">
+            <Printer className="h-8 w-8 text-muted-foreground mx-auto" />
+            <p className="text-sm text-muted-foreground">No printers configured for this outlet yet.</p>
           </div>
         )}
       </div>
 
-      <Card className="bg-white border-[#E5EBE7] shadow-xs">
-        <CardHeader className="pb-3 border-b border-[#E5EBE7]">
+      <Card className="bg-surface border-border shadow-xs">
+        <CardHeader className="pb-3 border-b border-border">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-sm font-bold text-[#172B25] flex items-center gap-2">
-              <Cpu className="h-4 w-4 text-[#16845B]" /> Print History &amp; Retry Queue
+            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+              <Cpu className="h-4 w-4 text-primary" /> Print History &amp; Retry Queue
             </CardTitle>
-            <span className="text-xs text-[#718078]">{jobs.length} recent jobs</span>
+            <span className="text-xs text-muted-foreground">{jobs.length} recent jobs</span>
           </div>
         </CardHeader>
         <CardContent className="pt-3">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#E5EBE7] text-[#718078] font-semibold">
+                <tr className="border-b border-border text-muted-foreground font-semibold">
                   <th className="py-2.5">Time</th>
                   <th>Order</th>
                   <th>Printer</th>
@@ -544,29 +544,29 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                   <th>Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5EBE7]/60">
+              <tbody className="divide-y divide-border">
                 {jobs.map((j) => (
-                  <tr key={j.id} className="hover:bg-[#F8FAF9]">
-                    <td className="py-2.5 font-mono text-[#718078]">
+                  <tr key={j.id} className="hover:bg-surface-elevated">
+                    <td className="py-2.5 font-mono text-muted-foreground">
                       {new Date(j.createdAt).toLocaleTimeString("en-IN")}
                     </td>
-                    <td className="font-mono text-[#172B25]">{j.order?.orderNumber || j.jobType}</td>
-                    <td className="text-[#718078]">{j.printer?.name || "Unassigned"}</td>
+                    <td className="font-mono text-foreground">{j.order?.orderNumber || j.jobType}</td>
+                    <td className="text-muted-foreground">{j.printer?.name || "Unassigned"}</td>
                     <td className="font-mono">{j.paperWidth || "80mm"}</td>
                     <td>
                       <span
-                        className={`rounded-full border px-2 py-0.5 font-bold text-[10px] ${
+                        className={`rounded-full border px-2 py-0.5 font-bold text-[11px] ${
                           j.status === "PRINTED"
-                            ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
+                            ? "bg-primary/12 border-primary/30 text-primary"
                             : j.status === "PRINT_REQUESTED" || j.status === "QUEUED" || j.status === "PRINTING"
-                            ? "bg-amber-50 border-amber-200 text-amber-800"
-                            : "bg-red-50 border-red-200 text-red-700"
+                            ? "bg-warning/10 border-warning/30 text-warning"
+                            : "bg-destructive/10 border-destructive/30 text-destructive"
                         }`}
                       >
                         {j.status}
                       </span>
                       {j.lastError && (
-                        <div className="text-[10px] text-red-600 mt-0.5 max-w-[200px] truncate">{j.lastError}</div>
+                        <div className="text-[11px] text-destructive mt-0.5 max-w-[200px] truncate">{j.lastError}</div>
                       )}
                     </td>
                     <td>
@@ -574,7 +574,7 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                         <button
                           type="button"
                           onClick={() => retryPrintJob(j)}
-                          className="text-[#16845B] hover:underline font-bold text-[11px] cursor-pointer"
+                          className="text-primary hover:underline font-bold text-[11px] cursor-pointer"
                         >
                           Retry Print →
                         </button>
@@ -584,7 +584,7 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
                 ))}
                 {jobs.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-6 text-center text-[#718078]">
+                    <td colSpan={6} className="py-6 text-center text-muted-foreground">
                       No print jobs recorded yet.
                     </td>
                   </tr>

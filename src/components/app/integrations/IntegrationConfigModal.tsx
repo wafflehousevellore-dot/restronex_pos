@@ -299,12 +299,12 @@ export default function IntegrationConfigModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col border border-gray-200 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs animate-in fade-in">
+      <div className="bg-surface rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col border border-border overflow-hidden">
         {/* Header */}
-        <div className="p-5 border-b border-gray-200 flex items-center justify-between bg-gray-50">
+        <div className="p-5 border-b border-border flex items-center justify-between bg-surface-secondary">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-[#16845B] flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-xl bg-success/15 text-primary flex items-center justify-center font-bold shrink-0">
               {provider === "razorpay" && <CreditCard className="w-5 h-5" />}
               {provider === "whatsapp" && <MessageSquare className="w-5 h-5" />}
               {provider === "printer" && <Printer className="w-5 h-5" />}
@@ -312,7 +312,7 @@ export default function IntegrationConfigModal({
               {provider === "accounting" && <FileSpreadsheet className="w-5 h-5" />}
             </div>
             <div>
-              <h3 className="text-lg font-bold text-[#172B25]">
+              <h3 className="text-lg font-bold text-foreground">
                 {provider === "razorpay" && "Configure Razorpay Payment Gateway"}
                 {provider === "whatsapp" && "Configure Meta WhatsApp Business API"}
                 {provider === "printer" && "Add Thermal Receipt / KOT Printer"}
@@ -320,12 +320,12 @@ export default function IntegrationConfigModal({
                 {provider === "zomato" && "Configure Zomato Partner Bridge"}
                 {provider === "accounting" && "Export Accounting Data (Tally Prime)"}
               </h3>
-              <p className="text-xs text-gray-500">Live Production Integration • AES-256-GCM Encrypted</p>
+              <p className="text-xs text-muted-foreground">Live Production Integration • AES-256-GCM Encrypted</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-200/50 transition cursor-pointer"
+            className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-surface-hover transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -336,14 +336,14 @@ export default function IntegrationConfigModal({
           <div
             className={`px-5 py-3 border-b text-xs font-semibold flex items-center gap-2 ${
               msg.type === "success"
-                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                ? "bg-success/10 text-success border-success/30"
                 : msg.type === "error"
-                ? "bg-red-50 text-red-800 border-red-200"
-                : "bg-blue-50 text-blue-800 border-blue-200"
+                ? "bg-destructive/10 text-destructive border-destructive/30"
+                : "bg-info/10 text-info border-info/30"
             }`}
           >
-            {msg.type === "success" && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
-            {msg.type === "error" && <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />}
+            {msg.type === "success" && <CheckCircle2 className="w-4 h-4 text-success shrink-0" />}
+            {msg.type === "error" && <AlertCircle className="w-4 h-4 text-destructive shrink-0" />}
             <span>{msg.text}</span>
           </div>
         )}
@@ -353,29 +353,29 @@ export default function IntegrationConfigModal({
           {/* RAZORPAY CONFIG */}
           {provider === "razorpay" && (
             <form onSubmit={handleSaveRazorpay} className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
+              <div className="p-3.5 rounded-xl bg-surface-secondary border border-border space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-700">Production Webhook Callback URL:</span>
+                  <span className="text-xs font-bold text-foreground">Production Webhook Callback URL:</span>
                   <button
                     type="button"
                     onClick={() => copyText(`${origin}/api/webhooks/razorpay`, "rzp_webhook")}
-                    className="text-[11px] font-bold text-[#16845B] hover:underline cursor-pointer flex items-center gap-1"
+                    className="text-[11px] font-bold text-primary hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Copy className="w-3 h-3" />
                     {copiedLabel === "rzp_webhook" ? "Copied!" : "Copy URL"}
                   </button>
                 </div>
-                <div className="text-xs font-mono bg-white p-2 rounded-lg border border-gray-200 text-gray-800 break-all">
+                <div className="text-xs font-mono bg-surface p-2 rounded-lg border border-border text-foreground break-all">
                   {origin}/api/webhooks/razorpay
                 </div>
-                <p className="text-[11px] text-gray-500">
+                <p className="text-[11px] text-muted-foreground">
                   Configure this in Razorpay Dashboard → Settings → Webhooks. Subscribe to: <code>payment.captured</code>, <code>payment.failed</code>, <code>order.paid</code>.
                 </p>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">
-                  Razorpay Key ID <span className="text-red-500">*</span>
+                <label className="text-xs font-bold text-foreground">
+                  Razorpay Key ID <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="text"
@@ -383,65 +383,65 @@ export default function IntegrationConfigModal({
                   value={rzpKeyId}
                   onChange={(e) => setRzpKeyId(e.target.value)}
                   required
-                  className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#16845B] focus:border-transparent outline-none"
+                  className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-border focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                 />
-                <span className="text-[11px] text-gray-500">From Razorpay Dashboard → Settings → API Keys</span>
+                <span className="text-[11px] text-muted-foreground">From Razorpay Dashboard → Settings → API Keys</span>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">
-                  Razorpay Key Secret <span className="text-red-500">*</span>
+                <label className="text-xs font-bold text-foreground">
+                  Razorpay Key Secret <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="password"
                   placeholder="Enter your live Key Secret"
                   value={rzpKeySecret}
                   onChange={(e) => setRzpKeySecret(e.target.value)}
-                  className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#16845B] focus:border-transparent outline-none"
+                  className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-border focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                 />
-                <span className="text-[11px] text-gray-500">Encrypted server-side using AES-256-GCM. Verified via live API ping before saving.</span>
+                <span className="text-[11px] text-muted-foreground">Encrypted server-side using AES-256-GCM. Verified via live API ping before saving.</span>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">Webhook Signing Secret</label>
+                <label className="text-xs font-bold text-foreground">Webhook Signing Secret</label>
                 <input
                   type="password"
                   placeholder="Secret entered when creating Razorpay Webhook"
                   value={rzpWebhookSecret}
                   onChange={(e) => setRzpWebhookSecret(e.target.value)}
-                  className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#16845B] focus:border-transparent outline-none"
+                  className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-border focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                 />
-                <span className="text-[11px] text-gray-500">Enforces cryptographic HMAC-SHA256 signature verification on every event.</span>
+                <span className="text-[11px] text-muted-foreground">Enforces cryptographic HMAC-SHA256 signature verification on every event.</span>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">Merchant Business Display Name</label>
+                <label className="text-xs font-bold text-foreground">Merchant Business Display Name</label>
                 <input
                   type="text"
                   placeholder="e.g. Waffle Plum House"
                   value={rzpMerchantName}
                   onChange={(e) => setRzpMerchantName(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#16845B] focus:border-transparent outline-none"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-border focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                 />
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-200">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-surface-secondary border border-border">
                 <div>
-                  <div className="text-xs font-bold text-gray-800">Auto-Capture Payments</div>
-                  <div className="text-[11px] text-gray-500">Instantly capture authorized transactions without manual settlement approval</div>
+                  <div className="text-xs font-bold text-foreground">Auto-Capture Payments</div>
+                  <div className="text-[11px] text-muted-foreground">Instantly capture authorized transactions without manual settlement approval</div>
                 </div>
                 <input
                   type="checkbox"
                   checked={rzpAutoCapture}
                   onChange={(e) => setRzpAutoCapture(e.target.checked)}
-                  className="w-4 h-4 rounded accent-[#16845B]"
+                  className="w-4 h-4 rounded accent-primary"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={actionLoading || !rzpKeyId}
-                className="w-full py-2.5 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 {actionLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
                 Verify &amp; Save Live Razorpay Gateway
@@ -452,33 +452,33 @@ export default function IntegrationConfigModal({
           {/* WHATSAPP CONFIG */}
           {provider === "whatsapp" && (
             <div className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+              <div className="p-3.5 rounded-xl bg-success/10 border border-success/30 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-emerald-900">Meta Webhook Callback URL:</span>
+                  <span className="text-xs font-bold text-success">Meta Webhook Callback URL:</span>
                   <button
                     type="button"
                     onClick={() => copyText(`${origin}/api/webhooks/whatsapp`, "wa_webhook")}
-                    className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer flex items-center gap-1"
+                    className="text-[11px] font-bold text-success hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Copy className="w-3 h-3" />
                     {copiedLabel === "wa_webhook" ? "Copied!" : "Copy URL"}
                   </button>
                 </div>
-                <div className="text-xs font-mono bg-white p-2 rounded-lg border border-emerald-200 text-emerald-950 break-all">
+                <div className="text-xs font-mono bg-surface p-2 rounded-lg border border-success/30 text-success break-all">
                   {origin}/api/webhooks/whatsapp
                 </div>
-                <p className="text-[11px] text-emerald-800">
-                  Verify Token: <code className="bg-white px-1.5 py-0.5 rounded border border-emerald-200">restronex_wa_verify_token_prod</code>
+                <p className="text-[11px] text-success">
+                  Verify Token: <code className="bg-surface px-1.5 py-0.5 rounded border border-success/30">restronex_wa_verify_token_prod</code>
                 </p>
               </div>
 
               {/* Live Test Trigger Card */}
-              <div className="p-4 rounded-xl border border-gray-200 bg-gray-50 space-y-3">
-                <div className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
-                  <Send className="w-4 h-4 text-[#16845B]" />
+              <div className="p-4 rounded-xl border border-border bg-surface-secondary space-y-3">
+                <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <Send className="w-4 h-4 text-primary" />
                   Live Real-Time Notification Test (Meta Cloud API)
                 </div>
-                <p className="text-[11px] text-gray-600">
+                <p className="text-[11px] text-muted-foreground">
                   Send a live verification message to confirm WhatsApp delivery to your mobile phone.
                 </p>
                 <div className="flex items-center gap-2">
@@ -487,13 +487,13 @@ export default function IntegrationConfigModal({
                     placeholder="Enter phone with country code (e.g. +91 98765 43210)"
                     value={waTestPhone}
                     onChange={(e) => setWaTestPhone(e.target.value)}
-                    className="flex-1 text-xs px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono"
+                    className="flex-1 text-xs px-3 py-2 rounded-lg border border-border bg-surface-secondary font-mono"
                   />
                   <button
                     type="button"
                     onClick={handleSendWhatsAppTest}
                     disabled={waSendingTest}
-                    className="px-4 py-2 rounded-lg bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 shrink-0"
+                    className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 shrink-0"
                   >
                     {waSendingTest ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
                     Send Test Ping
@@ -504,7 +504,7 @@ export default function IntegrationConfigModal({
               <div className="pt-2 text-center">
                 <a
                   href="/app/settings/whatsapp"
-                  className="text-xs font-bold text-[#16845B] hover:underline inline-flex items-center gap-1"
+                  className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1"
                 >
                   Open Full WhatsApp Meta Embedded Signup &amp; Template Manager →
                 </a>
@@ -516,24 +516,24 @@ export default function IntegrationConfigModal({
           {provider === "printer" && (
             <form onSubmit={handleSavePrinter} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">Printer Name / Station Label</label>
+                <label className="text-xs font-bold text-foreground">Printer Name / Station Label</label>
                 <input
                   type="text"
                   placeholder="e.g. Main Cashier 80mm or Kitchen Hot Food"
                   value={printerName}
                   onChange={(e) => setPrinterName(e.target.value)}
                   required
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#16845B] outline-none"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-border focus:ring-2 focus:ring-primary outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-gray-700">Connection Interface</label>
+                  <label className="text-xs font-bold text-foreground">Connection Interface</label>
                   <select
                     value={printerType}
                     onChange={(e) => setPrinterType(e.target.value as any)}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 bg-white"
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-border bg-surface-secondary"
                   >
                     <option value="NETWORK_LAN">Network LAN / Ethernet (IP Socket 9100)</option>
                     <option value="USB_THERMAL">Direct USB (Browser WebUSB)</option>
@@ -542,11 +542,11 @@ export default function IntegrationConfigModal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-gray-700">Paper Width</label>
+                  <label className="text-xs font-bold text-foreground">Paper Width</label>
                   <select
                     value={printerPaper}
                     onChange={(e) => setPrinterPaper(e.target.value as any)}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 bg-white"
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-border bg-surface-secondary"
                   >
                     <option value="80mm">80mm (3-inch Standard Bill)</option>
                     <option value="58mm">58mm (2-inch Compact Slip)</option>
@@ -555,35 +555,35 @@ export default function IntegrationConfigModal({
               </div>
 
               {printerType === "NETWORK_LAN" && (
-                <div className="grid grid-cols-3 gap-3 p-3.5 rounded-xl bg-gray-50 border border-gray-200">
+                <div className="grid grid-cols-3 gap-3 p-3.5 rounded-xl bg-surface-secondary border border-border">
                   <div className="col-span-2 space-y-1">
-                    <label className="text-xs font-bold text-gray-700">Printer IP Address</label>
+                    <label className="text-xs font-bold text-foreground">Printer IP Address</label>
                     <input
                       type="text"
                       placeholder="192.168.1.100"
                       value={printerIp}
                       onChange={(e) => setPrinterIp(e.target.value)}
                       required
-                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-gray-300 bg-white"
+                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-border bg-surface-secondary"
                     />
-                    <span className="text-[10px] text-gray-500">From self-test feed diagnostic print</span>
+                    <span className="text-[11px] text-muted-foreground">From self-test feed diagnostic print</span>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-700">Port</label>
+                    <label className="text-xs font-bold text-foreground">Port</label>
                     <input
                       type="text"
                       placeholder="9100"
                       value={printerPort}
                       onChange={(e) => setPrinterPort(e.target.value)}
-                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-gray-300 bg-white"
+                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-border bg-surface-secondary"
                     />
-                    <span className="text-[10px] text-gray-500">Default: 9100</span>
+                    <span className="text-[11px] text-muted-foreground">Default: 9100</span>
                   </div>
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">Station Routing Role</label>
+                <label className="text-xs font-bold text-foreground">Station Routing Role</label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { key: "BILLING", label: "Billing Counter" },
@@ -596,8 +596,8 @@ export default function IntegrationConfigModal({
                       onClick={() => setPrinterStation(st.key as any)}
                       className={`p-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
                         printerStation === st.key
-                          ? "bg-emerald-50 border-[#16845B] text-[#16845B] ring-1 ring-[#16845B]"
-                          : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                          ? "bg-success/10 border-primary text-primary ring-1 ring-primary"
+                          : "border-border text-muted-foreground hover:bg-surface-elevated"
                       }`}
                     >
                       {st.label}
@@ -608,11 +608,11 @@ export default function IntegrationConfigModal({
 
               {outlets.length > 1 && (
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-gray-700">Assign to Branch Outlet</label>
+                  <label className="text-xs font-bold text-foreground">Assign to Branch Outlet</label>
                   <select
                     value={printerOutletId}
                     onChange={(e) => setPrinterOutletId(e.target.value)}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 bg-white"
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-border bg-surface-secondary"
                   >
                     {outlets.map((o) => (
                       <option key={o.id} value={o.id}>
@@ -626,7 +626,7 @@ export default function IntegrationConfigModal({
               <button
                 type="submit"
                 disabled={actionLoading}
-                className="w-full py-2.5 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {actionLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
                 Save &amp; Activate Printer Station
@@ -637,24 +637,24 @@ export default function IntegrationConfigModal({
           {/* AGGREGATORS (SWIGGY & ZOMATO) CONFIG */}
           {(provider === "swiggy" || provider === "zomato") && (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
-                <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5 uppercase">
-                  <ShieldCheck className="w-4 h-4 text-amber-700" />
+              <div className="p-4 rounded-xl bg-warning/10 border border-warning/30 space-y-2">
+                <div className="text-xs font-bold text-warning flex items-center gap-1.5 uppercase">
+                  <ShieldCheck className="w-4 h-4 text-warning" />
                   Provider Commercial Approval Required
                 </div>
-                <p className="text-xs text-amber-900/90 leading-relaxed">
+                <p className="text-xs text-warning leading-relaxed">
                   Direct API order push requires an active merchant agreement with{" "}
                   <strong>{provider === "swiggy" ? "Swiggy" : "Zomato"}</strong>. Once your partner account manager enables
                   POS Relay, enter your credentials below to establish live ingestion.
                 </p>
-                <div className="pt-1 text-[11px] text-amber-800 font-medium">
+                <div className="pt-1 text-[11px] text-warning font-medium">
                   <strong>Two-Scope Architecture:</strong> Platform-level partner credentials are configured here. Individual outlet store IDs (Swiggy Store ID / Zomato res_id) are assigned per physical restaurant branch under <em>Outlet Mapping</em>.
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-1.5">
+              <div className="p-3.5 rounded-xl bg-surface-secondary border border-border space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-700">
+                  <span className="text-xs font-bold text-foreground">
                     {provider === "swiggy" ? "Swiggy Webhook URL" : "Zomato Webhook URL"}:
                   </span>
                   <button
@@ -665,13 +665,13 @@ export default function IntegrationConfigModal({
                         `${provider}_webhook`
                       )
                     }
-                    className="text-[11px] font-bold text-[#16845B] hover:underline cursor-pointer flex items-center gap-1"
+                    className="text-[11px] font-bold text-primary hover:underline cursor-pointer flex items-center gap-1"
                   >
                     <Copy className="w-3 h-3" />
                     {copiedLabel === `${provider}_webhook` ? "Copied!" : "Copy URL"}
                   </button>
                 </div>
-                <div className="text-xs font-mono bg-white p-2 rounded-lg border border-gray-200 text-gray-800 break-all">
+                <div className="text-xs font-mono bg-surface p-2 rounded-lg border border-border text-foreground break-all">
                   {origin}/api/webhooks/aggregators/{provider}
                 </div>
               </div>
@@ -680,44 +680,44 @@ export default function IntegrationConfigModal({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-gray-700">Partner Client ID</label>
+                      <label className="text-xs font-bold text-foreground">Partner Client ID</label>
                       <input
                         type="text"
                         placeholder="e.g. swiggy_client_id_live_xxxx"
                         value={aggPartnerClientId}
                         onChange={(e) => setAggPartnerClientId(e.target.value)}
-                        className="w-full text-xs px-3 py-2 rounded-lg border border-gray-300"
+                        className="w-full text-xs px-3 py-2 rounded-lg border border-border"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-gray-700">Merchant / Entity ID</label>
+                      <label className="text-xs font-bold text-foreground">Merchant / Entity ID</label>
                       <input
                         type="text"
                         placeholder="e.g. SWG-MERCHANT-8492"
                         value={aggMerchantId}
                         onChange={(e) => setAggMerchantId(e.target.value)}
-                        className="w-full text-xs px-3 py-2 rounded-lg border border-gray-300"
+                        className="w-full text-xs px-3 py-2 rounded-lg border border-border"
                       />
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-gray-700">Partner Token / API Secret</label>
+                    <label className="text-xs font-bold text-foreground">Partner Token / API Secret</label>
                     <input
                       type="password"
                       placeholder="Enter live Swiggy partner API secret"
                       value={aggApiKey}
                       onChange={(e) => setAggApiKey(e.target.value)}
-                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-gray-300"
+                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-border"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-gray-700">Webhook Signing Secret</label>
+                    <label className="text-xs font-bold text-foreground">Webhook Signing Secret</label>
                     <input
                       type="password"
                       placeholder="HMAC-SHA256 signature secret"
                       value={aggWebhookSecret}
                       onChange={(e) => setAggWebhookSecret(e.target.value)}
-                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-gray-300"
+                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-border"
                     />
                   </div>
                 </>
@@ -725,44 +725,44 @@ export default function IntegrationConfigModal({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-gray-700">Zomato POS ID</label>
+                      <label className="text-xs font-bold text-foreground">Zomato POS ID</label>
                       <input
                         type="text"
                         placeholder="e.g. POS-RESTRO-001"
                         value={aggPosId}
                         onChange={(e) => setAggPosId(e.target.value)}
-                        className="w-full text-xs px-3 py-2 rounded-lg border border-gray-300"
+                        className="w-full text-xs px-3 py-2 rounded-lg border border-border"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-gray-700">Merchant / Entity ID</label>
+                      <label className="text-xs font-bold text-foreground">Merchant / Entity ID</label>
                       <input
                         type="text"
                         placeholder="e.g. ZOM-MERCHANT-19284"
                         value={aggMerchantId}
                         onChange={(e) => setAggMerchantId(e.target.value)}
-                        className="w-full text-xs px-3 py-2 rounded-lg border border-gray-300"
+                        className="w-full text-xs px-3 py-2 rounded-lg border border-border"
                       />
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-gray-700">API Key / Authentication Token</label>
+                    <label className="text-xs font-bold text-foreground">API Key / Authentication Token</label>
                     <input
                       type="password"
                       placeholder="Enter live Zomato API key or bearer token"
                       value={aggApiKey}
                       onChange={(e) => setAggApiKey(e.target.value)}
-                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-gray-300"
+                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-border"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-gray-700">Webhook Secret / Bearer Token</label>
+                    <label className="text-xs font-bold text-foreground">Webhook Secret / Bearer Token</label>
                     <input
                       type="password"
                       placeholder="HMAC secret or static bearer token"
                       value={aggWebhookSecret}
                       onChange={(e) => setAggWebhookSecret(e.target.value)}
-                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-gray-300"
+                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-border"
                     />
                   </div>
                 </>
@@ -773,7 +773,7 @@ export default function IntegrationConfigModal({
                   type="button"
                   onClick={() => handleSaveAggregator(provider.toUpperCase() as any)}
                   disabled={actionLoading}
-                  className="flex-1 py-2.5 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {actionLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                   Save Credentials
@@ -781,7 +781,7 @@ export default function IntegrationConfigModal({
 
                 <a
                   href="/app/integrations/online"
-                  className="px-4 py-2.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition flex items-center gap-1.5"
+                  className="px-4 py-2.5 rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-xs font-bold text-foreground transition flex items-center gap-1.5"
                 >
                   Outlet Mapping Console →
                 </a>
@@ -792,30 +792,30 @@ export default function IntegrationConfigModal({
           {/* ACCOUNTING EXPORT */}
           {provider === "accounting" && (
             <div className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-purple-50 border border-purple-200 space-y-1 text-xs text-purple-900">
+              <div className="p-3.5 rounded-xl bg-violet/10 border border-violet/30 space-y-1 text-xs text-violet">
                 <div className="font-bold flex items-center gap-1.5">
-                  <FileSpreadsheet className="w-4 h-4 text-purple-700" />
+                  <FileSpreadsheet className="w-4 h-4 text-violet" />
                   Direct Accounting Ledger Export
                 </div>
-                <p className="text-[11px] text-purple-800 leading-relaxed">
+                <p className="text-[11px] text-violet leading-relaxed">
                   Export verified daily sales, output taxes (CGST 9% + SGST 9%), tender reconciliation (Cash, UPI, Cards), and day-end registers formatted for instant import into TallyPrime or Zoho Books.
                 </p>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700">Target Export Format</label>
+                <label className="text-xs font-bold text-foreground">Target Export Format</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setTallyFormat("TALLY_XML")}
                     className={`p-3 rounded-xl border text-xs font-bold text-left transition cursor-pointer ${
                       tallyFormat === "TALLY_XML"
-                        ? "bg-purple-50 border-purple-600 text-purple-900 ring-1 ring-purple-600"
-                        : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                        ? "bg-violet/10 border-violet text-violet ring-1 ring-violet"
+                        : "border-border text-muted-foreground hover:bg-surface-elevated"
                     }`}
                   >
                     <div className="font-extrabold">Tally Prime XML</div>
-                    <div className="text-[10px] text-gray-500 font-normal mt-0.5">Ready for Import Data &gt; Vouchers</div>
+                    <div className="text-[11px] text-muted-foreground font-normal mt-0.5">Ready for Import Data &gt; Vouchers</div>
                   </button>
 
                   <button
@@ -823,45 +823,45 @@ export default function IntegrationConfigModal({
                     onClick={() => setTallyFormat("CSV")}
                     className={`p-3 rounded-xl border text-xs font-bold text-left transition cursor-pointer ${
                       tallyFormat === "CSV"
-                        ? "bg-purple-50 border-purple-600 text-purple-900 ring-1 ring-purple-600"
-                        : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                        ? "bg-violet/10 border-violet text-violet ring-1 ring-violet"
+                        : "border-border text-muted-foreground hover:bg-surface-elevated"
                     }`}
                   >
                     <div className="font-extrabold">Universal CSV / Excel</div>
-                    <div className="text-[10px] text-gray-500 font-normal mt-0.5">Zoho Books &amp; Spreadsheet Analysis</div>
+                    <div className="text-[11px] text-muted-foreground font-normal mt-0.5">Zoho Books &amp; Spreadsheet Analysis</div>
                   </button>
                 </div>
               </div>
 
               {tallyFormat === "TALLY_XML" && (
-                <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-2 text-xs">
-                  <div className="font-bold text-gray-700">Tally Ledger Mappings</div>
+                <div className="p-3.5 rounded-xl bg-surface-secondary border border-border space-y-2 text-xs">
+                  <div className="font-bold text-foreground">Tally Ledger Mappings</div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
-                      <span className="text-[10px] text-gray-500 block">SALES LEDGER</span>
+                      <span className="text-[11px] text-muted-foreground block">SALES LEDGER</span>
                       <input
                         type="text"
                         value={salesLedger}
                         onChange={(e) => setSalesLedger(e.target.value)}
-                        className="w-full text-xs px-2.5 py-1.5 rounded border border-gray-300 bg-white font-medium"
+                        className="w-full text-xs px-2.5 py-1.5 rounded border border-border bg-surface-secondary font-medium"
                       />
                     </div>
                     <div>
-                      <span className="text-[10px] text-gray-500 block">CGST LEDGER</span>
+                      <span className="text-[11px] text-muted-foreground block">CGST LEDGER</span>
                       <input
                         type="text"
                         value={cgstLedger}
                         onChange={(e) => setCgstLedger(e.target.value)}
-                        className="w-full text-xs px-2.5 py-1.5 rounded border border-gray-300 bg-white font-medium"
+                        className="w-full text-xs px-2.5 py-1.5 rounded border border-border bg-surface-secondary font-medium"
                       />
                     </div>
                     <div>
-                      <span className="text-[10px] text-gray-500 block">SGST LEDGER</span>
+                      <span className="text-[11px] text-muted-foreground block">SGST LEDGER</span>
                       <input
                         type="text"
                         value={sgstLedger}
                         onChange={(e) => setSgstLedger(e.target.value)}
-                        className="w-full text-xs px-2.5 py-1.5 rounded border border-gray-300 bg-white font-medium"
+                        className="w-full text-xs px-2.5 py-1.5 rounded border border-border bg-surface-secondary font-medium"
                       />
                     </div>
                   </div>
@@ -872,7 +872,7 @@ export default function IntegrationConfigModal({
                 type="button"
                 onClick={handleExportAccounting}
                 disabled={actionLoading}
-                className="w-full py-2.5 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {actionLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
                 Generate &amp; Download Today&apos;s Accounting Vouchers
@@ -882,10 +882,10 @@ export default function IntegrationConfigModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-gray-200 bg-gray-50 flex items-center justify-end">
+        <div className="p-4 border-t border-border bg-surface-secondary flex items-center justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition cursor-pointer"
+            className="px-4 py-2 rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-xs font-bold text-foreground transition cursor-pointer"
           >
             Close
           </button>

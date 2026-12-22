@@ -42,16 +42,16 @@ export function LowStockAlertsPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#12141C] p-4 rounded-2xl border border-[#292E3A]">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-4 rounded-2xl border border-border">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
+          <div className="h-10 w-10 rounded-xl bg-warning/15 text-warning flex items-center justify-center shrink-0">
             <AlertTriangle className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-sm font-black text-[#F3F4F6]">
+            <h2 className="text-sm font-black text-foreground">
               Low-Stock &amp; Reorder Alerts ({alertItems.length})
             </h2>
-            <p className="text-xs text-[#9CA3AF]">
+            <p className="text-xs text-muted-foreground">
               Configure reorder levels per product/outlet and replenish suggested quantities.
             </p>
           </div>
@@ -59,7 +59,7 @@ export function LowStockAlertsPanel({
         <button
           type="button"
           onClick={onRefresh}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#191D27] border border-[#292E3A] text-xs font-bold text-[#9CA3AF] hover:text-[#F3F4F6] cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated border border-border text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           <span>Refresh</span>
@@ -67,17 +67,17 @@ export function LowStockAlertsPanel({
       </div>
 
       {alertItems.length === 0 ? (
-        <div className="bg-[#12141C] rounded-3xl border border-[#292E3A] p-10 text-center">
-          <p className="text-sm font-bold text-emerald-400">All stock levels are healthy</p>
-          <p className="text-xs text-[#9CA3AF] mt-1">
+        <div className="bg-surface rounded-2xl border border-border p-10 text-center">
+          <p className="text-sm font-bold text-success">All stock levels are healthy</p>
+          <p className="text-xs text-muted-foreground mt-1">
             No items are currently below their configured reorder level.
           </p>
         </div>
       ) : (
-        <div className="bg-[#12141C] rounded-2xl border border-[#292E3A] overflow-hidden">
+        <div className="bg-surface rounded-2xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#191D27] border-b border-[#292E3A] text-[#9CA3AF] uppercase text-[10px] font-black tracking-wider">
+              <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase text-[11px] font-black tracking-wider">
                 <tr>
                   <th className="py-3 px-4">Product</th>
                   <th className="py-3 px-4">Outlet</th>
@@ -87,7 +87,7 @@ export function LowStockAlertsPanel({
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#292E3A]">
+              <tbody className="divide-y divide-border">
                 {alertItems.map((it) => {
                   const threshold = it.effectiveThreshold ?? it.reorderLevel ?? it.lowStockThreshold ?? 5;
                   const suggested =
@@ -95,23 +95,23 @@ export function LowStockAlertsPanel({
                   const isEditing = editingId === it.id;
 
                   return (
-                    <tr key={it.id} className="hover:bg-[#191D27]/60">
+                    <tr key={it.id} className="hover:bg-surface-elevated">
                       <td className="py-3 px-4">
-                        <div className="font-bold text-[#F3F4F6]">{it.name}</div>
+                        <div className="font-bold text-foreground">{it.name}</div>
                         <span
-                          className={`inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          className={`inline-block mt-0.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${
                             it.isOutOfStock
-                              ? "bg-rose-500/15 text-rose-400"
-                              : "bg-amber-500/15 text-amber-400"
+                              ? "bg-destructive/15 text-destructive"
+                              : "bg-warning/15 text-warning"
                           }`}
                         >
                           {it.isOutOfStock ? "OUT OF STOCK" : "LOW STOCK"}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-[#9CA3AF]">
+                      <td className="py-3 px-4 text-muted-foreground">
                         {it.outlet?.name || "All Outlets"}
                       </td>
-                      <td className="py-3 px-4 font-bold text-[#F3F4F6]">
+                      <td className="py-3 px-4 font-bold text-foreground">
                         {it.currentStock} {it.unit}
                       </td>
                       <td className="py-3 px-4">
@@ -123,13 +123,13 @@ export function LowStockAlertsPanel({
                               step="0.5"
                               value={reorderInput}
                               onChange={(e) => setReorderInput(e.target.value)}
-                              className="w-20 px-2 py-1 rounded-lg bg-[#090A0F] border border-[#292E3A] text-xs text-[#F3F4F6]"
+                              className="w-20 px-2 py-1 rounded-lg bg-background border border-border text-xs text-foreground"
                             />
                             <button
                               type="button"
                               disabled={savingId === it.id}
                               onClick={() => handleSaveReorderLevel(it.id)}
-                              className="p-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer"
+                              className="p-1.5 rounded-lg bg-primary text-primary-foreground cursor-pointer"
                             >
                               <Check className="h-3 w-3" />
                             </button>
@@ -141,20 +141,20 @@ export function LowStockAlertsPanel({
                               setEditingId(it.id);
                               setReorderInput(String(threshold));
                             }}
-                            className="text-[#9CA3AF] hover:text-[#F97316] underline underline-offset-2 cursor-pointer"
+                            className="text-muted-foreground hover:text-primary underline underline-offset-2 cursor-pointer"
                           >
                             {threshold} {it.unit}
                           </button>
                         )}
                       </td>
-                      <td className="py-3 px-4 font-bold text-[#F97316]">
+                      <td className="py-3 px-4 font-bold text-primary">
                         +{suggested} {it.unit}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button
                           type="button"
                           onClick={() => onQuickRestock(it)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold cursor-pointer"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span>Stock IN</span>

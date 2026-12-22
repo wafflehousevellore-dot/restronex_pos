@@ -91,32 +91,32 @@ function VerificationStageList({
             key={key}
             className={`p-3.5 rounded-xl border flex flex-col justify-between space-y-2 ${
               item.isComplete
-                ? "bg-emerald-50/60 border-emerald-200"
+                ? "bg-success/6 border-success/30"
                 : item.status === "APPROVAL_REQUIRED" || item.status === "SECRET_REQUIRED"
-                ? "bg-amber-50/60 border-amber-200"
-                : "bg-gray-50 border-gray-200"
+                ? "bg-warning/6 border-warning/30"
+                : "bg-surface-secondary border-border"
             }`}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-gray-200 text-gray-700 text-[10px] font-bold flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-full bg-surface-elevated text-foreground text-[11px] font-bold flex items-center justify-center shrink-0">
                   {idx + 1}
                 </span>
-                <span className="text-xs font-bold text-[#172B25]">{item.label}</span>
+                <span className="text-xs font-bold text-foreground">{item.label}</span>
               </div>
               <span
-                className={`px-2 py-0.5 text-[10px] uppercase font-bold rounded-full shrink-0 ${
+                className={`px-2 py-0.5 text-[11px] uppercase font-bold rounded-full shrink-0 ${
                   item.isComplete
-                    ? "bg-emerald-100 text-emerald-800"
+                    ? "bg-success/15 text-success"
                     : item.status === "APPROVAL_REQUIRED" || item.status === "SECRET_REQUIRED"
-                    ? "bg-amber-100 text-amber-800"
-                    : "bg-gray-200 text-gray-700"
+                    ? "bg-warning/15 text-warning"
+                    : "bg-surface-elevated text-foreground"
                 }`}
               >
                 {item.status}
               </span>
             </div>
-            <p className="text-[11px] text-gray-600 leading-snug">{item.detail}</p>
+            <p className="text-[11px] text-muted-foreground leading-snug">{item.detail}</p>
           </div>
         );
       })}
@@ -504,14 +504,14 @@ export default function OnlineIntegrationsClient() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-5">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-emerald-500 flex items-center justify-center text-white shadow-md">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-primary/14 flex items-center justify-center text-primary shadow-md">
               <Globe className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-2xl font-black tracking-tight text-[#172B25]">
+              <h1 className="text-2xl font-black tracking-tight text-foreground">
                 Online Ordering Integrations
               </h1>
-              <p className="text-xs sm:text-sm text-gray-500 font-medium">
+              <p className="text-xs sm:text-sm text-muted-foreground font-medium">
                 Connect restaurant delivery platforms to RestroNex POS. Automatically receive online orders, manage kitchen operations and synchronise order statuses.
               </p>
             </div>
@@ -521,7 +521,7 @@ export default function OnlineIntegrationsClient() {
         <div className="flex items-center gap-2">
           <Link
             href="/app/integrations"
-            className="px-3.5 py-2 text-xs font-semibold rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 transition"
+            className="px-3.5 py-2 text-xs font-semibold rounded-lg border border-border text-foreground hover:bg-surface-hover transition"
           >
             ← Integrations Hub
           </Link>
@@ -548,15 +548,15 @@ export default function OnlineIntegrationsClient() {
         <div
           className={`p-4 rounded-xl border flex items-center gap-3 text-sm animate-in fade-in ${
             msg.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              ? "bg-success/10 border-success/30 text-success"
               : msg.type === "error"
-              ? "bg-red-50 border-red-200 text-red-800"
-              : "bg-blue-50 border-blue-200 text-blue-800"
+              ? "bg-destructive/10 border-destructive/30 text-destructive"
+              : "bg-info/10 border-info/30 text-info"
           }`}
         >
-          {msg.type === "success" && <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />}
-          {msg.type === "error" && <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />}
-          {msg.type === "info" && <HelpCircle className="w-5 h-5 shrink-0 text-blue-600" />}
+          {msg.type === "success" && <CheckCircle2 className="w-5 h-5 shrink-0 text-success" />}
+          {msg.type === "error" && <AlertCircle className="w-5 h-5 shrink-0 text-destructive" />}
+          {msg.type === "info" && <HelpCircle className="w-5 h-5 shrink-0 text-info" />}
           <div className="flex-1 font-medium">{msg.text}</div>
           <button onClick={() => setMsg(null)} className="text-xs font-semibold opacity-60 hover:opacity-100">
             Dismiss
@@ -585,19 +585,19 @@ export default function OnlineIntegrationsClient() {
               onClick={() => setActiveTab(tab.key as TabKey)}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap text-xs sm:text-sm ${
                 isActive
-                  ? "bg-[#16845B] text-white font-semibold shadow-xs"
-                  : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                  : "text-muted-foreground hover:text-foreground hover:bg-surface-elevated"
               }`}
             >
               <Icon className="w-4 h-4" />
               <span>{tab.label}</span>
               {tab.status && tab.status === "CONNECTED" && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                <span className="w-2 h-2 rounded-full bg-success shrink-0" />
               )}
               {tab.count !== undefined && (
                 <span
-                  className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${
-                    isActive ? "bg-white/20 text-white" : "bg-gray-200 text-gray-700"
+                  className={`px-1.5 py-0.5 text-[11px] font-bold rounded-full ${
+                    isActive ? "bg-white/30 text-primary-foreground" : "bg-surface-elevated text-foreground"
                   }`}
                 >
                   {tab.count}
@@ -614,47 +614,47 @@ export default function OnlineIntegrationsClient() {
       {activeTab === "overview" && (
         <div className="space-y-6">
           {/* TWO-SCOPE MULTI-TENANT CREDENTIAL ARCHITECTURE NOTICE */}
-          <Card className="border border-indigo-100 bg-gradient-to-r from-indigo-50/70 via-blue-50/50 to-white shadow-2xs">
+          <Card className="border border-info/30 bg-gradient-to-r from-info/7 via-info/6 to-surface shadow-2xs">
             <CardContent className="p-5">
               <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                 <div className="space-y-1.5 max-w-3xl">
-                  <div className="flex items-center gap-2 text-indigo-950 font-black text-xs uppercase tracking-wider">
-                    <Server className="w-4 h-4 text-indigo-700" />
+                  <div className="flex items-center gap-2 text-info font-black text-xs uppercase tracking-wider">
+                    <Server className="w-4 h-4 text-info" />
                     Two-Scope SaaS Credential Architecture
                   </div>
-                  <h3 className="text-base font-bold text-[#172B25]">
+                  <h3 className="text-base font-bold text-foreground">
                     How RestroNex Separates Platform Partnerships from Restaurant Outlets
                   </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">
+                  <p className="text-xs text-muted-foreground leading-relaxed">
                     RestroNex enforces strict credential scoping. As a restaurant owner, you do <strong>not</strong> need to apply as a POS software vendor yourself:
                   </p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                    <div className="p-3 rounded-lg bg-white/90 border border-indigo-100 space-y-1">
-                      <div className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                    <div className="p-3 rounded-lg bg-surface/90 border border-info/30 space-y-1">
+                      <div className="text-xs font-bold text-info flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-info" />
                         Scope 1: RestroNex Vendor Credentials
                       </div>
-                      <p className="text-[11px] text-gray-600">
+                      <p className="text-[11px] text-muted-foreground">
                         Official POS Integration agreements, developer NDAs, and master API partner tokens are secured platform-wide by RestroNex engineering in Super Admin.
                       </p>
                     </div>
-                    <div className="p-3 rounded-lg bg-white/90 border border-blue-100 space-y-1">
-                      <div className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-blue-600" />
+                    <div className="p-3 rounded-lg bg-surface/90 border border-info/30 space-y-1">
+                      <div className="text-xs font-bold text-info flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-info" />
                         Scope 2: Restaurant & Outlet Configuration
                       </div>
-                      <p className="text-[11px] text-gray-600">
+                      <p className="text-[11px] text-muted-foreground">
                         You configure your restaurant listing IDs (Swiggy Store ID / Zomato Res ID), map them to your RestroNex physical branches, and enter merchant credentials if specifically issued.
                       </p>
                     </div>
                   </div>
                 </div>
                 <div className="flex flex-col items-start lg:items-end gap-2 shrink-0">
-                  <div className="px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-xs text-indigo-900 font-bold flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <div className="px-3 py-1.5 rounded-lg bg-surface border border-info/30 text-xs text-info font-bold flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-success" />
                     AES-256 Vault Encrypted
                   </div>
-                  <span className="text-[11px] text-gray-500">
+                  <span className="text-[11px] text-muted-foreground">
                     Tenant Scoped & Audit Logged
                   </span>
                 </div>
@@ -667,21 +667,21 @@ export default function OnlineIntegrationsClient() {
           {/* ------------------------------------------------------------- */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* SWIGGY PROVIDER CARD */}
-            <Card className="border border-orange-200/80 shadow-xs hover:shadow-md transition-all bg-gradient-to-b from-orange-50/30 to-white">
-              <CardHeader className="pb-3 border-b border-orange-100">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-orange-500 text-white flex items-center justify-center font-black text-2xl shadow-sm">
+            <Card className="border border-warning/30 shadow-xs hover:shadow-md transition-all bg-gradient-to-b from-warning/6 to-surface">
+              <CardHeader className="pb-3 border-b border-warning/30">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="w-12 h-12 shrink-0 rounded-2xl bg-warning text-warning-foreground flex items-center justify-center font-black text-2xl shadow-sm">
                       S
                     </div>
                     <div>
-                      <CardTitle className="text-lg font-black text-[#172B25] flex items-center gap-2">
+                      <CardTitle className="text-lg font-black text-foreground flex flex-wrap items-center gap-2">
                         Swiggy
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 text-orange-800">
+                        <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-warning/15 text-warning">
                           Direct Food Delivery
                         </span>
                       </CardTitle>
-                      <p className="text-xs text-gray-600 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Connect your Swiggy restaurant listings to RestroNex POS to receive online orders and manage kitchen operations.
                       </p>
                     </div>
@@ -695,49 +695,49 @@ export default function OnlineIntegrationsClient() {
               <CardContent className="p-5 space-y-4">
                 {/* Metric Summary Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  <div className="p-2.5 rounded-xl bg-white border border-gray-100 text-center">
-                    <div className="text-[10px] uppercase font-bold text-gray-500">Mapped Outlets</div>
-                    <div className="text-base font-black text-[#172B25] mt-0.5">
+                  <div className="p-2.5 rounded-xl bg-surface border border-border text-center">
+                    <div className="text-[11px] uppercase font-bold text-muted-foreground">Mapped Outlets</div>
+                    <div className="text-base font-black text-foreground mt-0.5">
                       {statusData?.stats?.swiggyMappedCount || 0} / {statusData?.stats?.swiggyListingsTarget || 1}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-gray-100 text-center">
-                    <div className="text-[10px] uppercase font-bold text-gray-500">Active Live</div>
-                    <div className="text-base font-black text-emerald-700 mt-0.5">
+                  <div className="p-2.5 rounded-xl bg-surface border border-border text-center">
+                    <div className="text-[11px] uppercase font-bold text-muted-foreground">Active Live</div>
+                    <div className="text-base font-black text-success mt-0.5">
                       {statusData?.dashboard?.swiggy?.activeConnections || 0}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-gray-100 text-center">
-                    <div className="text-[10px] uppercase font-bold text-gray-500">Pending Setup</div>
-                    <div className="text-base font-black text-amber-700 mt-0.5">
+                  <div className="p-2.5 rounded-xl bg-surface border border-border text-center">
+                    <div className="text-[11px] uppercase font-bold text-muted-foreground">Pending Setup</div>
+                    <div className="text-base font-black text-warning mt-0.5">
                       {statusData?.dashboard?.swiggy?.pendingConfigurations || 0}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-gray-100 text-center">
-                    <div className="text-[10px] uppercase font-bold text-gray-500">Failed / Errors</div>
-                    <div className="text-base font-black text-gray-700 mt-0.5">
+                  <div className="p-2.5 rounded-xl bg-surface border border-border text-center">
+                    <div className="text-[11px] uppercase font-bold text-muted-foreground">Failed / Errors</div>
+                    <div className="text-base font-black text-foreground mt-0.5">
                       {statusData?.dashboard?.swiggy?.failedVerificationCount || 0}
                     </div>
                   </div>
                 </div>
 
                 {/* Integration Details info row */}
-                <div className="p-3 rounded-xl bg-gray-50 border border-gray-200/80 text-xs space-y-1.5 text-gray-600">
+                <div className="p-3 rounded-xl bg-surface-secondary border border-border text-xs space-y-1.5 text-muted-foreground">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-700">Webhook Gateway:</span>
-                    <span className="font-mono text-[11px] text-gray-600">/api/webhooks/swiggy</span>
+                    <span className="font-semibold text-foreground">Webhook Gateway:</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">/api/webhooks/swiggy</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-700">Last Received Webhook:</span>
-                    <span className="text-[11px] text-gray-600">
+                    <span className="font-semibold text-foreground">Last Received Webhook:</span>
+                    <span className="text-[11px] text-muted-foreground">
                       {statusData?.dashboard?.swiggy?.lastReceivedWebhook
                         ? new Date(statusData.dashboard.swiggy.lastReceivedWebhook).toLocaleString()
                         : "Awaiting first signed delivery"}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-700">API Credentials Vault:</span>
-                    <span className="text-[11px] font-bold text-indigo-700">
+                    <span className="font-semibold text-foreground">API Credentials Vault:</span>
+                    <span className="text-[11px] font-bold text-info">
                       {statusData?.swiggy?.hasCredentials ? "Configured (AES-256 Encrypted)" : "Not configured"}
                     </span>
                   </div>
@@ -749,7 +749,7 @@ export default function OnlineIntegrationsClient() {
                     size="sm"
                     variant="outline"
                     onClick={() => setActiveTab("swiggy")}
-                    className="text-xs font-bold border-orange-200 hover:bg-orange-50 text-orange-950"
+                    className="text-xs font-bold border-warning/30 hover:bg-warning/18 text-warning"
                   >
                     Setup Guide
                   </Button>
@@ -757,14 +757,14 @@ export default function OnlineIntegrationsClient() {
                     href="https://mcp.swiggy.com/builders/enterprises/"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-800 gap-1"
+                    className="inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold rounded-lg border border-border hover:bg-surface-hover text-foreground gap-1"
                   >
-                    Obtain API <ExternalLink className="w-3 h-3 text-gray-500" />
+                    Obtain API <ExternalLink className="w-3 h-3 text-muted-foreground" />
                   </a>
                   <Button
                     size="sm"
                     onClick={() => setActiveTab("swiggy")}
-                    className="text-xs font-bold bg-[#16845B] hover:bg-[#126b4a] text-white"
+                    className="text-xs font-bold bg-primary hover:bg-primary-hover text-primary-foreground"
                   >
                     Configure
                   </Button>
@@ -781,21 +781,21 @@ export default function OnlineIntegrationsClient() {
             </Card>
 
             {/* ZOMATO PROVIDER CARD */}
-            <Card className="border border-red-200/80 shadow-xs hover:shadow-md transition-all bg-gradient-to-b from-red-50/30 to-white">
-              <CardHeader className="pb-3 border-b border-red-100">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-red-600 text-white flex items-center justify-center font-black text-2xl shadow-sm">
+            <Card className="border border-destructive/30 shadow-xs hover:shadow-md transition-all bg-gradient-to-b from-destructive/6 to-surface">
+              <CardHeader className="pb-3 border-b border-destructive/30">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="w-12 h-12 shrink-0 rounded-2xl bg-destructive text-destructive-foreground flex items-center justify-center font-black text-2xl shadow-sm">
                       Z
                     </div>
                     <div>
-                      <CardTitle className="text-lg font-black text-[#172B25] flex items-center gap-2">
+                      <CardTitle className="text-lg font-black text-foreground flex flex-wrap items-center gap-2">
                         Zomato
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-red-100 text-red-800">
+                        <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-destructive/15 text-destructive">
                           Order Relay & KDS
                         </span>
                       </CardTitle>
-                      <p className="text-xs text-gray-600 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Connect your Zomato restaurant listings to RestroNex POS for automated order processing, menu synchronisation and kitchen management.
                       </p>
                     </div>
@@ -809,49 +809,49 @@ export default function OnlineIntegrationsClient() {
               <CardContent className="p-5 space-y-4">
                 {/* Metric Summary Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  <div className="p-2.5 rounded-xl bg-white border border-gray-100 text-center">
-                    <div className="text-[10px] uppercase font-bold text-gray-500">Mapped Outlets</div>
-                    <div className="text-base font-black text-[#172B25] mt-0.5">
+                  <div className="p-2.5 rounded-xl bg-surface border border-border text-center">
+                    <div className="text-[11px] uppercase font-bold text-muted-foreground">Mapped Outlets</div>
+                    <div className="text-base font-black text-foreground mt-0.5">
                       {statusData?.stats?.zomatoMappedCount || 0} / {statusData?.stats?.zomatoListingsTarget || 1}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-gray-100 text-center">
-                    <div className="text-[10px] uppercase font-bold text-gray-500">Active Live</div>
-                    <div className="text-base font-black text-emerald-700 mt-0.5">
+                  <div className="p-2.5 rounded-xl bg-surface border border-border text-center">
+                    <div className="text-[11px] uppercase font-bold text-muted-foreground">Active Live</div>
+                    <div className="text-base font-black text-success mt-0.5">
                       {statusData?.dashboard?.zomato?.activeConnections || 0}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-gray-100 text-center">
-                    <div className="text-[10px] uppercase font-bold text-gray-500">Pending Setup</div>
-                    <div className="text-base font-black text-amber-700 mt-0.5">
+                  <div className="p-2.5 rounded-xl bg-surface border border-border text-center">
+                    <div className="text-[11px] uppercase font-bold text-muted-foreground">Pending Setup</div>
+                    <div className="text-base font-black text-warning mt-0.5">
                       {statusData?.dashboard?.zomato?.pendingConfigurations || 0}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white border border-gray-100 text-center">
-                    <div className="text-[10px] uppercase font-bold text-gray-500">Failed / Errors</div>
-                    <div className="text-base font-black text-gray-700 mt-0.5">
+                  <div className="p-2.5 rounded-xl bg-surface border border-border text-center">
+                    <div className="text-[11px] uppercase font-bold text-muted-foreground">Failed / Errors</div>
+                    <div className="text-base font-black text-foreground mt-0.5">
                       {statusData?.dashboard?.zomato?.failedVerificationCount || 0}
                     </div>
                   </div>
                 </div>
 
                 {/* Integration Details info row */}
-                <div className="p-3 rounded-xl bg-gray-50 border border-gray-200/80 text-xs space-y-1.5 text-gray-600">
+                <div className="p-3 rounded-xl bg-surface-secondary border border-border text-xs space-y-1.5 text-muted-foreground">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-700">Webhook Gateway:</span>
-                    <span className="font-mono text-[11px] text-gray-600">/api/webhooks/zomato</span>
+                    <span className="font-semibold text-foreground">Webhook Gateway:</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">/api/webhooks/zomato</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-700">Last Received Webhook:</span>
-                    <span className="text-[11px] text-gray-600">
+                    <span className="font-semibold text-foreground">Last Received Webhook:</span>
+                    <span className="text-[11px] text-muted-foreground">
                       {statusData?.dashboard?.zomato?.lastReceivedWebhook
                         ? new Date(statusData.dashboard.zomato.lastReceivedWebhook).toLocaleString()
                         : "Awaiting first signed delivery"}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-700">API Credentials Vault:</span>
-                    <span className="text-[11px] font-bold text-indigo-700">
+                    <span className="font-semibold text-foreground">API Credentials Vault:</span>
+                    <span className="text-[11px] font-bold text-info">
                       {statusData?.zomato?.hasCredentials ? "Configured (AES-256 Encrypted)" : "Not configured"}
                     </span>
                   </div>
@@ -863,7 +863,7 @@ export default function OnlineIntegrationsClient() {
                     size="sm"
                     variant="outline"
                     onClick={() => setActiveTab("zomato")}
-                    className="text-xs font-bold border-red-200 hover:bg-red-50 text-red-950"
+                    className="text-xs font-bold border-destructive/30 hover:bg-destructive/18 text-destructive"
                   >
                     Setup Guide
                   </Button>
@@ -871,14 +871,14 @@ export default function OnlineIntegrationsClient() {
                     href="https://www.zomato.com/developer/integration/"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-800 gap-1"
+                    className="inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold rounded-lg border border-border hover:bg-surface-hover text-foreground gap-1"
                   >
-                    Developer Portal <ExternalLink className="w-3 h-3 text-gray-500" />
+                    Developer Portal <ExternalLink className="w-3 h-3 text-muted-foreground" />
                   </a>
                   <Button
                     size="sm"
                     onClick={() => setActiveTab("zomato")}
-                    className="text-xs font-bold bg-[#16845B] hover:bg-[#126b4a] text-white"
+                    className="text-xs font-bold bg-primary hover:bg-primary-hover text-primary-foreground"
                   >
                     Configure
                   </Button>
@@ -898,14 +898,14 @@ export default function OnlineIntegrationsClient() {
           {/* ------------------------------------------------------------- */}
           {/* RECENT INTEGRATION ERRORS & EXCEPTION QUEUE */}
           {/* ------------------------------------------------------------- */}
-          <Card className="border border-gray-200">
-            <CardHeader className="pb-3 border-b flex flex-row items-center justify-between">
+          <Card className="border border-border">
+            <CardHeader className="pb-3 border-b flex flex-wrap gap-3 flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-sm font-bold text-[#172B25] flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-warning" />
                   Recent Integration Ingestion & Routing Exceptions
                 </CardTitle>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Unmapped Store IDs, unregistered listings, and order payload warnings are isolated here.
                 </p>
               </div>
@@ -920,26 +920,26 @@ export default function OnlineIntegrationsClient() {
             </CardHeader>
             <CardContent className="p-0">
               {statusData?.dashboard?.recentErrors && statusData.dashboard.recentErrors.length > 0 ? (
-                <div className="divide-y divide-gray-100">
+                <div className="divide-y divide-border">
                   {statusData.dashboard.recentErrors.map((err: any) => (
                     <div key={err.id} className="p-3.5 flex items-center justify-between gap-3 text-xs">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`px-1.5 py-0.5 font-bold uppercase rounded-md text-[10px] ${
+                            className={`px-1.5 py-0.5 font-bold uppercase rounded-md text-[11px] ${
                               err.provider === "SWIGGY"
-                                ? "bg-orange-100 text-orange-800"
-                                : "bg-red-100 text-red-800"
+                                ? "bg-warning/15 text-warning"
+                                : "bg-destructive/15 text-destructive"
                             }`}
                           >
                             {err.provider}
                           </span>
-                          <span className="font-bold text-gray-900">{err.errorType}</span>
-                          <span className="text-[11px] text-gray-400">
+                          <span className="font-bold text-foreground">{err.errorType}</span>
+                          <span className="text-[11px] text-muted-foreground">
                             {new Date(err.createdAt).toLocaleTimeString()}
                           </span>
                         </div>
-                        <p className="text-gray-600">{err.reason}</p>
+                        <p className="text-muted-foreground">{err.reason}</p>
                       </div>
                       <Button
                         size="sm"
@@ -953,10 +953,10 @@ export default function OnlineIntegrationsClient() {
                   ))}
                 </div>
               ) : (
-                <div className="p-6 text-center text-xs text-gray-500 space-y-1">
-                  <CheckCircle2 className="w-6 h-6 text-emerald-600 mx-auto" />
-                  <p className="font-semibold text-gray-700">Zero Ingestion Exceptions</p>
-                  <p className="text-gray-500">All inbound aggregator webhooks and store mappings are operating cleanly.</p>
+                <div className="p-6 text-center text-xs text-muted-foreground space-y-1">
+                  <CheckCircle2 className="w-6 h-6 text-success mx-auto" />
+                  <p className="font-semibold text-foreground">Zero Ingestion Exceptions</p>
+                  <p className="text-muted-foreground">All inbound aggregator webhooks and store mappings are operating cleanly.</p>
                 </div>
               )}
             </CardContent>
@@ -969,16 +969,16 @@ export default function OnlineIntegrationsClient() {
       {/* ------------------------------------------------------------- */}
       {activeTab === "swiggy" && (
         <div className="space-y-6">
-          <Card className="border border-orange-200">
-            <CardHeader className="pb-4 border-b bg-gradient-to-r from-orange-50/50 to-white">
+          <Card className="border border-warning/30">
+            <CardHeader className="pb-4 border-b bg-gradient-to-r from-warning/6 to-surface">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-orange-500 text-white flex items-center justify-center font-black text-2xl shadow-sm">
+                  <div className="w-12 h-12 shrink-0 rounded-2xl bg-warning text-warning-foreground flex items-center justify-center font-black text-2xl shadow-sm">
                     S
                   </div>
                   <div>
-                    <h2 className="text-lg font-black text-[#172B25]">Swiggy Official Setup Guide</h2>
-                    <p className="text-xs text-gray-600">
+                    <h2 className="text-lg font-black text-foreground">Swiggy Official Setup Guide</h2>
+                    <p className="text-xs text-muted-foreground">
                       Connect your Swiggy restaurant listings to RestroNex POS to receive online orders and manage kitchen operations.
                     </p>
                   </div>
@@ -991,27 +991,27 @@ export default function OnlineIntegrationsClient() {
 
             <CardContent className="p-6 space-y-8">
               {/* STEP 1 */}
-              <div className="space-y-3 border-l-2 border-orange-500 pl-4">
+              <div className="space-y-3 border-l-2 border-warning pl-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-orange-600 text-white text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-warning text-warning-foreground text-xs font-black flex items-center justify-center shrink-0">
                     1
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Step 1 — Request official integration access
                   </h3>
                 </div>
-                <p className="text-xs text-gray-700 leading-relaxed">
+                <p className="text-xs text-foreground leading-relaxed">
                   This is Swiggy Builders Club&apos;s enterprise application for its commerce MCP platform. It is not confirmed as the merchant-side restaurant POS order-relay API. Contact Swiggy to obtain confirmation and the correct restaurant POS partnership onboarding route.
                 </p>
 
-                <div className="p-3.5 rounded-xl bg-orange-50/70 border border-orange-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="p-3.5 rounded-xl bg-warning/7 border border-warning/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div className="space-y-0.5">
-                    <div className="text-xs font-bold text-orange-950">Swiggy Builders Club Enterprise Portal:</div>
+                    <div className="text-xs font-bold text-warning">Swiggy Builders Club Enterprise Portal:</div>
                     <a
                       href="https://mcp.swiggy.com/builders/enterprises/"
                       target="_blank"
                       rel="noreferrer"
-                      className="text-xs text-orange-800 underline font-mono flex items-center gap-1"
+                      className="text-xs text-warning underline font-mono flex items-center gap-1"
                     >
                       https://mcp.swiggy.com/builders/enterprises/ <ExternalLink className="w-3 h-3" />
                     </a>
@@ -1019,7 +1019,7 @@ export default function OnlineIntegrationsClient() {
                   <div className="flex items-center gap-2 shrink-0">
                     <a
                       href="mailto:builders@swiggy.in?subject=RestroNex%20POS%20Merchant%20Integration%20Request"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover transition shadow-xs"
                     >
                       <Mail className="w-3.5 h-3.5" />
                       Contact Swiggy Partnership Team
@@ -1029,34 +1029,34 @@ export default function OnlineIntegrationsClient() {
               </div>
 
               {/* STEP 2 */}
-              <div className="space-y-3 border-l-2 border-orange-500 pl-4">
+              <div className="space-y-3 border-l-2 border-warning pl-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-orange-600 text-white text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-warning text-warning-foreground text-xs font-black flex items-center justify-center shrink-0">
                     2
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Step 2 — Obtain merchant POS API credentials
                   </h3>
                 </div>
-                <p className="text-xs text-gray-700 leading-relaxed">
+                <p className="text-xs text-foreground leading-relaxed">
                   Obtain merchant-side POS integration approval and official API authentication details directly from the Swiggy partnership team. Do not use consumer MCP OAuth credentials as merchant POS credentials.
                 </p>
-                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-                  <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div className="p-3 rounded-lg bg-warning/10 border border-warning/30 text-xs text-warning flex items-start gap-2">
+                  <ShieldAlert className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                   <p>
                     <strong>Provider Advisory:</strong> Swiggy issues partner API credentials strictly following official merchant POS agreements. These credentials are not self-service or publicly generatable.
                   </p>
                 </div>
 
                 {/* Authorized Configuration Form */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-4">
+                <div className="p-4 rounded-xl bg-surface-secondary border border-border space-y-4">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-gray-500" />
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-muted-foreground" />
                       Authorized Swiggy Merchant POS Credentials (AES-256 Vault)
                     </h4>
                     {statusData?.swiggy?.hasCredentials && (
-                      <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                      <span className="text-[11px] font-bold text-success flex items-center gap-1">
                         <Check className="w-3.5 h-3.5" /> Secured in Database
                       </span>
                     )}
@@ -1085,7 +1085,7 @@ export default function OnlineIntegrationsClient() {
                         <button
                           type="button"
                           onClick={() => setShowSwiggySecret(!showSwiggySecret)}
-                          className="absolute right-2.5 top-2.5 text-gray-400 hover:text-gray-600"
+                          className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-muted-foreground"
                         >
                           {showSwiggySecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
@@ -1113,14 +1113,14 @@ export default function OnlineIntegrationsClient() {
                   </div>
 
                   <div className="flex items-center justify-between pt-2">
-                    <p className="text-[11px] text-gray-500">
+                    <p className="text-[11px] text-muted-foreground">
                       Stored encrypted at rest on server. Never returned in plaintext to browser responses.
                     </p>
                     <Button
                       size="sm"
                       onClick={() => handleSaveConnection("SWIGGY")}
                       disabled={actionLoading}
-                      className="bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-semibold"
+                      className="bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold"
                     >
                       Save Swiggy Credentials
                     </Button>
@@ -1129,20 +1129,20 @@ export default function OnlineIntegrationsClient() {
               </div>
 
               {/* STEP 3 */}
-              <div className="space-y-3 border-l-2 border-orange-500 pl-4">
+              <div className="space-y-3 border-l-2 border-warning pl-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-orange-600 text-white text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-warning text-warning-foreground text-xs font-black flex items-center justify-center shrink-0">
                     3
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Step 3 — Obtain Swiggy Store ID
                   </h3>
                 </div>
-                <p className="text-xs text-gray-700 leading-relaxed">
+                <p className="text-xs text-foreground leading-relaxed">
                   Ask Swiggy&apos;s restaurant partner/account manager or approved POS integration team for the correct external restaurant/store ID for each listing.
                 </p>
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
-                  <div className="text-xs font-bold text-gray-800">
+                <div className="p-4 rounded-xl bg-surface-secondary border border-border space-y-3">
+                  <div className="text-xs font-bold text-foreground">
                     Quick Assign Store ID to RestroNex Outlet:
                   </div>
                   <form onSubmit={handleMapOutlet} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1151,7 +1151,7 @@ export default function OnlineIntegrationsClient() {
                       <select
                         value={mapOutletId}
                         onChange={(e) => setMapOutletId(e.target.value)}
-                        className="w-full text-xs rounded-lg border border-gray-300 px-3 py-2 bg-white"
+                        className="w-full text-xs rounded-lg border border-border px-3 py-2 bg-surface-secondary"
                       >
                         {outletMappings.map((o) => (
                           <option key={o.outletId} value={o.outletId}>
@@ -1176,7 +1176,7 @@ export default function OnlineIntegrationsClient() {
                       <Button
                         type="submit"
                         disabled={actionLoading}
-                        className="w-full text-xs font-semibold bg-orange-600 hover:bg-orange-700 text-white"
+                        className="w-full text-xs font-semibold bg-primary hover:bg-primary-hover text-primary-foreground"
                       >
                         Save Store Mapping
                       </Button>
@@ -1186,23 +1186,23 @@ export default function OnlineIntegrationsClient() {
               </div>
 
               {/* STEP 4 */}
-              <div className="space-y-3 border-l-2 border-orange-500 pl-4">
+              <div className="space-y-3 border-l-2 border-warning pl-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-orange-600 text-white text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-warning text-warning-foreground text-xs font-black flex items-center justify-center shrink-0">
                     4
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Step 4 — Complete outlet mapping
                   </h3>
                 </div>
-                <p className="text-xs text-gray-700 leading-relaxed">
+                <p className="text-xs text-foreground leading-relaxed">
                   Every Swiggy store ID must be mapped to a corresponding RestroNex physical outlet. Multiple mappings per restaurant tenant are supported.
                 </p>
 
                 {/* Outlet mappings preview table */}
-                <div className="rounded-xl border border-gray-200 overflow-hidden">
+                <div className="rounded-xl border border-border overflow-hidden">
                   <table className="w-full text-xs text-left">
-                    <thead className="bg-gray-50 border-b text-gray-600 font-bold">
+                    <thead className="bg-surface-secondary border-b text-muted-foreground font-bold">
                       <tr>
                         <th className="p-3">RestroNex Business</th>
                         <th className="p-3">RestroNex Outlet</th>
@@ -1211,28 +1211,28 @@ export default function OnlineIntegrationsClient() {
                         <th className="p-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-border">
                       {outletMappings.flatMap((o) =>
                         o.mappings
                           .filter((m: any) => m.provider === "SWIGGY")
                           .map((m: any) => (
-                            <tr key={m.id} className="hover:bg-gray-50/50">
-                              <td className="p-3 font-semibold text-[#172B25]">
+                            <tr key={m.id} className="hover:bg-surface-elevated">
+                              <td className="p-3 font-semibold text-foreground">
                                 {statusData?.businessStructure?.brandName || "Restaurant Brand"}
                               </td>
                               <td className="p-3">
-                                <div className="font-bold text-[#172B25]">{o.outletName}</div>
-                                <div className="text-[10px] text-gray-500">{o.outletAddress}</div>
+                                <div className="font-bold text-foreground">{o.outletName}</div>
+                                <div className="text-[11px] text-muted-foreground">{o.outletAddress}</div>
                               </td>
-                              <td className="p-3 font-mono font-bold text-orange-950">
+                              <td className="p-3 font-mono font-bold text-warning">
                                 {m.providerStoreId}
                               </td>
                               <td className="p-3">
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                                     m.isOnline
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : "bg-gray-100 text-gray-700"
+                                      ? "bg-success/15 text-success"
+                                      : "bg-surface-secondary text-foreground"
                                   }`}
                                 >
                                   {m.isOnline ? "ACTIVE MAPPED" : "OFFLINE"}
@@ -1241,7 +1241,7 @@ export default function OnlineIntegrationsClient() {
                               <td className="p-3 text-right">
                                 <button
                                   onClick={() => handleUnmapOutlet(o.outletId, "SWIGGY")}
-                                  className="text-red-600 hover:text-red-800 font-bold text-xs"
+                                  className="text-destructive hover:text-destructive font-bold text-xs"
                                 >
                                   Disconnect
                                 </button>
@@ -1251,7 +1251,7 @@ export default function OnlineIntegrationsClient() {
                       )}
                       {outletMappings.every((o) => !o.mappings.some((m: any) => m.provider === "SWIGGY")) && (
                         <tr>
-                          <td colSpan={5} className="p-4 text-center text-gray-500 italic">
+                          <td colSpan={5} className="p-4 text-center text-muted-foreground italic">
                             No Swiggy store listings mapped yet. Use Step 3 above to map your first store ID.
                           </td>
                         </tr>
@@ -1262,30 +1262,30 @@ export default function OnlineIntegrationsClient() {
               </div>
 
               {/* STEP 5 */}
-              <div className="space-y-3 border-l-2 border-orange-500 pl-4">
+              <div className="space-y-3 border-l-2 border-warning pl-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-orange-600 text-white text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-warning text-warning-foreground text-xs font-black flex items-center justify-center shrink-0">
                     5
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Step 5 — Verify connection
                   </h3>
                 </div>
-                <p className="text-xs text-gray-700 leading-relaxed">
+                <p className="text-xs text-foreground leading-relaxed">
                   Only mark Connected when the official integration has been approved, valid credentials have been configured and a real provider verification succeeds. Until then, display: <strong>&ldquo;Partner approval required&rdquo;</strong>.
                 </p>
 
                 {/* Verification matrix card */}
-                <div className="p-4 rounded-xl bg-orange-50/50 border border-orange-200 space-y-3">
+                <div className="p-4 rounded-xl bg-warning/6 border border-warning/30 space-y-3">
                   <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold text-orange-950">
+                    <div className="text-xs font-bold text-warning">
                       Live Verification Status:
                     </div>
                     <Button
                       size="sm"
                       onClick={() => handleTestVerification("SWIGGY")}
                       disabled={actionLoading}
-                      className="bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold"
+                      className="bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold"
                     >
                       Run Provider Verification Test
                     </Button>
@@ -1295,12 +1295,12 @@ export default function OnlineIntegrationsClient() {
               </div>
 
               {/* DEDICATED WEBHOOK URL FOR ACCOUNT MANAGER */}
-              <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
-                <div className="text-xs font-bold text-gray-800">
+              <div className="p-4 rounded-xl bg-surface-secondary border border-border space-y-2">
+                <div className="text-xs font-bold text-foreground">
                   Swiggy Webhook Delivery Endpoint:
                 </div>
                 <div className="flex items-center gap-2">
-                  <code className="text-xs bg-white px-3 py-1.5 rounded-lg border border-gray-200 font-mono text-gray-800 flex-1 overflow-x-auto">
+                  <code className="text-xs bg-surface px-3 py-1.5 rounded-lg border border-border font-mono text-foreground flex-1 overflow-x-auto">
                     {`${origin}/api/webhooks/swiggy`}
                   </code>
                   <Button
@@ -1312,7 +1312,7 @@ export default function OnlineIntegrationsClient() {
                     {copiedKey === "swiggy_url" ? "Copied!" : "Copy Webhook URL"}
                   </Button>
                 </div>
-                <p className="text-[11px] text-gray-500">
+                <p className="text-[11px] text-muted-foreground">
                   Provide this endpoint to your Swiggy Merchant POC or input it into your Swiggy Developer Portal.
                 </p>
               </div>
@@ -1326,16 +1326,16 @@ export default function OnlineIntegrationsClient() {
       {/* ------------------------------------------------------------- */}
       {activeTab === "zomato" && (
         <div className="space-y-6">
-          <Card className="border border-red-200">
-            <CardHeader className="pb-4 border-b bg-gradient-to-r from-red-50/50 to-white">
+          <Card className="border border-destructive/30">
+            <CardHeader className="pb-4 border-b bg-gradient-to-r from-destructive/6 to-surface">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-red-600 text-white flex items-center justify-center font-black text-2xl shadow-sm">
+                  <div className="w-12 h-12 shrink-0 rounded-2xl bg-destructive text-destructive-foreground flex items-center justify-center font-black text-2xl shadow-sm">
                     Z
                   </div>
                   <div>
-                    <h2 className="text-lg font-black text-[#172B25]">Zomato Official Setup Guide</h2>
-                    <p className="text-xs text-gray-600">
+                    <h2 className="text-lg font-black text-foreground">Zomato Official Setup Guide</h2>
+                    <p className="text-xs text-muted-foreground">
                       Connect your Zomato restaurant listings to RestroNex POS for automated order processing, menu synchronisation and kitchen management.
                     </p>
                   </div>
@@ -1348,9 +1348,9 @@ export default function OnlineIntegrationsClient() {
 
             <CardContent className="p-6 space-y-8">
               {/* OFFICIAL LINKS CALLOUT BANNER */}
-              <div className="p-4 rounded-xl bg-red-50 border border-red-200 space-y-3">
-                <div className="text-xs font-bold text-red-950 flex items-center gap-1.5">
-                  <ExternalLink className="w-4 h-4 text-red-700" />
+              <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/30 space-y-3">
+                <div className="text-xs font-bold text-destructive flex items-center gap-1.5">
+                  <ExternalLink className="w-4 h-4 text-destructive" />
                   Official Zomato POS Developer Documentation & Support Channels:
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
@@ -1358,59 +1358,59 @@ export default function OnlineIntegrationsClient() {
                     href="https://www.zomato.com/developer/integration/"
                     target="_blank"
                     rel="noreferrer"
-                    className="p-2.5 rounded-lg bg-white border border-red-100 hover:border-red-300 font-semibold text-red-900 flex items-center justify-between transition"
+                    className="p-2.5 rounded-lg bg-surface-elevated border border-destructive/30 hover:border-destructive/30 font-semibold text-destructive flex items-center justify-between transition"
                   >
                     <span>POS Developer Platform</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-red-600" />
+                    <ExternalLink className="w-3.5 h-3.5 text-destructive" />
                   </a>
                   <a
                     href="https://www.zomato.com/developer/integration/docs/overview/"
                     target="_blank"
                     rel="noreferrer"
-                    className="p-2.5 rounded-lg bg-white border border-red-100 hover:border-red-300 font-semibold text-red-900 flex items-center justify-between transition"
+                    className="p-2.5 rounded-lg bg-surface-elevated border border-destructive/30 hover:border-destructive/30 font-semibold text-destructive flex items-center justify-between transition"
                   >
                     <span>Integration Overview</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-red-600" />
+                    <ExternalLink className="w-3.5 h-3.5 text-destructive" />
                   </a>
                   <a
                     href="https://www.zomato.com/developer/integration/docs/getting-started/development-for-integration/pre-integration/"
                     target="_blank"
                     rel="noreferrer"
-                    className="p-2.5 rounded-lg bg-white border border-red-100 hover:border-red-300 font-semibold text-red-900 flex items-center justify-between transition"
+                    className="p-2.5 rounded-lg bg-surface-elevated border border-destructive/30 hover:border-destructive/30 font-semibold text-destructive flex items-center justify-between transition"
                   >
                     <span>Pre-Integration Guide</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-red-600" />
+                    <ExternalLink className="w-3.5 h-3.5 text-destructive" />
                   </a>
                   <a
                     href="https://www.zomato.com/developer/integration/docs/getting-started/milestones/"
                     target="_blank"
                     rel="noreferrer"
-                    className="p-2.5 rounded-lg bg-white border border-red-100 hover:border-red-300 font-semibold text-red-900 flex items-center justify-between transition"
+                    className="p-2.5 rounded-lg bg-surface-elevated border border-destructive/30 hover:border-destructive/30 font-semibold text-destructive flex items-center justify-between transition"
                   >
                     <span>Milestones & Guidelines</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-red-600" />
+                    <ExternalLink className="w-3.5 h-3.5 text-destructive" />
                   </a>
                   <a
                     href="mailto:pos-partnership@zomato.com"
-                    className="p-2.5 rounded-lg bg-white border border-red-100 hover:border-red-300 font-semibold text-red-900 flex items-center justify-between transition sm:col-span-2 lg:col-span-1"
+                    className="p-2.5 rounded-lg bg-surface-elevated border border-destructive/30 hover:border-destructive/30 font-semibold text-destructive flex items-center justify-between transition sm:col-span-2 lg:col-span-1"
                   >
                     <span>pos-partnership@zomato.com</span>
-                    <Mail className="w-3.5 h-3.5 text-red-600" />
+                    <Mail className="w-3.5 h-3.5 text-destructive" />
                   </a>
                 </div>
               </div>
 
               {/* STEP 1 */}
-              <div className="space-y-3 border-l-2 border-red-600 pl-4">
+              <div className="space-y-3 border-l-2 border-destructive pl-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-red-600 text-white text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-destructive text-destructive-foreground text-xs font-black flex items-center justify-center shrink-0">
                     1
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Step 1 — Apply for POS integration
                   </h3>
                 </div>
-                <p className="text-xs text-gray-700 leading-relaxed">
+                <p className="text-xs text-foreground leading-relaxed">
                   RestroNex must complete Zomato&apos;s POS vendor onboarding process, including the required forms and NDA. Zomato will assign a point of contact.
                 </p>
                 <div>
@@ -1418,7 +1418,7 @@ export default function OnlineIntegrationsClient() {
                     href="https://www.zomato.com/developer/integration/"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg bg-red-600 text-white hover:bg-red-700 transition shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/85 transition shadow-xs"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Open Zomato POS Developer Platform
@@ -1427,28 +1427,28 @@ export default function OnlineIntegrationsClient() {
               </div>
 
               {/* STEP 2 */}
-              <div className="space-y-3 border-l-2 border-red-600 pl-4">
+              <div className="space-y-3 border-l-2 border-destructive pl-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-red-600 text-white text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-destructive text-destructive-foreground text-xs font-black flex items-center justify-center shrink-0">
                     2
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Step 2 — Obtain Zomato API credentials
                   </h3>
                 </div>
-                <p className="text-xs text-gray-700 leading-relaxed">
+                <p className="text-xs text-foreground leading-relaxed">
                   Zomato&apos;s POS point of contact provides the POS ID and API authentication credentials after the vendor onboarding and configuration process. Do not allow restaurants to assume they can generate these credentials independently.
                 </p>
 
                 {/* Authorized Configuration Form */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-4">
+                <div className="p-4 rounded-xl bg-surface-secondary border border-border space-y-4">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-gray-500" />
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-muted-foreground" />
                       Authorized Zomato POS Credentials (AES-256 Vault)
                     </h4>
                     {statusData?.zomato?.hasCredentials && (
-                      <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                      <span className="text-[11px] font-bold text-success flex items-center gap-1">
                         <Check className="w-3.5 h-3.5" /> Secured in Database
                       </span>
                     )}
@@ -1477,7 +1477,7 @@ export default function OnlineIntegrationsClient() {
                         <button
                           type="button"
                           onClick={() => setShowZomatoSecret(!showZomatoSecret)}
-                          className="absolute right-2.5 top-2.5 text-gray-400 hover:text-gray-600"
+                          className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-muted-foreground"
                         >
                           {showZomatoSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
@@ -1505,14 +1505,14 @@ export default function OnlineIntegrationsClient() {
                   </div>
 
                   <div className="flex items-center justify-between pt-2">
-                    <p className="text-[11px] text-gray-500">
+                    <p className="text-[11px] text-muted-foreground">
                       Stored encrypted at rest on server. Never exposed to browser logs or frontend state.
                     </p>
                     <Button
                       size="sm"
                       onClick={() => handleSaveConnection("ZOMATO")}
                       disabled={actionLoading}
-                      className="bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-semibold"
+                      className="bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold"
                     >
                       Save Zomato Credentials
                     </Button>
@@ -1521,20 +1521,20 @@ export default function OnlineIntegrationsClient() {
               </div>
 
               {/* STEP 3 */}
-              <div className="space-y-3 border-l-2 border-red-600 pl-4">
+              <div className="space-y-3 border-l-2 border-destructive pl-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-red-600 text-white text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-destructive text-destructive-foreground text-xs font-black flex items-center justify-center shrink-0">
                     3
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Step 3 — Obtain Zomato Restaurant ID / Store ID
                   </h3>
                 </div>
-                <p className="text-xs text-gray-700 leading-relaxed">
+                <p className="text-xs text-foreground leading-relaxed">
                   During testing, Zomato provides the test restaurant/store ID to the POS vendor. For live restaurants, confirm the correct Zomato restaurant ID (res_id) and mapping with the Zomato POC or approved restaurant integration process.
                 </p>
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
-                  <div className="text-xs font-bold text-gray-800">
+                <div className="p-4 rounded-xl bg-surface-secondary border border-border space-y-3">
+                  <div className="text-xs font-bold text-foreground">
                     Quick Assign Zomato Res ID to RestroNex Outlet:
                   </div>
                   <form onSubmit={handleMapOutlet} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1543,7 +1543,7 @@ export default function OnlineIntegrationsClient() {
                       <select
                         value={mapOutletId}
                         onChange={(e) => setMapOutletId(e.target.value)}
-                        className="w-full text-xs rounded-lg border border-gray-300 px-3 py-2 bg-white"
+                        className="w-full text-xs rounded-lg border border-border px-3 py-2 bg-surface-secondary"
                       >
                         {outletMappings.map((o) => (
                           <option key={o.outletId} value={o.outletId}>
@@ -1568,7 +1568,7 @@ export default function OnlineIntegrationsClient() {
                       <Button
                         type="submit"
                         disabled={actionLoading}
-                        className="w-full text-xs font-semibold bg-red-600 hover:bg-red-700 text-white"
+                        className="w-full text-xs font-semibold bg-destructive hover:bg-destructive/85 text-destructive-foreground"
                       >
                         Save Zomato Res ID
                       </Button>
@@ -1578,23 +1578,23 @@ export default function OnlineIntegrationsClient() {
               </div>
 
               {/* STEP 4 */}
-              <div className="space-y-3 border-l-2 border-red-600 pl-4">
+              <div className="space-y-3 border-l-2 border-destructive pl-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-red-600 text-white text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-destructive text-destructive-foreground text-xs font-black flex items-center justify-center shrink-0">
                     4
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Step 4 — Map Zomato outlets
                   </h3>
                 </div>
-                <p className="text-xs text-gray-700 leading-relaxed">
+                <p className="text-xs text-foreground leading-relaxed">
                   Map each physical branch to its respective Zomato Res ID. Multiple Zomato listings and multiple physical outlets are supported simultaneously.
                 </p>
 
                 {/* Outlet mappings preview table */}
-                <div className="rounded-xl border border-gray-200 overflow-hidden">
+                <div className="rounded-xl border border-border overflow-hidden">
                   <table className="w-full text-xs text-left">
-                    <thead className="bg-gray-50 border-b text-gray-600 font-bold">
+                    <thead className="bg-surface-secondary border-b text-muted-foreground font-bold">
                       <tr>
                         <th className="p-3">RestroNex Business</th>
                         <th className="p-3">RestroNex Outlet</th>
@@ -1603,28 +1603,28 @@ export default function OnlineIntegrationsClient() {
                         <th className="p-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-border">
                       {outletMappings.flatMap((o) =>
                         o.mappings
                           .filter((m: any) => m.provider === "ZOMATO")
                           .map((m: any) => (
-                            <tr key={m.id} className="hover:bg-gray-50/50">
-                              <td className="p-3 font-semibold text-[#172B25]">
+                            <tr key={m.id} className="hover:bg-surface-elevated">
+                              <td className="p-3 font-semibold text-foreground">
                                 {statusData?.businessStructure?.brandName || "Restaurant Brand"}
                               </td>
                               <td className="p-3">
-                                <div className="font-bold text-[#172B25]">{o.outletName}</div>
-                                <div className="text-[10px] text-gray-500">{o.outletAddress}</div>
+                                <div className="font-bold text-foreground">{o.outletName}</div>
+                                <div className="text-[11px] text-muted-foreground">{o.outletAddress}</div>
                               </td>
-                              <td className="p-3 font-mono font-bold text-red-950">
+                              <td className="p-3 font-mono font-bold text-destructive">
                                 {m.providerStoreId}
                               </td>
                               <td className="p-3">
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                                     m.isOnline
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : "bg-gray-100 text-gray-700"
+                                      ? "bg-success/15 text-success"
+                                      : "bg-surface-secondary text-foreground"
                                   }`}
                                 >
                                   {m.isOnline ? "ACTIVE MAPPED" : "OFFLINE"}
@@ -1633,7 +1633,7 @@ export default function OnlineIntegrationsClient() {
                               <td className="p-3 text-right">
                                 <button
                                   onClick={() => handleUnmapOutlet(o.outletId, "ZOMATO")}
-                                  className="text-red-600 hover:text-red-800 font-bold text-xs"
+                                  className="text-destructive hover:text-destructive font-bold text-xs"
                                 >
                                   Disconnect
                                 </button>
@@ -1643,7 +1643,7 @@ export default function OnlineIntegrationsClient() {
                       )}
                       {outletMappings.every((o) => !o.mappings.some((m: any) => m.provider === "ZOMATO")) && (
                         <tr>
-                          <td colSpan={5} className="p-4 text-center text-gray-500 italic">
+                          <td colSpan={5} className="p-4 text-center text-muted-foreground italic">
                             No Zomato restaurant listings mapped yet. Use Step 3 above to map your first Res ID.
                           </td>
                         </tr>
@@ -1654,30 +1654,30 @@ export default function OnlineIntegrationsClient() {
               </div>
 
               {/* STEP 5 */}
-              <div className="space-y-3 border-l-2 border-red-600 pl-4">
+              <div className="space-y-3 border-l-2 border-destructive pl-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-red-600 text-white text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-destructive text-destructive-foreground text-xs font-black flex items-center justify-center shrink-0">
                     5
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Step 5 — Verify connection
                   </h3>
                 </div>
-                <p className="text-xs text-gray-700 leading-relaxed">
+                <p className="text-xs text-foreground leading-relaxed">
                   Test only against official approved endpoints using real credentials. Never display Connected simply because fields were filled.
                 </p>
 
                 {/* Verification matrix card */}
-                <div className="p-4 rounded-xl bg-red-50/50 border border-red-200 space-y-3">
+                <div className="p-4 rounded-xl bg-destructive/6 border border-destructive/30 space-y-3">
                   <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold text-red-950">
+                    <div className="text-xs font-bold text-destructive">
                       Live Verification Status:
                     </div>
                     <Button
                       size="sm"
                       onClick={() => handleTestVerification("ZOMATO")}
                       disabled={actionLoading}
-                      className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+                      className="bg-destructive hover:bg-destructive/85 text-destructive-foreground text-xs font-bold"
                     >
                       Run Provider Verification Test
                     </Button>
@@ -1687,12 +1687,12 @@ export default function OnlineIntegrationsClient() {
               </div>
 
               {/* DEDICATED WEBHOOK URL FOR ZOMATO DASHBOARD */}
-              <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
-                <div className="text-xs font-bold text-gray-800">
+              <div className="p-4 rounded-xl bg-surface-secondary border border-border space-y-2">
+                <div className="text-xs font-bold text-foreground">
                   Zomato Webhook Delivery Endpoint:
                 </div>
                 <div className="flex items-center gap-2">
-                  <code className="text-xs bg-white px-3 py-1.5 rounded-lg border border-gray-200 font-mono text-gray-800 flex-1 overflow-x-auto">
+                  <code className="text-xs bg-surface px-3 py-1.5 rounded-lg border border-border font-mono text-foreground flex-1 overflow-x-auto">
                     {`${origin}/api/webhooks/zomato`}
                   </code>
                   <Button
@@ -1704,7 +1704,7 @@ export default function OnlineIntegrationsClient() {
                     {copiedKey === "zomato_url" ? "Copied!" : "Copy Webhook URL"}
                   </Button>
                 </div>
-                <p className="text-[11px] text-gray-500">
+                <p className="text-[11px] text-muted-foreground">
                   Configure this Relay URL in your Zomato Merchant Dashboard or share it with your assigned POS Integration POC.
                 </p>
               </div>
@@ -1719,15 +1719,15 @@ export default function OnlineIntegrationsClient() {
       {activeTab === "outlets" && (
         <div className="space-y-6">
           {/* Brand Multi-Outlet Architecture Card */}
-          <Card className="border border-blue-200 bg-blue-50/40">
+          <Card className="border border-info/30 bg-info/6">
             <CardContent className="p-4">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-2">
-                    <Store className="w-4 h-4 text-blue-700" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-info flex items-center gap-2">
+                    <Store className="w-4 h-4 text-info" />
                     Brand Multi-Outlet Listing Architecture ({statusData?.businessStructure?.brandName || "Restaurant Brand"})
                   </h4>
-                  <p className="text-xs text-blue-800 leading-relaxed">
+                  <p className="text-xs text-info leading-relaxed">
                     Brand topology: <strong>{statusData?.stats?.physicalOutletsCount || 1} physical {statusData?.stats?.physicalOutletsCount === 1 ? "outlet" : "outlets"}</strong> and <strong>{statusData?.stats?.totalListingsTarget || (statusData?.stats?.physicalOutletsCount || 1) * 2} external listing slots</strong>
                     <span className="block mt-1">
                       • <strong>Swiggy ({statusData?.stats?.swiggyListingsTarget || statusData?.stats?.physicalOutletsCount || 1} Listings)</strong>: 1-to-1 Store ID mapped to physical outlets.
@@ -1737,12 +1737,12 @@ export default function OnlineIntegrationsClient() {
                     </span>
                   </p>
                 </div>
-                <div className="px-3.5 py-2 rounded-xl bg-white border border-blue-200 text-left sm:text-right shrink-0">
-                  <div className="text-[10px] font-bold uppercase text-gray-500">Mapping Progress</div>
-                  <div className="text-lg font-black text-blue-900">
+                <div className="px-3.5 py-2 rounded-xl bg-surface border border-info/30 text-left sm:text-right shrink-0">
+                  <div className="text-[11px] font-bold uppercase text-muted-foreground">Mapping Progress</div>
+                  <div className="text-lg font-black text-info">
                     {statusData?.stats?.mappedListingsCount || 0} / {statusData?.stats?.totalListingsTarget || 2} Listings
                   </div>
-                  <div className="text-[11px] text-gray-500">
+                  <div className="text-[11px] text-muted-foreground">
                     {statusData?.stats?.physicalOutletsCount || 1} Physical Outlets
                   </div>
                 </div>
@@ -1751,10 +1751,10 @@ export default function OnlineIntegrationsClient() {
           </Card>
 
           {/* Add Mapping Form */}
-          <Card className="border border-gray-200">
+          <Card className="border border-border">
             <CardHeader className="pb-3 border-b">
-              <CardTitle className="text-sm font-bold text-[#172B25] flex items-center gap-2">
-                <Store className="w-4 h-4 text-emerald-600" />
+              <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+                <Store className="w-4 h-4 text-success" />
                 Map Outlet to Swiggy or Zomato Store ID
               </CardTitle>
             </CardHeader>
@@ -1765,7 +1765,7 @@ export default function OnlineIntegrationsClient() {
                   <select
                     value={mapOutletId}
                     onChange={(e) => setMapOutletId(e.target.value)}
-                    className="w-full text-xs rounded-lg border border-gray-300 px-3 py-2 bg-white"
+                    className="w-full text-xs rounded-lg border border-border px-3 py-2 bg-surface-secondary"
                   >
                     {outletMappings.map((o) => (
                       <option key={o.outletId} value={o.outletId}>
@@ -1779,7 +1779,7 @@ export default function OnlineIntegrationsClient() {
                   <select
                     value={mapProvider}
                     onChange={(e) => setMapProvider(e.target.value as "SWIGGY" | "ZOMATO")}
-                    className="w-full text-xs rounded-lg border border-gray-300 px-3 py-2 bg-white"
+                    className="w-full text-xs rounded-lg border border-border px-3 py-2 bg-surface-secondary"
                   >
                     <option value="SWIGGY">Swiggy (Store ID)</option>
                     <option value="ZOMATO">Zomato (Res ID)</option>
@@ -1807,7 +1807,7 @@ export default function OnlineIntegrationsClient() {
                   <Button
                     type="submit"
                     disabled={actionLoading}
-                    className="w-full text-xs font-semibold bg-[#16845B] hover:bg-[#126b4a] text-white"
+                    className="w-full text-xs font-semibold bg-primary hover:bg-primary-hover text-primary-foreground"
                   >
                     Save Mapping
                   </Button>
@@ -1818,23 +1818,23 @@ export default function OnlineIntegrationsClient() {
 
           {/* Outlets Listing Table */}
           <div className="space-y-4">
-            <h3 className="text-sm font-bold text-[#172B25]">Active Outlet Mappings & Controls</h3>
+            <h3 className="text-sm font-bold text-foreground">Active Outlet Mappings & Controls</h3>
             <div className="space-y-4">
               {outletMappings.map((outlet) => (
-                <Card key={outlet.outletId} className="border border-gray-200 shadow-2xs">
-                  <CardHeader className="p-4 bg-gray-50 border-b flex flex-row items-center justify-between">
+                <Card key={outlet.outletId} className="border border-border shadow-2xs">
+                  <CardHeader className="p-4 bg-surface-secondary border-b flex flex-row items-center justify-between">
                     <div>
-                      <div className="text-sm font-bold text-[#172B25] flex items-center gap-2">
-                        <Store className="w-4 h-4 text-emerald-600" />
+                      <div className="text-sm font-bold text-foreground flex items-center gap-2">
+                        <Store className="w-4 h-4 text-success" />
                         {outlet.outletName}
                       </div>
-                      <div className="text-xs text-gray-500">{outlet.outletAddress || "Address on file"}</div>
+                      <div className="text-xs text-muted-foreground">{outlet.outletAddress || "Address on file"}</div>
                     </div>
-                    <span className="text-xs font-bold text-gray-600">
+                    <span className="text-xs font-bold text-muted-foreground">
                       {outlet.mappings.length} Active Mappings
                     </span>
                   </CardHeader>
-                  <CardContent className="p-0 divide-y divide-gray-100">
+                  <CardContent className="p-0 divide-y divide-border">
                     {outlet.mappings.length > 0 ? (
                       outlet.mappings.map((m: any) => (
                         <div key={m.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
@@ -1842,32 +1842,32 @@ export default function OnlineIntegrationsClient() {
                             <span
                               className={`w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
                                 m.provider === "SWIGGY"
-                                  ? "bg-orange-100 text-orange-700"
-                                  : "bg-red-100 text-red-700"
+                                  ? "bg-warning/15 text-warning"
+                                  : "bg-destructive/15 text-destructive"
                               }`}
                             >
                               {m.provider === "SWIGGY" ? "S" : "Z"}
                             </span>
                             <div>
-                              <div className="font-bold text-gray-900 flex items-center gap-2">
+                              <div className="font-bold text-foreground flex items-center gap-2">
                                 <span>{m.provider}</span>
-                                <span className="font-mono text-gray-500">ID: {m.providerStoreId}</span>
+                                <span className="font-mono text-muted-foreground">ID: {m.providerStoreId}</span>
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                                     m.isOnline
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : "bg-gray-100 text-gray-600"
+                                      ? "bg-success/15 text-success"
+                                      : "bg-surface-secondary text-muted-foreground"
                                   }`}
                                 >
                                   {m.isOnline ? "ONLINE" : "OFFLINE"}
                                 </span>
                                 {m.isRushMode && (
-                                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                  <span className="px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-warning/15 text-warning">
                                     RUSH (+15m)
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[11px] text-gray-500">
+                              <div className="text-[11px] text-muted-foreground">
                                 {m.providerStoreName} • Auto-offline on close: {m.autoOfflineOnClose ? "Yes" : "No"}
                               </div>
                             </div>
@@ -1888,7 +1888,7 @@ export default function OnlineIntegrationsClient() {
                               variant="outline"
                               onClick={() => handleToggleRushMode(outlet.outletId, m.provider, m.isRushMode)}
                               disabled={actionLoading}
-                              className={`text-xs h-8 ${m.isRushMode ? "bg-amber-50 text-amber-800 border-amber-300" : ""}`}
+                              className={`text-xs h-8 ${m.isRushMode ? "bg-warning/10 text-warning border-warning/30" : ""}`}
                             >
                               {m.isRushMode ? "Disable Rush" : "Rush Mode"}
                             </Button>
@@ -1897,7 +1897,7 @@ export default function OnlineIntegrationsClient() {
                               variant="ghost"
                               onClick={() => handleUnmapOutlet(outlet.outletId, m.provider)}
                               disabled={actionLoading}
-                              className="text-xs h-8 text-red-600 hover:text-red-700 hover:bg-red-50"
+                              className="text-xs h-8 text-destructive hover:text-destructive hover:bg-destructive/18"
                             >
                               Disconnect
                             </Button>
@@ -1905,7 +1905,7 @@ export default function OnlineIntegrationsClient() {
                         </div>
                       ))
                     ) : (
-                      <div className="p-4 text-xs text-gray-500 italic text-center">
+                      <div className="p-4 text-xs text-muted-foreground italic text-center">
                         No aggregator mappings for this outlet yet. Use the form above to connect Swiggy or Zomato.
                       </div>
                     )}
@@ -1922,14 +1922,14 @@ export default function OnlineIntegrationsClient() {
       {/* ------------------------------------------------------------- */}
       {activeTab === "menu" && (
         <div className="space-y-6">
-          <Card className="border border-gray-200">
+          <Card className="border border-border">
             <CardHeader className="pb-3 border-b flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-base font-bold text-[#172B25] flex items-center gap-2">
-                  <Utensils className="w-4 h-4 text-emerald-600" />
+                <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                  <Utensils className="w-4 h-4 text-success" />
                   Master Catalog to Aggregator Menu Sync
                 </CardTitle>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Push menu items, categories, variants, and price markups to Swiggy & Zomato
                 </p>
               </div>
@@ -1937,14 +1937,14 @@ export default function OnlineIntegrationsClient() {
                 <Button
                   onClick={() => handlePushMenuSync("SWIGGY")}
                   disabled={actionLoading}
-                  className="bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold"
+                  className="bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold"
                 >
                   Push to Swiggy
                 </Button>
                 <Button
                   onClick={() => handlePushMenuSync("ZOMATO")}
                   disabled={actionLoading}
-                  className="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold"
+                  className="bg-destructive hover:bg-destructive/85 text-destructive-foreground text-xs font-semibold"
                 >
                   Push to Zomato
                 </Button>
@@ -1952,7 +1952,7 @@ export default function OnlineIntegrationsClient() {
             </CardHeader>
             <CardContent className="p-6 space-y-6">
               {/* Strategy Controls */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-gray-50 border border-gray-200">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-surface-secondary border border-border">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold">Aggregator Platform</Label>
                   <select
@@ -1962,7 +1962,7 @@ export default function OnlineIntegrationsClient() {
                       setMenuProvider(p);
                       fetchMenuPreview(p, menuStrategy, menuHikeValue);
                     }}
-                    className="w-full text-xs rounded-lg border border-gray-300 px-3 py-2 bg-white"
+                    className="w-full text-xs rounded-lg border border-border px-3 py-2 bg-surface-secondary"
                   >
                     <option value="SWIGGY">Swiggy Menu Catalog</option>
                     <option value="ZOMATO">Zomato Menu Catalog</option>
@@ -1976,7 +1976,7 @@ export default function OnlineIntegrationsClient() {
                       setMenuStrategy(e.target.value);
                       fetchMenuPreview(menuProvider, e.target.value, menuHikeValue);
                     }}
-                    className="w-full text-xs rounded-lg border border-gray-300 px-3 py-2 bg-white"
+                    className="w-full text-xs rounded-lg border border-border px-3 py-2 bg-surface-secondary"
                   >
                     <option value="PERCENTAGE_HIKE">Percentage Markup (+%)</option>
                     <option value="FIXED_HIKE">Fixed Markup (+₹)</option>
@@ -2002,17 +2002,17 @@ export default function OnlineIntegrationsClient() {
               {/* Items Preview Table */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
                     Live Menu Preview ({menuPreview?.totalItems || 0} Items across {menuPreview?.totalCategories || 0} Categories)
                   </h4>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-muted-foreground">
                     Active Markup: {menuStrategy === "PERCENTAGE_HIKE" ? `+${menuHikeValue}%` : menuStrategy === "FIXED_HIKE" ? `+₹${menuHikeValue}` : "Equal to POS"}
                   </span>
                 </div>
 
-                <div className="border border-gray-200 rounded-xl overflow-hidden">
+                <div className="border border-border rounded-xl overflow-hidden">
                   <table className="w-full text-xs text-left">
-                    <thead className="bg-gray-50 border-b text-gray-600 font-bold">
+                    <thead className="bg-surface-secondary border-b text-muted-foreground font-bold">
                       <tr>
                         <th className="p-3">Item Name</th>
                         <th className="p-3">Category</th>
@@ -2021,19 +2021,19 @@ export default function OnlineIntegrationsClient() {
                         <th className="p-3 text-right">86 Stock Toggle</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-border">
                       {menuPreview?.items && menuPreview.items.length > 0 ? (
                         menuPreview.items.slice(0, 15).map((it: any) => (
-                          <tr key={it.id} className="hover:bg-gray-50/50">
+                          <tr key={it.id} className="hover:bg-surface-elevated">
                             <td className="p-3">
-                              <div className="font-bold text-[#172B25]">{it.name}</div>
-                              <div className="text-[10px] text-gray-400">ID: {it.id}</div>
+                              <div className="font-bold text-foreground">{it.name}</div>
+                              <div className="text-[11px] text-muted-foreground">ID: {it.id}</div>
                             </td>
-                            <td className="p-3 text-gray-600">{it.categoryName}</td>
-                            <td className="p-3 font-mono font-medium text-gray-700">
+                            <td className="p-3 text-muted-foreground">{it.categoryName}</td>
+                            <td className="p-3 font-mono font-medium text-foreground">
                               ₹{(it.basePricePaise / 100).toFixed(2)}
                             </td>
-                            <td className="p-3 font-mono font-bold text-emerald-700">
+                            <td className="p-3 font-mono font-bold text-success">
                               ₹{(it.aggregatorPricePaise / 100).toFixed(2)}
                             </td>
                             <td className="p-3 text-right">
@@ -2050,7 +2050,7 @@ export default function OnlineIntegrationsClient() {
                         ))
                       ) : (
                         <tr>
-                          <td colSpan={5} className="p-6 text-center text-gray-500 italic">
+                          <td colSpan={5} className="p-6 text-center text-muted-foreground italic">
                             Loading catalog items...
                           </td>
                         </tr>
@@ -2069,14 +2069,14 @@ export default function OnlineIntegrationsClient() {
       {/* ------------------------------------------------------------- */}
       {activeTab === "orders" && (
         <div className="space-y-6">
-          <Card className="border border-gray-200">
+          <Card className="border border-border">
             <CardHeader className="pb-3 border-b flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-sm font-bold text-[#172B25] flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-600" />
+                <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-warning" />
                   Aggregator Exception Queue & Ingestion Audit
                 </CardTitle>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Orders rejected due to unmapped stores or invalid signatures are captured here for troubleshooting.
                 </p>
               </div>
@@ -2091,45 +2091,45 @@ export default function OnlineIntegrationsClient() {
             </CardHeader>
             <CardContent className="p-0">
               {exceptions.length > 0 ? (
-                <div className="divide-y divide-gray-100">
+                <div className="divide-y divide-border">
                   {exceptions.map((exc) => (
                     <div key={exc.id} className="p-4 space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
                               exc.provider === "SWIGGY"
-                                ? "bg-orange-100 text-orange-800"
-                                : "bg-red-100 text-red-800"
+                                ? "bg-warning/15 text-warning"
+                                : "bg-destructive/15 text-destructive"
                             }`}
                           >
                             {exc.provider}
                           </span>
-                          <span className="text-xs font-bold text-gray-900">{exc.errorType}</span>
+                          <span className="text-xs font-bold text-foreground">{exc.errorType}</span>
                           {exc.externalOrderId && (
-                            <span className="text-xs font-mono text-gray-500">Ref: {exc.externalOrderId}</span>
+                            <span className="text-xs font-mono text-muted-foreground">Ref: {exc.externalOrderId}</span>
                           )}
-                          <span className="text-[11px] text-gray-400">
+                          <span className="text-[11px] text-muted-foreground">
                             {new Date(exc.createdAt).toLocaleString()}
                           </span>
                         </div>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                             exc.isResolved
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-amber-100 text-amber-800"
+                              ? "bg-success/15 text-success"
+                              : "bg-warning/15 text-warning"
                           }`}
                         >
                           {exc.isResolved ? "RESOLVED" : "UNRESOLVED"}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-700">{exc.reason}</p>
+                      <p className="text-xs text-foreground">{exc.reason}</p>
                       {exc.payloadJson && (
-                        <details className="text-[11px] text-gray-500">
-                          <summary className="cursor-pointer hover:underline text-gray-600">
+                        <details className="text-[11px] text-muted-foreground">
+                          <summary className="cursor-pointer hover:underline text-muted-foreground">
                             View Payload Snippet
                           </summary>
-                          <pre className="mt-1 p-2 bg-gray-50 rounded border text-[10px] overflow-x-auto">
+                          <pre className="mt-1 p-2 bg-surface-secondary rounded border text-[11px] overflow-x-auto">
                             {exc.payloadJson.slice(0, 300)}...
                           </pre>
                         </details>
@@ -2138,10 +2138,10 @@ export default function OnlineIntegrationsClient() {
                   ))}
                 </div>
               ) : (
-                <div className="p-8 text-center text-xs text-gray-500 space-y-1">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-                  <p className="font-semibold text-gray-700">Exception Queue is Empty</p>
-                  <p className="text-gray-500">No unmapped store IDs or failed webhook ingestion events recorded.</p>
+                <div className="p-8 text-center text-xs text-muted-foreground space-y-1">
+                  <CheckCircle2 className="w-8 h-8 text-success mx-auto" />
+                  <p className="font-semibold text-foreground">Exception Queue is Empty</p>
+                  <p className="text-muted-foreground">No unmapped store IDs or failed webhook ingestion events recorded.</p>
                 </div>
               )}
             </CardContent>
@@ -2154,14 +2154,14 @@ export default function OnlineIntegrationsClient() {
       {/* ------------------------------------------------------------- */}
       {activeTab === "reconciliation" && (
         <div className="space-y-6">
-          <Card className="border border-gray-200">
+          <Card className="border border-border">
             <CardHeader className="pb-3 border-b flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-base font-bold text-[#172B25] flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-emerald-600" />
+                <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-success" />
                   Aggregator Payout & Order Reconciliation
                 </CardTitle>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Compare aggregator payouts, discounts, commissions, and taxes against RestroNex POS billed orders.
                 </p>
               </div>
@@ -2178,42 +2178,42 @@ export default function OnlineIntegrationsClient() {
             <CardContent className="p-6 space-y-6">
               {/* Summary Metrics */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200">
-                  <div className="text-xs font-bold text-gray-500 uppercase">Gross Volume</div>
-                  <div className="text-xl font-black text-[#172B25] mt-1">
+                <div className="p-4 rounded-xl bg-surface-secondary border border-border">
+                  <div className="text-xs font-bold text-muted-foreground uppercase">Gross Volume</div>
+                  <div className="text-xl font-black text-foreground mt-1">
                     ₹{((reconciliation?.summary?.totalGrossPaise || 0) / 100).toFixed(2)}
                   </div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
                     {reconciliation?.summary?.totalOrders || 0} Total Orders
                   </div>
                 </div>
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200">
-                  <div className="text-xs font-bold text-gray-500 uppercase">Customer Discounts</div>
-                  <div className="text-xl font-black text-amber-700 mt-1">
+                <div className="p-4 rounded-xl bg-surface-secondary border border-border">
+                  <div className="text-xs font-bold text-muted-foreground uppercase">Customer Discounts</div>
+                  <div className="text-xl font-black text-warning mt-1">
                     ₹{((reconciliation?.summary?.totalDiscountsPaise || 0) / 100).toFixed(2)}
                   </div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">Funded by merchant / app</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">Funded by merchant / app</div>
                 </div>
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200">
-                  <div className="text-xs font-bold text-gray-500 uppercase">Est. Commissions</div>
-                  <div className="text-xl font-black text-red-700 mt-1">
+                <div className="p-4 rounded-xl bg-surface-secondary border border-border">
+                  <div className="text-xs font-bold text-muted-foreground uppercase">Est. Commissions</div>
+                  <div className="text-xl font-black text-destructive mt-1">
                     ₹{((reconciliation?.summary?.totalCommissionPaise || 0) / 100).toFixed(2)}
                   </div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">~18% platform commission</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">~18% platform commission</div>
                 </div>
-                <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
-                  <div className="text-xs font-bold text-emerald-800 uppercase">Net Payout Est.</div>
-                  <div className="text-xl font-black text-emerald-800 mt-1">
+                <div className="p-4 rounded-xl bg-success/7 border border-success/30">
+                  <div className="text-xs font-bold text-success uppercase">Net Payout Est.</div>
+                  <div className="text-xl font-black text-success mt-1">
                     ₹{((reconciliation?.summary?.totalNetPayoutPaise || 0) / 100).toFixed(2)}
                   </div>
-                  <div className="text-[11px] text-emerald-700 mt-0.5">Deposited to bank account</div>
+                  <div className="text-[11px] text-success mt-0.5">Deposited to bank account</div>
                 </div>
               </div>
 
               {/* Orders Table */}
-              <div className="border border-gray-200 rounded-xl overflow-hidden">
+              <div className="border border-border rounded-xl overflow-hidden">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-gray-50 border-b text-gray-600 font-bold">
+                  <thead className="bg-surface-secondary border-b text-muted-foreground font-bold">
                     <tr>
                       <th className="p-3">Order ID</th>
                       <th className="p-3">Platform</th>
@@ -2224,28 +2224,28 @@ export default function OnlineIntegrationsClient() {
                       <th className="p-3">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-border">
                     {reconciliation?.rows && reconciliation.rows.length > 0 ? (
                       reconciliation.rows.map((r: any) => (
-                        <tr key={r.providerOrderId} className="hover:bg-gray-50/50">
-                          <td className="p-3 font-mono font-bold text-[#172B25]">{r.providerOrderId}</td>
+                        <tr key={r.providerOrderId} className="hover:bg-surface-elevated">
+                          <td className="p-3 font-mono font-bold text-foreground">{r.providerOrderId}</td>
                           <td className="p-3">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                                 r.provider === "SWIGGY"
-                                  ? "bg-orange-100 text-orange-800"
-                                  : "bg-red-100 text-red-800"
+                                  ? "bg-warning/15 text-warning"
+                                  : "bg-destructive/15 text-destructive"
                               }`}
                             >
                               {r.provider}
                             </span>
                           </td>
                           <td className="p-3 font-mono font-medium">₹{r.grossAmount.toFixed(2)}</td>
-                          <td className="p-3 font-mono text-gray-600">₹{r.taxes.toFixed(2)}</td>
-                          <td className="p-3 font-mono text-red-600">₹{r.commission.toFixed(2)}</td>
-                          <td className="p-3 font-mono font-bold text-emerald-700">₹{r.netPayout.toFixed(2)}</td>
+                          <td className="p-3 font-mono text-muted-foreground">₹{r.taxes.toFixed(2)}</td>
+                          <td className="p-3 font-mono text-destructive">₹{r.commission.toFixed(2)}</td>
+                          <td className="p-3 font-mono font-bold text-success">₹{r.netPayout.toFixed(2)}</td>
                           <td className="p-3">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700">
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-surface-secondary text-foreground">
                               {r.status}
                             </span>
                           </td>
@@ -2253,7 +2253,7 @@ export default function OnlineIntegrationsClient() {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={7} className="p-6 text-center text-gray-500 italic">
+                        <td colSpan={7} className="p-6 text-center text-muted-foreground italic">
                           No settled aggregator orders to display for this period.
                         </td>
                       </tr>

@@ -72,23 +72,23 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             role="status"
             className={cn(
               "pointer-events-auto rounded-2xl border p-4 shadow-lg flex items-start gap-3 animate-in slide-in-from-bottom-2 duration-200 transition-all",
-              t.type === "success" && "bg-white border-[#16845B]/30 text-[#172B25]",
-              t.type === "error" && "bg-white border-red-200 text-[#172B25]",
-              t.type === "warning" && "bg-white border-amber-200 text-[#172B25]",
-              t.type === "info" && "bg-white border-sky-200 text-[#172B25]"
+              t.type === "success" && "bg-surface border-success/30 text-foreground",
+              t.type === "error" && "bg-surface border-destructive/30 text-foreground",
+              t.type === "warning" && "bg-surface border-warning/30 text-foreground",
+              t.type === "info" && "bg-surface border-info/30 text-foreground"
             )}
           >
             <div className="shrink-0 mt-0.5">
-              {t.type === "success" && <CheckCircle2 className="h-5 w-5 text-[#16845B]" />}
-              {t.type === "error" && <AlertCircle className="h-5 w-5 text-red-600" />}
-              {t.type === "warning" && <AlertTriangle className="h-5 w-5 text-amber-600" />}
-              {t.type === "info" && <Info className="h-5 w-5 text-sky-600" />}
+              {t.type === "success" && <CheckCircle2 className="h-5 w-5 text-success" />}
+              {t.type === "error" && <AlertCircle className="h-5 w-5 text-destructive" />}
+              {t.type === "warning" && <AlertTriangle className="h-5 w-5 text-warning" />}
+              {t.type === "info" && <Info className="h-5 w-5 text-info" />}
             </div>
 
             <div className="flex-1 min-w-0 pr-1">
-              <div className="text-xs font-bold text-[#172B25]">{t.title}</div>
+              <div className="text-xs font-bold text-foreground">{t.title}</div>
               {t.description && (
-                <div className="text-[11px] text-[#718078] mt-0.5 leading-relaxed">
+                <div className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
                   {t.description}
                 </div>
               )}
@@ -97,7 +97,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => removeToast(t.id)}
-              className="p-1 rounded-md text-[#718078] hover:text-[#172B25] transition shrink-0"
+              className="p-1 rounded-md text-muted-foreground hover:text-foreground transition shrink-0"
             >
               <X className="h-3.5 w-3.5" />
             </button>

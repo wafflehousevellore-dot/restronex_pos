@@ -89,16 +89,16 @@ export default function OutletTypesSection() {
   ];
 
   return (
-    <section className="py-20 bg-white border-b border-[#E5EBE7]">
+    <section className="py-20 bg-surface border-b border-border">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5EE] text-[#16845B] border border-[#16845B]/20">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-primary/12 text-primary border border-primary/30">
             OUTLET TYPES & FORMATS
           </span>
-          <h2 className="mt-3 text-2xl sm:text-4xl font-black text-[#172B25] tracking-tight">
+          <h2 className="mt-3 text-2xl sm:text-4xl font-black text-foreground tracking-tight">
             Built for All Types of Food Businesses
           </h2>
-          <p className="mt-3 text-sm sm:text-base text-[#718078] leading-relaxed">
+          <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
             Every food service concept has unique operational rhythms. RestroNex provides dedicated workflows designed specifically for your format.
           </p>
         </div>
@@ -110,24 +110,24 @@ export default function OutletTypesSection() {
               <Link
                 key={idx}
                 href={fmt.slug}
-                className="group p-5 rounded-2xl bg-[#F8FAF9] border border-[#E5EBE7] hover:border-[#16845B] hover:bg-white hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+                className="group p-5 rounded-2xl bg-surface-secondary border border-border hover:border-primary hover:bg-surface-elevated hover:shadow-md transition-all duration-300 flex flex-col justify-between"
               >
                 <div>
-                  <div className="h-11 w-11 rounded-xl bg-[#E8F5EE] text-[#16845B] flex items-center justify-center group-hover:bg-[#16845B] group-hover:text-white transition-colors duration-300 mb-4">
+                  <div className="h-11 w-11 rounded-xl bg-primary/12 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-foreground transition-colors duration-300 mb-4 shrink-0">
                     <Icon className="h-5 w-5" />
                   </div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#16845B]">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
                     {fmt.tag}
                   </span>
-                  <h3 className="text-sm font-bold text-[#172B25] mt-1 group-hover:text-[#16845B] transition-colors">
+                  <h3 className="text-sm font-bold text-foreground mt-1 group-hover:text-primary transition-colors">
                     {fmt.name}
                   </h3>
-                  <p className="text-[11px] text-[#718078] mt-2 leading-relaxed">
+                  <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
                     {fmt.desc}
                   </p>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-[#E5EBE7] flex items-center justify-between text-[11px] font-bold text-[#16845B]">
+                <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-[11px] font-bold text-primary">
                   <span>Explore format</span>
                   <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
                 </div>

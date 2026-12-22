@@ -81,8 +81,8 @@ export default function IntegrationSetupGuidesModal({
       title: "Razorpay Payment Gateway Setup",
       subtitle: "Accept Cards, NetBanking, UPI & Wallets with automated server-side reconciliation",
       icon: CreditCard,
-      color: "text-[#16845B]",
-      bgColor: "bg-emerald-50 border-emerald-200",
+      color: "text-primary",
+      bgColor: "bg-success/10 border-success/30",
       totalSteps: 9,
       prerequisites: [
         "Active Registered Business / Merchant entity in India",
@@ -161,8 +161,8 @@ export default function IntegrationSetupGuidesModal({
       title: "Meta WhatsApp Business API Setup",
       subtitle: "Official Meta Cloud API integration for automated digital receipts and customer notifications",
       icon: MessageSquare,
-      color: "text-emerald-600",
-      bgColor: "bg-emerald-50 border-emerald-200",
+      color: "text-success",
+      bgColor: "bg-success/10 border-success/30",
       totalSteps: 10,
       prerequisites: [
         "A dedicated business phone number NOT currently registered on personal WhatsApp app",
@@ -245,8 +245,8 @@ export default function IntegrationSetupGuidesModal({
       title: "Thermal Receipt & Kitchen KOT Printer Setup",
       subtitle: "ESC/POS 80mm & 58mm high-speed printing across Network LAN, USB, and Bluetooth",
       icon: Printer,
-      color: "text-blue-600",
-      bgColor: "bg-blue-50 border-blue-200",
+      color: "text-info",
+      bgColor: "bg-info/10 border-info/30",
       totalSteps: 10,
       prerequisites: [
         "ESC/POS compatible thermal receipt printer (e.g. Epson, Star, TVS, NGX, Everycom, Retsol)",
@@ -324,8 +324,8 @@ export default function IntegrationSetupGuidesModal({
       title: "Swiggy Restaurant POS Integration Guide",
       subtitle: "Official Swiggy Builders Club / Merchant POS Bridge setup, outlet mapping & order relay",
       icon: ShoppingBag,
-      color: "text-orange-600",
-      bgColor: "bg-orange-50 border-orange-200",
+      color: "text-warning",
+      bgColor: "bg-warning/10 border-warning/30",
       totalSteps: 5,
       prerequisites: [
         "Active Swiggy Restaurant Partner listing (partner.swiggy.com)",
@@ -386,8 +386,8 @@ export default function IntegrationSetupGuidesModal({
       title: "Zomato for Business POS Integration Guide",
       subtitle: "Official Zomato Developer Platform setup, NDA milestones, res_id mapping & live sync",
       icon: ShoppingBag,
-      color: "text-red-600",
-      bgColor: "bg-red-50 border-red-200",
+      color: "text-destructive",
+      bgColor: "bg-destructive/10 border-destructive/30",
       totalSteps: 5,
       prerequisites: [
         "Active Zomato for Business merchant account (zomato.com/business)",
@@ -448,8 +448,8 @@ export default function IntegrationSetupGuidesModal({
       title: "Online Ordering (Swiggy & Zomato) Overview",
       subtitle: "Official merchant partner onboarding, multi-outlet store mapping, and menu synchronization",
       icon: ShoppingBag,
-      color: "text-orange-600",
-      bgColor: "bg-orange-50 border-orange-200",
+      color: "text-warning",
+      bgColor: "bg-warning/10 border-warning/30",
       totalSteps: 5,
       prerequisites: [
         "Active Swiggy Restaurant Partner listing (partner.swiggy.com)",
@@ -506,8 +506,8 @@ export default function IntegrationSetupGuidesModal({
       title: "Accounting & ERP Export Setup (Tally / Zoho Books)",
       subtitle: "One-click TallyPrime XML voucher exports, GST tax breakdowns, and daily day-end registers",
       icon: FileSpreadsheet,
-      color: "text-purple-600",
-      bgColor: "bg-purple-50 border-purple-200",
+      color: "text-violet",
+      bgColor: "bg-violet/10 border-violet/30",
       totalSteps: 6,
       prerequisites: [
         "TallyPrime or Tally.ERP 9 installed on accounting PC, or Zoho Books account",
@@ -564,36 +564,36 @@ export default function IntegrationSetupGuidesModal({
   const currentGuideData = guides[activeGuide];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col border border-gray-200 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs animate-in fade-in">
+      <div className="bg-surface rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col border border-border overflow-hidden">
         {/* Modal Header */}
-        <div className="p-5 sm:p-6 border-b border-gray-200 flex items-center justify-between bg-gradient-to-r from-gray-50 to-white">
+        <div className="p-5 sm:p-6 border-b border-border flex items-center justify-between bg-gradient-to-r from-surface-secondary to-surface">
           <div className="flex items-center gap-3">
             <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${currentGuideData.bgColor} ${currentGuideData.color} shadow-xs`}>
               <currentGuideData.icon className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
                   Step-by-Step Self-Service Integration Guide
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-success/15 text-success">
                   Production Ready
                 </span>
               </div>
-              <h2 className="text-xl font-black text-[#172B25]">{currentGuideData.title}</h2>
+              <h2 className="text-xl font-black text-foreground">{currentGuideData.title}</h2>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition cursor-pointer"
+            className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-surface-hover transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Guide Switcher Tabs */}
-        <div className="flex items-center gap-1.5 px-6 pt-3 pb-2 border-b border-gray-100 overflow-x-auto bg-gray-50/50">
+        <div className="flex items-center gap-1.5 px-6 pt-3 pb-2 border-b border-border overflow-x-auto bg-surface-secondary">
           {[
             { key: "razorpay", label: "Razorpay (Payments)", icon: CreditCard },
             { key: "whatsapp", label: "Meta WhatsApp", icon: MessageSquare },
@@ -614,8 +614,8 @@ export default function IntegrationSetupGuidesModal({
                 }}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? "bg-[#16845B] text-white shadow-xs"
-                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:bg-surface-elevated hover:text-foreground"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -628,12 +628,12 @@ export default function IntegrationSetupGuidesModal({
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Prerequisites Banner */}
-          <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
-            <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5 uppercase tracking-wide">
-              <ShieldCheck className="w-4 h-4 text-amber-700" />
+          <div className="p-4 rounded-xl bg-warning/7 border border-warning/30 space-y-2">
+            <div className="text-xs font-bold text-warning flex items-center gap-1.5 uppercase tracking-wide">
+              <ShieldCheck className="w-4 h-4 text-warning" />
               Prerequisites Before You Begin
             </div>
-            <ul className="text-xs text-amber-900/90 space-y-1 list-disc list-inside">
+            <ul className="text-xs text-warning space-y-1 list-disc list-inside">
               {currentGuideData.prerequisites.map((p, idx) => (
                 <li key={idx}>{p}</li>
               ))}
@@ -642,15 +642,15 @@ export default function IntegrationSetupGuidesModal({
 
           {/* Stepper Progress Bar */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-gray-600">
+            <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
               <span>Step {currentStep} of {currentGuideData.totalSteps}</span>
-              <span className="text-[#16845B]">
+              <span className="text-success">
                 {Math.round((currentStep / currentGuideData.totalSteps) * 100)}% Complete
               </span>
             </div>
-            <div className="w-full h-2 rounded-full bg-gray-100 overflow-hidden">
+            <div className="w-full h-2 rounded-full bg-surface-secondary overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-300"
+                className="h-full bg-gradient-to-r from-success to-success transition-all duration-300"
                 style={{ width: `${(currentStep / currentGuideData.totalSteps) * 100}%` }}
               />
             </div>
@@ -660,28 +660,28 @@ export default function IntegrationSetupGuidesModal({
           {(() => {
             const step = currentGuideData.steps[currentStep - 1];
             return (
-              <div className="p-5 sm:p-6 rounded-2xl border border-gray-200 bg-white shadow-xs space-y-4">
+              <div className="p-5 sm:p-6 rounded-2xl border border-border bg-surface shadow-xs space-y-4">
                 <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-[#16845B] text-white font-black text-lg flex items-center justify-center shrink-0 shadow-xs">
+                  <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground font-black text-lg flex items-center justify-center shrink-0 shadow-xs">
                     {step.num}
                   </div>
                   <div className="space-y-1.5 flex-1">
-                    <h3 className="text-lg font-bold text-[#172B25]">{step.title}</h3>
-                    <p className="text-sm text-gray-600 leading-relaxed">{step.body}</p>
+                    <h3 className="text-lg font-bold text-foreground">{step.title}</h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{step.body}</p>
                   </div>
                 </div>
 
                 {/* Optional copyable code / URL */}
                 {step.code && (
-                  <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-1.5">
-                    <div className="text-[11px] font-bold text-gray-500 uppercase">{step.codeLabel || "Endpoint URL"}</div>
+                  <div className="p-3 rounded-xl bg-surface-secondary border border-border space-y-1.5">
+                    <div className="text-[11px] font-bold text-muted-foreground uppercase">{step.codeLabel || "Endpoint URL"}</div>
                     <div className="flex items-center gap-2">
-                      <code className="text-xs bg-white px-3 py-2 rounded-lg border border-gray-200 text-gray-900 font-mono flex-1 overflow-x-auto">
+                      <code className="text-xs bg-surface px-3 py-2 rounded-lg border border-border text-foreground font-mono flex-1 overflow-x-auto">
                         {step.code}
                       </code>
                       <button
                         onClick={() => copyToClipboard(step.code!, step.codeLabel || "URL")}
-                        className="px-3 py-2 rounded-lg bg-white hover:bg-gray-100 border border-gray-200 text-xs font-bold text-gray-700 flex items-center gap-1.5 transition cursor-pointer"
+                        className="px-3 py-2 rounded-lg bg-surface-elevated hover:bg-surface-hover border border-border text-xs font-bold text-foreground flex items-center gap-1.5 transition cursor-pointer"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         {copiedText === (step.codeLabel || "URL") ? "Copied!" : "Copy"}
@@ -692,16 +692,16 @@ export default function IntegrationSetupGuidesModal({
 
                 {/* Optional Tip */}
                 {step.tip && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div className="p-3 rounded-xl bg-success/10 border border-success/30 text-xs text-success flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                     <span><strong>Pro Tip:</strong> {step.tip}</span>
                   </div>
                 )}
 
                 {/* Optional Warning */}
                 {step.warning && (
-                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                  <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-xs text-destructive flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-destructive shrink-0" />
                     <span><strong>Important:</strong> {step.warning}</span>
                   </div>
                 )}
@@ -713,7 +713,7 @@ export default function IntegrationSetupGuidesModal({
                       href={step.actionUrl}
                       target={step.actionUrl.startsWith("mailto:") ? undefined : "_blank"}
                       rel="noopener noreferrer"
-                      className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer"
                     >
                       <ExternalLink className="w-4 h-4" />
                       {step.actionText || "Open Official Portal"}
@@ -725,7 +725,7 @@ export default function IntegrationSetupGuidesModal({
                         onClose();
                         onOpenConfigure(step.providerKey || activeGuide);
                       }}
-                      className="px-4 py-2 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer"
                     >
                       <Sparkles className="w-4 h-4" />
                       {step.actionText} →
@@ -741,7 +741,7 @@ export default function IntegrationSetupGuidesModal({
             <button
               onClick={() => setCurrentStep((prev) => Math.max(1, prev - 1))}
               disabled={currentStep === 1}
-              className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border text-xs font-bold text-foreground hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" /> Previous Step
             </button>
@@ -749,7 +749,7 @@ export default function IntegrationSetupGuidesModal({
             <button
               onClick={() => setCurrentStep((prev) => Math.min(currentGuideData.totalSteps, prev + 1))}
               disabled={currentStep === currentGuideData.totalSteps}
-              className="px-5 py-2 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs transition cursor-pointer"
             >
               Next Step <ChevronRight className="w-4 h-4" />
             </button>
@@ -763,10 +763,10 @@ export default function IntegrationSetupGuidesModal({
                 onClick={() => setCurrentStep(s.num)}
                 className={`w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center transition cursor-pointer ${
                   currentStep === s.num
-                    ? "bg-[#16845B] text-white shadow-xs"
+                    ? "bg-primary text-primary-foreground shadow-xs"
                     : currentStep > s.num
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                    ? "bg-success/15 text-success"
+                    : "bg-surface-secondary text-muted-foreground hover:bg-surface-hover"
                 }`}
                 title={s.title}
               >
@@ -776,16 +776,16 @@ export default function IntegrationSetupGuidesModal({
           </div>
 
           {/* Troubleshooting Section */}
-          <div className="pt-4 border-t border-gray-200 space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
-              <HelpCircle className="w-4 h-4 text-gray-400" />
+          <div className="pt-4 border-t border-border space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <HelpCircle className="w-4 h-4 text-muted-foreground" />
               Frequently Encountered Troubleshooting Scenarios
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {currentGuideData.troubleshooting.map((item, idx) => (
-                <div key={idx} className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 text-xs space-y-1">
-                  <div className="font-bold text-[#172B25]">{item.q}</div>
-                  <div className="text-gray-600 leading-relaxed">{item.a}</div>
+                <div key={idx} className="p-3.5 rounded-xl bg-surface-secondary border border-border text-xs space-y-1">
+                  <div className="font-bold text-foreground">{item.q}</div>
+                  <div className="text-muted-foreground leading-relaxed">{item.a}</div>
                 </div>
               ))}
             </div>
@@ -793,13 +793,13 @@ export default function IntegrationSetupGuidesModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 sm:p-5 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
-          <div className="text-xs text-gray-500">
+        <div className="p-4 sm:p-5 border-t border-border bg-surface-secondary flex items-center justify-between">
+          <div className="text-xs text-muted-foreground">
             Need dedicated engineering assistance? Contact support@restronexpos.com
           </div>
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition cursor-pointer"
+            className="px-4 py-2 rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-xs font-bold text-foreground transition cursor-pointer"
           >
             Close Guide
           </button>

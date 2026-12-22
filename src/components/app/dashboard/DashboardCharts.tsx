@@ -176,8 +176,8 @@ export function AovTrendChart({ data }: { data: TrendPoint[] }) {
         <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
           <defs>
             <linearGradient id="aovGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#0284C7" stopOpacity={0.25} />
-              <stop offset="95%" stopColor="#0284C7" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="var(--info-text)" stopOpacity={0.25} />
+              <stop offset="95%" stopColor="var(--info-text)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -211,10 +211,10 @@ export function AovTrendChart({ data }: { data: TrendPoint[] }) {
             type="monotone"
             dataKey="aovInr"
             name="AOV"
-            stroke="#0284C7"
+            stroke="var(--info-text)"
             strokeWidth={2.5}
             fill="url(#aovGrad)"
-            activeDot={{ r: 5, fill: "#0284C7", stroke: "var(--surface)", strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: "var(--info-text)", stroke: "var(--surface)", strokeWidth: 2 }}
           />
         </AreaChart>
       </ResponsiveContainer>

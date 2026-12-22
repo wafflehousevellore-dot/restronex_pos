@@ -37,7 +37,7 @@ export function HeadOfficeTabsNav({
   ];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EBE7] pb-2">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2">
       {/* Horizontal Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
         {tabs.map((t) => {
@@ -51,16 +51,16 @@ export function HeadOfficeTabsNav({
               onClick={() => onTabChange(t.id)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? "bg-[#172B25] text-white shadow-xs"
-                  : "text-[#718078] hover:text-[#172B25] hover:bg-gray-100"
+                  ? "bg-surface-elevated text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground hover:bg-surface-elevated"
               }`}
             >
               <Icon className="h-4 w-4" />
               <span>{t.label}</span>
               {t.count !== undefined && (
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    isActive ? "bg-white/20 text-white" : "bg-gray-200 text-gray-700"
+                  className={`text-[11px] px-1.5 py-0.2 rounded-full ${
+                    isActive ? "bg-surface-hover text-foreground" : "bg-surface-elevated text-foreground"
                   }`}
                 >
                   {t.count}
@@ -76,16 +76,16 @@ export function HeadOfficeTabsNav({
         <button
           type="button"
           onClick={onExportCsv}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 bg-white border border-[#E5EBE7] hover:border-gray-300 rounded-xl text-xs font-bold text-[#172B25] shadow-2xs transition cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 bg-surface-elevated border border-border hover:border-border rounded-xl text-xs font-bold text-foreground shadow-2xs transition cursor-pointer"
         >
-          <FileSpreadsheet className="h-3.5 w-3.5 text-[#16845B]" />
+          <FileSpreadsheet className="h-3.5 w-3.5 text-primary" />
           <span>Export Analytics</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenCreateOutlet}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#16845B] hover:bg-[#126b49] text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>Add New Outlet</span>

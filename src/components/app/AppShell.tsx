@@ -29,9 +29,9 @@ export default function AppShell({
   React.useEffect(() => {
     try {
       const saved = localStorage.getItem("restronex_sidebar_collapsed");
-      if (saved !== null) {
-        setCollapsed(saved === "true");
-      }
+      // Until the user chooses, small laptops and tablets start with the icon rail so the POS has room
+      const smallDesktop = window.innerWidth >= 1024 && window.innerWidth < 1280;
+      setCollapsed(saved !== null ? saved === "true" : smallDesktop);
     } catch {}
   }, []);
 
@@ -84,25 +84,25 @@ export default function AppShell({
             <MobileBottomNav onOpenDrawer={() => setMobileOpen(true)} />
 
             {/* Standardized Application Footer */}
-            <footer className="border-t border-[#E5EBE7] bg-white px-6 py-4 text-xs text-[#718078] flex flex-wrap gap-2 items-center justify-between mt-auto hidden lg:flex">
+            <footer className="border-t border-border px-6 py-4 text-xs text-muted-foreground flex flex-wrap gap-2 items-center justify-between mt-auto hidden lg:flex">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-[#172B25]">RestroNex Restaurant OS</span>
+                <span className="font-semibold text-foreground">RestroNex Restaurant OS</span>
                 <span>•</span>
                 <span>Enterprise Edition</span>
                 <span>•</span>
-                <span className="text-[#16845B] font-medium">RestroNex Architecture</span>
+                <span className="text-primary font-medium">RestroNex Architecture</span>
               </div>
 
               <div className="flex items-center gap-4">
                 <Link
                   href="/app/settings"
-                  className="text-[#718078] hover:text-[#172B25] transition"
+                  className="text-muted-foreground hover:text-foreground transition"
                 >
                   Settings
                 </Link>
                 <Link
                   href="/"
-                  className="text-[#16845B] hover:underline font-semibold"
+                  className="text-primary hover:underline font-semibold"
                 >
                   Public Website →
                 </Link>

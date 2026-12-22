@@ -149,18 +149,18 @@ export default function ProductEcosystemSlider() {
   const activeProduct = ECOSYSTEM_PRODUCTS.find((p) => p.id === activeTab) || ECOSYSTEM_PRODUCTS[0];
 
   return (
-    <section className="py-16 sm:py-20 bg-white border-b border-[#E5EBE7]">
+    <section className="py-16 sm:py-20 bg-surface border-b border-border">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 rounded-full bg-[#E8F5EE] border border-[#16845B]/20 px-3.5 py-1 text-xs font-bold text-[#16845B]">
+          <div className="inline-flex items-center gap-2 rounded-full bg-primary/12 border border-primary/30 px-3.5 py-1 text-xs font-bold text-primary">
             <Sparkles className="h-3.5 w-3.5" />
             <span>UNIFIED RESTAURANT ECOSYSTEM</span>
           </div>
-          <h2 className="mt-3 text-2xl sm:text-4xl font-black tracking-tight text-[#172B25]">
+          <h2 className="mt-3 text-2xl sm:text-4xl font-black tracking-tight text-foreground">
             All-in-One Software Powering Restaurant Growth At Every Step
           </h2>
-          <p className="mt-3 text-sm sm:text-base text-[#718078] leading-relaxed">
+          <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
             Stay ahead of rush hours with solutions designed for high volume, zero downtime, and seamless coordination from counter to kitchen.
           </p>
         </div>
@@ -173,10 +173,10 @@ export default function ProductEcosystemSlider() {
               <button
                 key={prod.id}
                 onClick={() => setActiveTab(prod.id)}
-                className={`flex items-center gap-2 rounded-full px-5 py-3 text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs ${
+                className={`flex items-center gap-2 rounded-xl px-5 py-3 text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-xs ${
                   isActive
-                    ? "bg-[#16845B] text-white shadow-md scale-[1.02]"
-                    : "bg-[#F8FAF9] text-[#718078] hover:text-[#172B25] hover:bg-[#E8F5EE]/60 border border-[#E5EBE7]"
+                    ? "bg-primary text-primary-foreground shadow-md scale-[1.02]"
+                    : "bg-surface-secondary text-muted-foreground hover:text-foreground hover:bg-primary/20 border border-border"
                 }`}
               >
                 {prod.id === "pos" && <Store className="h-4 w-4" />}
@@ -190,18 +190,18 @@ export default function ProductEcosystemSlider() {
         </div>
 
         {/* Active Product Panel */}
-        <div className="mt-8 rounded-3xl border border-[#E5EBE7] bg-[#F8FAF9] p-6 sm:p-10 shadow-xs">
+        <div className="mt-8 rounded-2xl border border-border bg-surface-secondary p-6 sm:p-10 shadow-xs">
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left Content */}
             <div className="lg:col-span-6 space-y-6">
               <div className="space-y-2">
-                <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#16845B]">
+                <span className="text-[11px] font-extrabold uppercase tracking-widest text-primary">
                   {activeProduct.badge}
                 </span>
-                <h3 className="text-2xl sm:text-3xl font-black text-[#172B25] leading-tight">
+                <h3 className="text-2xl sm:text-3xl font-black text-foreground leading-tight">
                   {activeProduct.tagline}
                 </h3>
-                <p className="text-sm leading-relaxed text-[#718078]">
+                <p className="text-sm leading-relaxed text-muted-foreground">
                   {activeProduct.description}
                 </p>
               </div>
@@ -209,8 +209,8 @@ export default function ProductEcosystemSlider() {
               {/* Feature Checklist */}
               <div className="grid sm:grid-cols-2 gap-3 pt-2">
                 {activeProduct.features.map((feat, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 text-xs font-semibold text-[#172B25]">
-                    <CheckCircle2 className="h-4 w-4 text-[#16845B] shrink-0 mt-0.5" />
+                  <div key={idx} className="flex items-start gap-2.5 text-xs font-semibold text-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                     <span>{feat}</span>
                   </div>
                 ))}
@@ -219,13 +219,13 @@ export default function ProductEcosystemSlider() {
               {/* Action Buttons */}
               <div className="pt-4 flex flex-wrap items-center gap-3">
                 <Link href={activeProduct.exploreHref}>
-                  <button className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 py-3 text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-xs cursor-pointer">
+                  <button className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 py-3 text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-xs cursor-pointer">
                     <span>Explore {activeProduct.name}</span>
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </Link>
                 <Link href="/book-demo">
-                  <button className="rounded-full border border-[#E5EBE7] bg-white hover:bg-[#F8FAF9] text-[#172B25] px-5 py-3 text-xs sm:text-sm font-semibold transition shadow-2xs cursor-pointer">
+                  <button className="rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-foreground px-5 py-3 text-xs sm:text-sm font-semibold transition shadow-2xs cursor-pointer">
                     Book a Free Demo
                   </button>
                 </Link>
@@ -234,38 +234,38 @@ export default function ProductEcosystemSlider() {
 
             {/* Right Mockup Preview */}
             <div className="lg:col-span-6">
-              <div className="rounded-2xl border border-[#E5EBE7] bg-white p-5 sm:p-6 shadow-xl space-y-4">
+              <div className="rounded-2xl border border-border bg-surface p-5 sm:p-6 shadow-xl space-y-4">
                 {/* Header */}
-                <div className="flex items-center justify-between pb-3 border-b border-[#E5EBE7]">
+                <div className="flex items-center justify-between pb-3 border-b border-border">
                   <div className="flex items-center gap-2">
-                    <div className="h-3 w-3 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="text-xs font-bold text-[#172B25]">
+                    <div className="h-3 w-3 rounded-full bg-success animate-pulse" />
+                    <span className="text-xs font-bold text-foreground">
                       {activeProduct.mockup.title}
                     </span>
                   </div>
-                  <span className="rounded-full bg-[#E8F5EE] border border-[#16845B]/20 text-[#16845B] text-[10px] font-bold px-2.5 py-0.5">
+                  <span className="rounded-full bg-primary/12 border border-primary/30 text-primary text-[11px] font-bold px-2.5 py-0.5">
                     {activeProduct.mockup.status}
                   </span>
                 </div>
 
                 {/* Key Metric Banner */}
-                <div className="rounded-xl bg-[#F8FAF9] border border-[#E5EBE7] p-3.5 flex items-center justify-between">
+                <div className="rounded-xl bg-surface-secondary border border-border p-3.5 flex items-center justify-between">
                   <div>
-                    <div className="text-[11px] font-semibold text-[#718078]">
+                    <div className="text-[11px] font-semibold text-muted-foreground">
                       {activeProduct.mockup.metricLabel}
                     </div>
-                    <div className="text-lg font-black text-[#172B25]">
+                    <div className="text-lg font-black text-foreground">
                       {activeProduct.mockup.metricValue}
                     </div>
                   </div>
-                  <div className="h-10 w-10 rounded-xl bg-white border border-[#E5EBE7] text-[#16845B] grid place-items-center shadow-2xs">
+                  <div className="h-10 w-10 rounded-xl bg-surface border border-border text-primary grid place-items-center shadow-2xs shrink-0">
                     <TrendingUp className="h-5 w-5" />
                   </div>
                 </div>
 
                 {/* Live Activity Stream */}
                 <div className="space-y-2 pt-1">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#718078]">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     Live Operational Activity
                   </div>
                   <div className="space-y-2">
@@ -274,12 +274,12 @@ export default function ProductEcosystemSlider() {
                         key={dIdx}
                         className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${
                           item.highlight
-                            ? "bg-emerald-50/70 border-emerald-200 text-emerald-950 font-bold"
-                            : "bg-[#F8FAF9] border-[#E5EBE7] text-[#172B25]"
+                            ? "bg-success/7 border-success/30 text-success font-bold"
+                            : "bg-surface-secondary border-border text-foreground"
                         }`}
                       >
                         <span className="font-semibold">{item.label}</span>
-                        <span className={item.highlight ? "text-[#16845B]" : "text-[#718078]"}>
+                        <span className={item.highlight ? "text-primary" : "text-muted-foreground"}>
                           {item.value}
                         </span>
                       </div>
@@ -288,9 +288,9 @@ export default function ProductEcosystemSlider() {
                 </div>
 
                 {/* Footer Status */}
-                <div className="pt-2 border-t border-[#E5EBE7] flex items-center justify-between text-[11px] text-[#718078]">
+                <div className="pt-2 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>RestroNex Cloud Core Sync</span>
-                  <span className="text-[#16845B] font-bold">● Connected</span>
+                  <span className="text-primary font-bold">● Connected</span>
                 </div>
               </div>
             </div>

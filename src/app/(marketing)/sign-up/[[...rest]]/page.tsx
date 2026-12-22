@@ -1,5 +1,5 @@
 "use client";
-import { PageShell } from "@/components/marketing/PageShell";
+import { AuthNotice, AuthScreen, ClerkFormCard, authAppearance } from "@/components/auth/AuthScreen";
 import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 import { SignUp as ClerkSignUp } from "@clerk/nextjs";
 import Link from "next/link";
@@ -36,20 +36,29 @@ export default function SignUpPage() {
   }, []);
 
   return (
-    <PageShell
+    <AuthScreen
       title="Create your RestroNex account"
-      subtitle="Direct restaurant POS subscription & instant onboarding. Clerk Organizations enabled."
-      badge="Sign Up • Clerk"
-    >
-      {planInfo.plan && (
-        <div className="max-w-md mx-auto mb-4 rounded-2xl border border-[#16845B]/20 bg-[#E8F5EE] p-3 text-sm text-[#172B25] font-medium">
-          You selected <b className="text-[#16845B]">{planInfo.plan}</b> • {planInfo.cycle} — preserved through signup → checkout.{" "}
-          <Link href="/pricing" className="underline font-semibold text-[#16845B]">
-            Change
+      subtitle="Set up billing, kitchen and stock for your restaurant."
+      notice={
+        planInfo.plan && (
+          <AuthNotice tone="info" title="Your plan is saved for checkout">
+            <b className="capitalize text-foreground">{planInfo.plan}</b>, {(planInfo.cycle || "MONTHLY").toLowerCase()}.{" "}
+            <Link href="/pricing" className="font-semibold text-primary underline">
+              Change
+            </Link>
+          </AuthNotice>
+        )
+      }
+      footer={
+        <>
+          Joining as kitchen or restaurant staff?{" "}
+          <Link href="/staff/accept-invitation" className="font-semibold text-primary hover:underline">
+            Use your invitation
           </Link>
-        </div>
-      )}
-      <div className="flex justify-center">
+        </>
+      }
+    >
+      <ClerkFormCard>
         <ClerkSignUp
           routing="path"
           path="/sign-up"
@@ -58,8 +67,9 @@ export default function SignUpPage() {
           )}`}
           forceRedirectUrl={planInfo.next || "/app/auth-callback"}
           fallbackRedirectUrl="/app/auth-callback"
+          appearance={authAppearance}
         />
-      </div>
-    </PageShell>
+      </ClerkFormCard>
+    </AuthScreen>
   );
 }

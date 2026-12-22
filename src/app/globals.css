@@ -11,6 +11,7 @@
   --color-surface: var(--surface);
   --color-surface-secondary: var(--surface-secondary);
   --color-surface-elevated: var(--surface-elevated);
+  --color-surface-hover: var(--surface-hover);
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -24,12 +25,23 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
 
+  /* text-primary, text-success... use the readable shade of each colour. The solid shade is for
+     fills (bg-primary, bg-success...) and is paired with its own -foreground colour. */
   --color-primary-text: var(--primary-text);
-  /* Red text and icons: the button red is too dark to read on the app's charcoal cards */
-  --text-color-primary: var(--primary-text);
   --color-success-text: var(--success-text);
   --color-warning-text: var(--warning-text);
   --color-destructive-text: var(--destructive-text);
+  --color-info-text: var(--info-text);
+  --text-color-primary: var(--primary-text);
+  --text-color-success: var(--success-text);
+  --text-color-warning: var(--warning-text);
+  --text-color-destructive: var(--destructive-text);
+  --text-color-info: var(--info-text);
+  --text-color-violet: var(--violet-text);
+  --text-color-accent: var(--warning-text);
+
+  --color-violet: var(--violet);
+  --color-violet-foreground: var(--violet-foreground);
 
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -58,147 +70,130 @@
 }
 
 /* ==========================================================================
- * RESTRO NEX — PHASE 61D STAGE 1: UNIFIED DASHPOS DESIGN TOKENS (LIGHT + DARK)
+ * RESTRONEX DESIGN TOKENS
+ *
+ * One palette for the website, sign-in, the restaurant app, the staff app and Super Admin.
+ * Dark charcoal is the default everywhere; light is only used when someone picks it.
+ * Components must use these tokens (bg-surface, text-muted-foreground, bg-primary...), never fixed
+ * colours: scripts/test-pwa-app.ts fails if one is added.
  * ========================================================================== */
 
 :root {
-  color-scheme: light;
-
-  --background: #F5F6F7;
-  --surface: #FFFFFF;
-  --surface-secondary: #F1F2F3;
-  --surface-elevated: #FFFFFF;
-  --sidebar: #17191D;
-  --sidebar-foreground: #D5D8DD;
-
-  --primary: #D93627;
-  --primary-hover: #C52F23;
-  --primary-foreground: #FFFFFF;
-  --primary-text: var(--primary);
-  --accent: #F2A23A;
-  --accent-foreground: #202329;
-
-  --foreground: #202329;
-  --muted-foreground: #666B74;
-  --border: #E5E7EA;
-  --focus-ring: #D93627;
-  --disabled-bg: #EAECEF;
-  --disabled-foreground: #767B84;
-
-  --success: #269B62;
-  --success-foreground: #FFFFFF;
-  --success-text: #1B7A4B;
-  --warning: #D99527;
-  --warning-foreground: #202329;
-  --warning-text: #8F5B0C;
-  --destructive: #D94242;
-  --destructive-foreground: #FFFFFF;
-  --destructive-text: #B92D2D;
-  --info: #3986C8;
-  --info-foreground: #FFFFFF;
-  --info-text: #2566A0;
-
-  /* Semantic aliases for UI primitives & Clerk */
-  --card: var(--surface);
-  --card-foreground: var(--foreground);
-  --popover: var(--surface-elevated);
-  --popover-foreground: var(--foreground);
-  --secondary: var(--surface-secondary);
-  --secondary-foreground: var(--foreground);
-  --muted: var(--surface-secondary);
-  --input: var(--border);
-  --ring: var(--focus-ring);
-
-  /* Surface Depth Tokens (Light) */
-  --shadow-3d-sm-val: 0 1px 2px rgba(16, 18, 22, 0.05), 0 1px 1px rgba(16, 18, 22, 0.03);
-  --shadow-3d-md-val: 0 4px 12px -2px rgba(16, 18, 22, 0.07), 0 2px 4px -1px rgba(16, 18, 22, 0.04);
-  --shadow-3d-lg-val: 0 12px 28px -6px rgba(16, 18, 22, 0.11), 0 4px 10px -2px rgba(16, 18, 22, 0.05);
-  --inner-highlight: rgba(255, 255, 255, 0.85);
-}
-
-.dark {
   color-scheme: dark;
 
-  --background: #101216;
-  --surface: #181B21;
-  --surface-secondary: #20242C;
-  --surface-elevated: #242933;
-  --sidebar: #0B0D10;
-  --sidebar-foreground: #D5D8DD;
+  --background: #111318;
+  --surface-secondary: #181B22; /* page bands, table heads, input wells */
+  --surface: #20232B; /* cards */
+  --surface-elevated: #272B35; /* menus, raised controls */
+  --surface-hover: #313642;
+  --sidebar: #181B22;
+  --sidebar-foreground: #FFFFFF;
 
-  --primary: #FF5542;
-  --primary-hover: #E74635;
-  --primary-foreground: #101216;
-  --accent: #F2A23A;
-  --accent-foreground: #101216;
+  --primary: #FF574F;
+  --primary-hover: #E84943;
+  --primary-foreground: #111318; /* white on this coral is only 3.1:1 */
+  --primary-text: #FF7F78;
+  --accent: #F5A524;
+  --accent-foreground: #111318;
 
-  --foreground: #F4F5F7;
-  --muted-foreground: #A0A5AF;
-  --border: #30343D;
-  --focus-ring: #FF5542;
-  --disabled-bg: #1F232B;
-  --disabled-foreground: #7B818C;
+  --foreground: #FFFFFF;
+  --muted-foreground: #A1A1AA;
+  --border: #31353F;
+  --focus-ring: #FF7F78;
+  --disabled-bg: #20232B;
+  --disabled-foreground: #A1A1AA;
 
-  --success: #34B778;
-  --success-foreground: #101216;
-  --success-text: #4CC98B;
-  --warning: #F2B249;
-  --warning-foreground: #101216;
-  --warning-text: #F2B249;
-  --destructive: #FF6B6B;
-  --destructive-foreground: #101216;
-  --destructive-text: #FF7A7A;
-  --info: #5AA5E6;
-  --info-foreground: #101216;
-  --info-text: #6EB4F0;
+  --success: #2FBF71;
+  --success-foreground: #111318;
+  --success-text: #4ADE80;
+  --warning: #F5A524;
+  --warning-foreground: #111318;
+  --warning-text: #FBBF4A;
+  --destructive: #D92D3F;
+  --destructive-foreground: #FFFFFF;
+  --destructive-text: #FF8B96;
+  --info: #2F6FED;
+  --info-foreground: #FFFFFF;
+  --info-text: #82B4FF;
+  --violet: #7C4DE8;
+  --violet-foreground: #FFFFFF;
+  --violet-text: #BBA3FF;
 
+  --shadow-3d-sm-val: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-3d-md-val: 0 6px 18px -6px rgba(0, 0, 0, 0.45);
+  --shadow-3d-lg-val: 0 20px 44px -12px rgba(0, 0, 0, 0.6);
+
+  /* Aliases for UI primitives and Clerk */
   --card: var(--surface);
   --card-foreground: var(--foreground);
   --popover: var(--surface-elevated);
   --popover-foreground: var(--foreground);
-  --secondary: var(--surface-secondary);
+  --secondary: var(--surface-elevated);
   --secondary-foreground: var(--foreground);
   --muted: var(--surface-secondary);
   --input: var(--border);
   --ring: var(--focus-ring);
-
-  /* Surface Depth Tokens (Dark) */
-  --shadow-3d-sm-val: 0 2px 4px rgba(0, 0, 0, 0.28), 0 1px 1px rgba(0, 0, 0, 0.2);
-  --shadow-3d-md-val: 0 6px 16px -3px rgba(0, 0, 0, 0.42), 0 2px 5px -1px rgba(0, 0, 0, 0.28);
-  --shadow-3d-lg-val: 0 14px 32px -6px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
-  --inner-highlight: rgba(255, 255, 255, 0.05);
 }
 
-/* Signed-in app and sign-in screens: near-black, charcoal cards, the website's red on
-   buttons and a brighter coral for text, icons and focus rings. The website keeps the .dark palette
-   above. data-screen is set in src/lib/app-theme.ts. */
-.dark[data-screen="app"] {
-  --background: #0F1014;
-  --surface: #1A1D22;
-  --surface-secondary: #22262C;
-  --surface-elevated: #2B2F36;
-  --sidebar: #0B0C10;
+/* Light: a deliberate choice in Settings > Appearance. Printed pages always use it too. */
+html[data-theme="light"] {
+  color-scheme: light;
 
-  --primary: #D93627;
-  --primary-hover: #C52F23;
-  --primary-foreground: #FFFFFF;
-  --primary-text: #FF7A57;
-  --accent: #F5A022;
+  --background: #F4F4F6;
+  --surface-secondary: #EFEFF3;
+  --surface: #FFFFFF;
+  --surface-elevated: #F6F6F8;
+  --surface-hover: #E6E6EC;
 
-  --foreground: #F6F7F9;
-  --muted-foreground: #A6ABB4;
-  --border: #2D3138;
-  --focus-ring: #F4562F;
+  --primary-text: #B32A24;
+  --foreground: #17181C;
+  --muted-foreground: #5D5F69;
+  --border: #DDDEE4;
+  --focus-ring: #C2322B;
+  --disabled-bg: #EFEFF3;
+  --disabled-foreground: #5D5F69;
 
-  --success: #1B7F3C;
-  --success-foreground: #FFFFFF;
-  --success-text: #4CC97B;
-  --warning: #F5A022;
-  --warning-foreground: #1A1206;
-  --warning-text: #F7B24A;
-  --destructive: #C8323A;
-  --destructive-foreground: #FFFFFF;
-  --destructive-text: #FF7D80;
+  --success-text: #16703F;
+  --warning-text: #875300;
+  --destructive-text: #B4202F;
+  --info-text: #1F55C4;
+  --violet-text: #5F33C4;
+
+  --shadow-3d-sm-val: 0 1px 2px rgba(17, 19, 24, 0.06);
+  --shadow-3d-md-val: 0 6px 16px -6px rgba(17, 19, 24, 0.12);
+  --shadow-3d-lg-val: 0 20px 44px -12px rgba(17, 19, 24, 0.2);
+}
+
+/* The navigation rail stays charcoal in the light theme, so its text colours do too. */
+[data-rail] {
+  --foreground: #FFFFFF;
+  --muted-foreground: #A1A1AA;
+  --border: #31353F;
+  --surface-hover: #313642;
+  --primary-text: #FF7F78;
+  --warning-text: #FBBF4A;
+  --focus-ring: #FF7F78;
+}
+
+/* Paper: receipts, invoices and QR codes look like the printed thing in either theme. */
+[data-paper] {
+  color-scheme: light;
+
+  --background: #FFFFFF;
+  --surface-secondary: #F4F4F5;
+  --surface: #FFFFFF;
+  --surface-elevated: #F4F4F5;
+  --surface-hover: #E9E9EC;
+  --primary-text: #A82620;
+  --foreground: #111318;
+  --muted-foreground: #52525B;
+  --border: #D4D4D8;
+  --success-text: #16703F;
+  --warning-text: #875300;
+  --destructive-text: #B4202F;
+  --info-text: #1F55C4;
+  --violet-text: #5F33C4;
+  color: var(--foreground);
 }
 
 * {
@@ -214,6 +209,36 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-feature-settings: "rlig" 1, "calt" 1;
+}
+
+@layer base {
+  /* Fields sit slightly below the card they are on, in every form. */
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])),
+  select,
+  textarea {
+    color: var(--foreground);
+  }
+  ::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+  option,
+  optgroup {
+    background-color: var(--surface-elevated);
+    color: var(--foreground);
+  }
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"] {
+    accent-color: var(--primary);
+  }
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  }
 }
 
 /* ==========================================================================
@@ -267,14 +292,14 @@ body {
 .btn-3d-primary {
   background-color: var(--primary);
   color: var(--primary-foreground);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--primary) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--primary) 70%, transparent);
   transition: transform 120ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .btn-3d-primary:hover {
   background-color: var(--primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--primary) 75%, transparent);
 }
 
 .btn-3d-primary:active {
@@ -349,6 +374,25 @@ body {
 
 /* Thermal 80mm / 58mm POS Print Rules, QR Badge Print Rules & Z-Report Print Rules */
 @media print {
+  /* Browsers drop background colours when printing, so white-on-charcoal text would vanish. */
+  html,
+  html[data-theme] {
+    color-scheme: light;
+    --background: #FFFFFF;
+    --surface: #FFFFFF;
+    --surface-secondary: #FFFFFF;
+    --surface-elevated: #FFFFFF;
+    --foreground: #000000;
+    --muted-foreground: #3F3F46;
+    --border: #C9C9CF;
+    --primary-text: #000000;
+    --success-text: #000000;
+    --warning-text: #000000;
+    --destructive-text: #000000;
+    --info-text: #000000;
+    --violet-text: #000000;
+  }
+
   body * {
     visibility: hidden !important;
   }
@@ -406,9 +450,9 @@ body {
     margin: 0 !important;
     padding: 24px !important;
     background: #ffffff !important;
-    color: #172B25 !important;
+    color: #111318 !important;
     box-shadow: none !important;
-    border: 2px dashed #16845B !important;
+    border: 2px dashed #111318 !important;
     border-radius: 16px !important;
     z-index: 999999 !important;
   }
@@ -444,7 +488,31 @@ body {
 .auth-screen .cl-formFieldInput {
   min-height: 48px;
   font-size: 16px; /* smaller text makes iPhones zoom in on focus */
-  background: var(--surface);
+  color: var(--foreground);
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.auth-screen .cl-formFieldInput:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
+}
+.auth-screen .cl-formFieldInput[aria-invalid="true"] {
+  border-color: var(--destructive-text);
+}
+.auth-screen .cl-formFieldLabel {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.auth-screen .cl-formFieldErrorText {
+  color: var(--destructive-text);
+}
+.auth-screen .cl-otpCodeFieldInput {
+  color: var(--foreground);
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 .auth-screen .cl-formButtonPrimary {
   min-height: 48px;
@@ -452,22 +520,40 @@ body {
   font-weight: 700;
   color: var(--primary-foreground);
   background: var(--primary);
+  border: 0;
+  border-radius: 12px;
   box-shadow: none;
+}
+.auth-screen :is(.cl-alternativeMethodsBlockButton, .cl-button[data-variant="solid"]) {
+  min-height: 48px;
+  border-radius: 12px;
+}
+.auth-screen .cl-formButtonPrimary::after {
+  display: none;
 }
 .auth-screen .cl-formButtonPrimary:hover {
   background: var(--primary-hover);
 }
 .auth-screen .cl-socialButtonsBlockButton {
   min-height: 48px;
-  background: #ffffff;
+  background: var(--surface-elevated);
+  border: 1px solid var(--input); /* Clerk redefines --border on its buttons as the accent colour */
+  border-radius: 12px;
+  box-shadow: none;
 }
 .auth-screen .cl-socialButtonsBlockButton:hover {
-  background: #ececec;
+  background: var(--surface-hover);
 }
 .auth-screen .cl-socialButtonsBlockButtonText {
-  color: #1f1f1f;
+  color: var(--foreground);
   font-weight: 600;
 }
-.auth-screen .cl-footerActionLink {
+.auth-screen .cl-dividerLine {
+  background: var(--border);
+}
+.auth-screen :is(.cl-dividerText, .cl-footerActionText, .cl-formFieldHintText, .cl-headerSubtitle) {
+  color: var(--muted-foreground);
+}
+.auth-screen :is(.cl-footerActionLink, .cl-formFieldAction, .cl-formResendCodeLink, .cl-identityPreviewEditButton) {
   color: var(--primary-text);
 }

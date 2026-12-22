@@ -51,82 +51,82 @@ export function CustomerAnalyticsView({ customers, metrics }: CustomerAnalyticsV
     <div className="space-y-6">
       {/* Top Analytics Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-indigo-900 uppercase">Customer Lifetime Value (CLV)</div>
-          <div className="text-2xl font-black text-indigo-950 mt-1">₹{avgCLV.toLocaleString()}</div>
-          <p className="text-[11px] text-indigo-700 mt-0.5">Average spend per unique diner</p>
+        <div className="rounded-2xl border border-info/30 bg-info/6 p-4 shadow-xs">
+          <div className="text-[11px] font-bold text-info uppercase">Customer Lifetime Value (CLV)</div>
+          <div className="text-2xl font-black text-info mt-1">₹{avgCLV.toLocaleString()}</div>
+          <p className="text-[11px] text-info mt-0.5">Average spend per unique diner</p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-emerald-900 uppercase">Repeat Diner Rate</div>
-          <div className="text-2xl font-black text-emerald-950 mt-1">{metrics.repeatCustomerRate}%</div>
-          <p className="text-[11px] text-emerald-700 mt-0.5">
+        <div className="rounded-2xl border border-success/30 bg-success/6 p-4 shadow-xs">
+          <div className="text-[11px] font-bold text-success uppercase">Repeat Diner Rate</div>
+          <div className="text-2xl font-black text-success mt-1">{metrics.repeatCustomerRate}%</div>
+          <p className="text-[11px] text-success mt-0.5">
             {metrics.repeatCustomersCount} multi-visit customers
           </p>
         </div>
 
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-amber-900 uppercase">At-Risk & Churned</div>
-          <div className="text-2xl font-black text-amber-950 mt-1">
+        <div className="rounded-2xl border border-warning/30 bg-warning/6 p-4 shadow-xs">
+          <div className="text-[11px] font-bold text-warning uppercase">At-Risk & Churned</div>
+          <div className="text-2xl font-black text-warning mt-1">
             {Math.round(((segments.AT_RISK + segments.CHURNED) / totalCust) * 100)}%
           </div>
-          <p className="text-[11px] text-amber-700 mt-0.5">
+          <p className="text-[11px] text-warning mt-0.5">
             {segments.AT_RISK} at risk • {segments.CHURNED} churned
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-[#718078] uppercase">Average Order Value</div>
-          <div className="text-2xl font-black text-[#172B25] mt-1">
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+          <div className="text-[11px] font-bold text-muted-foreground uppercase">Average Order Value</div>
+          <div className="text-2xl font-black text-foreground mt-1">
             ₹{Math.round(metrics.averageOrderValuePaise / 100).toLocaleString()}
           </div>
-          <p className="text-[11px] text-[#718078] mt-0.5">Across all billed orders</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Across all billed orders</p>
         </div>
       </div>
 
       {/* Customer Segmentation Cohort Breakdown */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white p-5 shadow-xs space-y-4">
-        <h3 className="text-sm font-black text-[#172B25] flex items-center gap-2">
-          <PieChart className="h-4 w-4 text-[#16845B]" /> Diner Lifecycle Segmentation Cohorts
+      <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs space-y-4">
+        <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+          <PieChart className="h-4 w-4 text-primary" /> Diner Lifecycle Segmentation Cohorts
         </h3>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-center">
-            <div className="text-[10px] font-black uppercase text-purple-900">VIP Diners</div>
-            <div className="text-xl font-black text-purple-950 mt-1">{segments.VIP}</div>
-            <div className="text-[10px] text-purple-700">
+          <div className="p-3 rounded-xl bg-violet/10 border border-violet/30 text-center">
+            <div className="text-[11px] font-black uppercase text-violet">VIP Diners</div>
+            <div className="text-xl font-black text-violet mt-1">{segments.VIP}</div>
+            <div className="text-[11px] text-violet">
               {Math.round((segments.VIP / totalCust) * 100)}% of total
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
-            <div className="text-[10px] font-black uppercase text-emerald-900">Regulars</div>
-            <div className="text-xl font-black text-emerald-950 mt-1">{segments.REGULAR}</div>
-            <div className="text-[10px] text-emerald-700">
+          <div className="p-3 rounded-xl bg-success/10 border border-success/30 text-center">
+            <div className="text-[11px] font-black uppercase text-success">Regulars</div>
+            <div className="text-xl font-black text-success mt-1">{segments.REGULAR}</div>
+            <div className="text-[11px] text-success">
               {Math.round((segments.REGULAR / totalCust) * 100)}% of total
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-center">
-            <div className="text-[10px] font-black uppercase text-blue-900">New Diners</div>
-            <div className="text-xl font-black text-blue-950 mt-1">{segments.NEW}</div>
-            <div className="text-[10px] text-blue-700">
+          <div className="p-3 rounded-xl bg-info/10 border border-info/30 text-center">
+            <div className="text-[11px] font-black uppercase text-info">New Diners</div>
+            <div className="text-xl font-black text-info mt-1">{segments.NEW}</div>
+            <div className="text-[11px] text-info">
               {Math.round((segments.NEW / totalCust) * 100)}% of total
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center">
-            <div className="text-[10px] font-black uppercase text-amber-900">At Risk (&gt;45d)</div>
-            <div className="text-xl font-black text-amber-950 mt-1">{segments.AT_RISK}</div>
-            <div className="text-[10px] text-amber-700">
+          <div className="p-3 rounded-xl bg-warning/10 border border-warning/30 text-center">
+            <div className="text-[11px] font-black uppercase text-warning">At Risk (&gt;45d)</div>
+            <div className="text-xl font-black text-warning mt-1">{segments.AT_RISK}</div>
+            <div className="text-[11px] text-warning">
               {Math.round((segments.AT_RISK / totalCust) * 100)}% of total
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-center">
-            <div className="text-[10px] font-black uppercase text-rose-900">Churned (&gt;90d)</div>
-            <div className="text-xl font-black text-rose-950 mt-1">{segments.CHURNED}</div>
-            <div className="text-[10px] text-rose-700">
+          <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-center">
+            <div className="text-[11px] font-black uppercase text-destructive">Churned (&gt;90d)</div>
+            <div className="text-xl font-black text-destructive mt-1">{segments.CHURNED}</div>
+            <div className="text-[11px] text-destructive">
               {Math.round((segments.CHURNED / totalCust) * 100)}% of total
             </div>
           </div>
@@ -136,42 +136,42 @@ export function CustomerAnalyticsView({ customers, metrics }: CustomerAnalyticsV
       {/* Leaderboards Grid */}
       <div className="grid md:grid-cols-2 gap-4">
         {/* Top Spenders */}
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white shadow-xs overflow-hidden">
-          <div className="border-b border-[#E5EBE7] px-5 py-3.5 bg-[#F8FAF9] flex items-center justify-between">
-            <h4 className="text-xs font-black text-[#172B25] flex items-center gap-2">
-              <Crown className="h-4 w-4 text-amber-500" /> Top Spending Diners
+        <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
+          <div className="border-b border-border px-5 py-3.5 bg-surface-secondary flex items-center justify-between">
+            <h4 className="text-xs font-black text-foreground flex items-center gap-2">
+              <Crown className="h-4 w-4 text-warning" /> Top Spending Diners
             </h4>
-            <span className="text-[10px] text-[#718078] font-bold">Lifetime Revenue</span>
+            <span className="text-[11px] text-muted-foreground font-bold">Lifetime Revenue</span>
           </div>
 
-          <div className="divide-y divide-[#E5EBE7]">
+          <div className="divide-y divide-border">
             {topSpenders.slice(0, 7).map((c, idx) => (
-              <div key={c.id} className="p-3 px-5 flex items-center justify-between text-xs hover:bg-[#F8FAF9]/50 transition">
+              <div key={c.id} className="p-3 px-5 flex items-center justify-between text-xs hover:bg-surface-elevated transition">
                 <div className="flex items-center gap-3">
                   <span
-                    className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-black ${
+                    className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black ${
                       idx === 0
-                        ? "bg-amber-400 text-amber-950 font-black"
+                        ? "bg-warning text-warning-foreground font-black"
                         : idx === 1
-                        ? "bg-slate-300 text-slate-900"
+                        ? "bg-surface-elevated text-foreground"
                         : idx === 2
-                        ? "bg-amber-700/30 text-amber-950"
-                        : "bg-gray-100 text-[#718078]"
+                        ? "bg-warning/30 text-warning"
+                        : "bg-surface-secondary text-muted-foreground"
                     }`}
                   >
                     #{idx + 1}
                   </span>
                   <div>
-                    <div className="font-bold text-[#172B25]">{c.name}</div>
-                    <div className="text-[10px] text-[#718078]">{c.phone} • {c.visitCount} visits</div>
+                    <div className="font-bold text-foreground">{c.name}</div>
+                    <div className="text-[11px] text-muted-foreground">{c.phone} • {c.visitCount} visits</div>
                   </div>
                 </div>
 
                 <div className="text-right">
-                  <div className="font-black text-[#172B25]">
+                  <div className="font-black text-foreground">
                     ₹{Math.round((c.totalSpentPaise || 0) / 100).toLocaleString()}
                   </div>
-                  <div className="text-[10px] text-amber-700 font-bold">
+                  <div className="text-[11px] text-warning font-bold">
                     {c.loyaltyPoints} pts
                   </div>
                 </div>
@@ -181,38 +181,38 @@ export function CustomerAnalyticsView({ customers, metrics }: CustomerAnalyticsV
         </div>
 
         {/* Most Frequent Visitors */}
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white shadow-xs overflow-hidden">
-          <div className="border-b border-[#E5EBE7] px-5 py-3.5 bg-[#F8FAF9] flex items-center justify-between">
-            <h4 className="text-xs font-black text-[#172B25] flex items-center gap-2">
-              <Flame className="h-4 w-4 text-emerald-600" /> Most Frequent Diners
+        <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
+          <div className="border-b border-border px-5 py-3.5 bg-surface-secondary flex items-center justify-between">
+            <h4 className="text-xs font-black text-foreground flex items-center gap-2">
+              <Flame className="h-4 w-4 text-success" /> Most Frequent Diners
             </h4>
-            <span className="text-[10px] text-[#718078] font-bold">Total Visits</span>
+            <span className="text-[11px] text-muted-foreground font-bold">Total Visits</span>
           </div>
 
-          <div className="divide-y divide-[#E5EBE7]">
+          <div className="divide-y divide-border">
             {mostFrequent.slice(0, 7).map((c, idx) => (
-              <div key={c.id} className="p-3 px-5 flex items-center justify-between text-xs hover:bg-[#F8FAF9]/50 transition">
+              <div key={c.id} className="p-3 px-5 flex items-center justify-between text-xs hover:bg-surface-elevated transition">
                 <div className="flex items-center gap-3">
                   <span
-                    className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-black ${
+                    className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black ${
                       idx === 0
-                        ? "bg-emerald-400 text-emerald-950"
+                        ? "bg-success text-success"
                         : idx === 1
-                        ? "bg-teal-300 text-teal-950"
-                        : "bg-gray-100 text-[#718078]"
+                        ? "bg-success/40 text-success"
+                        : "bg-surface-secondary text-muted-foreground"
                     }`}
                   >
                     #{idx + 1}
                   </span>
                   <div>
-                    <div className="font-bold text-[#172B25]">{c.name}</div>
-                    <div className="text-[10px] text-[#718078]">{c.phone} • {c.tier?.name}</div>
+                    <div className="font-bold text-foreground">{c.name}</div>
+                    <div className="text-[11px] text-muted-foreground">{c.phone} • {c.tier?.name}</div>
                   </div>
                 </div>
 
                 <div className="text-right">
-                  <div className="font-black text-emerald-800">{c.visitCount} visits</div>
-                  <div className="text-[10px] text-[#718078]">
+                  <div className="font-black text-success">{c.visitCount} visits</div>
+                  <div className="text-[11px] text-muted-foreground">
                     ₹{Math.round((c.totalSpentPaise || 0) / 100).toLocaleString()} total
                   </div>
                 </div>

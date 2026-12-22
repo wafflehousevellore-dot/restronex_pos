@@ -477,19 +477,19 @@ export default function IntegrationsClient() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 text-[#172B25]">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 text-foreground">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-5">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-md">
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-success/15 flex items-center justify-center text-success shadow-md">
               <Zap className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[#172B25]">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 POS Integrations &amp; Hardware Hub
               </h1>
-              <p className="text-xs sm:text-sm text-gray-500">
+              <p className="text-xs sm:text-sm text-muted-foreground">
                 Connect payment gateways, WhatsApp notifications, thermal receipt &amp; kitchen KOT printers, online aggregators, and accounting software.
               </p>
             </div>
@@ -499,20 +499,20 @@ export default function IntegrationsClient() {
         {/* Action Controls & Health Status */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Health Pill */}
-          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
-            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-success/10 border border-success/30 text-xs font-bold text-success">
+            <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
             <span>{healthStats.connected} Active Integrations</span>
-            <span className="text-gray-300">•</span>
-            <span className="text-gray-600">All Gateways Production Ready</span>
+            <span className="text-muted-foreground">•</span>
+            <span className="text-muted-foreground">All Gateways Production Ready</span>
           </div>
 
           <Button
             variant="outline"
             size="sm"
             onClick={() => openGuide("razorpay")}
-            className="text-xs font-semibold flex items-center gap-1.5 border-gray-300 bg-white"
+            className="text-xs font-semibold flex items-center gap-1.5 border-border bg-surface"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#16845B]" />
+            <BookOpen className="w-3.5 h-3.5 text-primary" />
             Setup Guides
           </Button>
 
@@ -521,7 +521,7 @@ export default function IntegrationsClient() {
             size="sm"
             onClick={loadData}
             disabled={loading || actionLoading}
-            className="text-xs font-semibold flex items-center gap-1.5 border-gray-300 bg-white"
+            className="text-xs font-semibold flex items-center gap-1.5 border-border bg-surface"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh Status
@@ -534,14 +534,14 @@ export default function IntegrationsClient() {
         <div
           className={`p-4 rounded-xl border flex items-center gap-3 text-xs sm:text-sm animate-in fade-in ${
             msg.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              ? "bg-success/10 border-success/30 text-success"
               : msg.type === "error"
-              ? "bg-red-50 border-red-200 text-red-800"
-              : "bg-blue-50 border-blue-200 text-blue-800"
+              ? "bg-destructive/10 border-destructive/30 text-destructive"
+              : "bg-info/10 border-info/30 text-info"
           }`}
         >
-          {msg.type === "success" && <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />}
-          {msg.type === "error" && <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />}
+          {msg.type === "success" && <CheckCircle2 className="w-5 h-5 shrink-0 text-success" />}
+          {msg.type === "error" && <AlertCircle className="w-5 h-5 shrink-0 text-destructive" />}
           <div className="flex-1 font-medium">{msg.text}</div>
           <button onClick={() => setMsg(null)} className="text-xs font-bold opacity-70 hover:opacity-100">
             Dismiss
@@ -550,7 +550,7 @@ export default function IntegrationsClient() {
       )}
 
       {/* Category Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-gray-200 text-xs sm:text-sm font-semibold">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-border text-xs sm:text-sm font-semibold">
         {[
           { key: "ALL", label: "All Integrations", icon: Layers, count: cards.length },
           { key: "PAYMENTS", label: "Payments", icon: CreditCard, count: cards.filter(c => c.filterCategory === "PAYMENTS").length },
@@ -567,15 +567,15 @@ export default function IntegrationsClient() {
               onClick={() => setActiveCategory(tab.key as CategoryFilter)}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? "bg-[#16845B] text-white shadow-xs font-bold"
-                  : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                  ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-surface-elevated"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
               <span>{tab.label}</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  isActive ? "bg-white/20 text-white" : "bg-gray-200 text-gray-700"
+                className={`text-[11px] px-1.5 py-0.2 rounded-full font-bold ${
+                  isActive ? "bg-white/30 text-primary-foreground" : "bg-surface-elevated text-foreground"
                 }`}
               >
                 {tab.count}
@@ -592,27 +592,27 @@ export default function IntegrationsClient() {
           return (
             <Card
               key={card.id}
-              className="border border-gray-200 shadow-xs hover:shadow-md transition-all flex flex-col justify-between bg-white rounded-2xl overflow-hidden"
+              className="border border-border shadow-xs hover:shadow-md transition-all flex flex-col justify-between bg-surface rounded-2xl overflow-hidden"
             >
               <div>
                 {/* Card Top Header */}
-                <CardHeader className="p-5 pb-3 border-b border-gray-100 bg-gray-50/50">
+                <CardHeader className="p-5 pb-3 border-b border-border bg-surface-secondary">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-white border border-gray-200 flex items-center justify-center shadow-xs text-gray-700 font-bold shrink-0">
-                        {card.filterCategory === "PAYMENTS" && <CreditCard className="w-5 h-5 text-emerald-600" />}
-                        {card.filterCategory === "WHATSAPP" && <MessageSquare className="w-5 h-5 text-emerald-600" />}
-                        {card.filterCategory === "PRINTERS" && <Printer className="w-5 h-5 text-blue-600" />}
-                        {card.filterCategory === "ONLINE_ORDERING" && <ShoppingBag className="w-5 h-5 text-orange-600" />}
-                        {card.filterCategory === "ACCOUNTING" && <FileSpreadsheet className="w-5 h-5 text-purple-600" />}
+                      <div className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shadow-xs text-foreground font-bold shrink-0">
+                        {card.filterCategory === "PAYMENTS" && <CreditCard className="w-5 h-5 text-success" />}
+                        {card.filterCategory === "WHATSAPP" && <MessageSquare className="w-5 h-5 text-success" />}
+                        {card.filterCategory === "PRINTERS" && <Printer className="w-5 h-5 text-info" />}
+                        {card.filterCategory === "ONLINE_ORDERING" && <ShoppingBag className="w-5 h-5 text-warning" />}
+                        {card.filterCategory === "ACCOUNTING" && <FileSpreadsheet className="w-5 h-5 text-violet" />}
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
                             {card.category}
                           </span>
                         </div>
-                        <CardTitle className="text-base font-bold text-[#172B25] line-clamp-1">
+                        <CardTitle className="text-base font-bold text-foreground line-clamp-1">
                           {card.name}
                         </CardTitle>
                       </div>
@@ -631,19 +631,19 @@ export default function IntegrationsClient() {
                 <CardContent className="p-5 space-y-4">
                   {/* Tagline & Description */}
                   <div className="space-y-1">
-                    <div className="text-xs font-bold text-gray-800 line-clamp-1">{card.tagline}</div>
-                    <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">{card.description}</p>
+                    <div className="text-xs font-bold text-foreground line-clamp-1">{card.tagline}</div>
+                    <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">{card.description}</p>
                   </div>
 
                   {/* Feature Checklist */}
-                  <div className="space-y-1.5 pt-2 border-t border-gray-100">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                  <div className="space-y-1.5 pt-2 border-t border-border">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                       Key Capabilities
                     </div>
-                    <ul className="space-y-1 text-xs text-gray-600">
+                    <ul className="space-y-1 text-xs text-muted-foreground">
                       {card.features.map((f, idx) => (
                         <li key={idx} className="flex items-start gap-1.5">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <Check className="w-3.5 h-3.5 text-success shrink-0 mt-0.5" />
                           <span className="line-clamp-1">{f}</span>
                         </li>
                       ))}
@@ -652,7 +652,7 @@ export default function IntegrationsClient() {
 
                   {/* Last verified timestamp */}
                   {card.lastVerifiedAt && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-gray-400 pt-1">
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground pt-1">
                       <Clock className="w-3 h-3" />
                       <span>
                         Verified: {new Date(card.lastVerifiedAt).toLocaleDateString("en-IN", {
@@ -667,7 +667,7 @@ export default function IntegrationsClient() {
               </div>
 
               {/* Card Action Buttons */}
-              <div className="p-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-2">
+              <div className="p-4 bg-surface-secondary border-t border-border flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 flex-1">
                   {/* Setup Guide Button */}
                   {card.guideKey && (
@@ -675,9 +675,9 @@ export default function IntegrationsClient() {
                       size="sm"
                       variant="outline"
                       onClick={() => openGuide(card.guideKey!)}
-                      className="text-xs font-semibold h-8 border-gray-300 bg-white hover:bg-gray-100 flex items-center gap-1"
+                      className="text-xs font-semibold h-8 border-border bg-surface-elevated hover:bg-surface-hover flex items-center gap-1"
                     >
-                      <BookOpen className="w-3 h-3 text-gray-500" />
+                      <BookOpen className="w-3 h-3 text-muted-foreground" />
                       Guide
                     </Button>
                   )}
@@ -687,7 +687,7 @@ export default function IntegrationsClient() {
                     <Button
                       size="sm"
                       onClick={() => openConfigure(card.id)}
-                      className="text-xs font-bold h-8 bg-[#16845B] hover:bg-[#126b4a] text-white flex items-center gap-1 shadow-xs"
+                      className="text-xs font-bold h-8 bg-primary hover:bg-primary-hover text-primary-foreground flex items-center gap-1 shadow-xs"
                     >
                       <SlidersHorizontal className="w-3 h-3" />
                       {card.status === "CONNECTED" ? "Configure" : "Connect"}
@@ -701,9 +701,9 @@ export default function IntegrationsClient() {
                       variant="outline"
                       onClick={() => handleTestConnection(card)}
                       disabled={actionLoading}
-                      className="text-xs font-semibold h-8 border-gray-300 bg-white hover:bg-gray-100 flex items-center gap-1"
+                      className="text-xs font-semibold h-8 border-border bg-surface-elevated hover:bg-surface-hover flex items-center gap-1"
                     >
-                      <Play className="w-3 h-3 text-[#16845B] fill-current" />
+                      <Play className="w-3 h-3 text-primary fill-current" />
                       Test
                     </Button>
                   )}
@@ -714,7 +714,7 @@ export default function IntegrationsClient() {
                   <button
                     onClick={() => handleDisconnect(card)}
                     disabled={actionLoading}
-                    className="text-gray-400 hover:text-red-600 transition p-1.5 rounded-lg hover:bg-red-50 text-xs font-medium cursor-pointer"
+                    className="text-muted-foreground hover:text-destructive transition p-1.5 rounded-lg hover:bg-destructive/18 text-xs font-medium cursor-pointer"
                     title="Disconnect integration"
                   >
                     <Unplug className="w-3.5 h-3.5" />
@@ -727,19 +727,19 @@ export default function IntegrationsClient() {
       </div>
 
       {/* Online Integrations Banner Callout */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-orange-50 via-red-50 to-amber-50 border border-orange-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="p-5 rounded-2xl bg-gradient-to-r from-warning/10 via-destructive/10 to-warning/10 border border-warning/30 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="text-sm font-extrabold text-[#172B25] flex items-center gap-2">
-            <ShoppingBag className="w-4 h-4 text-orange-600" />
+          <div className="text-sm font-extrabold text-foreground flex items-center gap-2">
+            <ShoppingBag className="w-4 h-4 text-warning" />
             Advanced Swiggy &amp; Zomato Multi-Outlet Operations
           </div>
-          <p className="text-xs text-gray-600">
+          <p className="text-xs text-muted-foreground">
             Manage store ID mappings, push master menu synchronization with pricing markups, and view incoming order exceptions.
           </p>
         </div>
         <Link
           href="/app/integrations/online"
-          className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 shrink-0"
+          className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5 shrink-0"
         >
           Open Online Order Console <ArrowRight className="w-3.5 h-3.5" />
         </Link>

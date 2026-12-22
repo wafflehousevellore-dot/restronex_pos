@@ -92,74 +92,74 @@ export function AttendanceDashboard({
     <div className="space-y-4">
       {/* Attendance KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <div className="rounded-xl border border-[#E5EBE7] bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#718078]">
+        <div className="rounded-xl border border-border bg-surface p-3.5 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Present On-Time</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 text-success" />
           </div>
-          <div className="mt-2 text-xl font-bold text-emerald-700">{presentCount}</div>
-          <div className="text-[11px] text-[#718078]">Punctual check-ins</div>
+          <div className="mt-2 text-xl font-bold text-success">{presentCount}</div>
+          <div className="text-[11px] text-muted-foreground">Punctual check-ins</div>
         </div>
 
-        <div className="rounded-xl border border-[#E5EBE7] bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#718078]">
+        <div className="rounded-xl border border-border bg-surface p-3.5 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Late Arrivals (&gt;15m)</span>
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
+            <AlertTriangle className="h-4 w-4 text-warning" />
           </div>
-          <div className="mt-2 text-xl font-bold text-amber-700">{lateCount}</div>
-          <div className="text-[11px] text-[#718078]">Grace period exceeded</div>
+          <div className="mt-2 text-xl font-bold text-warning">{lateCount}</div>
+          <div className="text-[11px] text-muted-foreground">Grace period exceeded</div>
         </div>
 
-        <div className="rounded-xl border border-[#E5EBE7] bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#718078]">
+        <div className="rounded-xl border border-border bg-surface p-3.5 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Half-Day (&lt;4h)</span>
-            <Clock className="h-4 w-4 text-purple-600" />
+            <Clock className="h-4 w-4 text-violet" />
           </div>
-          <div className="mt-2 text-xl font-bold text-purple-700">{halfDayCount}</div>
-          <div className="text-[11px] text-[#718078]">Short shift duration</div>
+          <div className="mt-2 text-xl font-bold text-violet">{halfDayCount}</div>
+          <div className="text-[11px] text-muted-foreground">Short shift duration</div>
         </div>
 
-        <div className="rounded-xl border border-[#E5EBE7] bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#718078]">
+        <div className="rounded-xl border border-border bg-surface p-3.5 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Clocked In Now</span>
-            <Clock className="h-4 w-4 text-teal-600" />
+            <Clock className="h-4 w-4 text-success" />
           </div>
-          <div className="mt-2 text-xl font-bold text-[#16845B]">{clockedInNow}</div>
-          <div className="text-[11px] text-[#718078]">Currently on floor</div>
+          <div className="mt-2 text-xl font-bold text-primary">{clockedInNow}</div>
+          <div className="text-[11px] text-muted-foreground">Currently on floor</div>
         </div>
 
-        <div className="rounded-xl border border-[#E5EBE7] bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#718078]">
+        <div className="rounded-xl border border-border bg-surface p-3.5 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Attendance Rate</span>
-            <span className="text-xs font-bold text-[#16845B]">{attendanceRate}%</span>
+            <span className="text-xs font-bold text-primary">{attendanceRate}%</span>
           </div>
-          <div className="mt-2 text-xl font-bold text-[#172B25]">{attendanceRate}%</div>
-          <div className="text-[11px] text-[#718078]">{totalAttended}/{totalStaffCount} staff on duty</div>
+          <div className="mt-2 text-xl font-bold text-foreground">{attendanceRate}%</div>
+          <div className="text-[11px] text-muted-foreground">{totalAttended}/{totalStaffCount} staff on duty</div>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[#E5EBE7] bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#718078]" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <input
             type="text"
             placeholder="Search attendance by employee name or ID..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] py-2 pl-9 pr-3 text-xs text-[#172B25] placeholder-[#718078] outline-none transition focus:border-[#16845B] focus:bg-white"
+            className="w-full rounded-lg border border-border bg-surface-secondary py-2 pl-9 pr-3 text-xs text-foreground placeholder-muted-foreground outline-none transition focus:border-primary focus:bg-surface-elevated"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Date Picker */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1 text-xs">
-            <Calendar className="h-3.5 w-3.5 text-[#16845B]" />
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs">
+            <Calendar className="h-3.5 w-3.5 text-primary" />
             <input
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="text-xs font-semibold text-[#172B25] outline-none"
+              className="text-xs font-semibold text-foreground outline-none"
             />
           </div>
 
@@ -167,7 +167,7 @@ export function AttendanceDashboard({
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172B25] outline-none hover:bg-[#F2F5F3]"
+            className="rounded-lg border border-border bg-surface-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground outline-none hover:bg-surface-elevated"
           >
             <option value="ALL">All Statuses</option>
             <option value="PRESENT">Present (On-Time)</option>
@@ -179,7 +179,7 @@ export function AttendanceDashboard({
           <select
             value={selectedOutlet}
             onChange={(e) => setSelectedOutlet(e.target.value)}
-            className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172B25] outline-none hover:bg-[#F2F5F3]"
+            className="rounded-lg border border-border bg-surface-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground outline-none hover:bg-surface-elevated"
           >
             <option value="ALL">All Outlets</option>
             {outlets.map((o) => (
@@ -192,10 +192,10 @@ export function AttendanceDashboard({
           {/* Export CSV */}
           <button
             onClick={handleExportCsv}
-            className="flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-3 py-1.5 text-xs font-semibold text-[#172B25] shadow-xs hover:bg-[#F2F5F3]"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs hover:bg-surface-hover"
             title="Export CSV"
           >
-            <Download className="h-3.5 w-3.5 text-[#718078]" />
+            <Download className="h-3.5 w-3.5 text-muted-foreground" />
             <span>Export CSV</span>
           </button>
 
@@ -203,7 +203,7 @@ export function AttendanceDashboard({
           {isOwnerOrManager && (
             <button
               onClick={onOpenRecordModal}
-              className="flex items-center gap-1.5 rounded-lg bg-[#16845B] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#116B49] transition"
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary-hover transition"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Record Punch</span>
@@ -213,11 +213,11 @@ export function AttendanceDashboard({
       </div>
 
       {/* Attendance Table */}
-      <div className="overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-xs">
+      <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#E5EBE7] bg-[#F8FAF9] text-[11px] font-bold uppercase tracking-wider text-[#718078]">
+              <tr className="border-b border-border bg-surface-secondary text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 <th className="py-3 px-4">Employee</th>
                 <th className="py-3 px-4">Outlet & Shift</th>
                 <th className="py-3 px-4">Punch In Time</th>
@@ -227,10 +227,10 @@ export function AttendanceDashboard({
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5EBE7] text-xs">
+            <tbody className="divide-y divide-border text-xs">
               {filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#718078]">
+                  <td colSpan={7} className="py-12 text-center text-muted-foreground">
                     No attendance records logged for {selectedDate || "selected date"}.
                   </td>
                 </tr>
@@ -250,11 +250,11 @@ export function AttendanceDashboard({
                     : null;
 
                   return (
-                    <tr key={r.id} className="transition hover:bg-[#F8FAF9]">
+                    <tr key={r.id} className="transition hover:bg-surface-elevated">
                       {/* Employee */}
                       <td className="py-3 px-4">
-                        <div className="font-bold text-[#172B25]">{r.employeeName}</div>
-                        <div className="text-[11px] text-[#718078]">
+                        <div className="font-bold text-foreground">{r.employeeName}</div>
+                        <div className="text-[11px] text-muted-foreground">
                           {r.role}
                           {r.employeeCode && ` • ${r.employeeCode}`}
                         </div>
@@ -262,19 +262,19 @@ export function AttendanceDashboard({
 
                       {/* Outlet & Shift */}
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-[#172B25] flex items-center gap-1">
-                          <Building2 className="h-3.5 w-3.5 text-[#16845B]" />
+                        <div className="font-semibold text-foreground flex items-center gap-1">
+                          <Building2 className="h-3.5 w-3.5 text-primary" />
                           {r.outletName || "Main Outlet"}
                         </div>
                         {r.shiftName && (
-                          <div className="text-[11px] text-[#718078]">{r.shiftName} Shift</div>
+                          <div className="text-[11px] text-muted-foreground">{r.shiftName} Shift</div>
                         )}
                       </td>
 
                       {/* Check In */}
-                      <td className="py-3 px-4 font-mono text-xs text-[#172B25]">
+                      <td className="py-3 px-4 font-mono text-xs text-foreground">
                         <div>{checkInFormatted}</div>
-                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[9px] font-sans text-gray-700 uppercase">
+                        <span className="rounded bg-surface-secondary px-1.5 py-0.5 text-[11px] font-sans text-foreground uppercase">
                           {r.checkInMethod.replace("_", " ")}
                         </span>
                       </td>
@@ -282,10 +282,10 @@ export function AttendanceDashboard({
                       {/* Check Out */}
                       <td className="py-3 px-4 font-mono text-xs">
                         {checkOutFormatted ? (
-                          <div className="text-[#172B25]">{checkOutFormatted}</div>
+                          <div className="text-foreground">{checkOutFormatted}</div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-sans font-bold text-[#16845B]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#16845B] animate-pulse" />
+                          <span className="inline-flex items-center gap-1 text-[11px] font-sans font-bold text-primary">
+                            <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
                             Clocked In
                           </span>
                         )}
@@ -294,17 +294,17 @@ export function AttendanceDashboard({
                       {/* Status */}
                       <td className="py-3 px-4">
                         {r.status === "PRESENT" && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-bold text-success border border-success/30">
                             <CheckCircle2 className="h-3 w-3" /> Present (On-Time)
                           </span>
                         )}
                         {r.status === "LATE" && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-bold text-warning border border-warning/30">
                             <AlertTriangle className="h-3 w-3" /> Late Arrival
                           </span>
                         )}
                         {r.status === "HALF_DAY" && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 border border-purple-200">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet/10 px-2 py-0.5 text-[11px] font-bold text-violet border border-violet/30">
                             Half Day
                           </span>
                         )}
@@ -313,9 +313,9 @@ export function AttendanceDashboard({
                       {/* Hours Worked */}
                       <td className="py-3 px-4 font-mono text-xs">
                         {r.hoursWorked ? (
-                          <span className="font-bold text-[#172B25]">{r.hoursWorked} hrs</span>
+                          <span className="font-bold text-foreground">{r.hoursWorked} hrs</span>
                         ) : (
-                          <span className="text-[#718078] italic">—</span>
+                          <span className="text-muted-foreground italic">—</span>
                         )}
                       </td>
 
@@ -325,7 +325,7 @@ export function AttendanceDashboard({
                           <button
                             onClick={() => handleCheckOut(r.id, r.employeeName)}
                             disabled={checkingOutId === r.id}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 shadow-xs hover:bg-rose-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2.5 py-1 text-[11px] font-bold text-destructive shadow-xs hover:bg-destructive/18"
                           >
                             <LogOut className="h-3 w-3" />
                             <span>{checkingOutId === r.id ? "Punching..." : "Punch Out"}</span>

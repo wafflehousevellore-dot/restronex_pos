@@ -59,72 +59,72 @@ export function ChainInventoryOverview({
     <div className="space-y-4">
       {/* Top Asset Summary */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="bg-white p-4 rounded-3xl border border-[#E5EBE7] shadow-xs flex items-center justify-between">
+        <div className="bg-surface p-4 rounded-2xl border border-border shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold text-[#718078]">Total Chain Inventory Items</span>
-            <div className="text-2xl font-black text-[#172B25] mt-1">{items.length}</div>
+            <span className="text-xs font-semibold text-muted-foreground">Total Chain Inventory Items</span>
+            <div className="text-2xl font-black text-foreground mt-1">{items.length}</div>
           </div>
-          <Boxes className="h-6 w-6 text-[#16845B]" />
+          <Boxes className="h-6 w-6 text-primary" />
         </div>
 
-        <div className="bg-white p-4 rounded-3xl border border-emerald-100 shadow-xs bg-emerald-50/20 flex items-center justify-between">
+        <div className="bg-surface p-4 rounded-2xl border border-success/30 shadow-xs bg-success/6 flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold text-emerald-800">Chain Stock Asset Valuation</span>
-            <div className="text-2xl font-black text-[#16845B] mt-1 truncate">
+            <span className="text-xs font-semibold text-success">Chain Stock Asset Valuation</span>
+            <div className="text-2xl font-black text-foreground mt-1 truncate">
               {formatINR(totalChainStockValuePaise)}
             </div>
           </div>
-          <TrendingUp className="h-6 w-6 text-[#16845B]" />
+          <TrendingUp className="h-6 w-6 text-success" />
         </div>
 
-        <div className="bg-white p-4 rounded-3xl border border-amber-100 shadow-xs bg-amber-50/20 flex items-center justify-between">
+        <div className="bg-surface p-4 rounded-2xl border border-warning/30 shadow-xs bg-warning/6 flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold text-amber-800">Low Stock Across Chain</span>
-            <div className="text-2xl font-black text-amber-700 mt-1">{lowStockCount} items</div>
+            <span className="text-xs font-semibold text-warning">Low Stock Across Chain</span>
+            <div className="text-2xl font-black text-warning mt-1">{lowStockCount} items</div>
           </div>
-          <AlertTriangle className="h-6 w-6 text-amber-600" />
+          <AlertTriangle className="h-6 w-6 text-warning" />
         </div>
       </div>
 
       {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-[#E5EBE7] shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-3 rounded-2xl border border-border shadow-xs">
         <div className="relative min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#718078]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search chain ingredient..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-gray-50 border border-[#E5EBE7] text-[#172B25] focus:outline-none focus:border-[#16845B]"
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-surface-secondary border border-border text-foreground focus:outline-none focus:border-primary"
           />
         </div>
 
         <button
           type="button"
           onClick={onOpenTransfer}
-          className="flex items-center gap-1.5 bg-[#172B25] hover:bg-black text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+          className="flex items-center gap-1.5 bg-surface-elevated hover:bg-surface-hover text-foreground px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
         >
-          <ArrowRightLeft className="h-3.5 w-3.5 text-blue-400" />
+          <ArrowRightLeft className="h-3.5 w-3.5 text-info" />
           <span>Inter-branch Transfer</span>
         </button>
       </div>
 
       {/* Stock Table */}
       {loading ? (
-        <div className="text-center py-12 text-xs text-[#718078]">Loading chain inventory...</div>
+        <div className="text-center py-12 text-xs text-muted-foreground">Loading chain inventory...</div>
       ) : filteredItems.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border border-[#E5EBE7] shadow-xs max-w-md mx-auto">
-          <Boxes className="h-10 w-10 text-[#718078] opacity-30 mx-auto mb-2" />
-          <h3 className="text-sm font-bold text-[#172B25]">No Raw Materials Found</h3>
-          <p className="text-xs text-[#718078] mt-1">
+        <div className="bg-surface rounded-2xl p-12 text-center border border-border shadow-xs max-w-md mx-auto">
+          <Boxes className="h-10 w-10 text-muted-foreground opacity-30 mx-auto mb-2" />
+          <h3 className="text-sm font-bold text-foreground">No Raw Materials Found</h3>
+          <p className="text-xs text-muted-foreground mt-1">
             Raw materials created in Inventory Management will appear here with chain stock balances.
           </p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-[#E5EBE7] overflow-hidden shadow-xs">
+        <div className="bg-surface rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F4F6F5] border-b border-[#E5EBE7] text-[#718078] uppercase text-[10px] font-black tracking-wider">
+              <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase text-[11px] font-black tracking-wider">
                 <tr>
                   <th className="py-3 px-4">Raw Ingredient</th>
                   <th className="py-3 px-4">Combined Chain Stock</th>
@@ -134,43 +134,43 @@ export function ChainInventoryOverview({
                   <th className="py-3 px-4 text-right">Total Valuation</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5EBE7]">
+              <tbody className="divide-y divide-border">
                 {filteredItems.map((item) => {
                   const isLow = item.isLowStock || item.currentStock <= item.lowStockThreshold;
 
                   return (
-                    <tr key={item.id} className="hover:bg-gray-50/70 transition">
+                    <tr key={item.id} className="hover:bg-surface-elevated transition">
                       <td className="py-3.5 px-4">
-                        <div className="font-extrabold text-[#172B25] text-sm">{item.name}</div>
-                        <div className="text-[11px] text-[#718078]">Unit: {item.unit}</div>
+                        <div className="font-extrabold text-foreground text-sm">{item.name}</div>
+                        <div className="text-[11px] text-muted-foreground">Unit: {item.unit}</div>
                       </td>
 
-                      <td className="py-3.5 px-4 font-black text-[#172B25] text-sm">
+                      <td className="py-3.5 px-4 font-black text-foreground text-sm">
                         {item.currentStock} {item.unit}
                       </td>
 
                       <td className="py-3.5 px-4">
                         {isLow ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-warning/15 text-warning">
                             Low Stock
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-success/15 text-success">
                             Adequate
                           </span>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 font-bold text-[#718078]">
+                      <td className="py-3.5 px-4 font-bold text-muted-foreground">
                         {item.lowStockThreshold || 5} {item.unit}
                       </td>
 
-                      <td className="py-3.5 px-4 font-bold text-[#172B25]">
+                      <td className="py-3.5 px-4 font-bold text-foreground">
                         {formatINR(item.costPerUnitPaise || 0)} / {item.unit}
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
-                        <span className="font-black text-[#16845B] text-sm">
+                        <span className="font-black text-foreground text-sm">
                           {formatINR(item.stockValuePaise || item.currentStock * (item.costPerUnitPaise || 0))}
                         </span>
                       </td>

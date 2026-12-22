@@ -195,7 +195,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     >
       {/* Offline Alert Banner */}
       {!isOnline && (
-        <div className="bg-amber-600 text-white px-4 py-2 text-xs font-bold flex items-center justify-between sticky top-0 z-50 shadow-md">
+        <div className="bg-warning text-warning-foreground px-4 py-2 text-xs font-bold flex items-center justify-between sticky top-0 z-50 shadow-md">
           <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
             <WifiOff className="w-4 h-4 shrink-0 animate-pulse" />
             <span>

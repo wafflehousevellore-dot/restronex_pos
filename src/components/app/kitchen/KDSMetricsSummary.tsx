@@ -40,20 +40,20 @@ export function KDSMetricsSummary({
       label: "Active Tickets",
       value: metrics.totalActive,
       icon: ChefHat,
-      color: "text-slate-900",
-      bgColor: "bg-slate-100",
-      borderColor: "border-slate-300",
-      activeRing: "ring-2 ring-slate-800",
+      color: "text-foreground",
+      bgColor: "bg-surface-secondary",
+      borderColor: "border-border",
+      activeRing: "ring-2 ring-border",
     },
     {
       id: "RECEIVED",
       label: "New KOTs",
       value: metrics.newCount,
       icon: Bell,
-      color: "text-amber-700",
-      bgColor: "bg-amber-50",
-      borderColor: "border-amber-200",
-      activeRing: "ring-2 ring-amber-600",
+      color: "text-warning",
+      bgColor: "bg-warning/10",
+      borderColor: "border-warning/30",
+      activeRing: "ring-2 ring-warning",
       pulse: metrics.newCount > 0,
     },
     {
@@ -61,20 +61,20 @@ export function KDSMetricsSummary({
       label: "Cooking Now",
       value: metrics.preparingCount,
       icon: Clock,
-      color: "text-purple-700",
-      bgColor: "bg-purple-50",
-      borderColor: "border-purple-200",
-      activeRing: "ring-2 ring-purple-600",
+      color: "text-violet",
+      bgColor: "bg-violet/10",
+      borderColor: "border-violet/30",
+      activeRing: "ring-2 ring-violet",
     },
     {
       id: "READY",
       label: "Ready for Pickup",
       value: metrics.readyCount,
       icon: CheckCircle2,
-      color: "text-emerald-700",
-      bgColor: "bg-emerald-50",
-      borderColor: "border-emerald-200",
-      activeRing: "ring-2 ring-emerald-600",
+      color: "text-success",
+      bgColor: "bg-success/10",
+      borderColor: "border-success/30",
+      activeRing: "ring-2 ring-success",
       pulse: metrics.readyCount > 0,
     },
     {
@@ -82,16 +82,16 @@ export function KDSMetricsSummary({
       label: "Delayed (>15m)",
       value: metrics.delayedCount,
       icon: AlertTriangle,
-      color: "text-rose-700",
-      bgColor: "bg-rose-50",
-      borderColor: "border-rose-200",
-      activeRing: "ring-2 ring-rose-600",
+      color: "text-destructive",
+      bgColor: "bg-destructive/10",
+      borderColor: "border-destructive/30",
+      activeRing: "ring-2 ring-destructive",
       blink: metrics.delayedCount > 0,
     },
   ];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-white p-2.5 rounded-xl border border-slate-800 shadow-md">
+    <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-elevated text-foreground p-2.5 rounded-xl border border-border shadow-md">
       {/* Metric Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2 flex-1">
         {buckets.map((b) => {
@@ -105,21 +105,21 @@ export function KDSMetricsSummary({
               onClick={() => onSelectStatusFilter(b.id)}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition cursor-pointer relative ${
                 isSelected
-                  ? "bg-white text-slate-900 border-white shadow-xs"
-                  : "bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700 hover:text-white"
+                  ? "bg-surface-hover text-foreground border-foreground/60"
+                  : "bg-surface-elevated border-border text-muted-foreground hover:bg-surface-hover hover:text-foreground"
               }`}
             >
               {b.pulse && (
                 <span className="flex h-2 w-2 relative">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-warning"></span>
                 </span>
               )}
 
               {b.blink && (
                 <span className="flex h-2 w-2 relative">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-destructive"></span>
                 </span>
               )}
 
@@ -127,7 +127,7 @@ export function KDSMetricsSummary({
               <span>{b.label}</span>
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[11px] font-black ${
-                  isSelected ? "bg-slate-900 text-white" : "bg-slate-700 text-slate-200"
+                  isSelected ? "bg-surface-elevated text-foreground" : "bg-surface-elevated text-foreground"
                 }`}
               >
                 {b.value}
@@ -139,17 +139,17 @@ export function KDSMetricsSummary({
 
       {/* Right: Avg Prep Time & History Drawer Trigger */}
       <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto text-xs">
-        <div className="hidden md:flex items-center gap-1.5 text-slate-400 font-semibold px-2">
-          <Timer className="w-3.5 h-3.5 text-slate-500" />
+        <div className="hidden md:flex items-center gap-1.5 text-muted-foreground font-semibold px-2">
+          <Timer className="w-3.5 h-3.5 text-muted-foreground" />
           <span>Avg Prep: {metrics.avgPrepMinutes}m</span>
         </div>
 
         <button
           type="button"
           onClick={onOpenCompletedDrawer}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 text-xs font-bold transition shadow-xs"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-elevated border border-border hover:bg-surface-hover text-foreground text-xs font-bold transition shadow-xs"
         >
-          <History className="w-3.5 h-3.5 text-slate-400" />
+          <History className="w-3.5 h-3.5 text-muted-foreground" />
           <span>Completed ({metrics.completedCount})</span>
         </button>
       </div>

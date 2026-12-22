@@ -1330,7 +1330,7 @@ export default function POSClient({
   return (
     <div
       className={cn(
-        "space-y-4 text-[#172B25] min-w-0 max-w-full overflow-x-clip",
+        "space-y-4 text-foreground min-w-0 max-w-full overflow-x-clip",
         // Room for the cart bar, so the last row of items can still be tapped
         cart.length > 0 && "max-md:pb-16"
       )}
@@ -1369,19 +1369,19 @@ export default function POSClient({
       {/* Top POS Action & Status Bar */}
       <div
         className={cn(
-          "rounded-2xl border border-[#E5EBE7] bg-white p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 min-w-0",
+          "rounded-2xl border border-border bg-surface p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 min-w-0",
           !phoneToolsOpen && "max-md:hidden"
         )}
       >
         {/* Left: Outlet & Table Context */}
         <div className="flex items-center gap-2.5 flex-wrap min-w-0 max-w-full">
-          <div className="max-md:hidden flex items-center gap-1.5 font-bold text-sm text-[#172B25] min-w-0 max-w-full">
+          <div className="max-md:hidden flex items-center gap-1.5 font-bold text-sm text-foreground min-w-0 max-w-full">
             <span className="shrink-0">Terminal</span>
-            <span className="text-xs text-[#718078] shrink-0">•</span>
+            <span className="text-xs text-muted-foreground shrink-0">•</span>
             <select
               value={selectedOutlet}
               onChange={(e) => setSelectedOutlet(e.target.value)}
-              className="bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-2.5 py-1 text-xs font-bold text-[#172B25] focus:outline-none focus:border-[#16845B] min-w-0 max-w-full flex-1 sm:flex-initial sm:max-w-[320px] truncate"
+              className="bg-surface-secondary border border-border rounded-xl px-2.5 py-1 text-xs font-bold text-foreground focus:outline-none focus:border-primary min-w-0 max-w-full flex-1 sm:flex-initial sm:max-w-[320px] truncate"
             >
               {outlets.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -1399,8 +1399,8 @@ export default function POSClient({
             className={cn(
               "rounded-xl px-3 py-1 text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer",
               bleConnected
-                ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
-                : "bg-white border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
+                ? "bg-primary/12 border-primary/30 text-primary"
+                : "bg-surface border-border text-muted-foreground hover:text-foreground"
             )}
           >
             <Bluetooth className={cn("h-3.5 w-3.5", connectingBle && "animate-spin")} />
@@ -1414,12 +1414,12 @@ export default function POSClient({
           <button
             type="button"
             onClick={() => setShowHoldOrdersModal(true)}
-            className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-white text-[#172B25] px-3 py-1.5 text-xs font-bold shadow-2xs transition flex items-center gap-1.5 relative"
+            className="rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-foreground px-3 py-1.5 text-xs font-bold shadow-2xs transition flex items-center gap-1.5 relative"
           >
-            <Clock className="h-3.5 w-3.5 text-amber-600" />
+            <Clock className="h-3.5 w-3.5 text-warning" />
             <span>Held Orders</span>
             {heldOrders.length > 0 && (
-              <span className="rounded-full bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.2">
+              <span className="rounded-full bg-warning text-warning-foreground text-[11px] font-bold px-1.5 py-0.2">
                 {heldOrders.length}
               </span>
             )}
@@ -1429,9 +1429,9 @@ export default function POSClient({
           <button
             type="button"
             onClick={() => setShowRecentOrdersDrawer(true)}
-            className="rounded-xl border border-[#E5EBE7] bg-white hover:bg-[#F8FAF9] text-[#172B25] px-3 py-1.5 text-xs font-bold shadow-2xs transition flex items-center gap-1.5"
+            className="rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-foreground px-3 py-1.5 text-xs font-bold shadow-2xs transition flex items-center gap-1.5"
           >
-            <FileText className="h-3.5 w-3.5 text-[#16845B]" />
+            <FileText className="h-3.5 w-3.5 text-primary" />
             <span>Recent Orders</span>
           </button>
 
@@ -1439,7 +1439,7 @@ export default function POSClient({
           <button
             type="button"
             onClick={() => setShowShortcutsModal(true)}
-            className="max-md:hidden p-1.5 rounded-xl border border-[#E5EBE7] text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] transition"
+            className="max-md:hidden p-1.5 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-surface-hover transition"
             title="Keyboard shortcuts (?)"
           >
             <Keyboard className="h-4 w-4" />
@@ -1452,15 +1452,15 @@ export default function POSClient({
         <div
           className={cn(
             "p-3 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 animate-in fade-in",
-            msg.type === "success" && "bg-emerald-50 border-emerald-200 text-emerald-800",
-            msg.type === "error" && "bg-red-50 border-red-200 text-red-800",
-            msg.type === "info" && "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
+            msg.type === "success" && "bg-success/10 border-success/30 text-success",
+            msg.type === "error" && "bg-destructive/10 border-destructive/30 text-destructive",
+            msg.type === "info" && "bg-info/12 border-info/30 text-info"
           )}
         >
           <div className="flex items-center gap-2">
-            {msg.type === "success" && <Check className="h-4 w-4 text-emerald-600" />}
-            {msg.type === "error" && <AlertCircle className="h-4 w-4 text-red-600" />}
-            {msg.type === "info" && <Sparkles className="h-4 w-4 text-[#16845B]" />}
+            {msg.type === "success" && <Check className="h-4 w-4 text-success" />}
+            {msg.type === "error" && <AlertCircle className="h-4 w-4 text-destructive" />}
+            {msg.type === "info" && <Sparkles className="h-4 w-4 text-info" />}
             <span>{msg.text}</span>
           </div>
           <button type="button" onClick={() => setMsg(null)}>
@@ -1470,7 +1470,7 @@ export default function POSClient({
       )}
 
       {/* Main Three-Panel Desktop POS Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[210px_1fr_400px] xl:grid-cols-[230px_1fr_420px] gap-4 h-[calc(100vh-190px)] min-h-[640px] max-md:h-auto max-md:min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-[184px_minmax(0,1fr)_320px] xl:grid-cols-[200px_minmax(0,1fr)_380px] gap-4 h-[calc(100vh-190px)] min-h-[560px] max-md:h-auto max-md:min-h-0">
         {/* PANEL 1: Category Navigation & Diet Filters */}
         <div className="h-full hidden md:block">
           <POSCategoryNav
@@ -1493,10 +1493,10 @@ export default function POSClient({
               type="button"
               onClick={() => setSelectedCategory("All")}
               className={cn(
-                "min-h-10 px-4 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0 select-none",
+                "min-h-10 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 select-none",
                 selectedCategory === "All"
-                  ? "bg-[#16845B] text-white shadow-2xs"
-                  : "bg-white border border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
+                  ? "bg-primary text-primary-foreground shadow-2xs"
+                  : "bg-surface border border-border text-muted-foreground hover:text-foreground"
               )}
             >
               All
@@ -1507,10 +1507,10 @@ export default function POSClient({
                 type="button"
                 onClick={() => setSelectedCategory(c.id)}
                 className={cn(
-                  "min-h-10 px-4 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0 select-none",
+                  "min-h-10 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 select-none",
                   selectedCategory === c.id
-                    ? "bg-[#16845B] text-white shadow-2xs"
-                    : "bg-white border border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "bg-surface border border-border text-muted-foreground hover:text-foreground"
                 )}
               >
                 {c.name}
@@ -1531,11 +1531,11 @@ export default function POSClient({
         </div>
 
         {/* PANEL 3: Current Order (Cart & Checkout) */}
-        <div className="h-full flex max-md:hidden flex-col bg-white border border-[#E5EBE7] rounded-3xl p-4 shadow-2xs overflow-hidden">
+        <div className="h-full flex max-md:hidden flex-col bg-surface border border-border rounded-2xl p-4 shadow-2xs overflow-hidden">
           {/* Order Header: Type & Table */}
-          <div className="pb-3 border-b border-[#E5EBE7] space-y-2.5 shrink-0">
+          <div className="pb-3 border-b border-border space-y-2.5 shrink-0">
             {/* Order Type Tabs */}
-            <div className="grid grid-cols-3 gap-1 bg-[#F8FAF9] p-1 rounded-2xl border border-[#E5EBE7]">
+            <div className="grid grid-cols-3 gap-1 bg-surface-secondary p-1 rounded-2xl border border-border">
               {(["DINE_IN", "TAKEAWAY", "DELIVERY"] as const).map((ot) => (
                 <button
                   key={ot}
@@ -1544,8 +1544,8 @@ export default function POSClient({
                   className={cn(
                     "py-1.5 text-xs font-bold rounded-xl transition text-center select-none",
                     orderType === ot
-                      ? "bg-[#16845B] text-white shadow-2xs"
-                      : "text-[#718078] hover:text-[#172B25]"
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   {ot.replace("_", " ")}
@@ -1560,7 +1560,7 @@ export default function POSClient({
                   <select
                     value={selectedTable}
                     onChange={(e) => setSelectedTable(e.target.value)}
-                    className="w-full h-8 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] px-2.5 text-xs font-bold text-[#172B25] focus:outline-none focus:border-[#16845B]"
+                    className="w-full h-8 rounded-xl border border-border bg-surface-secondary px-2.5 text-xs font-bold text-foreground focus:outline-none focus:border-primary"
                   >
                     <option value="">Select Table...</option>
                     {tables.map((t) => (
@@ -1571,7 +1571,7 @@ export default function POSClient({
                   </select>
                 </div>
               ) : (
-                <div className="text-xs font-bold text-[#718078] flex items-center px-1">
+                <div className="text-xs font-bold text-muted-foreground flex items-center px-1">
                   {orderType === "TAKEAWAY" ? "Counter Pickup" : "Direct Delivery"}
                 </div>
               )}
@@ -1583,24 +1583,24 @@ export default function POSClient({
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="Customer Phone..."
-                  className="w-full h-8 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] px-2.5 text-xs text-[#172B25] placeholder-[#A0ACA5] focus:outline-none focus:border-[#16845B]"
+                  className="w-full h-8 rounded-xl border border-border bg-surface-secondary px-2.5 text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary"
                 />
               </div>
             </div>
 
             {/* Customer Loyalty Points Card */}
             {customerLoyalty && (
-              <div className="p-2 rounded-xl bg-[#E8F5EE] border border-[#16845B]/20 flex items-center justify-between text-xs">
+              <div className="p-2 rounded-xl bg-primary/12 border border-primary/30 flex items-center justify-between text-xs">
                 <div>
-                  <span className="font-bold text-[#16845B]">{customerLoyalty.name || "Member"}</span>
-                  <span className="text-[11px] text-[#718078]"> • {customerLoyalty.points} pts</span>
+                  <span className="font-bold text-primary">{customerLoyalty.name || "Member"}</span>
+                  <span className="text-[11px] text-muted-foreground"> • {customerLoyalty.points} pts</span>
                 </div>
-                <label className="flex items-center gap-1 text-[11px] font-bold text-[#16845B] cursor-pointer">
+                <label className="flex items-center gap-1 text-[11px] font-bold text-primary cursor-pointer">
                   <input
                     type="checkbox"
                     checked={redeemPoints}
                     onChange={(e) => setRedeemPoints(e.target.checked)}
-                    className="rounded border-[#16845B] text-[#16845B] h-3.5 w-3.5"
+                    className="rounded border-primary text-primary h-3.5 w-3.5"
                   />
                   <span>Redeem (₹{maxPointsCanRedeem})</span>
                 </label>
@@ -1611,26 +1611,26 @@ export default function POSClient({
           {/* Cart Items Scrollable List */}
           <div className="flex-1 overflow-y-auto py-3 space-y-2.5 scrollbar-thin">
             {cart.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center p-8 text-center text-[#718078]">
-                <div className="h-12 w-12 rounded-2xl bg-[#F8FAF9] flex items-center justify-center text-[#A0ACA5] mb-2">
+              <div className="h-full flex flex-col items-center justify-center p-8 text-center text-muted-foreground">
+                <div className="h-12 w-12 rounded-2xl bg-surface-secondary flex items-center justify-center text-muted-foreground mb-2 shrink-0">
                   <Tag className="h-6 w-6" />
                 </div>
-                <div className="text-sm font-bold text-[#172B25]">Current cart is empty</div>
+                <div className="text-sm font-bold text-foreground">Current cart is empty</div>
                 <div className="text-xs mt-0.5">Click any menu item to start billing.</div>
               </div>
             ) : (
               cart.map((item) => (
                 <div
                   key={item.cartItemId}
-                  className="rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9]/60 p-2.5 space-y-1.5"
+                  className="rounded-2xl border border-border bg-surface-secondary p-2.5 space-y-1.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-xs text-[#172B25] flex items-center gap-1.5">
+                      <div className="font-bold text-xs text-foreground flex items-center gap-1.5">
                         <span
                           className={cn(
                             "h-2 w-2 rounded-full shrink-0",
-                            item.isVeg ? "bg-emerald-600" : "bg-red-600"
+                            item.isVeg ? "bg-success" : "bg-destructive"
                           )}
                         />
                         <span className="truncate">{item.name}</span>
@@ -1642,7 +1642,7 @@ export default function POSClient({
                           {item.selectedAddons.map((addon, aIdx) => (
                             <span
                               key={aIdx}
-                              className="text-[10px] font-semibold bg-white border border-[#E5EBE7] px-1.5 py-0.2 rounded-md text-[#718078]"
+                              className="text-[11px] font-semibold bg-surface border border-border px-1.5 py-0.2 rounded-md text-muted-foreground"
                             >
                               +{addon.name} ({formatINR(addon.pricePaise)})
                             </span>
@@ -1652,36 +1652,36 @@ export default function POSClient({
 
                       {/* Line Notes */}
                       {item.notes && (
-                        <div className="text-[10px] text-amber-700 font-medium italic pt-0.5">
+                        <div className="text-[11px] text-warning font-medium italic pt-0.5">
                           Note: {item.notes}
                         </div>
                       )}
                     </div>
 
                     {/* Line Total */}
-                    <span className="font-bold text-xs text-[#172B25] shrink-0">
+                    <span className="font-bold text-xs text-foreground shrink-0">
                       {formatINR(item.totalPaise)}
                     </span>
                   </div>
 
                   {/* Quantity & Action Controls */}
                   <div className="flex items-center justify-between pt-1">
-                    <div className="flex items-center gap-1 text-[11px] text-[#718078]">
+                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
                       <button
                         type="button"
                         onClick={() => handleEditCartLine(item)}
-                        className="font-bold text-[#16845B] hover:underline"
+                        className="font-bold text-primary hover:underline"
                       >
                         Edit
                       </button>
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <div className="flex items-center bg-white border border-[#E5EBE7] rounded-lg p-0.5 shadow-2xs">
+                      <div className="flex items-center bg-surface border border-border rounded-lg p-0.5 shadow-2xs">
                         <button
                           type="button"
                           onClick={() => updateQuantity(item.cartItemId, -1)}
-                          className="h-6 w-6 rounded flex items-center justify-center text-[#718078] hover:text-[#172B25]"
+                          className="h-7 w-7 rounded-md flex items-center justify-center text-foreground hover:bg-surface-hover shrink-0"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
@@ -1689,7 +1689,7 @@ export default function POSClient({
                         <button
                           type="button"
                           onClick={() => updateQuantity(item.cartItemId, 1)}
-                          className="h-6 w-6 rounded flex items-center justify-center text-[#718078] hover:text-[#172B25]"
+                          className="h-7 w-7 rounded-md flex items-center justify-center text-foreground hover:bg-surface-hover shrink-0"
                         >
                           <Plus className="h-3 w-3" />
                         </button>
@@ -1698,7 +1698,7 @@ export default function POSClient({
                       <button
                         type="button"
                         onClick={() => removeCartItem(item.cartItemId)}
-                        className="p-1 rounded-lg text-[#718078] hover:text-red-600 hover:bg-red-50 transition"
+                        className="p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/18 transition"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1710,15 +1710,15 @@ export default function POSClient({
           </div>
 
           {/* Bill Breakdown & Net Payable */}
-          <div className="pt-3 border-t border-[#E5EBE7] space-y-2 shrink-0 bg-white">
-            <div className="space-y-1 text-xs text-[#718078]">
+          <div className="pt-3 border-t border-border space-y-2 shrink-0 bg-surface">
+            <div className="space-y-1 text-xs text-muted-foreground">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span className="font-bold text-[#172B25]">{formatINR(subtotalPaise)}</span>
+                <span className="font-bold text-foreground">{formatINR(subtotalPaise)}</span>
               </div>
 
               {shownDiscountPaise > 0 && (
-                <div className="flex justify-between text-emerald-700 font-semibold">
+                <div className="flex justify-between text-success font-semibold">
                   <span>Discount</span>
                   <span>-{formatINR(shownDiscountPaise)}</span>
                 </div>
@@ -1731,12 +1731,12 @@ export default function POSClient({
             </div>
 
             {/* Grand Total */}
-            <div className="pt-2 border-t border-[#E5EBE7] flex items-center justify-between">
+            <div className="pt-2 border-t border-border flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-bold text-[#718078] uppercase tracking-wider block">
+                <span className="text-xs font-semibold text-muted-foreground block">
                   Net Payable
                 </span>
-                <span className="text-xl font-black text-[#16845B]">
+                <span className="block text-[28px] leading-8 font-black tabular-nums text-foreground">
                   {formatINR(grandTotalPaise)}
                 </span>
               </div>
@@ -1746,7 +1746,7 @@ export default function POSClient({
                 <button
                   type="button"
                   onClick={handleHoldCurrentOrder}
-                  className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-white text-[#718078] hover:text-[#172B25] px-2.5 py-1 text-xs font-bold transition shadow-2xs"
+                  className="rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-muted-foreground hover:text-foreground px-2.5 py-1 text-xs font-bold transition shadow-2xs"
                   title="Hold Order (F4)"
                 >
                   Hold
@@ -1755,7 +1755,7 @@ export default function POSClient({
                   type="button"
                   onClick={() => setShowClearConfirm(true)}
                   disabled={cart.length === 0}
-                  className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-red-50 text-[#718078] hover:text-red-600 px-2 py-1 text-xs font-bold transition disabled:opacity-40"
+                  className="rounded-xl border border-border bg-surface-elevated hover:bg-destructive/18 text-muted-foreground hover:text-destructive px-2 py-1 text-xs font-bold transition disabled:opacity-40"
                   title="Clear Cart"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -1769,7 +1769,7 @@ export default function POSClient({
                 type="button"
                 disabled={posting || cart.length === 0}
                 onClick={() => handleCheckout("CASH")}
-                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 text-xs shadow-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-bold min-h-12 text-sm transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <Banknote className="h-4 w-4" />
                 <span>Cash (F9)</span>
@@ -1779,7 +1779,7 @@ export default function POSClient({
                 type="button"
                 disabled={posting || cart.length === 0}
                 onClick={() => handleCheckout("UPI")}
-                className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white font-bold py-2.5 text-xs shadow-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-bold min-h-12 text-sm transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <QrCode className="h-4 w-4" />
                 <span>UPI QR (F10)</span>
@@ -1792,7 +1792,7 @@ export default function POSClient({
                 type="button"
                 disabled={posting || cart.length === 0}
                 onClick={() => setShowSplitModal(true)}
-                className="flex-1 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-white text-[#172B25] font-bold py-1.5 text-xs transition"
+                className="flex-1 rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-foreground font-bold min-h-10 text-xs transition"
               >
                 Split Bill
               </button>
@@ -1800,7 +1800,7 @@ export default function POSClient({
                 type="button"
                 disabled={posting || cart.length === 0}
                 onClick={() => handleCheckout("CARD")}
-                className="flex-1 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-white text-[#172B25] font-bold py-1.5 text-xs transition flex items-center justify-center gap-1"
+                className="flex-1 rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-foreground font-bold min-h-10 text-xs transition flex items-center justify-center gap-1"
               >
                 <CreditCard className="h-3.5 w-3.5" />
                 <span>Card</span>
@@ -1831,20 +1831,20 @@ export default function POSClient({
 
       {/* Mobile Slide-Up Cart Checkout Drawer */}
       {showMobileCartDrawer && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-xs lg:hidden animate-in fade-in duration-200">
-          <div className="bg-white rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl border-t border-[#E5EBE7] animate-in slide-in-from-bottom duration-200 overflow-hidden">
+        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/70 backdrop-blur-xs lg:hidden animate-in fade-in duration-200">
+          <div className="bg-surface rounded-t-2xl max-h-[92vh] flex flex-col shadow-2xl border-t border-border animate-in slide-in-from-bottom duration-200 overflow-hidden">
             {/* Drawer Header */}
-            <div className="p-4 border-b border-[#E5EBE7] flex items-center justify-between shrink-0 bg-[#F8FAF9]">
+            <div className="p-4 border-b border-border flex items-center justify-between shrink-0 bg-surface-secondary">
               <div className="flex items-center gap-2">
-                <h3 className="font-black text-sm text-[#172B25]">Current Order</h3>
-                <span className="rounded-full bg-[#E8F5EE] text-[#16845B] text-xs font-bold px-2 py-0.5">
+                <h3 className="font-black text-sm text-foreground">Current Order</h3>
+                <span className="rounded-full bg-primary/12 text-primary text-xs font-bold px-2 py-0.5">
                   {totalCartCount} {totalCartCount === 1 ? "item" : "items"}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowMobileCartDrawer(false)}
-                className="p-1.5 rounded-full text-[#718078] hover:text-[#172B25] hover:bg-white transition"
+                className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-hover transition"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1853,7 +1853,7 @@ export default function POSClient({
             {/* Scrollable Order Details & Checkout */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {/* Order Type Tabs */}
-              <div className="grid grid-cols-3 gap-1 bg-[#F8FAF9] p-1 rounded-2xl border border-[#E5EBE7]">
+              <div className="grid grid-cols-3 gap-1 bg-surface-secondary p-1 rounded-2xl border border-border">
                 {(["DINE_IN", "TAKEAWAY", "DELIVERY"] as const).map((ot) => (
                   <button
                     key={ot}
@@ -1862,8 +1862,8 @@ export default function POSClient({
                     className={cn(
                       "py-1.5 text-xs font-bold rounded-xl transition text-center select-none",
                       orderType === ot
-                        ? "bg-[#16845B] text-white shadow-2xs"
-                        : "text-[#718078] hover:text-[#172B25]"
+                        ? "bg-primary text-primary-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {ot.replace("_", " ")}
@@ -1878,7 +1878,7 @@ export default function POSClient({
                     <select
                       value={selectedTable}
                       onChange={(e) => setSelectedTable(e.target.value)}
-                      className="w-full h-9 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] px-2.5 text-xs font-bold text-[#172B25] focus:outline-none focus:border-[#16845B]"
+                      className="w-full h-9 rounded-xl border border-border bg-surface-secondary px-2.5 text-xs font-bold text-foreground focus:outline-none focus:border-primary"
                     >
                       <option value="">Select Table...</option>
                       {tables.map((t) => (
@@ -1889,7 +1889,7 @@ export default function POSClient({
                     </select>
                   </div>
                 ) : (
-                  <div className="text-xs font-bold text-[#718078] flex items-center px-1">
+                  <div className="text-xs font-bold text-muted-foreground flex items-center px-1">
                     {orderType === "TAKEAWAY" ? "Counter Pickup" : "Direct Delivery"}
                   </div>
                 )}
@@ -1900,7 +1900,7 @@ export default function POSClient({
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="Customer Mobile..."
-                    className="w-full h-9 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] px-2.5 text-xs text-[#172B25] placeholder-[#A0ACA5] focus:outline-none focus:border-[#16845B]"
+                    className="w-full h-9 rounded-xl border border-border bg-surface-secondary px-2.5 text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -1908,22 +1908,22 @@ export default function POSClient({
               {/* Cart Items List */}
               <div className="space-y-2.5">
                 {cart.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-[#718078]">
+                  <div className="text-center py-6 text-xs text-muted-foreground">
                     No items in cart
                   </div>
                 ) : (
                   cart.map((item) => (
                     <div
                       key={item.cartItemId}
-                      className="rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9]/80 p-3 space-y-1.5"
+                      className="rounded-2xl border border-border bg-surface-secondary p-3 space-y-1.5"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="font-bold text-xs text-[#172B25] flex items-center gap-1.5">
+                          <div className="font-bold text-xs text-foreground flex items-center gap-1.5">
                             <span
                               className={cn(
                                 "h-2 w-2 rounded-full shrink-0",
-                                item.isVeg ? "bg-emerald-600" : "bg-red-600"
+                                item.isVeg ? "bg-success" : "bg-destructive"
                               )}
                             />
                             <span className="truncate">{item.name}</span>
@@ -1933,7 +1933,7 @@ export default function POSClient({
                               {item.selectedAddons.map((addon, aIdx) => (
                                 <span
                                   key={aIdx}
-                                  className="text-[10px] font-semibold bg-white border border-[#E5EBE7] px-1.5 py-0.2 rounded-md text-[#718078]"
+                                  className="text-[11px] font-semibold bg-surface border border-border px-1.5 py-0.2 rounded-md text-muted-foreground"
                                 >
                                   +{addon.name} ({formatINR(addon.pricePaise)})
                                 </span>
@@ -1941,12 +1941,12 @@ export default function POSClient({
                             </div>
                           )}
                           {item.notes && (
-                            <div className="text-[10px] text-amber-700 font-medium italic pt-0.5">
+                            <div className="text-[11px] text-warning font-medium italic pt-0.5">
                               Note: {item.notes}
                             </div>
                           )}
                         </div>
-                        <span className="font-bold text-xs text-[#172B25] shrink-0">
+                        <span className="font-bold text-xs text-foreground shrink-0">
                           {formatINR(item.totalPaise)}
                         </span>
                       </div>
@@ -1958,17 +1958,17 @@ export default function POSClient({
                             setShowMobileCartDrawer(false);
                             handleEditCartLine(item);
                           }}
-                          className="font-bold text-xs text-[#16845B] hover:underline"
+                          className="font-bold text-xs text-primary hover:underline"
                         >
                           Edit
                         </button>
 
                         <div className="flex items-center gap-1.5">
-                          <div className="flex items-center bg-white border border-[#E5EBE7] rounded-lg p-0.5 shadow-2xs">
+                          <div className="flex items-center bg-surface border border-border rounded-lg p-0.5 shadow-2xs">
                             <button
                               type="button"
                               onClick={() => updateQuantity(item.cartItemId, -1)}
-                              className="h-6 w-6 rounded flex items-center justify-center text-[#718078]"
+                              className="h-6 w-6 rounded flex items-center justify-center text-muted-foreground shrink-0"
                             >
                               <Minus className="h-3 w-3" />
                             </button>
@@ -1976,7 +1976,7 @@ export default function POSClient({
                             <button
                               type="button"
                               onClick={() => updateQuantity(item.cartItemId, 1)}
-                              className="h-6 w-6 rounded flex items-center justify-center text-[#718078]"
+                              className="h-6 w-6 rounded flex items-center justify-center text-muted-foreground shrink-0"
                             >
                               <Plus className="h-3 w-3" />
                             </button>
@@ -1984,7 +1984,7 @@ export default function POSClient({
                           <button
                             type="button"
                             onClick={() => removeCartItem(item.cartItemId)}
-                            className="p-1 rounded-lg text-[#718078] hover:text-red-600"
+                            className="p-1 rounded-lg text-muted-foreground hover:text-destructive"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1996,13 +1996,13 @@ export default function POSClient({
               </div>
 
               {/* Bill Summary */}
-              <div className="rounded-2xl bg-[#F8FAF9] border border-[#E5EBE7] p-3 space-y-1.5 text-xs text-[#718078]">
+              <div className="rounded-2xl bg-surface-secondary border border-border p-3 space-y-1.5 text-xs text-muted-foreground">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  <span className="font-bold text-[#172B25]">{formatINR(subtotalPaise)}</span>
+                  <span className="font-bold text-foreground">{formatINR(subtotalPaise)}</span>
                 </div>
                 {shownDiscountPaise > 0 && (
-                  <div className="flex justify-between text-emerald-700 font-semibold">
+                  <div className="flex justify-between text-success font-semibold">
                     <span>Discount</span>
                     <span>-{formatINR(shownDiscountPaise)}</span>
                   </div>
@@ -2011,21 +2011,21 @@ export default function POSClient({
                   <span>{savedOrder ? "Taxes (as ordered)" : taxSummaryLabel}</span>
                   <span>{formatINR(taxPaise)}</span>
                 </div>
-                <div className="pt-2 border-t border-[#E5EBE7] flex items-center justify-between">
-                  <span className="font-bold text-[#172B25] text-sm">Net Payable</span>
-                  <span className="text-xl font-black text-[#16845B]">{formatINR(grandTotalPaise)}</span>
+                <div className="pt-2 border-t border-border flex items-center justify-between">
+                  <span className="font-bold text-foreground text-sm">Net Payable</span>
+                  <span className="text-2xl font-black tabular-nums text-foreground">{formatINR(grandTotalPaise)}</span>
                 </div>
               </div>
             </div>
 
             {/* Quick Action Checkout Buttons at Drawer Bottom */}
-            <div className="p-4 border-t border-[#E5EBE7] bg-white space-y-2 shrink-0">
+            <div className="p-4 border-t border-border bg-surface space-y-2 shrink-0">
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={posting || cart.length === 0}
                   onClick={() => handleCheckout("CASH")}
-                  className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 text-xs shadow-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-bold py-3 text-xs shadow-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <Banknote className="h-4 w-4" />
                   <span>Pay Cash</span>
@@ -2034,7 +2034,7 @@ export default function POSClient({
                   type="button"
                   disabled={posting || cart.length === 0}
                   onClick={() => handleCheckout("UPI")}
-                  className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white font-bold py-3 text-xs shadow-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-bold py-3 text-xs shadow-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <QrCode className="h-4 w-4" />
                   <span>Pay UPI QR</span>
@@ -2049,7 +2049,7 @@ export default function POSClient({
                     setShowMobileCartDrawer(false);
                     setShowSplitModal(true);
                   }}
-                  className="flex-1 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-white text-[#172B25] font-bold py-2 text-xs transition cursor-pointer"
+                  className="flex-1 rounded-xl border border-border bg-surface-secondary hover:bg-surface-elevated text-foreground font-bold py-2 text-xs transition cursor-pointer"
                 >
                   Split Bill
                 </button>
@@ -2057,7 +2057,7 @@ export default function POSClient({
                   type="button"
                   disabled={posting || cart.length === 0}
                   onClick={() => handleCheckout("CARD")}
-                  className="flex-1 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-white text-[#172B25] font-bold py-2 text-xs transition flex items-center justify-center gap-1 cursor-pointer"
+                  className="flex-1 rounded-xl border border-border bg-surface-secondary hover:bg-surface-elevated text-foreground font-bold py-2 text-xs transition flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <CreditCard className="h-3.5 w-3.5" />
                   <span>Card</span>
@@ -2065,7 +2065,7 @@ export default function POSClient({
                 <button
                   type="button"
                   onClick={handleHoldCurrentOrder}
-                  className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-white text-[#718078] hover:text-[#172B25] px-3 py-2 text-xs font-bold transition cursor-pointer"
+                  className="rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-muted-foreground hover:text-foreground px-3 py-2 text-xs font-bold transition cursor-pointer"
                 >
                   Hold
                 </button>
@@ -2141,26 +2141,26 @@ export default function POSClient({
 
       {/* Printable Receipt Modal */}
       {showReceipt && activeReceipt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 border border-[#E5EBE7] shadow-2xl">
-            <div className="text-center pb-2 border-b border-[#E5EBE7]">
-              <div className="h-10 w-10 rounded-2xl bg-[#E8F5EE] text-[#16845B] flex items-center justify-center mx-auto mb-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-surface rounded-2xl p-6 max-w-sm w-full space-y-4 border border-border shadow-2xl">
+            <div className="text-center pb-2 border-b border-border">
+              <div className="h-10 w-10 rounded-2xl bg-success/12 text-success flex items-center justify-center mx-auto mb-2 shrink-0">
                 <Check className="h-5 w-5" />
               </div>
-              <h3 className="font-bold text-base text-[#172B25]">{activeReceipt.orderNumber}</h3>
-              <p className="text-xs text-[#718078]">{activeReceipt.outletName}</p>
+              <h3 className="font-bold text-base text-foreground">{activeReceipt.orderNumber}</h3>
+              <p className="text-xs text-muted-foreground">{activeReceipt.outletName}</p>
             </div>
 
             <div className="space-y-1 text-xs">
-              <div className="flex justify-between text-[#718078]">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Total Amount:</span>
-                <span className="font-black text-[#16845B] text-sm">
+                <span className="font-black text-foreground text-xl tabular-nums">
                   {formatINR(activeReceipt.totalPaise)}
                 </span>
               </div>
-              <div className="flex justify-between text-[#718078]">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Payment Method:</span>
-                <span className="font-bold text-[#172B25]">
+                <span className="font-bold text-foreground">
                   {activeReceipt.payments && activeReceipt.payments.length > 1
                     ? activeReceipt.payments
                         .map((p) => `${p.method.toUpperCase()} ${formatINR(p.amountPaise)}`)
@@ -2171,25 +2171,25 @@ export default function POSClient({
             </div>
 
             {/* Customer Message Delivery Channel Status */}
-            <div className="bg-[#F8FAF9] p-3 rounded-2xl border border-[#E5EBE7] space-y-2 text-xs">
-              <div className="text-[10px] font-bold text-[#718078] uppercase tracking-wider">
+            <div className="bg-surface-secondary p-3 rounded-2xl border border-border space-y-2 text-xs">
+              <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                 Customer Invoice Messaging
               </div>
 
               {/* WhatsApp Status */}
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-medium text-[#172B25]">
-                  <MessageSquare className="h-3.5 w-3.5 text-[#16845B]" />
+                <div className="flex items-center gap-1.5 font-medium text-foreground">
+                  <MessageSquare className="h-3.5 w-3.5 text-primary" />
                   <span>WhatsApp:</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                       activeReceipt.whatsappStatus === "SENT" || activeReceipt.whatsappStatus === "DELIVERED"
-                        ? "bg-[#E8F5EE] text-[#16845B]"
+                        ? "bg-success/12 text-success"
                         : activeReceipt.whatsappStatus === "FAILED"
-                        ? "bg-red-50 text-red-600"
-                        : "bg-gray-100 text-gray-600"
+                        ? "bg-destructive/10 text-destructive"
+                        : "bg-surface-secondary text-muted-foreground"
                     }`}
                   >
                     {activeReceipt.whatsappStatus || "QUEUED"}
@@ -2199,7 +2199,7 @@ export default function POSClient({
                       type="button"
                       onClick={() => handleRetryMessage("WHATSAPP")}
                       disabled={retryingMessage === "WHATSAPP"}
-                      className="text-[10px] font-bold text-[#16845B] hover:underline cursor-pointer"
+                      className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
                     >
                       {retryingMessage === "WHATSAPP" ? "Retrying..." : "Retry"}
                     </button>
@@ -2209,18 +2209,18 @@ export default function POSClient({
 
               {/* SMS Status */}
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-medium text-[#172B25]">
-                  <Send className="h-3.5 w-3.5 text-blue-600" />
+                <div className="flex items-center gap-1.5 font-medium text-foreground">
+                  <Send className="h-3.5 w-3.5 text-info" />
                   <span>SMS:</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                       activeReceipt.smsStatus === "SENT" || activeReceipt.smsStatus === "DELIVERED"
-                        ? "bg-blue-50 text-blue-600"
+                        ? "bg-info/10 text-info"
                         : activeReceipt.smsStatus === "FAILED"
-                        ? "bg-red-50 text-red-600"
-                        : "bg-gray-100 text-gray-600"
+                        ? "bg-destructive/10 text-destructive"
+                        : "bg-surface-secondary text-muted-foreground"
                     }`}
                   >
                     {activeReceipt.smsStatus || "QUEUED"}
@@ -2230,7 +2230,7 @@ export default function POSClient({
                       type="button"
                       onClick={() => handleRetryMessage("SMS")}
                       disabled={retryingMessage === "SMS"}
-                      className="text-[10px] font-bold text-[#16845B] hover:underline cursor-pointer"
+                      className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
                     >
                       {retryingMessage === "SMS" ? "Retrying..." : "Retry"}
                     </button>
@@ -2244,7 +2244,7 @@ export default function POSClient({
                 type="button"
                 onClick={handleManualPrintBill}
                 disabled={isPrinting}
-                className="w-full rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white py-2.5 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs disabled:opacity-60 cursor-pointer"
+                className="w-full rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground py-2.5 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs disabled:opacity-60 cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>{isPrinting ? "Sending to Printer..." : "Print Bill (Thermal / Browser)"}</span>
@@ -2255,18 +2255,18 @@ export default function POSClient({
                   <Link
                     href={`/invoice/${activeReceipt.publicToken}`}
                     target="_blank"
-                    className="rounded-xl border border-[#E5EBE7] bg-white hover:bg-[#F8FAF9] text-[#172B25] py-2 text-xs font-bold transition flex items-center justify-center gap-1.5 text-center"
+                    className="rounded-xl border border-border bg-surface hover:bg-surface-elevated text-foreground py-2 text-xs font-bold transition flex items-center justify-center gap-1.5 text-center"
                   >
-                    <ExternalLink className="h-3 w-3 text-[#718078]" />
+                    <ExternalLink className="h-3 w-3 text-muted-foreground" />
                     <span>View Digital</span>
                   </Link>
                 )}
                 <button
                   type="button"
                   onClick={handleCopyInvoiceLink}
-                  className="rounded-xl border border-[#E5EBE7] bg-white hover:bg-[#F8FAF9] text-[#172B25] py-2 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="rounded-xl border border-border bg-surface hover:bg-surface-elevated text-foreground py-2 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Copy className="h-3 w-3 text-[#718078]" />
+                  <Copy className="h-3 w-3 text-muted-foreground" />
                   <span>{copiedLink ? "Copied!" : "Copy Link"}</span>
                 </button>
               </div>
@@ -2274,16 +2274,16 @@ export default function POSClient({
               <button
                 type="button"
                 onClick={handleShareInvoice}
-                className="w-full rounded-xl border border-[#E5EBE7] bg-white hover:bg-[#F8FAF9] text-[#172B25] py-2 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full rounded-xl border border-border bg-surface hover:bg-surface-elevated text-foreground py-2 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Share2 className="h-3 w-3 text-[#718078]" />
+                <Share2 className="h-3 w-3 text-muted-foreground" />
                 <span>Share Digital Invoice</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowReceipt(false)}
-                className="w-full rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] hover:bg-white text-[#172B25] py-2 text-xs font-bold transition cursor-pointer"
+                className="w-full rounded-xl border border-border bg-surface-secondary hover:bg-surface-elevated text-foreground py-2 text-xs font-bold transition cursor-pointer"
               >
                 Start New Order
               </button>
@@ -2304,7 +2304,7 @@ export default function POSClient({
         <div
           id="thermal-receipt-printable"
           data-paper={activeReceipt.paperWidth || "58mm"}
-          className="hidden print:block text-black bg-white"
+          className="hidden print:block text-black bg-surface"
         >
           {/* Outlet Header */}
           <div className="text-center pb-2 border-b border-dashed border-black">
@@ -2326,7 +2326,7 @@ export default function POSClient({
               <span>Order: <strong>{activeReceipt.orderNumber}</strong></span>
               <span>Inv: {activeReceipt.invoiceNumber}</span>
             </div>
-            <div className="flex justify-between text-[10px]">
+            <div className="flex justify-between text-[11px]">
               <span>Date: {activeReceipt.date}</span>
               <span>Type: {activeReceipt.orderType}</span>
             </div>
@@ -2342,7 +2342,7 @@ export default function POSClient({
 
           {/* Items Table */}
           <div className="py-2 border-b border-dashed border-black text-[11px]">
-            <div className="flex justify-between font-bold border-b border-dashed border-black pb-1 mb-1 text-[10px]">
+            <div className="flex justify-between font-bold border-b border-dashed border-black pb-1 mb-1 text-[11px]">
               <span className="w-1/2">ITEM</span>
               <span className="w-1/6 text-center">QTY</span>
               <span className="w-1/3 text-right">AMOUNT</span>
@@ -2357,7 +2357,7 @@ export default function POSClient({
                   </span>
                 </div>
                 {it.modifiers && it.modifiers.length > 0 && (
-                  <div className="text-[9px] text-gray-700 pl-2">
+                  <div className="text-[11px] text-foreground pl-2">
                     {it.modifiers.map((m, mIdx) => (
                       <div key={mIdx} className="flex justify-between gap-1 items-start">
                         <span className="min-w-0 break-words">+ {m.name}</span>
@@ -2383,19 +2383,19 @@ export default function POSClient({
               </div>
             )}
             {activeReceipt.cgstPaise > 0 && (
-              <div className="flex justify-between text-[10px]">
+              <div className="flex justify-between text-[11px]">
                 <span>CGST ({formatTaxRateLabel(activeReceipt.cgstBps ?? taxRates.cgstBps)})</span>
                 <span>{formatINR(activeReceipt.cgstPaise)}</span>
               </div>
             )}
             {activeReceipt.sgstPaise > 0 && (
-              <div className="flex justify-between text-[10px]">
+              <div className="flex justify-between text-[11px]">
                 <span>SGST ({formatTaxRateLabel(activeReceipt.sgstBps ?? taxRates.sgstBps)})</span>
                 <span>{formatINR(activeReceipt.sgstPaise)}</span>
               </div>
             )}
             {(activeReceipt.otherTaxPaise ?? 0) > 0 && (
-              <div className="flex justify-between text-[10px]">
+              <div className="flex justify-between text-[11px]">
                 <span>Other Tax ({formatTaxRateLabel(activeReceipt.otherTaxBps ?? taxRates.otherTaxBps)})</span>
                 <span>{formatINR(activeReceipt.otherTaxPaise ?? 0)}</span>
               </div>
@@ -2407,7 +2407,7 @@ export default function POSClient({
           </div>
 
           {/* Payment Aware Section */}
-          <div className="pt-2 text-center text-[10px] space-y-0.5">
+          <div className="pt-2 text-center text-[11px] space-y-0.5">
             {activeReceipt.payments && activeReceipt.payments.length > 1 ? (
               <>
                 <div className="font-semibold">
@@ -2437,8 +2437,8 @@ export default function POSClient({
                 <QRCodeSVG value={activeReceipt.digitalInvoiceUrl} size={72} />
               </div>
             )}
-            <div className="font-medium text-[9px] mt-1">Thank you for dining with us!</div>
-            <div className="text-[8px] text-gray-600">{RECEIPT_POWERED_BY_FOOTER}</div>
+            <div className="font-medium text-[11px] mt-1">Thank you for dining with us!</div>
+            <div className="text-[11px] text-muted-foreground">{RECEIPT_POWERED_BY_FOOTER}</div>
           </div>
         </div>
         );

@@ -57,7 +57,7 @@ export function ReportsNavigationTabs({
   ];
 
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#E5EBE7] pb-2 scrollbar-none">
+    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border pb-2 scrollbar-none">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const active = activeTab === tab.key;
@@ -67,14 +67,14 @@ export function ReportsNavigationTabs({
             onClick={() => onTabChange(tab.key)}
             className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer border ${
               active
-                ? "bg-[#16845B] text-white border-[#16845B] shadow-xs"
-                : "bg-white text-[#718078] border-[#E5EBE7] hover:bg-[#F8FAF9] hover:text-[#172B25]"
+                ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                : "bg-surface text-muted-foreground border-border hover:bg-surface-elevated hover:text-foreground"
             }`}
           >
-            <Icon className={`h-4 w-4 ${active ? "text-white" : "text-[#718078]"}`} />
+            <Icon className={`h-4 w-4 ${active ? "text-foreground" : "text-muted-foreground"}`} />
             <span>{tab.label}</span>
             {tab.badge && (
-              <span className="rounded-full bg-rose-500 text-white text-[9px] font-black px-1.5 py-0.2">
+              <span className="rounded-full bg-destructive text-destructive-foreground text-[11px] font-black px-1.5 py-0.2">
                 {tab.badge}
               </span>
             )}

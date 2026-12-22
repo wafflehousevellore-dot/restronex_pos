@@ -155,7 +155,7 @@ export function MenuImageUpload({
       />
 
       {previewUrl ? (
-        <div className="relative group rounded-2xl overflow-hidden border border-[#E5EBE7] bg-[#F8FAF9] aspect-[16/9] flex items-center justify-center">
+        <div className="relative group rounded-2xl overflow-hidden border border-border bg-surface-secondary aspect-[16/9] flex items-center justify-center">
           <img
             src={previewUrl}
             alt="Product preview"
@@ -168,7 +168,7 @@ export function MenuImageUpload({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={disabled || uploading}
-              className="px-3 py-1.5 rounded-full bg-white text-[#172B25] text-xs font-bold hover:bg-[#F8FAF9] flex items-center gap-1.5 shadow-md transition"
+              className="px-3 py-1.5 rounded-xl bg-surface-elevated text-foreground text-xs font-bold hover:bg-surface-hover flex items-center gap-1.5 shadow-md transition"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Replace
@@ -177,7 +177,7 @@ export function MenuImageUpload({
               type="button"
               onClick={handleRemove}
               disabled={disabled || uploading}
-              className="px-3 py-1.5 rounded-full bg-red-600 text-white text-xs font-bold hover:bg-red-700 flex items-center gap-1.5 shadow-md transition"
+              className="px-3 py-1.5 rounded-xl bg-destructive text-destructive-foreground text-xs font-bold hover:bg-destructive/85 flex items-center gap-1.5 shadow-md transition"
             >
               <X className="w-3.5 h-3.5" />
               Remove
@@ -185,7 +185,7 @@ export function MenuImageUpload({
           </div>
 
           {uploading && (
-            <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center text-white">
+            <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center text-foreground">
               <RefreshCw className="w-6 h-6 animate-spin mb-2" />
               <span className="text-xs font-bold">Uploading {progress}%...</span>
             </div>
@@ -199,30 +199,30 @@ export function MenuImageUpload({
           onClick={() => !disabled && !uploading && fileInputRef.current?.click()}
           className={`border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center min-h-[130px] ${
             isDragging
-              ? "border-[#16845B] bg-[#E8F5EE]/40"
-              : "border-[#E5EBE7] bg-[#F8FAF9] hover:border-[#16845B] hover:bg-white"
+              ? "border-primary bg-primary/12"
+              : "border-border bg-surface-secondary hover:border-primary hover:bg-surface-elevated"
           } ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
         >
           {uploading ? (
             <div className="flex flex-col items-center justify-center space-y-2 py-2">
-              <RefreshCw className="w-6 h-6 text-[#16845B] animate-spin" />
-              <div className="w-32 bg-gray-200 rounded-full h-1.5 overflow-hidden">
+              <RefreshCw className="w-6 h-6 text-primary animate-spin" />
+              <div className="w-32 bg-surface-elevated rounded-full h-1.5 overflow-hidden">
                 <div
-                  className="bg-[#16845B] h-1.5 rounded-full transition-all duration-300"
+                  className="bg-primary h-1.5 rounded-full transition-all duration-300"
                   style={{ width: `${progress || 30}%` }}
                 />
               </div>
-              <p className="text-xs font-bold text-[#172B25]">Optimizing & Uploading...</p>
+              <p className="text-xs font-bold text-foreground">Optimizing & Uploading...</p>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center space-y-1.5 py-1">
-              <div className="w-10 h-10 rounded-full bg-white border border-[#E5EBE7] shadow-2xs flex items-center justify-center text-[#16845B]">
+              <div className="w-10 h-10 rounded-full bg-surface border border-border shadow-2xs flex items-center justify-center text-primary shrink-0">
                 <UploadCloud className="w-5 h-5" />
               </div>
-              <div className="text-xs font-bold text-[#172B25]">
+              <div className="text-xs font-bold text-foreground">
                 Click or drag & drop food image
               </div>
-              <div className="text-[11px] text-[#718078]">
+              <div className="text-[11px] text-muted-foreground">
                 JPG, PNG, WebP up to 5MB (auto-compressed)
               </div>
             </div>
@@ -232,14 +232,14 @@ export function MenuImageUpload({
 
       {/* Notifications */}
       {error && (
-        <div className="flex items-center gap-1.5 text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl p-2.5">
+        <div className="flex items-center gap-1.5 text-xs text-destructive bg-destructive/10 border border-destructive/30 rounded-xl p-2.5">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="flex items-center gap-1.5 text-xs text-[#16845B] bg-[#E8F5EE] border border-[#16845B]/30 rounded-xl p-2.5">
+        <div className="flex items-center gap-1.5 text-xs text-success bg-success/12 border border-success/30 rounded-xl p-2.5">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{success}</span>
         </div>

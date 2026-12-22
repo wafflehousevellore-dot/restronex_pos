@@ -86,26 +86,26 @@ export function StockTransferModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4">
       <div 
-        className="w-full max-w-md bg-[#12141C] rounded-3xl shadow-2xl border border-[#292E3A] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-md bg-surface rounded-2xl shadow-2xl border border-border overflow-hidden animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 border-b border-[#292E3A] flex items-center justify-between bg-[#191D27]">
+        <div className="p-4 border-b border-border flex items-center justify-between bg-surface-secondary">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+            <div className="p-2 rounded-xl bg-info/10 text-info">
               <ArrowRightLeft className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-sm font-black text-[#F3F4F6]">Inter-Branch Stock Transfer</h3>
-              <p className="text-xs text-[#9CA3AF]">Transfer raw materials between outlet locations</p>
+              <h3 className="text-sm font-black text-foreground">Inter-Branch Stock Transfer</h3>
+              <p className="text-xs text-muted-foreground">Transfer raw materials between outlet locations</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-[#292E3A] text-[#9CA3AF] cursor-pointer"
+            className="p-1.5 rounded-full hover:bg-surface-hover text-muted-foreground cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -114,7 +114,7 @@ export function StockTransferModal({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs font-semibold text-red-700">
+            <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-xl flex items-center gap-2 text-xs font-semibold text-destructive">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -123,11 +123,11 @@ export function StockTransferModal({
           {/* Outlets Selection */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-[#F3F4F6]">From Outlet</label>
+              <label className="text-xs font-bold text-foreground">From Outlet</label>
               <select
                 value={sourceOutletId}
                 onChange={(e) => setSourceOutletId(e.target.value)}
-                className="w-full px-3 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-semibold text-[#F3F4F6]"
+                className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-xl text-xs font-semibold text-foreground"
               >
                 {outlets.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -138,11 +138,11 @@ export function StockTransferModal({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-[#F3F4F6]">To Outlet</label>
+              <label className="text-xs font-bold text-foreground">To Outlet</label>
               <select
                 value={targetOutletId}
                 onChange={(e) => setTargetOutletId(e.target.value)}
-                className="w-full px-3 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-semibold text-[#F3F4F6]"
+                className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-xl text-xs font-semibold text-foreground"
               >
                 {outlets.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -155,11 +155,11 @@ export function StockTransferModal({
 
           {/* Material Select */}
           <div className="space-y-1">
-            <label className="text-xs font-bold text-[#F3F4F6]">Raw Material to Transfer</label>
+            <label className="text-xs font-bold text-foreground">Raw Material to Transfer</label>
             <select
               value={selectedItemId}
               onChange={(e) => setSelectedItemId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-semibold text-[#F3F4F6]"
+              className="w-full px-3 py-2 bg-surface-secondary border border-border rounded-xl text-xs font-semibold text-foreground"
             >
               {allItems.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -171,7 +171,7 @@ export function StockTransferModal({
 
           {/* Quantity */}
           <div className="space-y-1">
-            <label className="text-xs font-bold text-[#F3F4F6]">Transfer Quantity</label>
+            <label className="text-xs font-bold text-foreground">Transfer Quantity</label>
             <div className="flex items-center gap-2">
               <input
                 type="number"
@@ -180,10 +180,10 @@ export function StockTransferModal({
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
                 placeholder="0"
-                className="flex-1 px-3.5 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-bold text-[#F3F4F6]"
+                className="flex-1 px-3.5 py-2 bg-surface-secondary border border-border rounded-xl text-xs font-bold text-foreground"
                 required
               />
-              <span className="text-xs font-black text-[#9CA3AF] px-2">
+              <span className="text-xs font-black text-muted-foreground px-2">
                 {selectedItem?.unit || "Units"}
               </span>
             </div>
@@ -191,30 +191,30 @@ export function StockTransferModal({
 
           {/* Notes */}
           <div className="space-y-1">
-            <label className="text-xs font-bold text-[#F3F4F6]">Transfer Reason / Dispatch Notes</label>
+            <label className="text-xs font-bold text-foreground">Transfer Reason / Dispatch Notes</label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Replenishing weekend stock for rooftop kitchen"
-              className="w-full px-3.5 py-2 bg-[#12141C] border border-[#292E3A] rounded-xl text-xs font-semibold text-[#F3F4F6]"
+              className="w-full px-3.5 py-2 bg-surface-secondary border border-border rounded-xl text-xs font-semibold text-foreground"
             />
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center gap-2 pt-2 border-t border-[#292E3A]">
+          <div className="flex items-center gap-2 pt-2 border-t border-border">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="flex-1 py-2.5 bg-[#191D27] hover:bg-[#292E3A] text-[#F3F4F6] rounded-xl text-xs font-bold transition cursor-pointer"
+              className="flex-1 py-2.5 bg-surface-secondary hover:bg-surface-hover text-foreground rounded-xl text-xs font-bold transition cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 py-2.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+              className="flex-1 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
             >
               {loading ? "Processing..." : "Confirm Transfer"}
             </button>

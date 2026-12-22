@@ -113,42 +113,42 @@ export default function TenantsAdminClient({ initialTenants }: { initialTenants:
   }
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-[#172B25]">Organization &amp; Tenant Directory</h1>
-          <p className="text-sm text-[#718078]">
+          <h1 className="text-2xl font-black text-foreground">Organization &amp; Tenant Directory</h1>
+          <p className="text-sm text-muted-foreground">
             Directory of restaurant tenant accounts with multi-branch inspection and safe lifecycle controls.
           </p>
         </div>
         {msg && (
-          <span className="text-xs font-bold text-[#16845B] bg-[#E8F5EE] border border-[#16845B]/20 px-3.5 py-1.5 rounded-full">
+          <span className="text-xs font-bold text-primary bg-primary/12 border border-primary/30 px-3.5 py-1.5 rounded-full">
             {msg}
           </span>
         )}
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white p-4 shadow-xs flex flex-wrap gap-3 items-center justify-between">
+      <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs flex flex-wrap gap-3 items-center justify-between">
         <div className="relative flex-1 min-w-[260px]">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#718078]" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             type="text"
             placeholder="Search by business name, email, slug, or ID..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] text-xs font-medium text-[#172B25] placeholder:text-[#718078] focus:outline-hidden focus:border-[#16845B] focus:bg-white transition"
+            className="w-full pl-10 pr-4 py-2 rounded-xl border border-border bg-surface-secondary text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:border-primary focus:bg-surface-elevated transition"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5 bg-[#F8FAF9] border border-[#E5EBE7] px-3 py-1.5 rounded-xl">
-            <span className="text-[#718078] font-semibold">Status:</span>
+          <div className="flex items-center gap-1.5 bg-surface-secondary border border-border px-3 py-1.5 rounded-xl">
+            <span className="text-muted-foreground font-semibold">Status:</span>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent font-bold text-[#172B25] focus:outline-hidden"
+              className="bg-transparent font-bold text-foreground focus:outline-hidden"
             >
               <option value="ALL">All Statuses</option>
               <option value="ACTIVE">Active</option>
@@ -156,12 +156,12 @@ export default function TenantsAdminClient({ initialTenants }: { initialTenants:
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-[#F8FAF9] border border-[#E5EBE7] px-3 py-1.5 rounded-xl">
-            <span className="text-[#718078] font-semibold">Plan:</span>
+          <div className="flex items-center gap-1.5 bg-surface-secondary border border-border px-3 py-1.5 rounded-xl">
+            <span className="text-muted-foreground font-semibold">Plan:</span>
             <select
               value={planFilter}
               onChange={(e) => setPlanFilter(e.target.value)}
-              className="bg-transparent font-bold text-[#172B25] focus:outline-hidden"
+              className="bg-transparent font-bold text-foreground focus:outline-hidden"
             >
               <option value="ALL">All Plans</option>
               <option value="starter">Starter</option>
@@ -170,7 +170,7 @@ export default function TenantsAdminClient({ initialTenants }: { initialTenants:
             </select>
           </div>
 
-          <div className="text-[#718078] font-semibold px-2">
+          <div className="text-muted-foreground font-semibold px-2">
             Showing {filteredTenants.length} of {tenants.length}
           </div>
         </div>
@@ -179,7 +179,7 @@ export default function TenantsAdminClient({ initialTenants }: { initialTenants:
       {/* Organization Cards */}
       <div className="grid gap-4">
         {filteredTenants.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#E5EBE7] bg-white p-8 text-center text-xs text-[#718078]">
+          <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center text-xs text-muted-foreground">
             No organizations match the selected search or filter criteria.
           </div>
         ) : (
@@ -188,29 +188,29 @@ export default function TenantsAdminClient({ initialTenants }: { initialTenants:
             const isSuspended = t.status === "SUSPENDED";
 
             return (
-              <Card key={t.id} className="bg-white border-[#E5EBE7] shadow-xs">
+              <Card key={t.id} className="bg-surface border-border shadow-xs">
                 <CardContent className="pt-5 pb-5 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5EBE7] pb-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <Building2 className="h-4 w-4 text-[#16845B]" />
-                        <h2 className="text-base font-black text-[#172B25]">{t.name}</h2>
+                        <Building2 className="h-4 w-4 text-primary" />
+                        <h2 className="text-base font-black text-foreground">{t.name}</h2>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                             isSuspended
-                              ? "bg-red-100 text-red-700 border border-red-200"
-                              : "bg-[#E8F5EE] text-[#16845B] border border-[#16845B]/20"
+                              ? "bg-destructive/15 text-destructive border border-destructive/30"
+                              : "bg-primary/12 text-primary border border-primary/30"
                           }`}
                         >
                           {t.status}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-[#718078]">
-                        <span>ID: <code className="text-[#172B25] font-mono text-[11px]">{t.id}</code></span>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                        <span>ID: <code className="text-foreground font-mono text-[11px]">{t.id}</code></span>
                         <span>•</span>
-                        <span>Slug: <code className="text-[#172B25] font-mono text-[11px]">{t.slug}</code></span>
+                        <span>Slug: <code className="text-foreground font-mono text-[11px]">{t.slug}</code></span>
                         <span>•</span>
-                        <span>Owner Email: <span className="font-semibold text-[#172B25]">{t.email}</span></span>
+                        <span>Owner Email: <span className="font-semibold text-foreground">{t.email}</span></span>
                       </div>
                     </div>
 
@@ -220,8 +220,8 @@ export default function TenantsAdminClient({ initialTenants }: { initialTenants:
                         variant={isSuspended ? "default" : "outline"}
                         className={`text-xs font-bold rounded-xl ${
                           isSuspended
-                            ? "bg-[#16845B] text-white hover:bg-[#116B49]"
-                            : "border-red-200 text-red-700 hover:bg-red-50"
+                            ? "bg-primary text-primary-foreground hover:bg-primary-hover"
+                            : "border-destructive/30 text-destructive hover:bg-destructive/18"
                         }`}
                         disabled={busyId === t.id}
                         onClick={() => handleSuspendOrReactivate(t)}
@@ -244,28 +244,28 @@ export default function TenantsAdminClient({ initialTenants }: { initialTenants:
                   </div>
 
                   {/* Metadata Row */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-[#F8FAF9] p-3 rounded-xl border border-[#E5EBE7]">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-surface-secondary p-3 rounded-xl border border-border">
                     <div>
-                      <span className="text-[#718078] block">Subscription Plan</span>
-                      <span className="font-bold text-[#172B25]">
+                      <span className="text-muted-foreground block">Subscription Plan</span>
+                      <span className="font-bold text-foreground">
                         {activeSub?.plan?.name || "No Plan"} ({activeSub?.status || "PENDING"})
                       </span>
                     </div>
                     <div>
-                      <span className="text-[#718078] block">Active Outlets</span>
-                      <span className="font-bold text-[#172B25]">
+                      <span className="text-muted-foreground block">Active Outlets</span>
+                      <span className="font-bold text-foreground">
                         {t.outlets?.filter((o: any) => o.status === "ACTIVE").length || 0} of {t.outlets?.length || 0}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[#718078] block">Staff Members</span>
-                      <span className="font-bold text-[#172B25]">
+                      <span className="text-muted-foreground block">Staff Members</span>
+                      <span className="font-bold text-foreground">
                         {t._count?.memberships || t.memberships?.length || 0} Users
                       </span>
                     </div>
                     <div>
-                      <span className="text-[#718078] block">Registered On</span>
-                      <span className="font-bold text-[#172B25]">
+                      <span className="text-muted-foreground block">Registered On</span>
+                      <span className="font-bold text-foreground">
                         {new Date(t.createdAt).toLocaleDateString("en-IN", {
                           year: "numeric",
                           month: "short",
@@ -277,34 +277,34 @@ export default function TenantsAdminClient({ initialTenants }: { initialTenants:
 
                   {/* Outlets Directory for this Organization */}
                   <div className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#718078]">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Outlets ({t.outlets?.length || 0})
                     </span>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {t.outlets?.map((o: any) => (
                         <div
                           key={o.id}
-                          className="flex items-center justify-between p-2.5 rounded-xl border border-[#E5EBE7] bg-white text-xs"
+                          className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-surface text-xs"
                         >
                           <div className="flex items-center gap-2">
-                            <Store className="h-4 w-4 text-[#16845B]" />
+                            <Store className="h-4 w-4 text-primary" />
                             <div>
-                              <div className="font-bold text-[#172B25]">{o.name}</div>
-                              <div className="text-[11px] text-[#718078]">{o.city || "No City"}</div>
+                              <div className="font-bold text-foreground">{o.name}</div>
+                              <div className="text-[11px] text-muted-foreground">{o.city || "No City"}</div>
                             </div>
                           </div>
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="text-xs text-[#718078] hover:text-[#172B25]"
+                            className="text-xs text-muted-foreground hover:text-foreground"
                             disabled={busyId === o.id}
                             onClick={() => toggleOutletStatus(t.id, o)}
                           >
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                                 o.status === "ACTIVE"
-                                  ? "bg-[#E8F5EE] text-[#16845B]"
-                                  : "bg-[#F8FAF9] text-[#718078] border border-[#E5EBE7]"
+                                  ? "bg-success/12 text-success"
+                                  : "bg-surface-secondary text-muted-foreground border border-border"
                               }`}
                             >
                               {o.status}

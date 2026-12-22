@@ -157,7 +157,7 @@ export function OrderTable({
     const raw = (order.channel || order.type || "").toUpperCase();
     if (raw.includes("SWIGGY") || order.aggregatorOrderId?.startsWith("SWG")) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 dark:text-orange-300 border border-orange-500/25">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-warning/15 text-warning border border-warning/25">
           <Utensils className="w-2.5 h-2.5" />
           Swiggy {order.aggregatorReference?.displayOrderId ? `#${order.aggregatorReference.displayOrderId}` : ""}
         </span>
@@ -165,7 +165,7 @@ export function OrderTable({
     }
     if (raw.includes("ZOMATO") || order.aggregatorOrderId?.startsWith("ZOM")) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:text-rose-300 border border-rose-500/25">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-destructive/15 text-destructive border border-destructive/25">
           <Utensils className="w-2.5 h-2.5" />
           Zomato {order.aggregatorReference?.displayOrderId ? `#${order.aggregatorReference.displayOrderId}` : ""}
         </span>
@@ -173,7 +173,7 @@ export function OrderTable({
     }
     if (raw.includes("QR") || order.type === "QR") {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:text-indigo-300 border border-indigo-500/25">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-info/15 text-info border border-info/25">
           <Smartphone className="w-2.5 h-2.5" />
           QR Table {order.table?.number || ""}
         </span>
@@ -181,14 +181,14 @@ export function OrderTable({
     }
     if (raw.includes("ONLINE") || raw.includes("WEBSITE")) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:text-blue-300 border border-blue-500/25">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-info/15 text-info border border-info/25">
           <Globe className="w-2.5 h-2.5" />
           Website
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-secondary text-foreground border border-border">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-surface-secondary text-foreground border border-border">
         <Receipt className="w-2.5 h-2.5" />
         POS {order.type === "DINE_IN" ? "• Dine In" : order.type === "TAKEAWAY" ? "• Takeaway" : "• Delivery"}
       </span>
@@ -202,35 +202,35 @@ export function OrderTable({
       case "PLACED":
       case "PENDING":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-500/25">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-warning/15 text-warning border border-warning/25">
+            <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
             New Order
           </span>
         );
       case "ACCEPTED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 dark:text-blue-300 border border-blue-500/25">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-info/15 text-info border border-info/25">
             <Clock className="w-3 h-3" />
             Accepted
           </span>
         );
       case "PREPARING":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 dark:text-purple-300 border border-purple-500/25">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet/15 text-violet border border-violet/25">
             <Utensils className="w-3 h-3" />
             Preparing
           </span>
         );
       case "READY":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-500/25">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-success/15 text-success border border-success/25">
             <CheckCircle2 className="w-3 h-3" />
             Ready
           </span>
         );
       case "SERVED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 text-teal-800 dark:text-teal-300 border border-teal-500/25">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-success/15 text-success border border-success/25">
             Served
           </span>
         );
@@ -246,7 +246,7 @@ export function OrderTable({
       case "CANCELLED":
       case "REJECTED":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:text-rose-300 border border-rose-500/25">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-destructive/15 text-destructive border border-destructive/25">
             Cancelled
           </span>
         );
@@ -286,9 +286,9 @@ export function OrderTable({
           ))
         ) : paginatedOrders.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground p-4">
-            <Utensils className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+            <Utensils className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
             <p className="text-sm font-semibold text-foreground">No orders found</p>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Try adjusting your filters or check back for new orders.
             </p>
           </div>
@@ -319,19 +319,19 @@ export function OrderTable({
                   <span className="font-semibold text-foreground truncate max-w-[180px]">
                     {order.customerName || "Walk-in Guest"}
                     {order.table && (
-                      <span className="text-indigo-600 font-bold ml-1.5">
+                      <span className="text-info font-bold ml-1.5">
                         • Table {order.table.number}
                       </span>
                     )}
                   </span>
-                  <span className="text-[11px] text-slate-400 shrink-0 flex items-center gap-1">
+                  <span className="text-[11px] text-muted-foreground shrink-0 flex items-center gap-1">
                     <Clock className="w-3 h-3" />
                     {getRelativeTime(order.createdAt)}
                   </span>
                 </div>
 
                 {order.items && order.items.length > 0 && (
-                  <div className="text-[11px] text-muted-foreground line-clamp-1 bg-surface-secondary p-1.5 rounded-lg border border-slate-100">
+                  <div className="text-[11px] text-muted-foreground line-clamp-1 bg-surface-secondary p-1.5 rounded-lg border border-border">
                     {itemsPreview}
                     {hasMoreItems && ` +${order.items.length - 3} more`}
                   </div>
@@ -339,15 +339,15 @@ export function OrderTable({
 
                 <div className="flex items-center justify-between pt-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-extrabold text-primary">
+                    <span className="text-sm font-extrabold text-foreground">
                       {formatINR(order.totalPaise)}
                     </span>
                     {order.isPaid ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/12 px-2 py-0.5 rounded-full border border-emerald-500/25">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-success bg-success/12 px-2 py-0.5 rounded-full border border-success/25">
                         <Check className="w-2.5 h-2.5" /> Paid
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-500/12 px-2 py-0.5 rounded-full border border-rose-500/25">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-destructive bg-destructive/12 px-2 py-0.5 rounded-full border border-destructive/25">
                         Unpaid
                       </span>
                     )}
@@ -358,7 +358,7 @@ export function OrderTable({
                       <button
                         type="button"
                         onClick={() => onQuickStatusChange(order.id, "ACCEPTED")}
-                        className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition shadow-2xs"
+                        className="px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs transition shadow-2xs"
                       >
                         Accept
                       </button>
@@ -367,7 +367,7 @@ export function OrderTable({
                       <button
                         type="button"
                         onClick={() => onQuickStatusChange(order.id, "PREPARING")}
-                        className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center gap-1 transition shadow-2xs"
+                        className="px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs flex items-center gap-1 transition shadow-2xs"
                       >
                         <Play className="w-2.5 h-2.5 fill-current" /> Cook
                       </button>
@@ -376,7 +376,7 @@ export function OrderTable({
                       <button
                         type="button"
                         onClick={() => onQuickStatusChange(order.id, "READY")}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 transition shadow-2xs"
+                        className="px-2.5 py-1 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs flex items-center gap-1 transition shadow-2xs"
                       >
                         <Check className="w-2.5 h-2.5" /> Ready
                       </button>
@@ -385,7 +385,7 @@ export function OrderTable({
                     <button
                       type="button"
                       onClick={() => onQuickPrint(order)}
-                      className="p-1.5 rounded-lg border border-border text-muted-foreground hover:bg-surface-secondary transition shadow-2xs"
+                      className="p-1.5 rounded-lg border border-border text-muted-foreground hover:bg-surface-hover transition shadow-2xs"
                       title="Print Bill"
                     >
                       <Printer className="w-3.5 h-3.5" />
@@ -393,7 +393,7 @@ export function OrderTable({
                     <button
                       type="button"
                       onClick={() => onSelectOrder(order)}
-                      className="p-1 rounded text-slate-400 hover:text-foreground transition"
+                      className="p-1 rounded text-muted-foreground hover:text-foreground transition"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
@@ -408,7 +408,7 @@ export function OrderTable({
       {/* Desktop / Tablet Table View (hidden on mobile <md) */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-surface-secondary border-b border-border text-muted-foreground font-semibold uppercase tracking-wider text-[10px]">
+          <thead className="bg-surface-secondary border-b border-border text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
             <tr>
               <th className="py-2.5 px-3">Order Info</th>
               <th className="py-2.5 px-3">Customer / Table</th>
@@ -445,7 +445,7 @@ export function OrderTable({
               <th className="py-2.5 px-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-foreground">
+          <tbody className="divide-y divide-border text-foreground">
             {isLoading ? (
               Array.from({ length: 6 }).map((_, idx) => (
                 <tr key={idx} className="animate-pulse">
@@ -457,9 +457,9 @@ export function OrderTable({
             ) : paginatedOrders.length === 0 ? (
               <tr>
                 <td colSpan={9} className="py-12 text-center text-muted-foreground">
-                  <Utensils className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  <Utensils className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
                   <p className="text-sm font-semibold text-foreground">No orders found</p>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     Try adjusting your filters or check back for new orders.
                   </p>
                 </td>
@@ -496,12 +496,12 @@ export function OrderTable({
                           {order.customerName || "Walk-in Guest"}
                         </span>
                         {order.customerPhone && (
-                          <span className="text-[11px] text-slate-400 font-mono">
+                          <span className="text-[11px] text-muted-foreground font-mono">
                             {order.customerPhone}
                           </span>
                         )}
                         {order.table && (
-                          <span className="text-[11px] text-indigo-600 font-medium flex items-center gap-0.5">
+                          <span className="text-[11px] text-info font-medium flex items-center gap-0.5">
                             <MapPin className="w-2.5 h-2.5" />
                             Table {order.table.number}
                           </span>
@@ -523,7 +523,7 @@ export function OrderTable({
                             minute: "2-digit",
                           })}
                         </span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[11px] text-muted-foreground">
                           {getRelativeTime(order.createdAt)}
                         </span>
                       </div>
@@ -535,12 +535,12 @@ export function OrderTable({
                         <span className="font-medium text-foreground truncate" title={itemsPreview}>
                           {itemsPreview || "No items"}
                           {hasMoreItems && (
-                            <span className="text-[10px] text-slate-400 ml-1 font-semibold">
+                            <span className="text-[11px] text-muted-foreground ml-1 font-semibold">
                               +{order.items!.length - 3} more
                             </span>
                           )}
                         </span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[11px] text-muted-foreground">
                           {totalItemsCount} {totalItemsCount === 1 ? "item" : "items"}
                         </span>
                       </div>
@@ -557,15 +557,15 @@ export function OrderTable({
                     <td className="py-3 px-3 whitespace-nowrap">
                       <div className="flex flex-col items-start gap-0.5">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                             order.isPaid
-                              ? "bg-emerald-100 text-emerald-800 dark:text-emerald-300"
-                              : "bg-amber-100 text-amber-800 dark:text-amber-300"
+                              ? "bg-success/15 text-success "
+                              : "bg-warning/15 text-warning "
                           }`}
                         >
                           {order.isPaid ? "PAID" : "UNPAID"}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-medium">
+                        <span className="text-[11px] text-muted-foreground font-medium">
                           {order.payments?.[0]?.method || "CASH"}
                         </span>
                       </div>
@@ -587,7 +587,7 @@ export function OrderTable({
                           <button
                             type="button"
                             onClick={() => onQuickStatusChange(order.id, "ACCEPTED")}
-                            className="px-2 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] transition"
+                            className="px-2 py-1 rounded bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-[11px] transition"
                             title="Accept Order"
                           >
                             Accept
@@ -597,7 +597,7 @@ export function OrderTable({
                           <button
                             type="button"
                             onClick={() => onQuickStatusChange(order.id, "PREPARING")}
-                            className="px-2 py-1 rounded bg-purple-600 hover:bg-purple-700 text-white font-bold text-[11px] transition flex items-center gap-1"
+                            className="px-2 py-1 rounded bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-[11px] transition flex items-center gap-1"
                             title="Start Cooking"
                           >
                             <Play className="w-2.5 h-2.5 fill-current" />
@@ -608,7 +608,7 @@ export function OrderTable({
                           <button
                             type="button"
                             onClick={() => onQuickStatusChange(order.id, "READY")}
-                            className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition flex items-center gap-1"
+                            className="px-2 py-1 rounded bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-[11px] transition flex items-center gap-1"
                             title="Mark Food Ready"
                           >
                             <Check className="w-2.5 h-2.5" />
@@ -620,7 +620,7 @@ export function OrderTable({
                         <button
                           type="button"
                           onClick={() => onQuickPrint(order)}
-                          className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-surface-secondary transition"
+                          className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-surface-hover transition"
                           title="Print Bill / Invoice"
                         >
                           <Printer className="w-3.5 h-3.5" />
@@ -630,7 +630,7 @@ export function OrderTable({
                         <button
                           type="button"
                           onClick={() => onSelectOrder(order)}
-                          className="p-1 rounded text-slate-400 group-hover:text-foreground transition"
+                          className="p-1 rounded text-muted-foreground group-hover:text-foreground transition"
                           title="View order details"
                         >
                           <ChevronRight className="w-4 h-4" />
@@ -657,7 +657,7 @@ export function OrderTable({
               type="button"
               disabled={currentPage === 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="px-2.5 py-1 rounded border border-border bg-surface text-foreground font-semibold disabled:opacity-40 hover:bg-surface-secondary transition"
+              className="px-2.5 py-1 rounded border border-border bg-surface text-foreground font-semibold disabled:opacity-40 hover:bg-surface-hover transition"
             >
               Previous
             </button>
@@ -668,7 +668,7 @@ export function OrderTable({
               type="button"
               disabled={currentPage === totalPages}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="px-2.5 py-1 rounded border border-border bg-surface text-foreground font-semibold disabled:opacity-40 hover:bg-surface-secondary transition"
+              className="px-2.5 py-1 rounded border border-border bg-surface text-foreground font-semibold disabled:opacity-40 hover:bg-surface-hover transition"
             >
               Next
             </button>

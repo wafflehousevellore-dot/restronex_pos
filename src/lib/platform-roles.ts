@@ -104,27 +104,27 @@ export const PLATFORM_ROLE_DESCRIPTIONS: Record<
   PLATFORM_OWNER: {
     label: "Platform Owner",
     description: "Ultimate system authority. Primary account: wafflehousevellore@gmail.com. Manages all plans, financials, credentials, and admin accounts.",
-    badgeColor: "bg-[#F97316] text-white",
+    badgeColor: "bg-primary text-primary-foreground",
   },
   PLATFORM_SUPER_ADMIN: {
     label: "Super Admin",
     description: "Full operational authority over organizations, subscriptions, plans, and system settings. Cannot transfer platform ownership.",
-    badgeColor: "bg-[#172B25] text-white",
+    badgeColor: "bg-surface-elevated text-foreground",
   },
   PLATFORM_FINANCE: {
     label: "Platform Finance",
     description: "Specialized financial role. Inspects SaaS revenue, MRR/ARR, Razorpay payouts, and executes authorized customer refunds.",
-    badgeColor: "bg-[#D97706] text-white",
+    badgeColor: "bg-warning/15 text-warning",
   },
   PLATFORM_SUPPORT: {
     label: "Platform Support",
     description: "Customer service role. Assists restaurant owners with organization onboarding, subscription checks, and account diagnostics.",
-    badgeColor: "bg-[#2563EB] text-white",
+    badgeColor: "bg-info/20 text-info",
   },
   PLATFORM_READ_ONLY: {
     label: "Read-Only Auditor",
     description: "Observer role with read-only access to platform metrics, subscription counts, and audit logs. Mutation operations are strictly blocked.",
-    badgeColor: "bg-[#718078] text-white",
+    badgeColor: "bg-surface-elevated text-foreground",
   },
 };
 

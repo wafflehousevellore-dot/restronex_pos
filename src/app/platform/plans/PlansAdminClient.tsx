@@ -53,16 +53,16 @@ export default function PlansAdminClient({ initialPlans }: { initialPlans: any[]
   }
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h1 className="text-2xl font-black text-[#172B25]">Subscription Plans Management</h1>
-          <p className="text-sm text-[#718078]">
+          <h1 className="text-2xl font-black text-foreground">Subscription Plans Management</h1>
+          <p className="text-sm text-muted-foreground">
             Configure pricing, outlet allowances, and staff account limits across the platform.
           </p>
         </div>
         {msg && (
-          <span className="text-xs font-bold text-[#16845B] bg-[#E8F5EE] border border-[#E5EBE7] px-3.5 py-1 rounded-full">
+          <span className="text-xs font-bold text-primary bg-primary/12 border border-border px-3.5 py-1 rounded-full">
             {msg}
           </span>
         )}
@@ -73,68 +73,68 @@ export default function PlansAdminClient({ initialPlans }: { initialPlans: any[]
           const isEditing = editingId === p.id;
 
           return (
-            <Card key={p.id} className="bg-white border-[#E5EBE7] shadow-xs">
+            <Card key={p.id} className="bg-surface border-border shadow-xs">
               <CardContent className="pt-5 pb-5">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-base font-bold text-[#172B25]">{p.name}</span>
-                      <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-[#F8FAF9] border border-[#E5EBE7] text-[#718078]">
+                      <span className="text-base font-bold text-foreground">{p.name}</span>
+                      <span className="text-[11px] uppercase font-mono px-2 py-0.5 rounded bg-surface-secondary border border-border text-muted-foreground">
                         {p.slug}
                       </span>
                     </div>
 
                     {!isEditing ? (
-                      <div className="text-xs text-[#718078] mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
+                      <div className="text-xs text-muted-foreground mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
                         <span>
-                          Monthly: <b className="text-[#172B25]">{formatINR(p.priceMonthlyPaise)}</b>
+                          Monthly: <b className="text-foreground">{formatINR(p.priceMonthlyPaise)}</b>
                         </span>
                         <span>
-                          Annual: <b className="text-[#172B25]">{formatINR(p.priceAnnualPaise)}</b>
+                          Annual: <b className="text-foreground">{formatINR(p.priceAnnualPaise)}</b>
                         </span>
                         <span>
-                          Max Outlets: <b className="text-[#172B25]">{p.maxOutlets}</b>
+                          Max Outlets: <b className="text-foreground">{p.maxOutlets}</b>
                         </span>
                         <span>
-                          Max Staff: <b className="text-[#172B25]">{p.maxUsers}</b>
+                          Max Staff: <b className="text-foreground">{p.maxUsers}</b>
                         </span>
                       </div>
                     ) : (
                       <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                         <div>
-                          <label className="block text-[#718078] text-[10px] font-semibold mb-1">Monthly (₹)</label>
+                          <label className="block text-muted-foreground text-[11px] font-semibold mb-1">Monthly (₹)</label>
                           <input
                             type="number"
                             value={editForm.priceMonthlyRupees}
                             onChange={(e) => setEditForm({ ...editForm, priceMonthlyRupees: Number(e.target.value) })}
-                            className="w-full bg-white border border-[#E5EBE7] rounded-lg px-2.5 py-1.5 text-[#172B25] text-xs"
+                            className="w-full bg-surface-secondary border border-border rounded-lg px-2.5 py-1.5 text-foreground text-xs"
                           />
                         </div>
                         <div>
-                          <label className="block text-[#718078] text-[10px] font-semibold mb-1">Annual (₹)</label>
+                          <label className="block text-muted-foreground text-[11px] font-semibold mb-1">Annual (₹)</label>
                           <input
                             type="number"
                             value={editForm.priceAnnualRupees}
                             onChange={(e) => setEditForm({ ...editForm, priceAnnualRupees: Number(e.target.value) })}
-                            className="w-full bg-white border border-[#E5EBE7] rounded-lg px-2.5 py-1.5 text-[#172B25] text-xs"
+                            className="w-full bg-surface-secondary border border-border rounded-lg px-2.5 py-1.5 text-foreground text-xs"
                           />
                         </div>
                         <div>
-                          <label className="block text-[#718078] text-[10px] font-semibold mb-1">Max Outlets</label>
+                          <label className="block text-muted-foreground text-[11px] font-semibold mb-1">Max Outlets</label>
                           <input
                             type="number"
                             value={editForm.maxOutlets}
                             onChange={(e) => setEditForm({ ...editForm, maxOutlets: Number(e.target.value) })}
-                            className="w-full bg-white border border-[#E5EBE7] rounded-lg px-2.5 py-1.5 text-[#172B25] text-xs"
+                            className="w-full bg-surface-secondary border border-border rounded-lg px-2.5 py-1.5 text-foreground text-xs"
                           />
                         </div>
                         <div>
-                          <label className="block text-[#718078] text-[10px] font-semibold mb-1">Max Users</label>
+                          <label className="block text-muted-foreground text-[11px] font-semibold mb-1">Max Users</label>
                           <input
                             type="number"
                             value={editForm.maxUsers}
                             onChange={(e) => setEditForm({ ...editForm, maxUsers: Number(e.target.value) })}
-                            className="w-full bg-white border border-[#E5EBE7] rounded-lg px-2.5 py-1.5 text-[#172B25] text-xs"
+                            className="w-full bg-surface-secondary border border-border rounded-lg px-2.5 py-1.5 text-foreground text-xs"
                           />
                         </div>
                       </div>
@@ -146,9 +146,9 @@ export default function PlansAdminClient({ initialPlans }: { initialPlans: any[]
                       <button
                         type="button"
                         onClick={() => startEdit(p)}
-                        className="rounded-full border border-[#E5EBE7] bg-white hover:bg-[#F8FAF9] text-[#172B25] px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors"
+                        className="rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-foreground px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors"
                       >
-                        <Edit2 className="h-3 w-3 text-[#16845B]" />
+                        <Edit2 className="h-3 w-3 text-primary" />
                         <span>Edit Plan</span>
                       </button>
                     ) : (
@@ -157,7 +157,7 @@ export default function PlansAdminClient({ initialPlans }: { initialPlans: any[]
                           type="button"
                           disabled={saving}
                           onClick={() => handleSave(p.id)}
-                          className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-4 py-1.5 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                          className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-4 py-1.5 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
                         >
                           <Save className="h-3 w-3" />
                           <span>{saving ? "Saving..." : "Save"}</span>
@@ -165,7 +165,7 @@ export default function PlansAdminClient({ initialPlans }: { initialPlans: any[]
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded-full border border-[#E5EBE7] bg-white text-[#718078] hover:bg-[#F8FAF9] px-2.5 py-1.5 text-xs font-semibold transition-colors"
+                          className="rounded-full border border-border bg-surface-elevated text-muted-foreground hover:bg-surface-hover px-2.5 py-1.5 text-xs font-semibold transition-colors"
                         >
                           <X className="h-3 w-3" />
                         </button>

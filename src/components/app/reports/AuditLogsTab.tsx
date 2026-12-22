@@ -86,7 +86,7 @@ export function AuditLogsTab() {
       {/* 1. Header & Search Filter Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#718078]" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => {
@@ -94,7 +94,7 @@ export function AuditLogsTab() {
               setPage(0);
             }}
             placeholder="Search action, entity ID, or actor..."
-            className="pl-9 bg-white border-[#E5EBE7] text-xs h-9 rounded-xl text-[#172B25] shadow-2xs"
+            className="pl-9 bg-surface border-border text-xs h-9 rounded-xl text-foreground shadow-2xs"
           />
         </div>
 
@@ -106,7 +106,7 @@ export function AuditLogsTab() {
               setSelectedAction(e.target.value);
               setPage(0);
             }}
-            className="bg-white border border-[#E5EBE7] text-xs h-9 rounded-xl px-3 font-bold text-[#172B25] shadow-2xs focus:outline-hidden"
+            className="bg-surface-secondary border border-border text-xs h-9 rounded-xl px-3 font-bold text-foreground shadow-2xs focus:outline-hidden"
           >
             <option value="ALL">All Actions</option>
             {ACTIONS.filter((a) => a !== "ALL").map((a) => (
@@ -123,7 +123,7 @@ export function AuditLogsTab() {
               setSelectedEntity(e.target.value);
               setPage(0);
             }}
-            className="bg-white border border-[#E5EBE7] text-xs h-9 rounded-xl px-3 font-bold text-[#172B25] shadow-2xs focus:outline-hidden"
+            className="bg-surface-secondary border border-border text-xs h-9 rounded-xl px-3 font-bold text-foreground shadow-2xs focus:outline-hidden"
           >
             <option value="ALL">All Entities</option>
             {ENTITIES.filter((en) => en !== "ALL").map((en) => (
@@ -138,31 +138,31 @@ export function AuditLogsTab() {
             size="sm"
             onClick={fetchLogs}
             disabled={loading}
-            className="h-9 w-9 p-0 rounded-xl border-[#E5EBE7] bg-white text-xs font-bold hover:bg-[#F8FAF9] shadow-2xs"
+            className="h-9 w-9 p-0 rounded-xl border-border bg-surface-elevated text-xs font-bold hover:bg-surface-hover shadow-2xs"
             title="Refresh Audit Feed"
           >
-            <RefreshCw className={`h-4 w-4 text-[#718078] ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-4 w-4 text-muted-foreground ${loading ? "animate-spin" : ""}`} />
           </Button>
         </div>
       </div>
 
       {/* 2. Audit Trail Table */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white shadow-xs overflow-hidden">
-        <div className="border-b border-[#E5EBE7] px-6 py-4 bg-[#F8FAF9] flex items-center justify-between">
+      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
+        <div className="border-b border-border px-6 py-4 bg-surface-secondary flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-[#16845B]" />
-            <h3 className="text-sm font-black text-[#172B25]">
+            <ShieldAlert className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-black text-foreground">
               Immutable Security & System Activity Trail ({totalCount})
             </h3>
           </div>
-          <span className="text-[11px] font-bold text-[#718078]">
+          <span className="text-[11px] font-bold text-muted-foreground">
             Tamper-resistant database audit records
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAF9] border-b border-[#E5EBE7] text-[10px] font-bold uppercase text-[#718078]">
+            <thead className="bg-surface-secondary border-b border-border text-[11px] font-bold uppercase text-muted-foreground">
               <tr>
                 <th className="py-2.5 px-4">Action Event</th>
                 <th className="py-2.5 px-3">Actor / Performed By</th>
@@ -172,38 +172,38 @@ export function AuditLogsTab() {
                 <th className="py-2.5 px-4 text-right">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5EBE7] text-[#172B25]">
+            <tbody className="divide-y divide-border text-foreground">
               {loading && logs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-14 text-center text-xs text-[#718078] animate-pulse">
+                  <td colSpan={6} className="py-14 text-center text-xs text-muted-foreground animate-pulse">
                     Loading security audit logs...
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-14 text-center text-xs text-[#718078]">
+                  <td colSpan={6} className="py-14 text-center text-xs text-muted-foreground">
                     No audit records match the selected action and search filters.
                   </td>
                 </tr>
               ) : (
                 logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#F8FAF9] transition">
+                  <tr key={log.id} className="hover:bg-surface-elevated transition">
                     <td className="py-3 px-4 font-bold">
-                      <span className="rounded-full bg-[#E8F5EE] border border-[#16845B]/30 text-[#16845B] px-2.5 py-0.5 text-[10px] font-mono font-black">
+                      <span className="rounded-full bg-primary/12 border border-primary/30 text-primary px-2.5 py-0.5 text-[11px] font-mono font-black">
                         {log.action}
                       </span>
                     </td>
                     <td className="py-3 px-3">
-                      <div className="font-bold text-[#172B25]">{log.actor.name}</div>
-                      <div className="text-[10px] text-[#718078] font-medium">
+                      <div className="font-bold text-foreground">{log.actor.name}</div>
+                      <div className="text-[11px] text-muted-foreground font-medium">
                         {log.actor.role} • {log.actor.email}
                       </div>
                     </td>
-                    <td className="py-3 px-3 font-semibold text-[#172B25]">{log.entity}</td>
-                    <td className="py-3 px-3 font-mono text-[11px] text-[#718078]">
+                    <td className="py-3 px-3 font-semibold text-foreground">{log.entity}</td>
+                    <td className="py-3 px-3 font-mono text-[11px] text-muted-foreground">
                       {log.entityId ? log.entityId.slice(0, 12) : "—"}
                     </td>
-                    <td className="py-3 px-3 text-[11px] text-[#718078]">
+                    <td className="py-3 px-3 text-[11px] text-muted-foreground">
                       {new Date(log.createdAt).toLocaleString()}
                     </td>
                     <td className="py-3 px-4 text-right">
@@ -212,12 +212,12 @@ export function AuditLogsTab() {
                           variant="ghost"
                           size="sm"
                           onClick={() => setActiveLog(log)}
-                          className="h-7 text-[11px] rounded-lg text-[#16845B] hover:bg-[#E8F5EE] font-bold gap-1 cursor-pointer"
+                          className="h-7 text-[11px] rounded-lg text-primary hover:bg-primary/20 font-bold gap-1 cursor-pointer"
                         >
                           <Eye className="h-3 w-3" /> View Data
                         </Button>
                       ) : (
-                        <span className="text-[11px] text-[#718078] italic">No payload</span>
+                        <span className="text-[11px] text-muted-foreground italic">No payload</span>
                       )}
                     </td>
                   </tr>
@@ -229,7 +229,7 @@ export function AuditLogsTab() {
 
         {/* Pagination Footer */}
         {totalCount > limit && (
-          <div className="p-3 border-t border-[#E5EBE7] bg-[#F8FAF9] flex items-center justify-between text-xs text-[#718078]">
+          <div className="p-3 border-t border-border bg-surface-secondary flex items-center justify-between text-xs text-muted-foreground">
             <span>
               Showing {page * limit + 1} to {Math.min((page + 1) * limit, totalCount)} of {totalCount}
             </span>
@@ -239,7 +239,7 @@ export function AuditLogsTab() {
                 size="sm"
                 onClick={() => setPage(Math.max(0, page - 1))}
                 disabled={page === 0}
-                className="h-7 text-xs rounded-lg border-[#E5EBE7]"
+                className="h-7 text-xs rounded-lg border-border"
               >
                 Previous
               </Button>
@@ -248,7 +248,7 @@ export function AuditLogsTab() {
                 size="sm"
                 onClick={() => setPage(page + 1)}
                 disabled={(page + 1) * limit >= totalCount}
-                className="h-7 text-xs rounded-lg border-[#E5EBE7]"
+                className="h-7 text-xs rounded-lg border-border"
               >
                 Next
               </Button>
@@ -259,18 +259,18 @@ export function AuditLogsTab() {
 
       {/* Metadata Detail Modal */}
       {activeLog && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white border border-[#E5EBE7] shadow-xl overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E5EBE7] pb-3">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-surface border border-border shadow-xl overflow-hidden p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
-                <FileCode className="h-4 w-4 text-[#16845B]" />
-                <h4 className="text-sm font-black text-[#172B25]">
+                <FileCode className="h-4 w-4 text-primary" />
+                <h4 className="text-sm font-black text-foreground">
                   Audit Event Payload ({activeLog.action})
                 </h4>
               </div>
               <button
                 onClick={() => setActiveLog(null)}
-                className="rounded-full p-1 text-[#718078] hover:bg-[#E5EBE7]"
+                className="rounded-full p-1 text-muted-foreground hover:bg-surface-hover"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -288,15 +288,15 @@ export function AuditLogsTab() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#172B25] p-3 text-emerald-400 font-mono text-[11px] overflow-x-auto max-h-64 scrollbar-thin">
+            <div className="rounded-xl bg-surface-elevated p-3 text-success font-mono text-[11px] overflow-x-auto max-h-64 scrollbar-thin">
               <pre>{JSON.stringify(activeLog.metadata, null, 2)}</pre>
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-[#E5EBE7]">
+            <div className="flex justify-end pt-2 border-t border-border">
               <Button
                 size="sm"
                 onClick={() => setActiveLog(null)}
-                className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold px-4"
+                className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-4"
               >
                 Close
               </Button>

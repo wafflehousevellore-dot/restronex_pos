@@ -97,23 +97,23 @@ export function CategoryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4">
       <div
-        className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden"
+        className="w-full max-w-md bg-surface rounded-2xl shadow-xl border border-border overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="p-4 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <FolderTree className="w-5 h-5 text-[#16845B]" />
-            <span className="font-bold text-sm text-slate-900">
+            <FolderTree className="w-5 h-5 text-primary" />
+            <span className="font-bold text-sm text-foreground">
               {category ? `Edit Category: ${category.name}` : "Create New Category"}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded text-slate-400 hover:text-slate-600"
+            className="p-1 rounded text-muted-foreground hover:text-muted-foreground"
           >
             <X className="w-4 h-4" />
           </button>
@@ -122,8 +122,8 @@ export function CategoryModal({
         {/* Delete Confirmation View */}
         {showDeleteConfirm ? (
           <div className="p-4 space-y-4 text-xs">
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-100 text-rose-900 space-y-1">
-              <span className="font-bold flex items-center gap-1.5 text-rose-800">
+            <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive space-y-1">
+              <span className="font-bold flex items-center gap-1.5 text-destructive">
                 <AlertTriangle className="w-4 h-4" />
                 Category Deletion Protection
               </span>
@@ -134,14 +134,14 @@ export function CategoryModal({
 
             {assignedProductsCount > 0 ? (
               <div className="space-y-2">
-                <p className="font-semibold text-slate-700">
+                <p className="font-semibold text-foreground">
                   This category contains <strong>{assignedProductsCount} products</strong>. Choose
                   a category to safely reassign them to before deletion:
                 </p>
                 <select
                   value={reassignCategoryId}
                   onChange={(e) => setReassignCategoryId(e.target.value)}
-                  className="w-full p-2 border border-slate-200 rounded-lg text-xs font-medium focus:ring-1 focus:ring-[#16845B]"
+                  className="w-full p-2 border border-border rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary"
                 >
                   <option value="">Select target category to reassign...</option>
                   {otherCategories.map((c) => (
@@ -152,16 +152,16 @@ export function CategoryModal({
                 </select>
               </div>
             ) : (
-              <p className="text-slate-600">
+              <p className="text-muted-foreground">
                 No products are currently assigned to this category. It can be deleted safely.
               </p>
             )}
 
-            <div className="pt-2 flex justify-between items-center border-t border-slate-100">
+            <div className="pt-2 flex justify-between items-center border-t border-border">
               <button
                 type="button"
                 onClick={() => setShowDeleteConfirm(false)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 font-semibold"
+                className="px-3 py-1.5 rounded-lg border border-border text-foreground font-semibold"
               >
                 Back
               </button>
@@ -169,7 +169,7 @@ export function CategoryModal({
                 type="button"
                 disabled={isSubmitting || (assignedProductsCount > 0 && !reassignCategoryId)}
                 onClick={handleConfirmDelete}
-                className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition disabled:opacity-50"
+                className="px-4 py-1.5 rounded-lg bg-destructive hover:bg-destructive/85 text-destructive-foreground font-bold transition disabled:opacity-50"
               >
                 {isSubmitting ? "Deleting..." : "Confirm & Delete"}
               </button>
@@ -179,8 +179,8 @@ export function CategoryModal({
           /* Normal Form */
           <form onSubmit={handleSubmit} className="p-4 space-y-3.5 text-xs">
             <div>
-              <label className="font-bold text-slate-700 block mb-1">
-                Category Name <span className="text-rose-500">*</span>
+              <label className="font-bold text-foreground block mb-1">
+                Category Name <span className="text-destructive">*</span>
               </label>
               <input
                 type="text"
@@ -188,30 +188,30 @@ export function CategoryModal({
                 placeholder="e.g. Starters, Main Course, Beverages..."
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full p-2 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#16845B]"
+                className="w-full p-2 border border-border rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Display Sort Order</label>
+                <label className="font-bold text-foreground block mb-1">Display Sort Order</label>
                 <input
                   type="number"
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value)}
-                  className="w-full p-2 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#16845B]"
+                  className="w-full p-2 border border-border rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Status</label>
+                <label className="font-bold text-foreground block mb-1">Status</label>
                 <div className="flex items-center gap-2 pt-1.5">
-                  <label className="flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+                  <label className="flex items-center gap-1.5 cursor-pointer font-medium text-foreground">
                     <input
                       type="checkbox"
                       checked={isActive}
                       onChange={(e) => setIsActive(e.target.checked)}
-                      className="accent-[#16845B] w-4 h-4 rounded"
+                      className="accent-primary w-4 h-4 rounded"
                     />
                     <span>Active Category</span>
                   </label>
@@ -220,22 +220,22 @@ export function CategoryModal({
             </div>
 
             <div>
-              <label className="font-bold text-slate-700 block mb-1">Image URL (Optional)</label>
+              <label className="font-bold text-foreground block mb-1">Image URL (Optional)</label>
               <input
                 type="url"
                 placeholder="https://..."
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
-                className="w-full p-2 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#16845B]"
+                className="w-full p-2 border border-border rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
 
-            <div className="pt-2 flex justify-between items-center border-t border-slate-100">
+            <div className="pt-2 flex justify-between items-center border-t border-border">
               {category ? (
                 <button
                   type="button"
                   onClick={() => setShowDeleteConfirm(true)}
-                  className="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-bold flex items-center gap-1"
+                  className="px-2.5 py-1.5 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/18 font-bold flex items-center gap-1"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Delete
@@ -248,14 +248,14 @@ export function CategoryModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-semibold"
+                  className="px-3 py-1.5 rounded-lg border border-border text-muted-foreground font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-1.5 rounded-lg bg-[#16845B] hover:bg-[#13734f] text-white font-bold transition shadow-xs"
+                  className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-bold transition shadow-xs"
                 >
                   {isSubmitting ? "Saving..." : category ? "Update Category" : "Create Category"}
                 </button>

@@ -100,10 +100,10 @@ const DEFAULT_LOYALTY_CONFIG: LoyaltyConfig = {
 };
 
 const DEFAULT_TIERS: MembershipTier[] = [
-  { id: "tier-bronze", name: "Bronze Member", minSpendPaise: 0, pointsMultiplier: 1.0, discountPercent: 0, color: "text-amber-800 bg-amber-50 border-amber-200", badge: "BRONZE" },
-  { id: "tier-silver", name: "Silver Gourmet", minSpendPaise: 500000, pointsMultiplier: 1.25, discountPercent: 5, color: "text-[#D1D5DB] bg-[#191D27] border-[#292E3A]", badge: "SILVER" },
-  { id: "tier-gold", name: "Gold Connoisseur", minSpendPaise: 1500000, pointsMultiplier: 1.5, discountPercent: 10, color: "text-amber-900 bg-amber-100 border-amber-400", badge: "GOLD" },
-  { id: "tier-platinum", name: "Platinum Royal", minSpendPaise: 3500000, pointsMultiplier: 2.0, discountPercent: 15, color: "text-emerald-900 bg-emerald-100 border-emerald-400", badge: "PLATINUM" },
+  { id: "tier-bronze", name: "Bronze Member", minSpendPaise: 0, pointsMultiplier: 1.0, discountPercent: 0, color: "text-warning bg-warning/10 border-warning/30", badge: "BRONZE" },
+  { id: "tier-silver", name: "Silver Gourmet", minSpendPaise: 500000, pointsMultiplier: 1.25, discountPercent: 5, color: "text-muted-foreground bg-surface-secondary border-border", badge: "SILVER" },
+  { id: "tier-gold", name: "Gold Connoisseur", minSpendPaise: 1500000, pointsMultiplier: 1.5, discountPercent: 10, color: "text-warning bg-warning/15 border-warning", badge: "GOLD" },
+  { id: "tier-platinum", name: "Platinum Royal", minSpendPaise: 3500000, pointsMultiplier: 2.0, discountPercent: 15, color: "text-success bg-success/15 border-success", badge: "PLATINUM" },
 ];
 
 const DEFAULT_COUPONS: Coupon[] = [

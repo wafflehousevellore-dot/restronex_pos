@@ -112,67 +112,67 @@ export default function InvoicePage() {
   return (
     <>
       <Navbar />
-      <main className="bg-[#F8FAF9] text-[#172B25]">
+      <main className="bg-surface-secondary text-foreground">
         {/* ========================================================= */}
         {/* HERO SECTION                                              */}
         {/* ========================================================= */}
-        <section className="bg-gradient-to-b from-[#E8F5EE]/60 via-[#F8FAF9] to-white border-b border-[#E5EBE7] text-[#172B25] overflow-hidden">
+        <section className="bg-gradient-to-b from-primary/10 via-background to-surface border-b border-border text-foreground overflow-hidden">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
             <div className="grid lg:grid-cols-2 gap-10 items-center">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full bg-[#E8F5EE] border border-[#16845B]/20 px-3.5 py-1 text-xs font-bold text-[#16845B]">
+                <div className="inline-flex items-center gap-2 rounded-full bg-primary/12 border border-primary/30 px-3.5 py-1 text-xs font-bold text-primary">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>GST INVOICING • INVENTORY • RETAIL POS</span>
                 </div>
-                <h1 className="mt-4 text-[38px] sm:text-[48px] lg:text-[56px] font-black tracking-tight leading-[1.05] text-[#172B25]">
+                <h1 className="mt-4 text-[38px] sm:text-[48px] lg:text-[56px] font-black tracking-tight leading-[1.05] text-foreground">
                   Lightning-Fast <br />
-                  <span className="text-[#16845B]">GST Billing Software</span>
+                  <span className="text-primary">GST Billing Software</span>
                 </h1>
-                <p className="mt-4 text-sm sm:text-base leading-relaxed text-[#718078] max-w-xl">
+                <p className="mt-4 text-sm sm:text-base leading-relaxed text-muted-foreground max-w-xl">
                   Streamline your counter billing process, automate GST tax calculations, and keep track of live inventory. RestroNex Invoice OS delivers error-free transactions every service hour.
                 </p>
                 <div className="mt-8 flex flex-wrap gap-3">
                   <Link href="/book-demo">
-                    <button className="rounded-full bg-[#16845B] hover:bg-[#116B49] px-7 py-3.5 text-sm font-bold text-white shadow-xs transition flex items-center gap-2 cursor-pointer">
+                    <button className="rounded-xl bg-primary hover:bg-primary-hover px-7 py-3.5 text-sm font-bold text-primary-foreground shadow-xs transition flex items-center gap-2 cursor-pointer">
                       <span>Take a Free Demo</span>
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   </Link>
                   <Link href="/pricing">
-                    <button className="rounded-full border border-[#E5EBE7] bg-white px-7 py-3.5 text-sm font-semibold text-[#172B25] hover:bg-[#F8FAF9] shadow-xs transition cursor-pointer">
+                    <button className="rounded-xl border border-border bg-surface-elevated px-7 py-3.5 text-sm font-semibold text-foreground hover:bg-surface-hover shadow-xs transition cursor-pointer">
                       View Pricing
                     </button>
                   </Link>
                 </div>
-                <div className="mt-6 flex items-center gap-4 text-xs font-semibold text-[#718078]">
+                <div className="mt-6 flex items-center gap-4 text-xs font-semibold text-muted-foreground">
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4 text-[#16845B]" />
+                    <CheckCircle2 className="h-4 w-4 text-primary" />
                     <span>Minor-Unit Paise Math</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4 text-[#16845B]" />
+                    <CheckCircle2 className="h-4 w-4 text-primary" />
                     <span>B2B & B2C Ready</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4 text-[#16845B]" />
+                    <CheckCircle2 className="h-4 w-4 text-primary" />
                     <span>Tally Export</span>
                   </div>
                 </div>
               </div>
 
               {/* Realistic GST Invoice Preview Card */}
-              <div className="rounded-[28px] border border-[#E5EBE7] bg-white p-6 shadow-xl">
-                <div className="flex justify-between items-center border-b border-[#E5EBE7] pb-3 text-xs">
+              <div className="rounded-[28px] border border-border bg-surface p-6 shadow-xl">
+                <div className="flex justify-between items-center border-b border-border pb-3 text-xs">
                   <div>
-                    <span className="font-extrabold text-[#172B25]">TAX INVOICE</span>
-                    <span className="text-[#718078] ml-2">#INV-2026-8941</span>
+                    <span className="font-extrabold text-foreground">TAX INVOICE</span>
+                    <span className="text-muted-foreground ml-2">#INV-2026-8941</span>
                   </div>
-                  <span className="bg-[#E8F5EE] text-[#16845B] px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+                  <span className="bg-primary/12 text-primary px-2.5 py-0.5 rounded-full text-[11px] font-bold">
                     PAID • UPI QR
                   </span>
                 </div>
 
-                <div className="mt-3 text-[11px] text-[#718078] space-y-0.5">
+                <div className="mt-3 text-[11px] text-muted-foreground space-y-0.5">
                   <div className="flex justify-between">
                     <span>Seller: <strong>RestroNex Hospitality Ltd.</strong></span>
                     <span>Date: 22 Nov 2026</span>
@@ -181,13 +181,13 @@ export default function InvoicePage() {
                     <span>GSTIN: 27AABCU9603R1ZM</span>
                     <span>State: Maharashtra (27)</span>
                   </div>
-                  <div className="text-[10px] text-[#16845B] pt-1">
+                  <div className="text-[11px] text-primary pt-1">
                     Buyer: Blue Horizon Gourmet LLC (GSTIN: 27AAACB2211D1Z8)
                   </div>
                 </div>
 
-                <div className="mt-3 border-t border-b border-[#E5EBE7] py-2 text-xs space-y-1.5">
-                  <div className="flex justify-between font-bold text-[#718078] text-[10px] uppercase">
+                <div className="mt-3 border-t border-b border-border py-2 text-xs space-y-1.5">
+                  <div className="flex justify-between font-bold text-muted-foreground text-[11px] uppercase">
                     <span>Item & HSN</span>
                     <span>Qty</span>
                     <span>Rate</span>
@@ -196,40 +196,40 @@ export default function InvoicePage() {
                   </div>
                   <div className="flex justify-between items-center">
                     <div>
-                      <div className="font-bold text-[#172B25]">Artisanal Sourdough Loaf</div>
-                      <div className="text-[10px] text-[#718078]">HSN: 1905 • Batch #B42</div>
+                      <div className="font-bold text-foreground">Artisanal Sourdough Loaf</div>
+                      <div className="text-[11px] text-muted-foreground">HSN: 1905 • Batch #B42</div>
                     </div>
                     <span className="font-mono">4</span>
                     <span className="font-mono">₹250</span>
-                    <span className="font-mono text-[#718078]">₹180</span>
-                    <span className="font-mono font-bold text-[#172B25]">₹1,180.00</span>
+                    <span className="font-mono text-muted-foreground">₹180</span>
+                    <span className="font-mono font-bold text-foreground">₹1,180.00</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <div>
-                      <div className="font-bold text-[#172B25]">Roasted Arabica Coffee (250g)</div>
-                      <div className="text-[10px] text-[#718078]">HSN: 0901 • Fresh Roast</div>
+                      <div className="font-bold text-foreground">Roasted Arabica Coffee (250g)</div>
+                      <div className="text-[11px] text-muted-foreground">HSN: 0901 • Fresh Roast</div>
                     </div>
                     <span className="font-mono">2</span>
                     <span className="font-mono">₹450</span>
-                    <span className="font-mono text-[#718078]">₹162</span>
-                    <span className="font-mono font-bold text-[#172B25]">₹1,062.00</span>
+                    <span className="font-mono text-muted-foreground">₹162</span>
+                    <span className="font-mono font-bold text-foreground">₹1,062.00</span>
                   </div>
                 </div>
 
                 <div className="mt-3 space-y-1 text-xs">
-                  <div className="flex justify-between text-[#718078]">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>Taxable Value</span>
                     <span className="font-mono font-semibold">₹1,900.00</span>
                   </div>
-                  <div className="flex justify-between text-[#718078]">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>CGST (9%)</span>
                     <span className="font-mono font-semibold">₹171.00</span>
                   </div>
-                  <div className="flex justify-between text-[#718078]">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>SGST (9%)</span>
                     <span className="font-mono font-semibold">₹171.00</span>
                   </div>
-                  <div className="flex justify-between border-t border-[#E5EBE7] pt-2 font-black text-sm text-[#16845B]">
+                  <div className="flex justify-between border-t border-border pt-2 font-black text-sm text-primary">
                     <span>Total Invoice Amount</span>
                     <span className="font-mono">₹2,242.00</span>
                   </div>
@@ -247,16 +247,16 @@ export default function InvoicePage() {
         {/* ========================================================= */}
         {/* 4 CORE CAPABILITIES                                       */}
         {/* ========================================================= */}
-        <section className="py-20 bg-white border-b border-[#E5EBE7]">
+        <section className="py-20 bg-surface border-b border-border">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5EE] text-[#16845B] border border-[#16845B]/20">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-primary/12 text-primary border border-primary/30">
                 PROVEN STRENGTHS
               </span>
-              <h2 className="mt-3 text-2xl sm:text-4xl font-black text-[#172B25] tracking-tight">
+              <h2 className="mt-3 text-2xl sm:text-4xl font-black text-foreground tracking-tight">
                 Simplify Your Finances, Amplify Your Business
               </h2>
-              <p className="mt-3 text-sm sm:text-base text-[#718078] leading-relaxed">
+              <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
                 Easy, efficient, and audit-ready retail POS billing software built to keep your compliance 100% stress-free.
               </p>
             </div>
@@ -267,21 +267,21 @@ export default function InvoicePage() {
                 return (
                   <div
                     key={idx}
-                    className="p-8 rounded-3xl bg-[#F8FAF9] border border-[#E5EBE7] hover:border-[#16845B] hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+                    className="p-8 rounded-2xl bg-surface-secondary border border-border hover:border-primary hover:shadow-md transition-all duration-300 flex flex-col justify-between"
                   >
                     <div>
-                      <div className="h-12 w-12 rounded-2xl bg-[#E8F5EE] text-[#16845B] flex items-center justify-center mb-5">
+                      <div className="h-12 w-12 rounded-2xl bg-primary/12 text-primary flex items-center justify-center mb-5 shrink-0">
                         <Icon className="h-6 w-6" />
                       </div>
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#16845B]">
+                      <span className="text-xs font-bold uppercase tracking-wider text-primary">
                         {item.tag}
                       </span>
-                      <h3 className="text-xl font-bold text-[#172B25] mt-1.5">{item.title}</h3>
-                      <p className="text-sm text-[#718078] mt-3 leading-relaxed">{item.desc}</p>
-                      <div className="mt-5 space-y-2 pt-4 border-t border-[#E5EBE7]">
+                      <h3 className="text-xl font-bold text-foreground mt-1.5">{item.title}</h3>
+                      <p className="text-sm text-muted-foreground mt-3 leading-relaxed">{item.desc}</p>
+                      <div className="mt-5 space-y-2 pt-4 border-t border-border">
                         {item.points.map((pt, pIdx) => (
-                          <div key={pIdx} className="flex items-start gap-2.5 text-xs font-medium text-[#172B25]">
-                            <CheckCircle2 className="h-4 w-4 text-[#16845B] shrink-0 mt-0.5" />
+                          <div key={pIdx} className="flex items-start gap-2.5 text-xs font-medium text-foreground">
+                            <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                             <span>{pt}</span>
                           </div>
                         ))}
@@ -297,21 +297,21 @@ export default function InvoicePage() {
         {/* ========================================================= */}
         {/* FORMATS SUPPORTED                                         */}
         {/* ========================================================= */}
-        <section className="py-20 bg-[#F8FAF9] border-b border-[#E5EBE7]">
+        <section className="py-20 bg-surface-secondary border-b border-border">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto">
-              <span className="text-xs font-bold tracking-widest text-[#16845B] uppercase">VERSATILE COMMERCE</span>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-black text-[#172B25]">
+              <span className="text-xs font-bold tracking-widest text-primary uppercase">VERSATILE COMMERCE</span>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-black text-foreground">
                 Built for Food Service, Bakeries & Retail Outlets
               </h2>
             </div>
 
             <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {businessTypes.map((b, idx) => (
-                <div key={idx} className="p-6 rounded-2xl bg-white border border-[#E5EBE7] shadow-2xs space-y-2">
-                  <Store className="h-6 w-6 text-[#16845B]" />
-                  <h3 className="text-base font-bold text-[#172B25]">{b.name}</h3>
-                  <p className="text-xs text-[#718078] leading-relaxed">{b.desc}</p>
+                <div key={idx} className="p-6 rounded-2xl bg-surface border border-border shadow-2xs space-y-2">
+                  <Store className="h-6 w-6 text-primary" />
+                  <h3 className="text-base font-bold text-foreground">{b.name}</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{b.desc}</p>
                 </div>
               ))}
             </div>
@@ -326,22 +326,22 @@ export default function InvoicePage() {
         {/* ========================================================= */}
         {/* FAQS                                                      */}
         {/* ========================================================= */}
-        <section className="py-16 bg-white border-b border-[#E5EBE7]">
+        <section className="py-16 bg-surface border-b border-border">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto">
-              <span className="text-xs font-bold tracking-widest text-[#16845B] uppercase">INVOICE & GST FAQS</span>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-black text-[#172B25]">
+              <span className="text-xs font-bold tracking-widest text-primary uppercase">INVOICE & GST FAQS</span>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-black text-foreground">
                 Frequently Asked Questions
               </h2>
             </div>
             <div className="mt-10 max-w-3xl mx-auto space-y-4">
               {faqs.map((f, i) => (
-                <div key={i} className="p-5 rounded-2xl bg-[#F8FAF9] border border-[#E5EBE7] space-y-2">
-                  <h4 className="text-sm font-bold text-[#172B25] flex items-center gap-2">
-                    <HelpCircle className="h-4 w-4 text-[#16845B] shrink-0" />
+                <div key={i} className="p-5 rounded-2xl bg-surface-secondary border border-border space-y-2">
+                  <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                    <HelpCircle className="h-4 w-4 text-primary shrink-0" />
                     <span>{f.q}</span>
                   </h4>
-                  <p className="text-xs text-[#718078] leading-relaxed pl-6">{f.a}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed pl-6">{f.a}</p>
                 </div>
               ))}
             </div>
@@ -349,22 +349,22 @@ export default function InvoicePage() {
         </section>
 
         {/* CTA */}
-        <section className="py-16 bg-[#16845B] text-white text-center">
+        <section className="py-16 border-t border-border bg-surface-secondary text-foreground text-center">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 space-y-5">
             <h2 className="text-2xl sm:text-3xl font-black">
               Ready to Simplify Your GST Billing and Invoicing?
             </h2>
-            <p className="max-w-xl mx-auto text-xs sm:text-sm text-white/85 leading-relaxed">
+            <p className="max-w-xl mx-auto text-xs sm:text-sm text-muted-foreground leading-relaxed">
               Join thousands of Indian businesses generating compliant GST tax invoices in 3 clicks.
             </p>
             <div className="pt-2 flex flex-wrap justify-center gap-3">
               <Link href="/get-started">
-                <button className="rounded-full bg-white text-[#16845B] px-8 py-3 text-xs font-black hover:bg-[#F8FAF9] shadow-sm transition cursor-pointer">
+                <button className="rounded-xl bg-primary text-primary-foreground px-8 py-3 text-xs font-black hover:bg-primary-hover shadow-sm transition cursor-pointer">
                   Start Free Trial →
                 </button>
               </Link>
               <Link href="/contact">
-                <button className="rounded-full border border-white/30 bg-white/10 text-white px-7 py-3 text-xs font-bold hover:bg-white/20 transition cursor-pointer">
+                <button className="rounded-xl border border-border bg-surface-elevated text-foreground px-7 py-3 text-xs font-bold hover:bg-surface-hover transition cursor-pointer">
                   Contact Sales Team
                 </button>
               </Link>

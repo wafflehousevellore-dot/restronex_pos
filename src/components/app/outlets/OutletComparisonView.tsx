@@ -74,14 +74,14 @@ export function OutletComparisonView({
   return (
     <div className="space-y-6">
       {/* Visual Revenue Share Bars */}
-      <div className="bg-white p-5 rounded-3xl border border-[#E5EBE7] shadow-xs space-y-4">
+      <div className="bg-surface p-5 rounded-2xl border border-border shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-black text-[#172B25] flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-[#16845B]" />
+            <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-primary" />
               <span>Chain Revenue Contribution by Branch</span>
             </h3>
-            <p className="text-xs text-[#718078] mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Live gross revenue split across {outlets.length} locations
             </p>
           </div>
@@ -89,24 +89,24 @@ export function OutletComparisonView({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 hover:bg-gray-100 border border-[#E5EBE7] rounded-xl text-xs font-bold text-[#172B25] transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-elevated hover:bg-surface-hover border border-border rounded-xl text-xs font-bold text-foreground transition cursor-pointer"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-[#16845B]" />
+            <FileSpreadsheet className="h-3.5 w-3.5 text-primary" />
             <span>Export Table CSV</span>
           </button>
         </div>
 
         {/* Stacked segmented bar */}
-        <div className="w-full bg-gray-100 rounded-full h-3 overflow-hidden flex">
+        <div className="w-full bg-surface-secondary rounded-full h-3 overflow-hidden flex">
           {sortedOutlets.map((o, idx) => {
             const share = totalRevenuePaise > 0 ? (o.revenuePaise / totalRevenuePaise) * 100 : 0;
             const colors = [
-              "bg-[#16845B]",
-              "bg-emerald-600",
-              "bg-teal-500",
-              "bg-blue-600",
-              "bg-indigo-500",
-              "bg-purple-500",
+              "bg-primary",
+              "bg-success",
+              "bg-success",
+              "bg-info",
+              "bg-info",
+              "bg-violet",
             ];
             const color = colors[idx % colors.length];
 
@@ -126,20 +126,20 @@ export function OutletComparisonView({
           {sortedOutlets.slice(0, 6).map((o, idx) => {
             const share = totalRevenuePaise > 0 ? ((o.revenuePaise / totalRevenuePaise) * 100).toFixed(1) : "0.0";
             const colors = [
-              "bg-[#16845B]",
-              "bg-emerald-600",
-              "bg-teal-500",
-              "bg-blue-600",
-              "bg-indigo-500",
-              "bg-purple-500",
+              "bg-primary",
+              "bg-success",
+              "bg-success",
+              "bg-info",
+              "bg-info",
+              "bg-violet",
             ];
             const color = colors[idx % colors.length];
 
             return (
-              <div key={o.id} className="flex items-center gap-1.5 text-xs text-[#718078]">
+              <div key={o.id} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span className={`h-2.5 w-2.5 rounded-full ${color}`} />
-                <span className="font-semibold text-[#172B25]">{o.name}</span>
-                <span className="font-bold text-[#16845B]">({share}%)</span>
+                <span className="font-semibold text-foreground">{o.name}</span>
+                <span className="font-bold text-primary">({share}%)</span>
               </div>
             );
           })}
@@ -147,19 +147,19 @@ export function OutletComparisonView({
       </div>
 
       {/* Comparative Performance Table */}
-      <div className="bg-white rounded-3xl border border-[#E5EBE7] overflow-hidden shadow-xs">
-        <div className="p-4 border-b border-[#E5EBE7] bg-[#F4F6F5]">
-          <h3 className="text-sm font-black text-[#172B25]">
+      <div className="bg-surface rounded-2xl border border-border overflow-hidden shadow-xs">
+        <div className="p-4 border-b border-border bg-surface-secondary">
+          <h3 className="text-sm font-black text-foreground">
             Branch Benchmark Comparison Matrix
           </h3>
-          <p className="text-xs text-[#718078]">
+          <p className="text-xs text-muted-foreground">
             Side-by-side revenue, order volume, check average and staffing efficiency
           </p>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F4F6F5] border-b border-[#E5EBE7] text-[#718078] uppercase text-[10px] font-black tracking-wider">
+            <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase text-[11px] font-black tracking-wider">
               <tr>
                 <th className="py-3 px-4">Rank</th>
                 <th className="py-3 px-4">Branch Outlet</th>
@@ -172,35 +172,35 @@ export function OutletComparisonView({
                 <th className="py-3 px-4 text-right">Staff Size</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5EBE7]">
+            <tbody className="divide-y divide-border">
               {sortedOutlets.map((o, idx) => {
                 const sharePct = totalRevenuePaise > 0 ? ((o.revenuePaise || 0) / totalRevenuePaise * 100).toFixed(1) : "0.0";
                 const isTop = idx === 0 && o.revenuePaise > 0;
 
                 return (
-                  <tr key={o.id} className="hover:bg-gray-50/70 transition">
+                  <tr key={o.id} className="hover:bg-surface-elevated transition">
                     <td className="py-3.5 px-4 font-black">
                       {isTop ? (
-                        <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full font-black text-[11px]">
-                          <Award className="h-3 w-3 text-amber-600" />
+                        <span className="inline-flex items-center gap-1 bg-warning/15 text-warning px-2 py-0.5 rounded-full font-black text-[11px]">
+                          <Award className="h-3 w-3 text-warning" />
                           #1
                         </span>
                       ) : (
-                        <span className="text-gray-500">#{idx + 1}</span>
+                        <span className="text-muted-foreground">#{idx + 1}</span>
                       )}
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <div className="font-extrabold text-[#172B25] text-sm">{o.name}</div>
-                      <div className="text-[11px] text-[#718078]">{o.city || "Bengaluru"}</div>
+                      <div className="font-extrabold text-foreground text-sm">{o.name}</div>
+                      <div className="text-[11px] text-muted-foreground">{o.city || "Bengaluru"}</div>
                     </td>
 
                     <td className="py-3.5 px-4">
                       <span
-                        className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                        className={`text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
                           o.status === "ACTIVE"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-gray-100 text-gray-700"
+                            ? "bg-success/15 text-success"
+                            : "bg-surface-secondary text-foreground"
                         }`}
                       >
                         {o.status}
@@ -208,29 +208,29 @@ export function OutletComparisonView({
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className="font-black text-[#16845B] text-sm">
+                      <span className="font-black text-foreground text-sm">
                         {formatINR(o.revenuePaise || 0)}
                       </span>
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className="font-bold text-[#172B25]">{sharePct}%</span>
+                      <span className="font-bold text-foreground">{sharePct}%</span>
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className="font-extrabold text-[#172B25]">{o.orderCount || 0}</span>
+                      <span className="font-extrabold text-foreground">{o.orderCount || 0}</span>
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className="font-bold text-[#172B25]">{formatINR(o.aovPaise || 0)}</span>
+                      <span className="font-bold text-foreground">{formatINR(o.aovPaise || 0)}</span>
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className="text-[#718078] font-semibold">{o.tableCount || 0} tables</span>
+                      <span className="text-muted-foreground font-semibold">{o.tableCount || 0} tables</span>
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
-                      <span className="font-bold text-[#172B25]">{o.staffCount || 0} members</span>
+                      <span className="font-bold text-foreground">{o.staffCount || 0} members</span>
                     </td>
                   </tr>
                 );
