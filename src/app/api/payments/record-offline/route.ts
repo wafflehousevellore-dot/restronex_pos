@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { appCache } from "@/lib/cache";
 import { withRlsTransaction } from "@/lib/rls-context";
+import { deductQrOrderStockOnce, ensureInvoiceRecord, releaseTableAfterPayment } from "@/lib/order-settlement";
+import { generateAndPersistInvoicePdf } from "@/lib/invoice-storage";
+import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
+import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
 import { authErrorResponse, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
+
+const OFFLINE_METHODS = ["CASH", "CARD", "UPI", "EXTERNAL_CARD", "MANUAL_UPI"];
 
 export async function POST(req: NextRequest) {
   let body: any;
@@ -56,11 +62,16 @@ export async function POST(req: NextRequest) {
     return authErrorResponse(err);
   }
 
-  const validMethods = ["CASH", "EXTERNAL_CARD", "MANUAL_UPI"];
-  const selectedMethod = validMethods.includes(method) ? method : "CASH";
-
-  const paymentAmount = Number(amountPaise) || order.totalPaise;
-  if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
+  // Either one payment (amount defaults to the balance) or a split that covers the whole balance
+  const isSplit = Array.isArray(body.payments);
+  const requested: Array<{ method: string; amountPaise: number | null }> = (
+    isSplit ? body.payments : [{ method, amountPaise }]
+  ).map((p: any) => ({ method: String(p?.method), amountPaise: p?.amountPaise == null ? null : Number(p.amountPaise) }));
+  if (requested.length === 0 || requested.some((p) => !OFFLINE_METHODS.includes(p.method))) {
+    return NextResponse.json({ error: "Unsupported payment method" }, { status: 400 });
+  }
+  const badAmount = (a: number | null) => (a === null ? isSplit : !Number.isSafeInteger(a) || a <= 0);
+  if (requested.some((p) => badAmount(p.amountPaise))) {
     return NextResponse.json({ error: "Invalid payment amount" }, { status: 400 });
   }
   const now = new Date();
@@ -91,22 +102,39 @@ export async function POST(req: NextRequest) {
         };
       }
 
+      if (freshOrder.status === "CANCELLED") {
+        return { error: "Order is cancelled", code: "ORDER_CANCELLED", status: 409 as const };
+      }
+
+      const balance = freshOrder.totalPaise - alreadyPaid;
+      const parts = requested.map((p) => ({ method: p.method, amountPaise: p.amountPaise ?? balance }));
+      const paymentAmount = parts.reduce((sum, p) => sum + p.amountPaise, 0);
+      if (paymentAmount > balance) {
+        return {
+          error: `Payment is more than the balance due (₹${(balance / 100).toFixed(2)})`,
+          code: "PAYMENT_EXCEEDS_BALANCE",
+          status: 400 as const,
+        };
+      }
+
       const newTotalPaid = alreadyPaid + paymentAmount;
       const isFullyPaid = newTotalPaid >= freshOrder.totalPaise;
 
       // 1. Create Payment record with explicit flag isGatewayConfirmed: false
-      const payment = await tx.payment.create({
-        data: {
+      const payments = await tx.payment.createManyAndReturn({
+        data: parts.map((p) => ({
           orderId: freshOrder.id,
           tenantId,
           outletId: freshOrder.outletId,
-          method: selectedMethod,
-          amountPaise: paymentAmount,
+          method: p.method,
+          amountPaise: p.amountPaise,
           status: "COMPLETED",
           isGatewayConfirmed: false, // Clearly distinguished from online gateway verified
-          reference: reference || (selectedMethod === "CASH" ? "Cash at Counter" : notes || "POS Terminal"),
-        },
+          reference: reference || (p.method === "CASH" ? "Cash at Counter" : notes || "POS Terminal"),
+        })),
       });
+      const payment = payments[0];
+      const methodLabel = parts.length > 1 ? "SPLIT" : parts[0].method;
 
       // 2. Update Order
       const updatedOrder = await tx.order.update({
@@ -119,26 +147,40 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      let invoice: Awaited<ReturnType<typeof ensureInvoiceRecord>> | null = null;
+      if (isFullyPaid) {
+        invoice = await ensureInvoiceRecord(tx, updatedOrder);
+        await deductQrOrderStockOnce(tx, { orderId: freshOrder.id, tenantId, userId });
+        if (freshOrder.tableId) {
+          await releaseTableAfterPayment(tx, {
+            tableId: freshOrder.tableId,
+            tenantId,
+            outletId: freshOrder.outletId,
+            paidOrderId: freshOrder.id,
+          });
+        }
+      }
+
       // 3. Audit log
       await tx.auditLog.create({
         data: {
           tenantId,
           userId,
-          action: `OFFLINE_PAYMENT_RECORDED_${selectedMethod}`,
+          action: `OFFLINE_PAYMENT_RECORDED_${methodLabel}`,
           entity: "Payment",
           entityId: payment.id,
           metadataJson: JSON.stringify({
             orderId: freshOrder.id,
             orderNumber: freshOrder.orderNumber,
             amountPaise: paymentAmount,
-            method: selectedMethod,
+            method: methodLabel,
             isFullyPaid,
             reference,
           }),
         },
       });
 
-      return { status: 200 as const, payment, order: updatedOrder, isFullyPaid };
+      return { status: 200 as const, payment, amountRecorded: paymentAmount, methodLabel, order: updatedOrder, isFullyPaid, invoice };
     }
   );
 
@@ -151,14 +193,40 @@ export async function POST(req: NextRequest) {
   const result = txResult;
 
   appCache.delPrefix(`report_${result.order.tenantId}`);
+  appCache.delPrefix(`tables_${result.order.tenantId}`);
+  appCache.delPrefix("table_");
+
+  // The payment is saved. A failed PDF, message or print must not report it as failed.
+  let printJob: unknown = null;
+  if (result.isFullyPaid) {
+    const origin = req.nextUrl.origin;
+    const postCtx = { ...rlsCtx, outletId: result.order.outletId };
+    await generateAndPersistInvoicePdf(result.order.id, origin, { rlsContext: postCtx }).catch((e) =>
+      console.warn("[Record offline] PDF notice:", e)
+    );
+    const [, print] = await Promise.allSettled([
+      result.order.customerPhone
+        ? queueAndSendWhatsAppInvoice(result.order.id, { baseUrl: origin, rlsContext: postCtx })
+        : null,
+      queueAndDispatchBillPrintJob(result.order.id, { baseUrl: origin, rlsContext: postCtx }),
+    ]);
+    printJob = print.status === "fulfilled" ? print.value : null;
+  }
 
   return NextResponse.json({
     ok: true,
     isPaid: result.order.isPaid,
     paymentId: result.payment.id,
     orderId: result.order.id,
-    amountRecorded: result.payment.amountPaise,
-    method: result.payment.method,
+    orderNumber: result.order.orderNumber,
+    invoiceNumber: result.invoice?.invoiceNumber ?? null,
+    publicToken: result.invoice?.publicToken ?? null,
+    digitalInvoiceUrl: result.invoice?.publicToken ? `${req.nextUrl.origin}/invoice/${result.invoice.publicToken}` : null,
+    amountRecorded: result.amountRecorded,
+    discountPaise: result.order.discountPaise,
+    totals: { subtotal: result.order.subtotalPaise, tax: result.order.taxPaise, total: result.order.totalPaise },
+    method: result.methodLabel,
+    printJob,
     isGatewayConfirmed: false,
   });
 }

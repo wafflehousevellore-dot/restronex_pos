@@ -307,6 +307,7 @@ async function main() {
     process.env.ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     process.env.RAZORPAY_KEY_ID = SAAS_RZP_KEY_ID;
     process.env.RAZORPAY_KEY_SECRET = SAAS_RZP_KEY_SECRET;
+    process.env.RAZORPAY_WEBHOOK_SECRET = "whsec_isolated";
     process.env.PHONEPE_MERCHANT_ID = PHONEPE_MID;
     process.env.PHONEPE_SALT_KEY = PHONEPE_SALT_KEY;
     process.env.PHONEPE_SALT_INDEX = PHONEPE_SALT_INDEX;
@@ -953,6 +954,320 @@ async function main() {
     data = await res.json();
     assert.equal(data.isPaid, true);
     pass("PATCH /api/qr/[token] rejects unverified proof & settles verified QR Razorpay bill");
+
+
+    // Money rules. Each check runs even if an earlier one fails, so one run lists every fault.
+    const { getEntitlements } = await import("../src/lib/entitlements");
+    const { getTenantSubscriptionEntitlements } = await import("../src/lib/subscription");
+    const { resolveUserCustomerJourney } = await import("../src/lib/customer-journey");
+    const { POST: manualRenewPOST } = await import("../src/app/api/subscription/manual-renew/route");
+    const { POST: changePlanPOST } = await import("../src/app/api/subscription/change-plan/route");
+    const { POST: razorpayWebhookPOST } = await import("../src/app/api/webhooks/razorpay/route");
+    const failures: string[] = [];
+    let moneyChecks = 0;
+    const check = async (name: string, fn: () => Promise<void>) => {
+      moneyChecks += 1;
+      try {
+        await fn();
+        console.log(`  [PASS money ${moneyChecks}] ${name}`);
+      } catch (err) {
+        failures.push(name);
+        console.log(`  [FAIL money ${moneyChecks}] ${name}: ${(err as Error).message.split("\n")[0]}`);
+      }
+    };
+    const post = (handler: (r: NextRequest) => Promise<Response>, url: string, body: unknown) =>
+      handler(new NextRequest(`http://localhost${url}`, { method: "POST", body: JSON.stringify(body) }));
+    const q = async (sql: string, args: unknown[] = []) => (await adminPool!.query(sql, args)).rows;
+    // pg reads "timestamp without time zone" as local time; ask the database for the days instead
+    const subOf = async (tenant: string, plan: string) =>
+      (
+        await q(
+          `SELECT s.*, ROUND(EXTRACT(EPOCH FROM ("currentPeriodEnd" - (NOW() AT TIME ZONE 'UTC')))/86400)::int AS days,
+             ROUND(EXTRACT(EPOCH FROM ("gracePeriodEndsAt" - "currentPeriodEnd"))/86400)::int AS grace
+           FROM "Subscription" s WHERE "tenantId" = $1 AND "planId" = $2`,
+          [tenant, plan]
+        )
+      )[0];
+    /** Pays the gateway order the server just created, then confirms it the way the browser does. */
+    const payAndVerify = async (orderId: string, body: Record<string, unknown>) => {
+      const order = gatewayMockState.rzpOrders.get(orderId);
+      order.status = "paid";
+      const paymentId = `pay_${orderId}`;
+      const payment = { id: paymentId, order_id: orderId, amount: order.amount, currency: "INR", status: "captured" };
+      gatewayMockState.rzpPayments.set(paymentId, payment);
+      gatewayMockState.rzpOrderPayments.set(orderId, [payment]);
+      return post(checkoutVerifyPOST, "/api/checkout/verify", {
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: signRazorpay(orderId, paymentId, SAAS_RZP_KEY_SECRET),
+        ...body,
+      });
+    };
+    const webhook = async (event: unknown, id: string) => {
+      const raw = JSON.stringify(event);
+      return razorpayWebhookPOST(
+        new NextRequest("http://localhost/api/webhooks/razorpay", {
+          method: "POST",
+          body: raw,
+          headers: {
+            "x-razorpay-signature": crypto.createHmac("sha256", "whsec_isolated").update(raw).digest("hex"),
+            "x-razorpay-event-id": id,
+          },
+        })
+      );
+    };
+
+    await adminPool.query(`INSERT INTO "Subscription" ("id","tenantId","planId","status","billingCycle","currentPeriodStart","currentPeriodEnd","createdAt","updatedAt")
+      VALUES ('sub_b_starter','tenant_b','plan_starter','ACTIVE','MONTHLY',(NOW() AT TIME ZONE 'UTC') - interval '20 days',(NOW() AT TIME ZONE 'UTC') + interval '10 days',(NOW() AT TIME ZONE 'UTC') - interval '20 days',(NOW() AT TIME ZONE 'UTC'))`);
+    setAuth("clk_owner_b", "org_b");
+
+    await check("opening the checkout for another plan and leaving keeps the paid plan working", async () => {
+      gatewayMockState.nextRzpOrderId = "order_b_abandoned";
+      const r = await post(checkoutCreateOrderPOST, "/api/checkout/create-order", { planSlug: "business", billingCycle: "ANNUAL", outletCount: 1 });
+      assert.equal(r.status, 200);
+      const pending = await subOf("tenant_b", "plan_business");
+      assert.equal(pending.status, "PENDING");
+      const e = await getEntitlements("tenant_b", { userId: "user_owner_b" });
+      assert.deepEqual([e.hasActiveSubscription, e.planSlug], [true, "starter"]);
+      // Rows already in the database were created with a future period
+      await q(`UPDATE "Subscription" SET "currentPeriodEnd" = (NOW() AT TIME ZONE 'UTC') + interval '365 days', "gracePeriodEndsAt" = NULL WHERE id = $1`, [pending.id]);
+      const e2 = await getEntitlements("tenant_b", { userId: "user_owner_b" });
+      assert.deepEqual([e2.hasActiveSubscription, e2.planSlug], [true, "starter"]);
+    });
+    await check("the subscription page and sign-in also show the paid plan", async () => {
+      const e = await getTenantSubscriptionEntitlements("tenant_b", { rlsContext: { userId: "user_owner_b", tenantId: "tenant_b", accessMode: "tenant_member" } });
+      assert.deepEqual([e.hasAccess, e.plan?.slug], [true, "starter"]);
+      const j = await resolveUserCustomerJourney("user_owner_b");
+      assert.deepEqual([j.status, j.planSlug], ["ACTIVE_PAID_ONBOARDED", "starter"]);
+    });
+    await check("renewing early adds to the days already paid for", async () => {
+      gatewayMockState.nextRzpOrderId = "order_b_renew";
+      const r = await post(manualRenewPOST, "/api/subscription/manual-renew", {});
+      const j = await r.json();
+      assert.equal(r.status, 200);
+      assert.equal(j.plan.slug, "starter");
+      const v = await payAndVerify("order_b_renew", { planSlug: "starter", billingCycle: j.plan.billingCycle, outletCount: j.outletCount });
+      assert.equal(v.status, 200, await v.text());
+      const s = await subOf("tenant_b", "plan_starter");
+      assert.deepEqual([s.status, s.days, s.grace], ["ACTIVE", 40, 7]);
+    });
+    await check("paying for a better plan gives that plan, even if the old one ends later", async () => {
+      gatewayMockState.nextRzpOrderId = "order_b_upgrade";
+      await post(checkoutCreateOrderPOST, "/api/checkout/create-order", { planSlug: "business", billingCycle: "MONTHLY", outletCount: 1 });
+      const v = await payAndVerify("order_b_upgrade", { planSlug: "business", billingCycle: "MONTHLY", outletCount: 1 });
+      assert.equal(v.status, 200, await v.text());
+      assert.equal((await subOf("tenant_b", "plan_business")).days, 30);
+      const e = await getEntitlements("tenant_b", { userId: "user_owner_b" });
+      assert.deepEqual([e.hasActiveSubscription, e.planSlug], [true, "business"]);
+    });
+    await check("a renewal confirmed only by the webhook keeps remaining days and the 7 grace days", async () => {
+      const amount = gatewayMockState.rzpOrders.get("order_b_upgrade").amount;
+      await q(`UPDATE "Subscription" SET "gracePeriodEndsAt" = "currentPeriodStart" WHERE "tenantId" = 'tenant_b' AND "planId" = 'plan_business'`);
+      const notes = { tenantId: "tenant_b", userId: "user_owner_b", planSlug: "business", billingCycle: "MONTHLY", outletCount: "1", coupon: "", type: "SUBSCRIPTION_RENEWAL" };
+      const entity = { id: "pay_b_hook", order_id: "order_b_hook", amount, currency: "INR", status: "captured", notes };
+      gatewayMockState.rzpPayments.set("pay_b_hook", entity);
+      gatewayMockState.rzpOrders.set("order_b_hook", { id: "order_b_hook", amount, currency: "INR", status: "paid", notes });
+      const r = await webhook({ event: "payment.captured", payload: { payment: { entity } } }, "evt_b_hook");
+      assert.equal(r.status, 200, await r.text());
+      const s = await subOf("tenant_b", "plan_business");
+      assert.deepEqual([s.status, s.days, s.grace], ["ACTIVE", 60, 7]);
+    });
+    await check("a declined renewal does not switch off a plan the platform activated", async () => {
+      await q(`DELETE FROM "SubscriptionPayment" WHERE "tenantId" = 'tenant_b'`);
+      const sub = await subOf("tenant_b", "plan_business");
+      await q(`INSERT INTO "SubscriptionPayment" (id,"subscriptionId","tenantId","amountPaise",status,provider,"providerPaymentId","razorpayOrderId") VALUES ('sp_b_decl',$1,'tenant_b',100,'PENDING','RAZORPAY','order_b_decl','order_b_decl')`, [sub.id]);
+      const entity = { id: "pay_b_decl", order_id: "order_b_decl", amount: 100, currency: "INR", status: "failed", notes: { tenantId: "tenant_b", planSlug: "business" } };
+      const r = await webhook({ event: "payment.failed", payload: { payment: { entity } } }, "evt_b_decl");
+      assert.equal(r.status, 200);
+      assert.equal((await q(`SELECT status FROM "SubscriptionPayment" WHERE id = 'sp_b_decl'`))[0].status, "FAILED");
+      assert.equal((await subOf("tenant_b", "plan_business")).status, "ACTIVE");
+    });
+    await check("a dearer plan or another cycle needs a payment; a cheaper one is a free switch", async () => {
+      await q(`UPDATE "Subscription" SET "planId" = 'plan_growth', "billingCycle" = 'ANNUAL' WHERE "tenantId" = 'tenant_b' AND "planId" = 'plan_business'`);
+      for (const body of [
+        { newPlanSlug: "business", billingCycle: "MONTHLY" },
+        { newPlanSlug: "business", billingCycle: "ANNUAL" },
+        { newPlanSlug: "business" },
+        { newPlanSlug: "growth", billingCycle: "WEEKLY" },
+      ]) {
+        const r = await post(changePlanPOST, "/api/subscription/change-plan", body);
+        assert.equal(r.status, 409, JSON.stringify(body));
+      }
+      assert.equal((await subOf("tenant_b", "plan_growth")).billingCycle, "ANNUAL");
+      const ok = await post(changePlanPOST, "/api/subscription/change-plan", { newPlanSlug: "starter" });
+      assert.equal(ok.status, 200);
+    });
+
+    setAuth("clk_owner_a", "org_a");
+    await check("a restaurant with two outlets can renew", async () => {
+      await q(`INSERT INTO "Outlet" ("id","tenantId","name","slug","status","city","address","phone","updatedAt") VALUES ('outlet_a2','tenant_a','Alpha Two','alpha-two','ACTIVE','Bengaluru','1 X','9999900003',(NOW() AT TIME ZONE 'UTC'))`);
+      gatewayMockState.nextRzpOrderId = "order_a_renew2";
+      const r = await post(manualRenewPOST, "/api/subscription/manual-renew", {});
+      const j = await r.json();
+      assert.equal(r.status, 200);
+      const v = await payAndVerify("order_a_renew2", { planSlug: j.plan.slug, billingCycle: j.plan.billingCycle, outletCount: j.outletCount });
+      assert.equal(v.status, 200, await v.text());
+    });
+
+    await q(`INSERT INTO "Order" ("id","tenantId","outletId","orderNumber","type","serviceMode","status","subtotalPaise","taxPaise","totalPaise","isPaid","updatedAt")
+      SELECT 'ord_m'||n,'tenant_a','outlet_a1','ORD-M-'||n,'TAKEAWAY','TAKEAWAY',CASE WHEN n = 3 THEN 'CANCELLED' ELSE 'PLACED' END,10000,0,10000,false,(NOW() AT TIME ZONE 'UTC') FROM generate_series(1,4) n`);
+    const offline = (body: unknown) => post(recordOfflinePOST, "/api/payments/record-offline", body);
+    const refund = (body: unknown) => post(refundPOST, "/api/payments/refund", body);
+    await check("a cash payment cannot exceed the balance, and defaults to the balance", async () => {
+      assert.equal((await offline({ orderId: "ord_m1", amountPaise: 15000 })).status, 400);
+      assert.equal((await offline({ orderId: "ord_m1", amountPaise: 6000 })).status, 200);
+      assert.equal((await offline({ orderId: "ord_m1", amountPaise: 6000 })).status, 400);
+      const rest = await offline({ orderId: "ord_m1", method: "MANUAL_UPI" });
+      assert.deepEqual([(await rest.json()).amountRecorded, rest.status], [4000, 200]);
+    });
+    await check("cancelled orders, zero or part-paise amounts and unknown methods are refused", async () => {
+      assert.equal((await offline({ orderId: "ord_m3" })).status, 409);
+      for (const bad of [{ amountPaise: 0 }, { amountPaise: -1 }, { amountPaise: 10.5 }, { amountPaise: "abc" }, { method: "CHEQUE" }]) {
+        assert.equal((await offline({ orderId: "ord_m2", ...bad })).status, 400, JSON.stringify(bad));
+      }
+    });
+    await check("a refund of 0, a part-paise or nonsense amount is refused, never a full refund", async () => {
+      const [p] = await q(`SELECT id FROM "Payment" WHERE "orderId" = 'ord_m1' AND "amountPaise" = 6000`);
+      for (const amountPaise of [0, -5, 10.5, "abc"]) {
+        assert.equal((await refund({ paymentId: p.id, amountPaise })).status, 400, String(amountPaise));
+      }
+      assert.equal((await q(`SELECT COUNT(*)::int c FROM "PaymentRefund" WHERE "orderId" = 'ord_m1'`))[0].c, 0);
+    });
+    await check("refunding one half of a split bill keeps the order; refunding both cancels it", async () => {
+      const pays = await q(`SELECT id FROM "Payment" WHERE "orderId" = 'ord_m1' ORDER BY "amountPaise"`);
+      const status = async () => (await q(`SELECT status FROM "Order" WHERE id = 'ord_m1'`))[0].status;
+      assert.equal((await refund({ paymentId: pays[0].id })).status, 200);
+      assert.equal(await status(), "BILLED");
+      assert.equal((await refund({ paymentId: pays[0].id })).status, 409);
+      assert.equal((await refund({ paymentId: pays[1].id })).status, 200);
+      assert.equal(await status(), "CANCELLED");
+    });
+    await check("two refunds at the same moment cannot return the money twice", async () => {
+      assert.equal((await offline({ orderId: "ord_m4" })).status, 200);
+      const [p] = await q(`SELECT id FROM "Payment" WHERE "orderId" = 'ord_m4'`);
+      // Another till is half way through refunding the whole payment
+      const other = await adminPool!.connect();
+      try {
+        await other.query("BEGIN");
+        await other.query(`UPDATE "Payment" SET "refundedPaise" = "amountPaise", status = 'REFUNDED' WHERE id = $1`, [p.id]);
+        const mine = refund({ paymentId: p.id });
+        await new Promise((r) => setTimeout(r, 1500));
+        await other.query("COMMIT");
+        assert.equal((await mine).status, 400);
+      } finally {
+        await other.query("ROLLBACK").catch(() => {});
+        other.release();
+      }
+    });
+
+    // Guest QR orders, from the table to the till
+    const { POST: ordersPOST, PATCH: ordersPATCH } = await import("../src/app/api/orders/route");
+    const { PATCH: kdsPATCH } = await import("../src/app/api/kds/route");
+    const send = (handler: (r: NextRequest) => Promise<Response>, url: string, body: unknown) =>
+      handler(new NextRequest(`http://localhost${url}`, { method: "PATCH", body: JSON.stringify(body) }));
+    await q(`INSERT INTO "Table" ("id","tenantId","outletId","number","area","capacity","qrToken","qrOrderingEnabled","status","orderTotalPaise")
+      VALUES ('tbl_m','tenant_a','outlet_a1','M1','Main',4,'tok_qr_money',true,'AVAILABLE',0)`);
+    await q(`INSERT INTO "InventoryItem" ("id","tenantId","name","unit","currentStock") VALUES ('inv_paneer','tenant_a','Paneer','KG',10)`);
+    await q(`INSERT INTO "Recipe" ("id","menuItemId","yieldQty") VALUES ('rec_a1','item_a1',1)`);
+    await q(`INSERT INTO "RecipeIngredient" ("id","recipeId","inventoryItemId","quantity") VALUES ('ri_a1','rec_a1','inv_paneer',0.5)`);
+    const guestOrder = async (key: string) => {
+      setAuth(null, null);
+      const r = await qrPOST(
+        new NextRequest("http://localhost/api/qr/tok_qr_money", {
+          method: "POST",
+          body: JSON.stringify({ items: [{ menuItemId: "item_a1", quantity: 2 }], idempotencyKey: key }),
+        }),
+        { params: Promise.resolve({ token: "tok_qr_money" }) }
+      );
+      assert.equal(r.status, 200);
+      setAuth("clk_owner_a", "org_a");
+      return (await r.json()).orderId as string;
+    };
+    const stock = async () => Number((await q(`SELECT "currentStock" AS quantity FROM "InventoryItem" WHERE id = 'inv_paneer'`))[0].quantity);
+    const table = async () => (await q(`SELECT status, "currentOrderId" FROM "Table" WHERE id = 'tbl_m'`))[0];
+    let first = "";
+    let second = "";
+    await check("the kitchen starting a guest's order uses its stock once", async () => {
+      first = await guestOrder("money_qr_1");
+      second = await guestOrder("money_qr_2");
+      assert.equal(await stock(), 10);
+      const [ticket] = await q(`SELECT id FROM "KitchenTicket" WHERE "orderId" = $1`, [first]);
+      for (const status of ["ACCEPTED", "PREPARING", "READY"]) {
+        const r = await send(kdsPATCH, "/api/kds", { ticketId: ticket.id, status });
+        assert.equal(r.status, 200, await r.text());
+      }
+      assert.equal(await stock(), 9);
+    });
+    await check("an unpaid order cannot be marked settled", async () => {
+      for (const status of ["BILLED", "PAID", "COMPLETED", "CLOSED"]) {
+        assert.equal((await send(ordersPATCH, "/api/orders", { orderId: first, status })).status, 409, status);
+      }
+    });
+    await check("taking its payment settles that order: one sale, an invoice, stock used once", async () => {
+      const [{ total }] = await q(`SELECT "totalPaise" AS total FROM "Order" WHERE id = $1`, [first]);
+      const [{ c: before }] = await q(`SELECT COUNT(*)::int c FROM "Order"`);
+      const r = await offline({ orderId: first, payments: [{ method: "CASH", amountPaise: 10000 }, { method: "UPI", amountPaise: total - 10000 }] });
+      const j = await r.json();
+      assert.deepEqual([r.status, j.isPaid, j.amountRecorded, j.method], [200, true, total, "SPLIT"]);
+      assert.ok(j.invoiceNumber && j.publicToken);
+      assert.equal((await q(`SELECT COUNT(*)::int c FROM "Order"`))[0].c, before);
+      assert.equal((await q(`SELECT COUNT(*)::int c FROM "Payment" WHERE "orderId" = $1`, [first]))[0].c, 2);
+      assert.equal(await stock(), 9);
+    });
+    await check("the table stays with its other unpaid order, then becomes free", async () => {
+      const t = await table();
+      assert.deepEqual([t.status, t.currentOrderId], ["OCCUPIED", second]);
+      assert.equal((await offline({ orderId: second, method: "CARD" })).status, 200);
+      assert.equal(await stock(), 8);
+      const free = await table();
+      assert.deepEqual([free.status, free.currentOrderId], ["AVAILABLE", null]);
+    });
+    await check("a new bill paid at the POS does not hide a guest's unpaid order", async () => {
+      const guest = await guestOrder("money_qr_3");
+      const r = await post(ordersPOST, "/api/orders", {
+        outletId: "outlet_a1", type: "DINE_IN", tableId: "tbl_m", paymentMethod: "CASH",
+        items: [{ menuItemId: "item_a1", name: "Paneer Tikka", quantity: 1, unitPricePaise: 25000 }],
+      });
+      assert.equal(r.status, 200, await r.text());
+      assert.equal((await table()).currentOrderId, guest);
+    });
+    await check("cancelling before cooking puts the stock back", async () => {
+      const before = await stock();
+      const id = await guestOrder("money_qr_4");
+      assert.equal((await send(ordersPATCH, "/api/orders", { orderId: id, status: "ACCEPTED" })).status, 200);
+      assert.equal(await stock(), before - 1);
+      assert.equal((await send(ordersPATCH, "/api/orders", { orderId: id, status: "CANCELLED" })).status, 200);
+      assert.equal(await stock(), before);
+    });
+    await check("loyalty points can be spent once", async () => {
+      await q(`INSERT INTO "Customer" ("id","tenantId","name","phone","loyaltyPoints") VALUES ('cust_m','tenant_a','Loyal','+919800000001',50)`);
+      const sale = () =>
+        post(ordersPOST, "/api/orders", {
+          outletId: "outlet_a1", type: "TAKEAWAY", paymentMethod: "CASH", customerPhone: "+919800000001",
+          discountPaise: 5000, loyaltyPointsRedeemed: 50,
+          items: [{ menuItemId: "item_a1", name: "Paneer Tikka", quantity: 1, unitPricePaise: 25000 }],
+        });
+      const ok = await sale();
+      assert.equal(ok.status, 200, await ok.text());
+      assert.equal((await sale()).status, 409);
+    });
+    await check("staff without the discount permission cannot give one", async () => {
+      await q(`INSERT INTO "User" ("id","clerkId","email","name","role","isPlatformAdmin","updatedAt") VALUES ('user_wait_a','clk_wait_a','wait@alpha.test','Waiter A','WAITER',false,(NOW() AT TIME ZONE 'UTC'))`);
+      await q(`INSERT INTO "Membership" ("id","userId","tenantId","outletId","role","status","permissionsJson","updatedAt") VALUES ('mem_wait_a','user_wait_a','tenant_a','outlet_a1','WAITER','ACTIVE','[]',(NOW() AT TIME ZONE 'UTC'))`);
+      userDirectory.clk_wait_a = { email: "wait@alpha.test", name: "Waiter A" };
+      clerkToUser.clk_wait_a = { userId: "user_wait_a", email: "wait@alpha.test", name: "Waiter A" };
+      setAuth("clk_wait_a", "org_a");
+      const sale = (discountPaise: number) =>
+        post(ordersPOST, "/api/orders", {
+          outletId: "outlet_a1", type: "TAKEAWAY", paymentMethod: "CASH", discountPaise,
+          items: [{ menuItemId: "item_a1", name: "Paneer Tikka", quantity: 1, unitPricePaise: 25000 }],
+        });
+      assert.equal((await sale(20000)).status, 403);
+      const full = await sale(0);
+      assert.equal(full.status, 200, await full.text());
+    });
+    console.log(`MONEY_RULES ${moneyChecks - failures.length}/${moneyChecks} passed`);
+    assert.deepEqual(failures, [], "money rules failed");
 
     assert.equal(unexpectedErrors.length, 0, `Unexpected errors: ${unexpectedErrors.join("\n")}`);
     console.log(

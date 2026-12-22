@@ -58,9 +58,13 @@ export async function POST(req: NextRequest) {
   }
 
   const availableRefundable = payment.amountPaise - payment.refundedPaise;
-  const refundAmount = Number(amountPaise) || availableRefundable;
+  const refundAmount = amountPaise == null ? availableRefundable : Number(amountPaise);
 
-  if (refundAmount <= 0) {
+  if (!["COMPLETED", "PARTIALLY_REFUNDED"].includes(payment.status)) {
+    return NextResponse.json({ error: "This payment cannot be refunded" }, { status: 409 });
+  }
+
+  if (!Number.isSafeInteger(refundAmount) || refundAmount <= 0) {
     return NextResponse.json({ error: "Invalid refund amount" }, { status: 400 });
   }
 
@@ -79,6 +83,8 @@ export async function POST(req: NextRequest) {
 
   // Persist a durable PENDING PaymentRefund before initiating external gateway refund
   const reservation = await withRlsTransaction(outletRlsCtx, async (tx) => {
+    // One refund at a time per payment, so two requests cannot both spend the same balance
+    await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${payment.id} FOR UPDATE`;
     const freshPayment = await tx.payment.findUnique({ where: { id: payment.id } });
     if (!freshPayment) return { error: "Payment record not found", status: 404 as const };
 
@@ -162,6 +168,9 @@ export async function POST(req: NextRequest) {
   const refundRecord = await withRlsTransaction(
     outletRlsCtx,
     async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${payment.id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${payment.orderId} FOR UPDATE`;
+
       // 1. Finalize durable PaymentRefund record as PROCESSED
       const ref = await tx.paymentRefund.update({
         where: { id: pendingRefundId! },
@@ -187,8 +196,11 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // 3. Update Order status only on full refund
-      if (isFullRefund) {
+      // 3. Cancel the order only when nothing paid on it is left (a bill can be split across payments)
+      const stillPaid = await tx.payment.count({
+        where: { orderId: payment.orderId, status: { in: ["COMPLETED", "PARTIALLY_REFUNDED"] } },
+      });
+      if (isFullRefund && stillPaid === 0) {
         await tx.order.update({
           where: { id: payment.orderId },
           data: {

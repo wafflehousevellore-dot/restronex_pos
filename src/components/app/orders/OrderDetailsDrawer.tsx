@@ -32,6 +32,7 @@ interface OrderDetailsDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onUpdateStatus: (orderId: string, nextStatus: string) => Promise<void>;
+  onTakePayment: (order: OrderRecord, method: "CASH" | "UPI" | "CARD") => Promise<void>;
   onRequestCancel: (order: OrderRecord) => void;
   onReprintBill: (order: OrderRecord) => Promise<void>;
   onPrintKot: (order: OrderRecord) => Promise<void>;
@@ -43,6 +44,7 @@ export function OrderDetailsDrawer({
   isOpen,
   onClose,
   onUpdateStatus,
+  onTakePayment,
   onRequestCancel,
   onReprintBill,
   onPrintKot,
@@ -69,6 +71,17 @@ export function OrderDetailsDrawer({
     order.channel === "ZOMATO" ||
     order.aggregatorOrderId
   );
+
+  const needsPayment = !order.isPaid && !isAggregator && !["CANCELLED", "REJECTED", "DRAFT"].includes(order.status);
+
+  const handleTakePayment = async (method: "CASH" | "UPI" | "CARD") => {
+    setIsUpdating(true);
+    try {
+      await onTakePayment(order, method);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/40 backdrop-blur-2xs flex justify-end animate-in fade-in duration-200">
@@ -190,7 +203,7 @@ export function OrderDetailsDrawer({
               </>
             )}
 
-            {(order.status === "READY" || order.status === "SERVED") && (
+            {(order.status === "READY" || order.status === "SERVED") && !needsPayment && (
               <button
                 type="button"
                 disabled={isUpdating}
@@ -409,6 +422,27 @@ export function OrderDetailsDrawer({
               </div>
             ) : (
               <p className="text-slate-500 text-xs">No payment records logged yet.</p>
+            )}
+
+            {needsPayment && (
+              <div className="border-t border-slate-100 pt-2 space-y-2">
+                <p className="text-xs text-slate-600">
+                  {`After the customer has paid ${formatINR(order.totalPaise)}, record how:`}
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["CASH", "UPI", "CARD"] as const).map((method) => (
+                    <button
+                      key={method}
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={() => handleTakePayment(method)}
+                      className="min-h-11 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold transition disabled:opacity-50"
+                    >
+                      {method === "CASH" ? "Paid in cash" : method === "UPI" ? "Paid by UPI" : "Paid by card"}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
 

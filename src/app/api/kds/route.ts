@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { deductQrOrderStockOnce } from "@/lib/order-settlement";
 import crypto from "crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import {
@@ -266,13 +267,17 @@ export async function PATCH(req: NextRequest) {
           return { ok: true, ticket: updated, message: "KOT reprint queued" };
         }
 
-        return updateKitchenTicketStatus(tx, {
+        const moved = await updateKitchenTicketStatus(tx, {
           ticketId: ownedTicket.id,
           tenantId,
           outletId,
           status: String(status),
           userName,
         });
+        if (moved.ok && moved.event?.orderId && status !== "CANCELLED") {
+          await deductQrOrderStockOnce(tx, { orderId: moved.event.orderId, tenantId, userId: user.id });
+        }
+        return moved;
       },
       { maxWait: 15000, timeout: 20000 }
     );

@@ -218,6 +218,52 @@ test.describe("J. Table management & QR guest ordering", () => {
     }
   });
 
+  test("staff take payment for a guest's QR order at the POS and on the Orders page, without a second order", async ({
+    browser,
+    playwright,
+  }) => {
+    const sb = await provisionSandboxTenant(browser, { prefix: "tbl-pay" });
+    const guest = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
+    try {
+      const p = sb.ownerPage;
+      const place = async (key: string) => {
+        const order = await guestOrder(guest, sb.table1QrToken, {
+          items: [{ menuItemId: sb.pizzaItemId, quantity: 1 }],
+          customerName: "QA Guest",
+          idempotencyKey: `${key}-${sb.tag}`,
+        });
+        expect([200, 201]).toContain(order.status);
+        return order.json as { orderId: string; orderNumber: string };
+      };
+      const count = async () => (await staff(p, "GET", `/api/orders?outletId=${sb.outlet1Id}`)).json.length as number;
+      const paidOrder = async (id: string) => (await staff(p, "GET", `/api/orders?orderId=${id}`)).json;
+
+      // At the POS: choosing the table brings up the guest's own order
+      const first = await place("pos");
+      const before = await count();
+      await p.goto(`/app/pos?outletId=${sb.outlet1Id}`);
+      await p.locator("select", { hasText: "Select Table" }).filter({ visible: true }).first().selectOption(sb.table1Id);
+      await expect(p.getByText(`Loaded existing order ${first.orderNumber}`)).toBeVisible();
+      await p.getByRole("button", { name: /^(Pay )?Cash/i }).filter({ visible: true }).first().click();
+      await expect.poll(async () => (await paidOrder(first.orderId)).isPaid, { timeout: 20_000 }).toBe(true);
+      expect(await count()).toBe(before);
+      const paid = await paidOrder(first.orderId);
+      expect(paid.payments.map((x: any) => [x.method, x.amountPaise])).toEqual([["CASH", paid.totalPaise]]);
+      await waitForTable(p, sb.outlet1Id, sb.table1Id, (t) => t.status === "AVAILABLE");
+
+      // On the Orders page
+      const second = await place("orders");
+      await p.goto("/app/orders");
+      await p.getByText(second.orderNumber).filter({ visible: true }).first().click();
+      await p.getByRole("button", { name: "Paid by UPI" }).click();
+      await expect.poll(async () => (await paidOrder(second.orderId)).isPaid, { timeout: 20_000 }).toBe(true);
+      await expect(p.getByRole("button", { name: "Paid by UPI" })).toHaveCount(0);
+    } finally {
+      await guest.dispose();
+      await sb.cleanup();
+    }
+  });
+
   test("QR security: invalid/forged tokens, disabled table and rotated token are rejected immediately", async ({
     browser,
     playwright,

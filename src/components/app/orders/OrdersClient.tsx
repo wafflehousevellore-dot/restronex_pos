@@ -330,7 +330,6 @@ export function OrdersClient({
                   ...o,
                   status: nextStatus,
                   cancelReason: cancelReason || o.cancelReason,
-                  isPaid: nextStatus === "PAID" || nextStatus === "BILLED" ? true : o.isPaid,
                 }
               : o
           )
@@ -343,7 +342,6 @@ export function OrdersClient({
                   ...prev,
                   status: nextStatus,
                   cancelReason: cancelReason || prev.cancelReason,
-                  isPaid: nextStatus === "PAID" || nextStatus === "BILLED" ? true : prev.isPaid,
                 }
               : null
           );
@@ -354,6 +352,35 @@ export function OrdersClient({
       }
     } catch {
       alert("Network error updating order status.");
+    }
+  };
+
+  const handleTakePayment = async (order: OrderRecord, method: "CASH" | "UPI" | "CARD") => {
+    try {
+      const res = await apiFetch("/api/payments/record-offline", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id, method }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || "The payment could not be recorded.");
+        return;
+      }
+      orderAudio.playActionTone();
+      const paid = {
+        isPaid: true,
+        status: "BILLED",
+        payments: [
+          ...(order.payments || []),
+          { id: data.paymentId, method: data.method, amountPaise: data.amountRecorded, status: "COMPLETED" },
+        ],
+      } as Partial<OrderRecord>;
+      setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, ...paid } : o)));
+      setSelectedOrder((prev) => (prev?.id === order.id ? { ...prev, ...paid } : prev));
+      if (data.printJob?.requiresClientDispatch) await dispatchClientPrintJob(data.printJob).catch(() => {});
+    } catch {
+      alert("Network error. Check whether the order now shows PAID before trying again.");
     }
   };
 
@@ -631,6 +658,7 @@ export function OrdersClient({
         isOpen={Boolean(selectedOrder)}
         onClose={() => setSelectedOrder(null)}
         onUpdateStatus={handleUpdateStatus}
+        onTakePayment={handleTakePayment}
         onRequestCancel={(ord) => setCancelModalOrder(ord)}
         onReprintBill={handleReprintBill}
         onPrintKot={handlePrintKot}

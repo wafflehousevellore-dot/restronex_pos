@@ -207,6 +207,8 @@ function calculateCouponDiscount(code: string, subtotalPaise: number): number {
   return 0;
 }
 
+const cartLines = (cart: POSCartItem[]) => cart.map((c) => `${c.cartItemId}×${c.quantity}`).join("|");
+
 export default function POSClient({
   tenantId,
   soleOutletId,
@@ -262,6 +264,19 @@ export default function POSClient({
   const [selectedTable, setSelectedTable] = useState<string>("");
   const [orderType, setOrderType] = useState<"DINE_IN" | "TAKEAWAY" | "DELIVERY">("DINE_IN");
   const [cart, setCart] = useState<POSCartItem[]>([]);
+  // The table's unpaid order, when the bill on screen is that order. Paying settles it: placing a new
+  // order instead would cook the food twice and count the sale twice.
+  const [tableOrder, setTableOrder] = useState<{
+    id: string;
+    orderNumber: string;
+    tableId: string;
+    totalPaise: number;
+    lines: string;
+  } | null>(null);
+  const cartRef = useRef<POSCartItem[]>([]);
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
 
   // Navigation & Category filters
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -489,7 +504,15 @@ export default function POSClient({
         if (res.ok) {
           const data = await res.json();
           const order = Array.isArray(data) ? data[0] : data;
-          if (order && order.items && order.items.length > 0) {
+          if (!order || order.isPaid || ["CANCELLED", "REJECTED"].includes(order.status)) return;
+          if (order.items && order.items.length > 0) {
+            if (cartRef.current.length > 0) {
+              setMsg({
+                type: "info",
+                text: `Table ${tableObj.number} also has unpaid order ${order.orderNumber}. This bill will be separate. Take payment for ${order.orderNumber} from the Orders page.`,
+              });
+              return;
+            }
             const loadedCart: POSCartItem[] = order.items.map((i: any) => ({
               cartItemId: `loaded_${i.id}`,
               menuItemId: i.menuItemId,
@@ -497,17 +520,24 @@ export default function POSClient({
               quantity: i.quantity,
               unitPricePaise: i.unitPricePaise,
               selectedAddons: (i.addons || []).map((a: any) => ({
-                groupId: a.addonOption?.addonGroupId || "",
-                groupName: "Addon",
+                groupId: a.addonGroupId || "",
+                groupName: a.groupNameSnapshot || "Addon",
                 optionId: a.addonOptionId,
-                name: a.addonOption?.name || "Modifier",
-                pricePaise: a.unitPricePaise,
+                name: a.optionNameSnapshot || "Modifier",
+                pricePaise: a.pricePaiseSnapshot,
               })),
               effectiveUnitPricePaise: i.totalPaise / i.quantity,
               totalPaise: i.totalPaise,
               notes: i.notes || undefined,
             }));
             setCart(loadedCart);
+            setTableOrder({
+              id: order.id,
+              orderNumber: order.orderNumber,
+              tableId: tableObj.id,
+              totalPaise: order.totalPaise,
+              lines: cartLines(loadedCart),
+            });
             setMsg({
               type: "info",
               text: `Loaded existing order ${order.orderNumber} for Table ${tableObj.number}.`,
@@ -670,6 +700,13 @@ export default function POSClient({
       setMsg({ type: "error", text: "Cart is empty. Add items before holding bill." });
       return;
     }
+    if (tableOrder && cart.some((c) => c.cartItemId.startsWith("loaded_"))) {
+      setMsg({
+        type: "error",
+        text: `${tableOrder.orderNumber} is already saved on its table, so it does not need holding. Clear the bill to start another.`,
+      });
+      return;
+    }
 
     const tableObj = tables.find((t) => t.id === selectedTable);
     const holdLabel =
@@ -698,6 +735,7 @@ export default function POSClient({
     }
     setHeldOrders(readHeldOrders(heldScope));
     setCart([]);
+    setTableOrder(null);
     setSelectedTable("");
     setCustomerName("");
     setCustomerPhone("");
@@ -721,6 +759,7 @@ export default function POSClient({
       return;
     }
     setCart(held.cart);
+    setTableOrder(null);
     setOrderType(held.orderType);
     // Set even when empty: the last customer or table must not end up on this bill
     setSelectedTable((held.orderType === "DINE_IN" && held.tableId) || "");
@@ -793,6 +832,22 @@ export default function POSClient({
       return;
     }
 
+    const isTableOrder = Boolean(tableOrder && cart.some((c) => c.cartItemId.startsWith("loaded_")));
+    if (
+      tableOrder &&
+      isTableOrder &&
+      (cartLines(cart) !== tableOrder.lines ||
+        totalDiscountPaise > 0 ||
+        orderType !== "DINE_IN" ||
+        selectedTable !== tableOrder.tableId)
+    ) {
+      setMsg({
+        type: "error",
+        text: `${tableOrder.orderNumber} is already with the kitchen and must be paid as it was ordered. Clear the bill, choose the table again and take the payment, then bill any extra items separately.`,
+      });
+      return;
+    }
+
     const splitPaymentsPayload = activeSplit
       ? ([
           activeSplit.cashPaise > 0
@@ -816,7 +871,7 @@ export default function POSClient({
     }
 
     setPosting(true);
-    setMsg({ type: "info", text: "Processing bill & firing KOT..." });
+    setMsg({ type: "info", text: isTableOrder ? "Recording payment..." : "Processing bill & firing KOT..." });
 
     const idempotencyKey = checkoutKey || createCheckoutIdempotencyKey();
     setCheckoutKey(idempotencyKey);
@@ -829,7 +884,16 @@ export default function POSClient({
       : undefined;
 
     try {
-      const res = await apiFetch("/api/orders", {
+      const res = isTableOrder && tableOrder
+        ? await apiFetch("/api/payments/record-offline", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              orderId: tableOrder.id,
+              payments: splitPaymentsPayload ?? [{ method: finalMethod, amountPaise: tableOrder.totalPaise }],
+            }),
+          })
+        : await apiFetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -854,6 +918,7 @@ export default function POSClient({
             notes: c.notes,
           })),
           discountPaise: totalDiscountPaise,
+          loyaltyPointsRedeemed: redeemPoints ? maxPointsCanRedeem : undefined,
           paymentMethod: finalMethod,
           splitPayments: splitPaymentsPayload,
         }),
@@ -1012,6 +1077,7 @@ export default function POSClient({
 
       // Reset cart
       setCart([]);
+      setTableOrder(null);
       setShowMobileCartDrawer(false);
       setSelectedTable("");
       setCustomerName("");
@@ -1020,7 +1086,7 @@ export default function POSClient({
       setRedeemPoints(false);
       setSplitResult(null);
       setCheckoutKey("");
-      setMsg({ type: "success", text: `Bill ${orderNumber} completed & KOT dispatched.` });
+      setMsg({ type: "success", text: isTableOrder ? `Payment recorded for ${orderNumber}.` : `Bill ${orderNumber} completed & KOT dispatched.` });
     } catch (err: any) {
       setMsg({ type: "error", text: err.message || "Network error while completing order." });
     } finally {
@@ -2056,6 +2122,7 @@ export default function POSClient({
         variant="destructive"
         onConfirm={() => {
           setCart([]);
+          setTableOrder(null);
           setAppliedCoupon(null);
           setShowClearConfirm(false);
         }}

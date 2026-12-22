@@ -9,6 +9,7 @@ import { generateAndPersistInvoicePdf, buildSignedInvoicePdfUrl } from "@/lib/in
 import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
 import { appCache } from "@/lib/cache";
 import { broadcastKdsEvent } from "@/lib/kds-events";
+import { deductQrOrderStockOnce, releaseTableAfterPayment } from "@/lib/order-settlement";
 import { deductRecipeStockForOrder, reverseOrderStockConsumption } from "@/lib/inventory/stock-ledger";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import {
@@ -292,6 +293,8 @@ export async function POST(req: NextRequest) {
       permission: "pos.create_order",
       requireSubscription: true,
     });
+    // Each redeemed loyalty point is worth ₹1. Any discount beyond that needs the discount permission.
+    if (d.discountPaise > d.loyaltyPointsRedeemed * 100) requirePermission(membership, "pos.apply_discount");
     const tenantId = membership.tenantId;
     const userId = user.id;
 
@@ -586,6 +589,10 @@ export async function POST(req: NextRequest) {
             },
           });
 
+          if (d.loyaltyPointsRedeemed > 0 && !d.customerPhone) {
+            throw httpError(400, "A customer phone number is needed to use loyalty points");
+          }
+
           // 9. Record Customer, Loyalty Rewards & Consent if phone is provided
           if (d.customerPhone) {
             const cleanPhone = d.customerPhone.trim();
@@ -595,6 +602,10 @@ export async function POST(req: NextRequest) {
             const existingCustomer = await tx.customer.findUnique({
               where: { tenantId_phone: { tenantId, phone: cleanPhone } },
             });
+
+            if (pointsRedeemed > (existingCustomer?.loyaltyPoints ?? 0)) {
+              throw httpError(409, "The customer no longer has that many loyalty points. Check the points and try again.");
+            }
 
             let customerId = "";
 
@@ -721,20 +732,17 @@ export async function POST(req: NextRequest) {
           }
 
           // 12. Update Table Status strictly scoped by tenantId + outletId
-          if (d.tableId) {
+          if (d.tableId && o.isPaid) {
+            await releaseTableAfterPayment(tx, {
+              tableId: d.tableId,
+              tenantId,
+              outletId: d.outletId,
+              paidOrderId: o.id,
+            });
+          } else if (d.tableId) {
             await tx.table.updateMany({
               where: { id: d.tableId, tenantId, outletId: d.outletId },
-              data: o.isPaid
-                ? {
-                    status: "AVAILABLE",
-                    currentOrderId: null,
-                    orderTotalPaise: 0,
-                  }
-                : {
-                    status: "OCCUPIED",
-                    currentOrderId: o.id,
-                    orderTotalPaise: totals.total,
-                  },
+              data: { status: "OCCUPIED", currentOrderId: o.id, orderTotalPaise: totals.total },
             });
           }
 
@@ -971,6 +979,20 @@ async function applyOrderStatusTransition(params: {
         }
       }
 
+      // Settling needs a recorded payment, or the sale would be missing from cash and payment reports
+      if (
+        nextStatus &&
+        nextStatus !== currentStatus &&
+        ["BILLED", "PAID", "CLOSED", "COMPLETED"].includes(nextStatus) &&
+        !order.isPaid &&
+        !order.aggregatorOrderId &&
+        order.totalPaise > 0
+      ) {
+        throw Object.assign(httpError(409, "Take the payment for this order before completing it"), {
+          code: "PAYMENT_REQUIRED",
+        });
+      }
+
       const updateData: any = {};
       if (nextStatus) updateData.status = nextStatus;
       if (notes) updateData.notes = notes;
@@ -997,6 +1019,10 @@ async function applyOrderStatusTransition(params: {
             ...(cancelReason ? { cancelReason } : {}),
           },
         });
+      }
+
+      if (nextStatus && nextStatus !== "CANCELLED" && nextStatus !== "REJECTED") {
+        await deductQrOrderStockOnce(tx, { orderId: order.id, tenantId: order.tenantId, userId });
       }
 
       // On cancellation, restore BOM inventory, cancel pending payment attempts & WhatsApp queue, and free table
