@@ -120,7 +120,7 @@ No release needs a database change, so rolling back does not touch data. **Never
 |---|---|
 | Uploads: **cleared.** The hotfix reached Staging on the first attempt at 22:24 | Done |
 | Production backup, restored to a test database. The procedure itself was tested on made-up data and corrected | Owner |
-| Staging: the hotfix is checked, up to payment. Release 2, `b88a262`, is checked up to payment. Release 3 not started. [Hotfix](STAGING-CHECK-HOTFIX-2026-12-22.md), [release 2](STAGING-CHECK-RELEASE-2-2026-12-22.md) | Owner: approve release 3 on Staging |
+| Staging: the hotfix is checked, up to payment. Release 2, `b88a262`, is checked up to payment. Release 3 not started. [Hotfix](STAGING-CHECK-HOTFIX-2026-12-22.md), [release 2](STAGING-CHECK-RELEASE-2-2026-12-22.md) | Done 23 December, with gaps ([results](STAGING-CHECK-RELEASE-3-2026-12-23.md)) |
 | Razorpay payment with a test card | Owner's test account |
 | EC58B printer, barcode scanner, Android phone and iPhone | Owner: real devices |
 | WhatsApp, Swiggy and Zomato | Provider approval. These do not block the rest |
