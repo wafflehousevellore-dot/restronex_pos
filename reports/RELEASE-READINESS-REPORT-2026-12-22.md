@@ -1,13 +1,13 @@
 # Release readiness report: 22 Dec 2026
 
-**Software: CONDITIONAL GO. Deploying today: BLOCKED.** The candidate passes every functional check run here. The hotfix does too, except browser tests for older faults it does not fix and three unexplained timeouts that did not recur. The speed target is met only when the database is nearby. Deployment waits on an upload path, a signed-in Staging check and owner approval.
+**Software: CONDITIONAL GO. Deploying today: BLOCKED.** The candidate passes every functional check run here. The hotfix does too, except browser tests for older faults it does not fix (section 5). The speed target is met only when the database is nearby. Deployment waits on an upload path, a signed-in Staging check and owner approval.
 
-Nothing was deployed, pushed, merged, migrated or published. Verified by reading Vercel on 22 Dec: Production still serves `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` from `iad1`. **None of the fixes in this report are live.**
+Nothing was deployed, pushed, merged, migrated or published. Verified by reading Vercel on 22 Dec: Production still serves `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` from `iad1`. **Of the 19 security fixes, 3 are fully live, 3 partly and 13 not at all** (section 1).
 
 | | Branch and commit | Contents |
 |---|---|---|
-| Security hotfix (deploy first) | `hotfix/security-followup`, `54ec306` | Live code + two security commits, 11 source files |
-| Release candidate | `release/next-candidate`, code commit `eda1514` | Everything, including the hotfix's fixes, the Dublin region and the subscription rule. Later commits change reports only. |
+| Security hotfix (deploy first) | `hotfix/security-followup`, `4467cf8d2b6d31930d2d6c074d901599d9bdce71` | Live code + three security commits and one test commit; 15 source files |
+| Release candidate | `release/next-candidate`, `437bfd8dc35a8cd7a02e5f495a9895a726c2f9de` | Everything, including the hotfix's fixes, the Dublin region and the subscription rule. Later commits change reports only. |
 | Live now | `ab7f8b7` | |
 
 ## Release gates
@@ -17,10 +17,10 @@ Nothing was deployed, pushed, merged, migrated or published. Verified by reading
 | 1 | Type check | PASS | PASS (web and mobile) |
 | 2 | ESLint, 0 errors | PASS (450 warnings) | PASS (448 warnings) |
 | 3 | Production build | PASS | PASS |
-| 4 | Database, RLS, security and unit suites | PASS, 44 of 44 | PASS, 55 of 55 |
+| 4 | Database, RLS, security and unit suites | PASS, 45 of 45 | PASS, 55 of 55 |
 | 5 | Row-level security enabled and forced on every table (test database) | PASS, 77 of 77 | PASS, 77 of 77 |
-| 6 | Browser regression, desktop and mobile Chrome, no retries | FAIL, 43 of 51; no failure traced to the hotfix (section 5) | PASS, 51 of 51 |
-| 7 | All hotfix security changes present | n/a | PASS |
+| 6 | Browser regression, desktop and mobile Chrome, no retries | FAIL: 44 of 51 passed, 7 failed, 0 timeouts. None traced to the hotfix (section 5) | PASS after a test correction: 51 of 51 in the full run; 23 of 24 in the latest partial run, and the failing test passes 5 of 5 since (section 5) |
+| 7 | All 19 security fixes present, and each one proven by a test | PASS | PASS |
 | 8 | Mobile script suites, Android JavaScript bundle | n/a | PASS, 7 of 7; bundle builds |
 | 9 | Printing, simulated printer | n/a | PASS, 18 of 18; Tamil 8 of 8 |
 | 10 | Home to POS under 1 s at today's database distance (local simulation) | FAIL, 3.37 s | FAIL, 2.36 s |
@@ -31,32 +31,81 @@ Nothing was deployed, pushed, merged, migrated or published. Verified by reading
 | 15 | Fresh Production database backup | BLOCKED (owner) | BLOCKED (owner) |
 | 16 | Owner approval to deploy | BLOCKED (owner) | BLOCKED (owner) |
 
-Gates 6 and 10 do not stop the hotfix. Seven of the eight browser failures also happen on today's live code, and the hotfix makes no speed claim.
+Gates 6 and 10 do not stop the hotfix. All seven of the hotfix's failing browser tests also fail on today's live code, and the hotfix makes no speed claim.
 
 ## 1. Security
 
-### Still open in Production
-An independent read-only code review of the first fix found further problems. I confirmed the ones below in the code. They are in the live code too, and the candidate and the hotfix branch both fix them.
+### Correction: "21" was a file count
+There was never a list of 21 security fixes. An earlier version of this report said 21 **files** had been compared. Counted from the code, there are **19 separate fixes**, listed below. The hotfix had 18 of them. Number 19 was missing and has been added.
 
-| Severity | Problem | Fix |
+### The 19 fixes
+All 19 are in both branches. "Live" means already in Production (`ab7f8b7`).
+
+| # | Severity | Fix | Live? |
+|---|---|---|---|
+| 1 | Critical | Password sign-up, which never checked the email address, is closed | Yes |
+| 2 | Critical | A password cannot sign in to an account linked to Clerk | Yes |
+| 3 | High | Linking an account to Clerk deletes any stored password | Partly: not when accepting an invitation |
+| 4 | High | A password session ends when the account is linked to Clerk | **No** (live rule is flawed) |
+| 5 | High | A password session is never renewed | **No** |
+| 6 | High | An account linked to one Clerk user cannot be taken by another with the same email | Partly: not when accepting an invitation |
+| 7 | High | Only the verified primary email can link an account | Partly: live code can check one address and use another |
+| 8 | Low | An unverified email address is not reserved by a new account | **No** |
+| 9 | High | Clerk updates cannot replace a stored email with an unverified one | **No** |
+| 10 | High | A password session never has platform-admin rights | Yes |
+| 11 | High | An invitation token is sent only to the verified owner of the address | **No** |
+| 12 | High | Claiming an invitation without its token needs a verified email | **No** |
+| 13 | High | Nobody can grant permissions they do not have | **No** |
+| 14 | High | Nobody can assign staff to outlets they cannot use, or create a manager for every outlet without that access | **No** |
+| 15 | High | A manager cannot change their own outlets | **No** |
+| 16 | Medium | Clerk events cannot overwrite a role given in the app (except granting or removing Owner) | **No** |
+| 17 | Low | Another website cannot sign a visitor in to an account it chooses | **No** |
+| 18 | Low | A refused Clerk ID is not used together with someone else's session | **No** |
+| 19 | High | Names typed by staff cannot run as script in the owner's print window | **No** |
+
+**Number 19** was in the candidate (`fd5c2f3`) but not in the hotfix. Table cards, kitchen tickets, bills and purchase orders were printed from raw text, so a manager could save a script as a table area, waiter, item or supplier name. It would run with the owner's access when the owner printed. Only the escaping was ported (`fbbef1c`); the Rotate QR button from the same commit was left out.
+
+### How each fix was verified
+Each fix was undone, one at a time, in a throwaway copy, and the security suites were run against it. If nothing fails, the fix is not really tested.
+
+- First pass on the hotfix: 31 variants, **10 not noticed by any test**. The fixes were in place, but unproven.
+- Tests were added for those ten (`4467cf8` on the hotfix, `a4ad807` on the candidate). No existing check was relaxed.
+- Now **31 of 31 are caught on both branches**, and an unmodified control copy passes on both.
+- Fixes 1, 2, 18, 19 and parts of 3 and 10 are confirmed by checking the source text, which is weaker than testing behaviour. The browser takeover test also covers 1 and 2.
+
+### `auth.ts` review
+| Version | What it does | Safe? |
 |---|---|---|
-| High | Someone who set a password on an owner's email before the owner signed up could sign in again after the last release. That session kept working after the owner linked Clerk, and could be renewed without end. | A session records the Clerk user it was issued for. A password session stops working once the account is linked, and is never renewed. |
-| High | A manager could give staff permissions the manager does not have (refunds, finance reports). | Only Owner and Head Office can grant any permission; others only their own. |
-| High | A manager limited to one outlet could remove their own limit and reach every outlet of the restaurant. | Blocked, along with assigning staff to outlets the manager cannot use. |
-| High | A Clerk account with an unverified copy of someone's email could take over an unlinked account, claim their invitation, or be sent the invitation token. | Only the verified primary email counts as identity. |
-| Medium | Accepting an invitation failed if the Clerk webhook had already created the membership. | Fixed. |
-| Low | A new account could reserve an email address it had not verified. | A placeholder is stored instead. |
-| Low | Another website could sign a visitor in to an account of its choosing. | Cross-site sign-in posts are refused. |
+| Original, `c01971d` | Links by verified email but keeps any stored password. Accepts any password session for any account. | No. Someone could register an owner's email first, then sign in as the owner later. |
+| Live, `ab7f8b7` | Deletes the password on linking. Accepts a password session if it was issued after the release was built. | No. Someone can sign in just before the owner links, and that newer session keeps working. |
+| Hotfix | A session made by a Clerk sign-in records that Clerk user. It works only while the account is linked to the same user. A password session is refused for any linked account. | **Yes** |
+| Candidate | Same rule and same shared code as the hotfix, plus speed changes. | **Yes** |
 
-No cross-tenant read or write was found.
+The rule itself is in `legacy-credentials.ts`, which is identical on both branches. **The hotfix's `auth.ts` was not missing anything.** The candidate's extra lines do three things:
 
-**Correction:** commit `7322cdb` says it "completes" the takeover fix. It did not; `5c87c2a` was needed as well.
+- **Skip a call to Clerk for users already linked.** The user is found by the Clerk ID from the verified session, which was already the first lookup. New users, accounts being linked and platform admins still make the full call.
+- **Reuse the restaurant row** already read in the same transaction. The active-restaurant and active-membership checks are unchanged.
+- **Use the stored email** when creating a restaurant if Clerk's profile was not loaded.
 
-### Hotfix compared with the candidate
-All 21 files in the hotfix (including the earlier takeover fix) were compared. 20 are identical on the candidate. The other, `src/lib/auth.ts`, holds the hotfix version plus the reviewed speed changes. **No security fix is missing from the candidate.**
+One trade-off, from reading the code: if a user is deleted or banned in Clerk, the candidate may accept their current session token until it expires (Clerk's default is about 60 seconds). The hotfix asks Clerk each time.
+
+### Hotfix diff review
+The complete diff against the live code was read: 15 source files and 6 test scripts. It has no schema, dependency, configuration or region change. One line is not strictly a security fix: accepting an invitation now works when Clerk had already created the membership (needed by fixes 6 and 16).
+
+### In the candidate but not in the hotfix
+| Change | Why it is not in the hotfix |
+|---|---|
+| Public QR menu no longer includes internal restaurant, outlet and table IDs | Low severity. The IDs alone give no access, because the server checks every request. |
+| Android app separates data between users on a shared phone | Needs a new APK, not a server release |
+| Sales need an active subscription on every client | Business rule; stops sales for expired restaurants |
+| Staff added in onboarding, and roles set by Super Admin, always have permissions | Working fault, not a hole |
+| Dublin region | Deployed separately so it can be judged and reverted alone |
+| Speed changes to POS, dashboard and sign-in | Not security |
+| Rotate QR button, printing changes, retry without duplicate sales, pricing and small-phone fixes | Not security |
+| Database queries queued per connection; honest "not available" reply for Cloudflare settings | Not security |
 
 ### Known and not fixed
-- An old password session that is copied stays valid for up to 7 days after sign-out. There is no server-side revocation list, and adding one needs a schema change.
+- A copied password session stays valid for up to 7 days after sign-out. There is no server-side revocation list, and adding one needs a schema change.
 - `user.deleted` from Clerk is not handled. A role change made in Clerk can still promote or demote an owner in the app.
 - `StaffInvitation.rawToken` is stored in plain text, for the Copy link button.
 - No Content-Security-Policy header.
@@ -64,7 +113,7 @@ All 21 files in the hotfix (including the earlier takeover fix) were compared. 2
 
 ### What people will notice
 - Staff whose account is linked to Clerk but who still use an old password cookie must sign in again.
-- A restaurant whose subscription and 7-day grace period have ended can no longer create orders or bulk sales from any client. This is in the candidate only. See section 9 for the restaurant affected on 26 Dec 2026.
+- Candidate only: a restaurant whose subscription and 7-day grace period have ended can no longer create orders or bulk sales from any client. See section 9 for 26 Dec 2026.
 
 ## 2. Architecture
 - Next.js 16 on Vercel; Clerk sign-in, with an older password session kept for accounts not linked to Clerk; Supabase Postgres 17; Expo Android app that calls the same APIs.
@@ -94,7 +143,7 @@ Three attempts were discarded before they completed: one when the laptop lid was
 Home to POS median 5.10 s with functions far from the database, 0.32 s beside it. Staging's database is in Mumbai.
 
 ### Estimated, not measured
-- With functions in Dublin beside the Irish database, both screen changes **should** take under 1 second. This rests on the 4 ms simulation and the Staging comparison. The region is not deployed.
+- With functions in Dublin beside the Irish database, both screen changes might take under 1 second. This is **not a promise**: it rests on a simulation and on Staging, whose database is in Mumbai. The target counts as met only after a measurement in Dublin with a comparable database.
 - Moving the region is the larger gain. Without it, the candidate alone does **not** reach 1 second.
 - No claim is made about 5,000 concurrent users. No load test of that size was run.
 
@@ -117,29 +166,33 @@ Limits: if the app is closed between a timeout and the retry, the retry key is l
 - Two existing tests asserted the faulty session rule (any session newer than the build is trusted). They now assert the stricter rule.
 - `test-mobile-workflows` failed before this work because it never signed a user in. The test is corrected and a signed-out check added.
 - The browser run on the hotfix used the candidate's newer test files: the hotfix's own copies wait for the network to go quiet, which Clerk's polling prevents.
-- Not run: 28 older scripts in `scripts/` that were never part of a release gate, some of which call live services; Firefox, Safari and tablet profiles; the opt-in load and web-vitals profiles.
+- Not run: 29 older scripts in `scripts/` that were never part of a release gate, some of which call live services; Firefox, Safari and tablet profiles; the opt-in load and web-vitals profiles.
 
-### Browser failures on the hotfix
-Seven of the eight failed tests also fail on a build of the live commit `ab7f8b7`, run the same day. The candidate fixes all of them.
+### Browser test results
+No retries were allowed. A run counts only if every expected test ran and reported a result. This matters: one attempt today exited with code 0 without running a single test, because of a mistake in my command. It was thrown away and run again.
+
+| Run | Expected | Ran | Passed | Failed | Timed out | Skipped |
+|---|---|---|---|---|---|---|
+| Hotfix, full set | 51 | 51 | 44 | **7** | 0 | 0 |
+| Candidate, sign-in, staff, onboarding, pricing, tables, small phone | 24 | 24 | 23 | **1** | 0 | 0 |
+| Candidate, full set (earlier, same application code) | 51 | 51 | 51 | 0 | 0 | 0 |
+
+**The hotfix's seven failures.** The same seven tests fail on a build of the live commit `ab7f8b7`, and the candidate fixes the faults behind them.
 
 | Failed test | Count | Older fault, still in the live code |
 |---|---|---|
-| Onboarding wizard | 1 | Staff added in the wizard get a role with no permissions |
+| Onboarding wizard | 1 | Staff added in the wizard get a role with no permissions. In this run it stopped earlier, at checkout; see below |
 | Pricing plans | 2 | Plans are fetched twice |
 | Small phone, desktop and mobile Chrome | 2 | The current tab is not marked for screen readers |
 | Table QR ordering | 2 | The public QR menu includes internal IDs |
-| Staff invitation, Copy link | 1 | None. Timed out; see below |
 
-Each of the seven stops at its first failed check, so its later steps were not tested on the hotfix.
+Each test stops at its first failed check, so its later steps were not tested on the hotfix.
 
-**Three timeouts are unexplained.** Tests on the hotfix reached their 60-second limit three times in the untraced runs: Copy link twice, and the QR add-on test once (that run stopped before reaching the ID check). Repeats with tracing on gave no timeouts:
+**The candidate's one failure** was a fault in the pricing test. It also counted the plan request made by the next page, `/get-started`. The test now counts only requests from `/pricing`. It passes 5 of 5 on the candidate, and still fails 2 of 2 on the hotfix, where the double fetch is real.
 
-| Test | Hotfix | Live code | Candidate |
-|---|---|---|---|
-| Copy link | 8 of 8 pass, 32 to 38 s | 4 of 4 pass, 31 to 37 s | 4 of 4 pass, 21 to 25 s |
-| QR add-ons | 8 of 8 stop at the ID check, about 35 s | 4 of 4 stop at the same check, about 35 s | not repeated; passed in the full run |
+**Unexplained: a signed-in owner got stuck before checkout, once.** In the hotfix's full run, submitting the restaurant details opened `/sign-up`. Clerk should have forwarded the owner to checkout, but the page stayed with no form for the 12 seconds the test waits. The code for this step is the same in the live version, the hotfix and the candidate. It did not happen again in 24 repeats (8 on each build). The cause is not known, and it could affect a real sale, so check this step on Staging.
 
-The hotfix is no slower than the live code, and the hotspot is a likely cause, but the original timeouts were not traced, so that is **not proven**. The live code had fewer runs, so these numbers do not show it is free of the same timeouts. Check Copy link and a QR order with add-ons by hand on Staging.
+**Timeouts in earlier runs.** Tests on the hotfix reached their 60-second limit three times before today's run: Copy link twice, and the QR add-on test once. There were none in this run, or in 16 traced repeats. The hotspot is a likely cause, but that is **not proven**. Check both by hand on Staging.
 
 ### Staging TLS error
 **Cause: request data is being damaged on the network path between this Mac and the server. It is not a Staging fault, and nothing was changed.**
@@ -185,37 +238,136 @@ Automated evidence on the candidate, against a local database and Clerk's develo
 ## 7. Database
 No schema change is needed. Both proposals in `reports/db-proposals/` stay unapplied and need owner approval. Production is on the Supabase Free plan, which has no automated backups.
 
-## 8. Deployment
+## 8. Deployment and rollback
 
-**Order: hotfix first, then the candidate.** The hotfix closes the holes in section 1 without any speed, region or subscription change.
+**Nothing here has been run.** Each step marked "Approval" needs its own yes from the owner.
 
-### Prerequisites
-1. A working upload path. Vercel's Git integration avoids the large upload, but the commit must first be on GitHub, and pushing uses this same network. Neither branch is pushed.
-2. The exact commit checked out in a **new, clean** worktree.
-3. **The right project.** Almost every existing worktree folder is linked to Production `prj_sP2Jxf9BAwZE4l0A4X1AXpoYYNHk`. Staging is `prj_EvMOjikA0v9NFDWInsJE24kFAxac`. Read `.vercel/project.json` before every deploy.
-4. **A signed-in Staging check needs a Staging-project deployment with the production target.** An ordinary Preview is read-only by design and answers 503 on signed-in pages. The production target inside the Staging project does not touch the live site, but still needs your explicit approval.
-5. A manual Production database backup.
-6. No migration and no environment change.
+### Targets
+| | Staging | Production |
+|---|---|---|
+| Vercel project | `restronex-staging` | `restronex` |
+| Project ID | `prj_EvMOjikA0v9NFDWInsJE24kFAxac` | `prj_sP2Jxf9BAwZE4l0A4X1AXpoYYNHk` |
+| Team ID | `team_hcCHY6xFMdLfQ912jxd5Pd6z` | same |
+| Address | `restronex-staging.vercel.app` | `www.restronexpos.com` |
+| Database (Supabase) | `qzfqkhceqzebbzigsxbw`, Mumbai | `lyazkknncizzhqzamqmd`, Ireland |
+| Serving now | `dpl_5L2F51nLBfk4CMStH8iVbUHMLJv9` is the newest | `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` |
 
-### Steps, each after approval
-1. Deploy to Staging. Check owner sign-in, a linked staff member, POS, one order, a QR order with add-ons, a staff invitation including Copy link, and that a manager cannot widen their own access.
-2. Deploy the same commit to Production.
-3. Confirm the new deployment ID on `www.restronexpos.com`; `/api/health` 200; `/api/orders` 401 signed out; `/api/auth/sign-up` 410. For the candidate, also confirm the region is `dub1`.
-4. Watch runtime errors for 15 minutes. Only then describe the fixes as deployed.
+| Release | Branch | Commit | Function region |
+|---|---|---|---|
+| 1. Hotfix | `hotfix/security-followup` | `4467cf8d2b6d31930d2d6c074d901599d9bdce71` | `iad1` (unchanged) |
+| 2. Candidate | `release/next-candidate` | `437bfd8dc35a8cd7a02e5f495a9895a726c2f9de` | `dub1`, from `vercel.json` |
+
+Both use the existing build command (`prisma generate && next build --webpack`) and the existing environment variables. Neither has a migration.
+
+### Before any deployment
+1. **A working upload path.** Uploads fail on the current network. Do not repeat the upload experiments.
+2. **Backup (owner).** Follow `BACKUP-AND-RESTORE-RUNBOOK.md` section 3. The data file must end with `PostgreSQL database dump complete`. Keep the checksums with it. The files contain customer data: keep them encrypted and out of this repository.
+3. **Prove the backup restores.** Follow section 4 of the runbook on a local copy, never on Production. It counts as verified only when:
+   - every restore command finishes without an error;
+   - the counts of restaurants, users, memberships, orders and payments match Production, taken at the same time;
+   - row-level security is enabled and forced on every table that has it in Production;
+   - the date, checksums and counts are written down.
+
+   A backup that has not been restored does not pass this gate. Take a fresh one before each of the two releases.
+
+### Prepare a folder for each release
+Use a new folder, never an existing one: almost all of them are linked to Production. For the hotfix:
+```bash
+git -C "/Users/ajayg/Documents/RESTRO NEX /release-candidate-next" worktree add --detach "/Users/ajayg/Documents/RESTRO NEX /deploy-hotfix-4467cf8" 4467cf8d2b6d31930d2d6c074d901599d9bdce71
+```
+For the candidate:
+```bash
+git -C "/Users/ajayg/Documents/RESTRO NEX /release-candidate-next" worktree add --detach "/Users/ajayg/Documents/RESTRO NEX /deploy-candidate-437bfd8" 437bfd8dc35a8cd7a02e5f495a9895a726c2f9de
+```
+Run the remaining commands from inside that folder. Before every deployment, check all three:
+```bash
+git rev-parse HEAD
+```
+```bash
+git status --short
+```
+```bash
+cat .vercel/project.json
+```
+The first must print the commit above, the second nothing, and the third the project you intend.
+
+### Release 1: hotfix
+**Step 1, Staging (Approval).** Link the folder, check the project ID, then deploy:
+```bash
+mkdir -p .vercel && cp "/Users/ajayg/Documents/RESTRO NEX /staging-infra-setup/.vercel/project.json" .vercel/project.json
+```
+```bash
+vercel deploy --environment production
+```
+Here "production" means the Staging project's own live slot. An ordinary Preview cannot be used, because it blocks signed-in pages. This does not touch the live site.
+
+Check on Staging: owner sign-in; a new owner going from restaurant details to checkout (do not pay); a linked staff member; POS and one order; a QR order with add-ons; a staff invitation, including Copy link; a manager cannot widen their own access; a table area named `<b>x</b>` prints as plain text.
+
+**Step 2, Production build without going live (Approval).** Link to the Production project, check the ID again, then:
+```bash
+cp "/Users/ajayg/Documents/RESTRO NEX /deploy-p0-ab7f8b7/.vercel/project.json" .vercel/project.json
+```
+```bash
+vercel deploy --environment production --skip-domain
+```
+This builds the release but leaves `www.restronexpos.com` on the current version. Record the new `dpl_` ID, and check that it is Ready and in `iad1`.
+
+**Step 3, go live (Approval).**
+```bash
+vercel promote <new dpl_ ID>
+```
+
+**Step 4, verify.** Only after all of these pass may the fixes be called deployed:
+- `www.restronexpos.com` serves the new ID.
+- `/api/health` returns 200, `/api/orders` signed out returns 401, a POST to `/api/auth/sign-up` returns 410, and an unsigned POST to `/api/webhooks/clerk` returns 401.
+- The owner can sign in on the web and in the Android app.
+- No new kind of runtime error appears for 15 minutes.
+
+### Release 2: candidate
+Start only after the hotfix has run without problems, and with a fresh, verified backup. Repeat steps 1 to 4 from the candidate folder, with these differences:
+- The region must be `dub1`.
+- Measure Home to POS and record it. Do not claim the one-second target before that.
+- Settle the 26 December restaurant first (section 9).
+- On Staging, `dub1` is far from its Mumbai database, so Staging will be **slow**. That says nothing about Production speed.
 
 ### Rollback
-- **Hotfix:** promote `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo`. No data needs undoing. The section 1 problems reopen.
-- **Candidate:** promote the hotfix's deployment, or the one above if the hotfix was not deployed.
-- **Dublin region only:** revert `0218b43` and redeploy.
-- **Staging:** the earlier alias target is `dpl_ELQxWY31pCJGYtPbRd4oDoNmDVpW`.
-- **Never** promote `dpl_H2zyQ9ctnXCSjP6fH8d7BicVw5Fb`: it reopens the original takeover.
+Going back needs no database change, because neither release changes the schema.
+
+| If this fails | Go back to | Effect |
+|---|---|---|
+| Hotfix on Staging | `dpl_ELQxWY31pCJGYtPbRd4oDoNmDVpW` | None on Production |
+| Hotfix, step 2 | Nothing to do: it was never live | None |
+| Hotfix, live | `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` | Site works; the holes marked "No" or "Partly" reopen |
+| Candidate, live | The hotfix's `dpl_` ID | All 19 fixes stay |
+| Dublin region only | Revert `0218b43` on the candidate and redeploy | Other changes stay |
+
+```bash
+vercel rollback <dpl_ ID to go back to>
+```
+If Vercel refuses, use `vercel promote` with the same ID. Then repeat step 4 for the older version. After a rollback, new deployments may not go live by themselves until one is promoted, so use `vercel promote` for the next release.
+
+**Never go back to** `dpl_H2zyQ9ctnXCSjP6fH8d7BicVw5Fb` or anything older: that reopens the original account takeover.
+
+Roll back if owners cannot sign in, orders cannot be created, one restaurant can see another's data, or new server errors repeat. Restoring the database is only for lost or damaged data, and is always the owner's decision.
 
 ## 9. Owner actions
 
 **By 26 December:** one Production restaurant's subscription grace period ends that day. The web POS and dashboard show the subscribe page after that **on today's live version already**. Today the Android app and direct API calls keep working after expiry; the candidate closes that gap, so sales stop everywhere. Contact the restaurant, or renew it, before the 26th. The date comes from the earlier read-only check and was not re-read today.
 
-1. Approve the order in section 8, and later one Staging deployment and one Production deployment, each separately.
-2. Take a database backup before any Production deploy.
+### Approvals needed
+| # | Approval | When |
+|---|---|---|
+| A | Order: hotfix first, then candidate | Now |
+| B | Pushing the branches to GitHub, if that becomes the upload path | Before step 1 |
+| C | Hotfix to Staging | Uploads work |
+| D | Hotfix Production build, not live | Staging checked, backup restored successfully |
+| E | Hotfix goes live | Build is Ready |
+| F | Candidate: the same three approvals again | Hotfix is stable |
+| G | New Android APK | After the phone and printer test |
+
+### Other actions
+1. Decide how to handle the 26 December restaurant.
+2. Take the backup and complete the restore test in section 8.
 3. Test on a real Android phone and EC58B printer (`PHYSICAL-DEVICE-ACCEPTANCE-CHECKLIST.md`). The printer changes also need a new APK, which needs your approval.
 4. Confirm owner sign-in, password reset and sign-out on the live site.
 5. Decide on the two database proposals.
@@ -223,9 +375,11 @@ No schema change is needed. Both proposals in `reports/db-proposals/` stay unapp
 7. The Staging share links for deployments B and C expire on 23 Dec 2026; remove them sooner if you prefer.
 
 ## 10. Files changed against live code
-### Hotfix (16)
+
+### Hotfix (21)
 - `scripts/test-clerk-identity-linking-rls.ts`
 - `scripts/test-frd-legacy-session-guard.ts`
+- `scripts/test-frd-print-window-escaping.ts`
 - `scripts/test-identity-tenant-outlet-rls-integration.ts`
 - `scripts/test-phase56-security.ts`
 - `scripts/test-staff-customer-rls-integration.ts`
@@ -234,7 +388,11 @@ No schema change is needed. Both proposals in `reports/db-proposals/` stay unapp
 - `src/app/api/staff/route.ts`
 - `src/app/api/webhooks/clerk/route.ts`
 - `src/app/staff/auth-callback/route.ts`
+- `src/components/app/inventory/PurchaseOrderManager.tsx`
+- `src/components/app/tables/TableQrModal.tsx`
+- `src/components/app/tables/TablesClient.tsx`
 - `src/lib/auth.ts`
+- `src/lib/html-escape.ts`
 - `src/lib/security/clerk-email.ts`
 - `src/lib/security/csrf.ts`
 - `src/lib/security/jwt.ts`
