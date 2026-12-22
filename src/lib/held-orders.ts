@@ -38,11 +38,20 @@ export function readHeldOrders(scope: HeldOrderScope): HeldOrder[] {
   return scope.tenantId ? (readList(heldOrdersKey(scope)) ?? []).filter(isHeldOrder) : [];
 }
 
-/** False when the browser refused to store it: the bill is then not held, so keep the cart. */
-function write(scope: HeldOrderScope, orders: HeldOrder[]): boolean {
+/** Where a list that can no longer be read is kept, instead of being overwritten by the next bill. */
+const DAMAGED_PREFIX = "restronex_pos_damaged_held_orders:";
+
+/**
+ * Entries this version cannot show are written back as they are, never dropped.
+ * False when the browser refused to store it: the bill is then not held, so keep the cart.
+ */
+function update(scope: HeldOrderScope, change: (stored: HeldOrder[]) => HeldOrder[]): boolean {
   if (!scope.tenantId) return false;
+  const key = heldOrdersKey(scope);
   try {
-    localStorage.setItem(heldOrdersKey(scope), JSON.stringify(orders));
+    const stored = readList(key);
+    if (!stored) localStorage.setItem(`${DAMAGED_PREFIX}${key}:${Date.now()}`, localStorage.getItem(key) ?? "");
+    localStorage.setItem(key, JSON.stringify(change(stored ?? [])));
     return true;
   } catch {
     return false;
@@ -50,11 +59,17 @@ function write(scope: HeldOrderScope, orders: HeldOrder[]): boolean {
 }
 
 export function addHeldOrder(scope: HeldOrderScope, order: HeldOrder): boolean {
-  return write(scope, [...readHeldOrders(scope), order]);
+  return update(scope, (stored) => [...stored, order]);
 }
 
 export function removeHeldOrder(scope: HeldOrderScope, orderId: string): boolean {
-  return write(scope, readHeldOrders(scope).filter((o) => o.id !== orderId));
+  return update(scope, (stored) => stored.filter((o) => o?.id !== orderId));
+}
+
+/** Removes a bill and returns it. Null when another tab already took it, or it could not be removed. */
+export function takeHeldOrder(scope: HeldOrderScope, orderId: string): HeldOrder | null {
+  const order = readHeldOrders(scope).find((o) => o.id === orderId);
+  return order && removeHeldOrder(scope, orderId) ? order : null;
 }
 
 /** Held bills of one restaurant on this device; all its outlets unless one is given. */
@@ -100,7 +115,8 @@ export function claimLegacyHeldOrders(owner: {
     if (!outletId) return true;
     const scope = { tenantId: owner.tenantId, outletId };
     // Already copied by an earlier visit that could not finish: do not add it twice
-    if (readHeldOrders(scope).some((o) => o.id === order.id)) return false;
+    const copy = JSON.stringify(order);
+    if (readHeldOrders(scope).some((o) => JSON.stringify(o) === copy)) return false;
     return !addHeldOrder(scope, order);
   });
 

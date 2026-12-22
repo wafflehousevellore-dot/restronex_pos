@@ -108,6 +108,7 @@ async function main() {
       const file = path.join(ROOT, "public", icon.src);
       const meta = await sharp(file).metadata();
       if (icon.sizes && /^\d+x\d+$/.test(icon.sizes)) assert.equal(`${meta.width}x${meta.height}`, icon.sizes, icon.src);
+      if (icon.src === "/apple-touch-icon.png") assert.ok((await sharp(file).stats()).isOpaque, "iPhone icon must be opaque");
       if (icon.purpose === "maskable") {
         assert.notEqual(icon.src, icon.src.replace("maskable", ""), "maskable needs its own artwork");
         assert.ok((await sharp(file).stats()).isOpaque, `${icon.src} must fill the whole tile`);

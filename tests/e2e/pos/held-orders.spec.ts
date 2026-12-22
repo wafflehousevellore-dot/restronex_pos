@@ -99,4 +99,112 @@ test.describe("E2. Held bills stay with their restaurant and outlet", () => {
       await b.cleanup();
     }
   });
+
+  test("dine-in, takeaway and delivery bills keep their own type, table and customer", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const [a, b] = await Promise.all([
+      provisionSandboxTenant(browser, { prefix: "types-a" }),
+      provisionSandboxTenant(browser, { prefix: "types-b" }),
+    ]);
+    const page = a.ownerPage;
+    const signInAs = async (clerkId: string) => {
+      await a.ownerCtx.clearCookies();
+      await signInWithClerkTicket(page, clerkId, "/app/dashboard");
+      await gotoAppIdle(page, "/app/pos");
+    };
+    const item = a.data.menu.margheritaName;
+    const phone = page.getByPlaceholder(/Customer (Phone|Mobile)/).first();
+    const table = page.locator("select").filter({ hasText: "Select Table" }).locator("visible=true").first();
+    const type = (name: string) => page.getByRole("button", { name, exact: true }).first();
+    const addItem = () => page.locator(`text="${item}"`).first().click();
+    const emptied = () => expect(page.locator("body")).toContainText("Current cart is empty");
+    const hold = async () => {
+      await page.getByRole("button", { name: "Hold", exact: true }).first().click();
+      await emptied();
+    };
+    const resume = async (label: string) => {
+      const held = await openHeld(page);
+      await held.locator("div.rounded-2xl").filter({ hasText: label }).getByRole("button", { name: "Resume" }).click();
+      await expect(held).toBeHidden();
+    };
+    const holdOneOfEach = async (tableId: string, digit: string) => {
+      await addItem();
+      await table.selectOption(tableId);
+      await phone.fill(`98000000${digit}1`);
+      await hold();
+      // A table picked before the bill became a takeaway must not stay with it
+      await addItem();
+      await table.selectOption(tableId);
+      await type("TAKEAWAY").click();
+      await hold();
+      await addItem();
+      await type("DELIVERY").click();
+      await phone.fill(`98000000${digit}3`);
+      await hold();
+      await type("DINE IN").click();
+    };
+
+    try {
+      await gotoAppIdle(page, "/app/pos");
+      await holdOneOfEach(a.table1Id, "1");
+
+      await signInAs(b.ownerClerk.id);
+      await expect(await openHeld(page)).toContainText("No held orders");
+      await page.keyboard.press("Escape");
+      await holdOneOfEach(b.table1Id, "2");
+      const heldByB = await openHeld(page);
+      await expect(heldByB).toContainText("3 orders parked");
+      await page.keyboard.press("Escape");
+
+      await signInAs(a.ownerClerk.id);
+      const held = await openHeld(page);
+      for (const text of ["3 orders parked", "DINE IN", "TAKEAWAY", "DELIVERY"]) await expect(held).toContainText(text);
+      await page.keyboard.press("Escape");
+
+      // Dine-in: its table and customer come back, and the server accepts the bill for this outlet
+      await resume("DINE IN");
+      await expect(table).toHaveValue(a.table1Id);
+      await expect(phone).toHaveValue("9800000011");
+
+      // Resuming another bill must not throw this one away
+      await resume("TAKEAWAY");
+      await expect(page.locator("body")).toContainText("Hold or finish the current bill first");
+      await expect(phone).toHaveValue("9800000011");
+      const pay = async () => {
+        const reply = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/orders" && r.request().method() === "POST");
+        await page.getByRole("button", { name: /Cash \(F9\)/i }).first().click();
+        const r = await reply;
+        expect([200, 201]).toContain(r.status());
+        const sent = r.request().postDataJSON();
+        await page.getByRole("button", { name: "Start New Order" }).click();
+        return sent;
+      };
+      expect(await pay()).toMatchObject({ type: "DINE_IN", outletId: a.outlet1Id, tableId: a.table1Id });
+      await emptied();
+
+      // Takeaway without a customer: details left on the screen are not attached to it
+      await table.selectOption(a.table1Id);
+      await phone.fill("9899999999");
+      await resume("TAKEAWAY");
+      await expect(phone).toHaveValue("");
+      const takeaway = await pay();
+      expect(takeaway.type).toBe("TAKEAWAY");
+      expect(takeaway.tableId).toBeUndefined();
+      expect(takeaway.customerPhone).toBeUndefined();
+      await emptied();
+
+      await resume("DELIVERY");
+      await expect(phone).toHaveValue("9800000013");
+      const delivery = await pay();
+      expect(delivery).toMatchObject({ type: "DELIVERY", outletId: a.outlet1Id });
+      expect(delivery.tableId).toBeUndefined();
+
+      // Restaurant B still has all three
+      await signInAs(b.ownerClerk.id);
+      await expect(await openHeld(page)).toContainText("3 orders parked");
+    } finally {
+      await a.cleanup();
+      await b.cleanup();
+    }
+  });
 });

@@ -1,4 +1,7 @@
-/** Builds the maskable app icons: the logo inside Android's safe zone (centre 80%) on a full-bleed tile. */
+/**
+ * Builds the maskable app icons: the logo inside Android's safe zone (centre 80%) on a full-bleed tile.
+ * Also the iPhone icon: iOS cuts the corners itself and paints see-through ones, so it must be opaque.
+ */
 import path from "node:path";
 import sharp from "sharp";
 
@@ -18,6 +21,7 @@ async function main() {
       .png({ compressionLevel: 9 })
       .toFile(path.join(pub, `icon-maskable-${size}.png`));
   }
+  await sharp(src).resize(180, 180).flatten({ background }).png({ compressionLevel: 9 }).toFile(path.join(pub, "apple-touch-icon.png"));
 }
 
 void main();

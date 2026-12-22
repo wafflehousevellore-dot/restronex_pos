@@ -9,6 +9,7 @@ import {
   heldOrdersKey,
   readHeldOrders,
   removeHeldOrder,
+  takeHeldOrder,
 } from "../src/lib/held-orders";
 
 const store = new Map<string, string>();
@@ -96,6 +97,63 @@ test("nothing is lost when storage is full or unreadable", () => {
   store.set(OLD, "{broken");
   assert.equal(claimLegacyHeldOrders(ownerA), 0);
   assert.equal(store.get(OLD), "{broken");
+});
+
+test("a damaged or unknown entry is kept, not overwritten by the next bill", () => {
+  store.set(heldOrdersKey(A1), "{broken");
+  assert.equal(addHeldOrder(A1, bill("new", ["pizza"])), true);
+  assert.deepEqual(ids(readHeldOrders(A1)), ["new"]);
+  assert.ok([...store.values()].includes("{broken"));
+  store.set(heldOrdersKey(A2), JSON.stringify([{ note: "from a newer version" }, bill("x", ["pizza"])]));
+  removeHeldOrder(A2, "x");
+  assert.deepEqual(JSON.parse(store.get(heldOrdersKey(A2))!), [{ note: "from a newer version" }]);
+  assert.deepEqual([countHeldOrders("A", "a2"), countHeldOrders("B")], [0, 0]);
+});
+
+test("every kind of unassignable old bill stays stored unchanged, and can be claimed once proven", () => {
+  // Restaurant A has two outlets, a1 (table t1) and a2 (table t2)
+  const twoOutlets = { ...ownerA, tables: [...ownerA.tables, { id: "t2", outletId: "a2" }] };
+  const stuck = {
+    "takeaway or delivery, several outlets": bill("no-table", ["pizza"]),
+    "table since deleted": bill("gone-table", ["pizza"], "t-deleted"),
+    "item since deleted or switched off": bill("gone-item", ["pizza", "old-special"], "t1"),
+    "items from two restaurants": bill("mixed", ["pizza", "b-burger"], "t1"),
+    "another restaurant's bill": bill("b-bill", ["b-burger"], "b-t1"),
+    "no items": bill("empty", [], "t1"),
+    "not a bill": { note: "?" } as unknown as HeldOrder,
+  };
+  const before = Object.values(stuck).map((o) => JSON.stringify(o));
+  store.set(OLD, JSON.stringify([bill("mine-1", ["pizza"], "t1"), ...Object.values(stuck), bill("mine-2", ["cola"], "t2")]));
+
+  assert.equal(claimLegacyHeldOrders(twoOutlets), before.length);
+  assert.deepEqual([ids(readHeldOrders(A1)), ids(readHeldOrders(A2))], [["mine-1"], ["mine-2"]]);
+  const kept = () => (JSON.parse(store.get(OLD) ?? "[]") as unknown[]).map((o) => JSON.stringify(o));
+  assert.deepEqual(kept(), before);
+
+  // The other restaurant takes its own; the item is switched on again; one outlet is left
+  assert.equal(claimLegacyHeldOrders({ tenantId: "B", menuItemIds: ["b-burger"], tables: [{ id: "b-t1", outletId: "b1" }] }), before.length - 1);
+  assert.deepEqual(ids(readHeldOrders(B1)), ["b-bill"]);
+  claimLegacyHeldOrders({ ...twoOutlets, menuItemIds: ["pizza", "cola", "old-special"], soleOutletId: "a1" });
+  assert.deepEqual(ids(readHeldOrders(A1)).sort(), ["gone-item", "mine-1", "no-table"]);
+  assert.deepEqual(kept(), [stuck["table since deleted"], stuck["items from two restaurants"], stuck["no items"], stuck["not a bill"]].map((o) => JSON.stringify(o)));
+});
+
+test("two different old bills with the same ID both survive", () => {
+  store.set(OLD, JSON.stringify([bill("same", ["pizza"], "t1"), bill("same", ["cola"], "t1")]));
+  claimLegacyHeldOrders(ownerA);
+  assert.equal(readHeldOrders(A1).length + oldIds().length, 2);
+});
+
+test("a bill can be taken only once, and only from its own list", () => {
+  addHeldOrder(A1, bill("x", ["pizza"]));
+  assert.equal(takeHeldOrder(B1, "x"), null);
+  assert.equal(takeHeldOrder(A2, "x"), null);
+  assert.equal(takeHeldOrder(A1, "x")?.id, "x");
+  assert.equal(takeHeldOrder(A1, "x"), null);
+  addHeldOrder(A1, bill("y", ["pizza"]));
+  full = true;
+  assert.equal(takeHeldOrder(A1, "y"), null);
+  assert.deepEqual(ids(readHeldOrders(A1)), ["y"]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

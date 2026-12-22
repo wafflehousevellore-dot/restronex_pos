@@ -103,6 +103,56 @@ test.describe("Installable phone app", () => {
     await assertNoUnexpectedBrowserErrors(diagnostics);
   });
 
+  test("@mobile Chrome accepts the manifest and icons as installable", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    const cdp = await page.context().newCDPSession(page);
+    const { errors, data } = await cdp.send("Page.getAppManifest");
+    expect(errors).toEqual([]);
+    expect(JSON.parse(data!)).toMatchObject({ id: "/app/pos", start_url: "/app/launch", display: "standalone" });
+    const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+    // Test windows are private ones, where Chrome never installs apps; anything else is a real fault
+    expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== "in-incognito")).toEqual([]);
+  });
+
+  test("@mobile offline: public pages explain it, billing pauses and the cart is kept", async ({ browser }) => {
+    test.setTimeout(180_000);
+    const sb = await provisionSandboxTenant(browser, { prefix: "offline" });
+    const page = sb.ownerPage;
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await gotoAppIdle(page, "/app/pos");
+      await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+      await page.locator("main button").filter({ hasText: sb.data.menu.margheritaName }).first().click();
+      const cartBar = page.getByRole("button", { name: /^View Cart: 1 item,/ });
+      await expect(cartBar).toBeVisible();
+
+      await sb.ownerCtx.setOffline(true);
+      await expect(page.getByText("Internet connection lost")).toBeVisible();
+      await cartBar.click();
+      await page.getByRole("button", { name: "Pay Cash" }).click();
+      await page.waitForTimeout(3_000);
+      await expect(page.locator("body")).not.toContainText("completed & KOT dispatched");
+      // Holding needs no connection, so the bill can be kept until it is back
+      await page.getByRole("button", { name: "Hold", exact: true }).locator("visible=true").first().click();
+      expect(
+        await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("restronex_pos_held_orders:")).length)
+      ).toBe(1);
+
+      await page.goto("/pricing");
+      await expect(page.getByRole("heading", { name: "Device is Offline" })).toBeVisible();
+      // Signed-in pages are never answered from this device
+      expect(await page.goto("/app/orders").then(() => "answered", () => "not answered")).toBe("not answered");
+
+      await sb.ownerCtx.setOffline(false);
+      await gotoAppIdle(page, "/app/pos");
+      expect(await page.evaluate(async () => (await (await fetch("/api/orders?limit=5")).json()).length)).toBe(0);
+    } finally {
+      await sb.ownerCtx.setOffline(false);
+      await sb.cleanup();
+    }
+  });
+
   test("@mobile a new release waits for Update & Reload, then replaces the old cache", async ({ browser, baseURL }) => {
     // Same site behind a small proxy, so the test can "deploy" by changing only sw-version.js
     let release = "release-one";

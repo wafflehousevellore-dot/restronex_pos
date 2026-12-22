@@ -1,6 +1,6 @@
 "use client";
 
-import { addHeldOrder, claimLegacyHeldOrders, readHeldOrders, removeHeldOrder } from "@/lib/held-orders";
+import { addHeldOrder, claimLegacyHeldOrders, readHeldOrders, removeHeldOrder, takeHeldOrder } from "@/lib/held-orders";
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
   calcTaxBreakdown,
@@ -684,8 +684,8 @@ export default function POSClient({
       label: holdLabel,
       cart: [...cart],
       orderType,
-      tableId: selectedTable || undefined,
-      tableName: tableObj?.number,
+      tableId: (orderType === "DINE_IN" && selectedTable) || undefined,
+      tableName: orderType === "DINE_IN" ? tableObj?.number : undefined,
       customerName: customerName || undefined,
       customerPhone: customerPhone || undefined,
       heldAt: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
@@ -709,14 +709,23 @@ export default function POSClient({
     holdOrderRef.current = handleHoldCurrentOrder;
   });
 
-  const handleResumeOrder = (held: HeldOrder) => {
+  const handleResumeOrder = (listed: HeldOrder) => {
+    if (cart.length > 0) {
+      setMsg({ type: "error", text: "Hold or finish the current bill first, then resume this one." });
+      return;
+    }
+    const held = takeHeldOrder(heldScope, listed.id);
+    setHeldOrders(readHeldOrders(heldScope));
+    if (!held) {
+      setMsg({ type: "error", text: "This held bill could not be resumed. It may be open in another tab." });
+      return;
+    }
     setCart(held.cart);
     setOrderType(held.orderType);
-    if (held.tableId) setSelectedTable(held.tableId);
-    if (held.customerName) setCustomerName(held.customerName);
-    if (held.customerPhone) setCustomerPhone(held.customerPhone);
-    removeHeldOrder(heldScope, held.id);
-    setHeldOrders(readHeldOrders(heldScope));
+    // Set even when empty: the last customer or table must not end up on this bill
+    setSelectedTable((held.orderType === "DINE_IN" && held.tableId) || "");
+    setCustomerName(held.customerName ?? "");
+    setCustomerPhone(held.customerPhone ?? "");
     setMsg({ type: "info", text: `Resumed order "${held.label}".` });
   };
 
