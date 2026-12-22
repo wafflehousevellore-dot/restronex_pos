@@ -10,7 +10,7 @@ Nothing was deployed, pushed, merged, migrated or published. Verified by reading
 | Release candidate | `release/next-candidate`, `437bfd8dc35a8cd7a02e5f495a9895a726c2f9de` | Everything, including the hotfix's fixes, the Dublin region and the subscription rule. Later commits change reports only. |
 | Live now | `ab7f8b7` | |
 
-> **Release 2 is now `b88a262`: `61dfd15`, which the owner chose, plus staff, GST and dashboard fixes. `b88a262` itself still needs approval.** The results in this report are for the older candidate, `437bfd8`. For the version to release, see [the final report](FINAL-HANDOVER-REPORT-2026-12-22.md). Section 8 below already uses the new commit.
+> **Release 2 is now `b88a262`: `61dfd15`, which the owner chose, plus staff, GST and dashboard fixes. It is on Staging; Production still needs its own approval.** The results in this report are for the older candidate, `437bfd8`. For the version to release, see [the final report](FINAL-HANDOVER-REPORT-2026-12-22.md). Section 8 below already uses the new commit.
 
 ## Release gates
 

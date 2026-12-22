@@ -2,7 +2,7 @@
 
 ## 1. Decision
 
-**NO-GO for Production today.** The software passes its local tests, and the hotfix is on Staging checked up to payment ([results](STAGING-CHECK-HOTFIX-2026-12-22.md)). Release 2 was checked there as `083f6c5` ([results](STAGING-CHECK-RELEASE-2-2026-12-22.md)), and its newest fixes have not been. Release 3 has not been checked on Staging, nothing has been checked on a real phone or printer, and there is no fresh Production backup.
+**NO-GO for Production today.** The software passes its local tests, and the hotfix is on Staging checked up to payment ([results](STAGING-CHECK-HOTFIX-2026-12-22.md)). Release 2 is there too, checked up to payment ([results](STAGING-CHECK-RELEASE-2-2026-12-22.md)). Release 3 has not been checked on Staging, nothing has been checked on a real phone or printer, and there is no fresh Production backup.
 
 **GO for the owner's review** of this package and for the rest of the Staging check.
 
@@ -17,7 +17,7 @@ Only the hotfix was deployed, to Staging, with the owner's approval. Nothing was
 | 3 | Phone app (contains release 2) | `feature/pwa-mobile-app` | `2aa72ebc1ec5ef4d3367d89cb3fec29074509188` |
 | | Live now | | `ab7f8b7`, `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` |
 
-**Release 2 is settled.** On 22 December the owner chose this version, with the fixes, instead of the older candidate `437bfd8`. That decides which version to release. **The owner chose `61dfd15` and later approved `083f6c5` for Staging. The Staging check and later tests found three more faults, fixed on top: `b88a262` is the version to release. Staging still runs `083f6c5`; the owner has not yet approved `b88a262` there.** Each push and deployment still needs its own approval.
+**Release 2 is settled.** On 22 December the owner chose this version, with the fixes, instead of the older candidate `437bfd8`. That decides which version to release. **The owner chose `61dfd15` and later approved `083f6c5` for Staging. The Staging check and later tests found three more faults, fixed on top: `b88a262` is the version to release. The owner approved it for Staging, where it has been running since 23 December, 02:46.** Each push and deployment still needs its own approval.
 
 ## 3. What was fixed tonight
 
@@ -120,7 +120,7 @@ No release needs a database change, so rolling back does not touch data. **Never
 |---|---|
 | Uploads: **cleared.** The hotfix reached Staging on the first attempt at 22:24 | Done |
 | Production backup, restored to a test database. The procedure itself was tested on made-up data and corrected | Owner |
-| Staging: the hotfix is checked, up to payment. Release 2 is checked as `083f6c5`, and its faults are fixed in `b88a262`. Release 3 not started. [Hotfix](STAGING-CHECK-HOTFIX-2026-12-22.md), [release 2](STAGING-CHECK-RELEASE-2-2026-12-22.md) | Owner: approve `b88a262` on Staging |
+| Staging: the hotfix is checked, up to payment. Release 2, `b88a262`, is checked up to payment. Release 3 not started. [Hotfix](STAGING-CHECK-HOTFIX-2026-12-22.md), [release 2](STAGING-CHECK-RELEASE-2-2026-12-22.md) | Owner: approve release 3 on Staging |
 | Razorpay payment with a test card | Owner's test account |
 | EC58B printer, barcode scanner, Android phone and iPhone | Owner: real devices |
 | WhatsApp, Swiggy and Zomato | Provider approval. These do not block the rest |

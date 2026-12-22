@@ -1,6 +1,30 @@
 # Staging check: release 2, 22 December 2026
 
-**Result: the security and staff checks passed, and so did payments, except the amount shown after a GST change. Two GST faults were found here, and a dashboard fault in later local tests. All three are fixed in `b88a262`, which is not on Staging.** Release `b88a262`, not `083f6c5`.
+**Result: the first version, `083f6c5`, had two GST faults. The corrected version, `b88a262`, is now on Staging, and its three fixes were rechecked there and work.** The larger table below was run on `083f6c5`; apart from the 12 signed-out checks, it was not repeated on `b88a262`, which changes only GST totals, the POS total and the graph.
+
+## Recheck of `b88a262`, 23 December, 02:46 to 02:50 IST
+
+| | |
+|---|---|
+| Deployed, with the owner's approval | `b88a262` to `restronex-staging`, `dpl_9PzwvcuBU3Wpak1qJWeag8Wps7Q3`, Ready, `dub1`, first attempt |
+| Go back to | `dpl_xXREVSS7uG47Hi1TxhVMyx5z6ZXB` (`083f6c5`, has the GST faults) or `dpl_AFCe135vCCgTKzeCa2GQEk2TZeNQ` (hotfix) |
+| Production | Unchanged: `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` |
+
+| Check | Result |
+|---|---|
+| 12 signed-out checks | PASS |
+| Order made at 18%, GST changed to 5%, then opened in the POS | PASS: shows ₹705.64, and records ₹705.64 in cash |
+| That bill's receipt, PDF and thermal print data after the change | PASS: 9% + 9%, ₹53.82 each |
+| A new bill after the change | PASS: 2.5% + 2.5%, ₹313.95 |
+| A sale at 02:46 in the dashboard's hourly graph | PASS: shown at 02:00 |
+| Server errors logged | None, apart from the unsigned webhook test |
+| Printing on a real printer | NOT TESTED |
+
+**Small point, not fixed:** order numbers use the UTC date, so bills made between midnight and 5:30 am carry the previous day's date in their number. The live site's guest QR orders do the same. Totals and reports use the restaurant's own day.
+
+GST is back at 18%. Two more paid test bills remain in the Staging database.
+
+## First check, of `083f6c5`
 
 | | |
 |---|---|
@@ -30,7 +54,7 @@ The upload came from a clean copy of `083f6c5`. The files on Vercel were not com
 | Expense, token and booking can be added | PASS |
 | Day close: 4 bills, ₹1,842.05 sales, ₹248.05 GST, ₹1,528.10 cash, ₹313.95 UPI | PASS, matches the bills |
 | Server errors logged by release 2 | None seen |
-| PDF and thermal reprint of an old bill after a GST change | NOT TESTED on Staging; failed in a local test (fault 2) |
+| PDF and thermal reprint of an old bill after a GST change | Failed in a local test (fault 2); fixed and passed in the recheck |
 | Card payment, onboarding after payment, typing into sign-in forms, real printer and phones | NOT TESTED |
 | Speed | NOT MEASURED. Staging's database is in Mumbai and its servers in Dublin, so it says nothing about Production |
 
@@ -43,7 +67,7 @@ PDFs and thermal prints of bills made before a GST change would show the new rat
 Fault 2 comes from code that the hotfix and the live site also contain. It matters there only if a restaurant's rate is changed. **Until `b88a262` is live, do not change any restaurant's GST rate.**
 
 ## Fault 3: mornings missing from the hourly graph
-Sales made before 10 am did not appear in the dashboard's hourly graph. The hotfix has the same line. Found by a local test that ran after midnight; not checked on Staging.
+Sales made before 10 am did not appear in the dashboard's hourly graph. The hotfix has the same line. Found by a local test that ran after midnight; fixed and passed in the recheck.
 
 ## Clean-up
 The test manager and cashier were removed, all test invitations withdrawn or used, and both test sign-ins deleted from Clerk. GST is back at 18%. Left in the Staging database: test bills, one expense, a cancelled token and booking, a closed day, inactive staff records, and two unpaid registrations named "Staging Onboarding Test".
