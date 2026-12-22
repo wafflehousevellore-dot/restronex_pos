@@ -10,7 +10,7 @@ Nothing was deployed, pushed, merged, migrated or published. Verified by reading
 | Release candidate | `release/next-candidate`, `437bfd8dc35a8cd7a02e5f495a9895a726c2f9de` | Everything, including the hotfix's fixes, the Dublin region and the subscription rule. Later commits change reports only. |
 | Live now | `ab7f8b7` | |
 
-> **Release 2 is now `083f6c5`: `61dfd15`, which the owner chose, plus two staff fixes that still need approval.** The results in this report are for the older candidate, `437bfd8`. For the version to release, see [the final report](FINAL-HANDOVER-REPORT-2026-12-22.md). Section 8 below already uses the new commit.
+> **Release 2 is now `b88a262`: `61dfd15`, which the owner chose, plus staff, GST and dashboard fixes. `b88a262` itself still needs approval.** The results in this report are for the older candidate, `437bfd8`. For the version to release, see [the final report](FINAL-HANDOVER-REPORT-2026-12-22.md). Section 8 below already uses the new commit.
 
 ## Release gates
 
@@ -258,7 +258,7 @@ No schema change is needed. Both proposals in `reports/db-proposals/` stay unapp
 | Release | Branch | Commit | Function region |
 |---|---|---|---|
 | 1. Hotfix | `hotfix/security-followup` | `4467cf8d2b6d31930d2d6c074d901599d9bdce71` | `iad1` (unchanged) |
-| 2. Candidate with fixes | `fix/handover-billing-and-access` | `083f6c5f9ea920122c80d17095dc0d4e92589eb1` | `dub1`, from `vercel.json` |
+| 2. Candidate with fixes | `fix/handover-billing-and-access` | `b88a2629eda690224fd3ff6e1fb09c65a973189f` | `dub1`, from `vercel.json` |
 
 Both use the existing build command (`prisma generate && next build --webpack`) and the existing environment variables. Neither has a migration.
 
@@ -280,7 +280,7 @@ git -C "/Users/ajayg/Documents/RESTRO NEX /release-candidate-next" worktree add 
 ```
 For the candidate:
 ```bash
-git -C "/Users/ajayg/Documents/RESTRO NEX /release-candidate-next" worktree add --detach "/Users/ajayg/Documents/RESTRO NEX /deploy-candidate-083f6c5" 083f6c5f9ea920122c80d17095dc0d4e92589eb1
+git -C "/Users/ajayg/Documents/RESTRO NEX /release-candidate-next" worktree add --detach "/Users/ajayg/Documents/RESTRO NEX /deploy-candidate-b88a262" b88a2629eda690224fd3ff6e1fb09c65a973189f
 ```
 The hotfix folder already exists: it was prepared on 22 Dec and linked to Staging. Skip the first command for it, and the link command in step 1.
 

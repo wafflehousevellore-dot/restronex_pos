@@ -2,7 +2,7 @@
 
 ## 1. Decision
 
-**NO-GO for Production today.** The software passes its local tests, and the hotfix is on Staging with [most checks passed](STAGING-CHECK-HOTFIX-2026-12-22.md). Releases 2 and 3 have not been checked on Staging, nothing has been checked on a real phone or printer, and there is no fresh Production backup.
+**NO-GO for Production today.** The software passes its local tests, and the hotfix is on Staging checked up to payment ([results](STAGING-CHECK-HOTFIX-2026-12-22.md)). Release 2 was checked there as `083f6c5` ([results](STAGING-CHECK-RELEASE-2-2026-12-22.md)), and its newest fixes have not been. Release 3 has not been checked on Staging, nothing has been checked on a real phone or printer, and there is no fresh Production backup.
 
 **GO for the owner's review** of this package and for the rest of the Staging check.
 
@@ -13,11 +13,11 @@ Only the hotfix was deployed, to Staging, with the owner's approval. Nothing was
 | Order | Release | Branch | Commit |
 |---|---|---|---|
 | 1 | Security hotfix | `hotfix/security-followup` | `4467cf8d2b6d31930d2d6c074d901599d9bdce71` |
-| 2 | Full candidate **with tonight's fixes** | `fix/handover-billing-and-access` | `083f6c5f9ea920122c80d17095dc0d4e92589eb1` |
-| 3 | Phone app (contains release 2) | `feature/pwa-mobile-app` | `d91c26663c784d19fc79caa4e7bc4824b2b4ad33` |
+| 2 | Full candidate **with tonight's fixes** | `fix/handover-billing-and-access` | `b88a2629eda690224fd3ff6e1fb09c65a973189f` |
+| 3 | Phone app (contains release 2) | `feature/pwa-mobile-app` | `2aa72ebc1ec5ef4d3367d89cb3fec29074509188` |
 | | Live now | | `ab7f8b7`, `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` |
 
-**Release 2 is settled.** On 22 December the owner chose this version, with the fixes, instead of the older candidate `437bfd8`. That decides which version to release. **The owner chose `61dfd15`. One commit was added on top after the Staging check: `083f6c5`, two staff fixes. The owner has not yet approved that addition.** Each push and deployment still needs its own approval.
+**Release 2 is settled.** On 22 December the owner chose this version, with the fixes, instead of the older candidate `437bfd8`. That decides which version to release. **The owner chose `61dfd15` and later approved `083f6c5` for Staging. The Staging check and later tests found three more faults, fixed on top: `b88a262` is the version to release. Staging still runs `083f6c5`; the owner has not yet approved `b88a262` there.** Each push and deployment still needs its own approval.
 
 ## 3. What was fixed tonight
 
@@ -34,33 +34,37 @@ The first five are in the live code. They were found by reading the code and pro
 | Refunds could exceed what was paid, and discounts were not checked against the person's role | Money could be lost |
 | Two people clocking in together could erase one record | Wrong attendance |
 | Adding staff without an invitation always failed; a withdrawn invitation link showed an error (found on Staging) | Staff could not be added that way |
+| After a GST change, the POS showed a different amount from the one recorded for a table's unpaid order; PDFs and prints of old bills showed the new rate | Wrong cash collected; wrong rate on old bills |
+| Sales before 10 am were missing from the dashboard's hourly graph | Empty mornings on the graph |
 
 **Testing also caught two mistakes in tonight's own fixes. Both are corrected and tested:**
 - Cancelling a restaurant's newest plan in Super Admin did not end its access if an older plan was still running.
 - Inventory and Close the day opened on the newest outlet, not the one shown at the top of the screen.
 
-Changed files, compared with the candidate: 59 files, 1590 lines added, 417 removed. No package, database, region or deployment setting changed. List them with `git diff --name-only 9ba684f 083f6c5`.
+Changed files, compared with the candidate: 63 files, 1698 lines added, 459 removed. No package, database, region or deployment setting changed. List them with `git diff --name-only 9ba684f b88a262`.
 
 ## 4. Test results
 
 Counts come from each test's own summary, not its exit code.
 
-| Check | Release 2, `083f6c5` | Release 3, `d91c266` |
+| Check | Release 2, `b88a262` | Release 3, `2aa72eb` |
 |---|---|---|
 | Type check | PASS, 0 errors | PASS, 0 errors |
 | Lint | PASS, 0 errors, 447 warnings | PASS, 0 errors, 440 warnings |
 | Production build | PASS | PASS |
-| Database, security and unit suites | 54 of 55 PASS, 1 BLOCKED | 56 of 57 PASS, 1 BLOCKED |
+| Database, security and unit suites | 56 of 57 PASS, 1 BLOCKED | 58 of 59 PASS, 1 BLOCKED |
 | Payment and money rules, part of the suites | 46 of 46 PASS | 46 of 46 PASS |
-| Browser tests: desktop, phone and tablet Chrome | 58 of 58 PASS, **7 of them on a second run** | 91 of 91 PASS, **1 of them on a second run** |
+| Browser tests: desktop, phone and tablet Chrome | Every test has passed, **but not in one run**: 9 of 58 needed a rerun | Every test has passed, **but not in one run**: 19 of 91 needed a rerun |
 | Load test and web speed profile | NOT TESTED | NOT TESTED |
-| Firefox and Safari | NOT TESTED | NOT TESTED |
+| Firefox and Safari, first tries at sign-in and public pages | **3 of 6 FAIL** | **5 of 6 FAIL** |
 | Real phones, printer and scanner | BLOCKED | BLOCKED |
 | Razorpay test card, WhatsApp, Swiggy, Zomato | BLOCKED | BLOCKED |
 
 - **Blocked suite:** `test-whatsapp-invoice` needs one particular Production restaurant. It stops at once but still reports success, so I do not count it.
-- **Second runs:** all eight failures happened during set-up, when this Mac could not reach Clerk's test service. No single run passed everything.
-- **After the last code change** (the two staff fixes), I repeated the type check, build and every suite. Of the browser tests, only sign-in, staff and onboarding on desktop Chrome were repeated: 13 of 13 and 20 of 20. The full browser counts above are from just before that change. ESLint was repeated on the changed files only.
+- **Reruns:** the full Chrome run was made on `50db406` and `2d45fff`, while the Mac was overloaded and its network kept changing. Tests that failed were rerun, some two or three times, with fewer tests at once. The graph fix came after that run, so only its own tests and the reruns cover it.
+- **One slow test:** adding expenses, tokens and bookings passed only when run alone with a 3-minute limit instead of 1. In earlier tries both servers stalled at the same moment, which points to the shared test computer.
+- **Open question:** a page sometimes reports that it differs from what the server sent (React error 418). It appeared four times, on four different pages, and never on the rerun. The cause is not known.
+- **Firefox and Safari:** in Safari, every failure is Clerk's bot-protection check being blocked by the browser. In Firefox they are mostly cancelled requests, and once a page script did not load. Not resolved.
 - **Runs I threw away:** three earlier browser runs do not count. One lost its connection, one used a build without the sign-in key, and one filled Clerk's limit of 100 test users. The last also showed the wrong-outlet fault described above.
 - The hotfix was not changed tonight. It was built again and its suites repeated: 45 of 46 passed, 1 blocked. Its earlier browser result stands: 44 of 51 browser tests passed. The seven failures are older faults that are also in the live site.
 
@@ -116,7 +120,7 @@ No release needs a database change, so rolling back does not touch data. **Never
 |---|---|
 | Uploads: **cleared.** The hotfix reached Staging on the first attempt at 22:24 | Done |
 | Production backup, restored to a test database. The procedure itself was tested on made-up data and corrected | Owner |
-| Staging: the hotfix is checked, up to payment. Releases 2 and 3 not started. [Results](STAGING-CHECK-HOTFIX-2026-12-22.md) | Owner: approve release 2 on Staging |
+| Staging: the hotfix is checked, up to payment. Release 2 is checked as `083f6c5`, and its faults are fixed in `b88a262`. Release 3 not started. [Hotfix](STAGING-CHECK-HOTFIX-2026-12-22.md), [release 2](STAGING-CHECK-RELEASE-2-2026-12-22.md) | Owner: approve `b88a262` on Staging |
 | Razorpay payment with a test card | Owner's test account |
 | EC58B printer, barcode scanner, Android phone and iPhone | Owner: real devices |
 | WhatsApp, Swiggy and Zomato | Provider approval. These do not block the rest |
