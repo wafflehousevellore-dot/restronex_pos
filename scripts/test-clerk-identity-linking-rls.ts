@@ -46,6 +46,7 @@ const clerkFixtures: Record<string, ClerkFixture> = {
   // Verified primary address, with someone else's address listed first and not verified.
   clk_mixed: { primary: 1, emails: [unverified("legacy@alpha.test"), verified("mixed@evil.test")] },
   clk_invite_thief: { primary: 0, emails: [unverified("invitee@alpha.test")] },
+  clk_newcomer: { primary: 0, emails: [unverified("future@owner.test")] },
   clk_invitee: { primary: 0, emails: [verified("invitee2@alpha.test")] },
   clk_legacy_owner: { primary: 0, emails: [verified("legacy@alpha.test")] },
 };
@@ -262,6 +263,17 @@ async function main() {
       assert.equal((await one(`SELECT "acceptedAt" FROM "StaffInvitation" WHERE id = 'inv_1'`)).acceptedAt, null);
       assert.equal((await one(`SELECT COUNT(*)::int AS n FROM "Membership"`)).n, 3);
     });
+    // The row stores an invited address, but Clerk does not report that address as verified.
+    const linkThiefToInvitedAddress = () =>
+      db.query(
+        `INSERT INTO "User" (id, "clerkId", email, name, role, "updatedAt") VALUES ('u_thief', 'clk_invite_thief', 'invitee@alpha.test', 'Thief', 'STAFF', NOW())`
+      );
+    await check("a linked account whose stored email is unverified cannot claim an invitation without its token", async () => {
+      await linkThiefToInvitedAddress();
+      const res = await accept("clk_invite_thief");
+      assert.notEqual(res.status, 200);
+      assert.equal((await one(`SELECT "acceptedAt" FROM "StaffInvitation" WHERE id = 'inv_1'`)).acceptedAt, null);
+    });
     await check("a verified email still accepts its invitation without a token", async () => {
       const res = await accept("clk_invitee");
       assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
@@ -281,6 +293,25 @@ async function main() {
     await check("an unverified email is not redirected with an invitation token", async () => {
       const res = await callback("clk_invite_thief");
       assert.ok(!(res.headers.get("location") || "").includes("raw-one"), "the invitation token was disclosed");
+    });
+    await check("a linked account whose stored email is unverified is not sent the invitation token", async () => {
+      await linkThiefToInvitedAddress();
+      const res = await callback("clk_invite_thief");
+      assert.match(res.headers.get("location") || "", /error=no_membership$/);
+    });
+    await check("a password session never carries platform-admin rights", async () => {
+      await db.query(
+        `INSERT INTO "User" (id, email, name, role, "isPlatformAdmin", "updatedAt") VALUES ('u_padmin', 'padmin@alpha.test', 'P Admin', 'OWNER', true, NOW())`
+      );
+      const token = signLegacySession({ sub: "u_padmin", email: "padmin@alpha.test", isPlatformAdmin: true });
+      state.cookies = { restronex_session: token };
+      const session = await getSession();
+      assert.equal(session.userId, "u_padmin");
+      assert.equal(session.user?.isPlatformAdmin, false);
+      const res = await callbackGET(
+        new NextRequest("http://localhost/staff/auth-callback", { headers: { cookie: `restronex_session=${token}` } })
+      );
+      assert.match(res.headers.get("location") || "", /error=no_membership$/, "treated as a platform admin");
     });
     await check("a verified email is still sent to its invitation", async () => {
       const res = await callback("clk_invitee");
@@ -330,6 +361,13 @@ async function main() {
       assert.equal((await one(`SELECT role FROM "Membership" WHERE id = 'mem_i'`)).role, "CASHIER");
     });
 
+    console.log("Session");
+    await check("a first visit with an unverified address does not reserve it", async () => {
+      state.clerkUserId = "clk_newcomer";
+      const { userId } = await getSession();
+      assert.equal((await user(userId!)).email, "clk_newcomer@clerk.local");
+    });
+
     console.log("Clerk webhook");
     await check("an unverified address is not reserved by a new account", async () => {
       await webhook("user.created", {
@@ -347,6 +385,14 @@ async function main() {
           { id: "em_0", email_address: "invitee@alpha.test", verification: { status: "unverified" } },
           { id: "em_1", email_address: "known@evil.test", verification: { status: "verified" } },
         ],
+      });
+      assert.equal((await user("u_mixed")).email, "known@evil.test");
+    });
+    await check("an unverified primary address does not replace the stored email", async () => {
+      await webhook("user.updated", {
+        id: "clk_mixed_known",
+        primary_email_address_id: "em_0",
+        email_addresses: [{ id: "em_0", email_address: "invitee@alpha.test", verification: { status: "unverified" } }],
       });
       assert.equal((await user("u_mixed")).email, "known@evil.test");
     });

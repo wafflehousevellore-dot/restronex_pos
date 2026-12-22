@@ -106,11 +106,16 @@ ok("sign-up is closed (410), password sign-in refuses Clerk-linked accounts, lin
 }
 const hook = read("src/app/api/webhooks/clerk/route.ts");
 const staffCb = read("src/app/staff/auth-callback/route.ts");
-for (const [name, src] of [["webhook", hook], ["staff callback", staffCb]] as const) {
+const accept = read("src/app/api/staff/invitations/accept/route.ts");
+for (const [name, src] of [["webhook", hook], ["staff callback", staffCb], ["invitation acceptance", accept]] as const) {
   assert.ok(src.includes("decideClerkLink("), `${name} must use decideClerkLink`);
   assert.ok(/passwordHash:\s*null/.test(src), `${name} must clear the stored password when linking`);
   assert.ok(!/findFirst\(\{\s*where:\s*\{\s*OR:/.test(src), `${name} must not look up a user by "clerk id OR email"`);
 }
-ok("webhook and staff callback both use the rule, clear the password on link, and no longer match by 'clerk id OR email'");
+ok("webhook, staff callback and invitation acceptance use the rule, clear the password on link, and no longer match by 'clerk id OR email'");
+
+assert.ok(/isPlatformAdmin:\s*false\s*\}/.test(read("src/app/app/layout.tsx")), "app layout: a legacy session must not carry platform-admin rights");
+assert.ok(/if \(!userId\) \{\s*clerkUserId = null;/.test(staffCb), "staff callback: a refused Clerk ID must not be used with another session");
+ok("app layout drops platform-admin rights from legacy sessions; the staff callback drops a refused Clerk ID");
 
 console.log(`\nlegacy session guard: ${n} checks passed`);

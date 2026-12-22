@@ -646,6 +646,7 @@ async function main() {
           ["invite to an outlet they cannot use", await invite({ role: "CASHIER", outletId: "outlet_a2" })],
           ["invite a manager covering every outlet", await invite({ role: "MANAGER" })],
           ["clear their own outlet restriction", await send("PATCH", { membershipId: "m_mgr_a1", outletId: null, outletIds: [] })],
+          ["change their own outlets at all", await send("PATCH", { membershipId: "m_mgr_a1", outletId: "outlet_a1" })],
           ["move staff to an outlet they cannot use", await send("PATCH", { membershipId: "m_cash_a1", outletId: "outlet_a2" })],
           ["promote staff to a manager covering every outlet", await send("PATCH", { membershipId: "m_cash_a1", role: "MANAGER", outletId: null })],
         ] as const) {
@@ -653,6 +654,15 @@ async function main() {
         }
         const mgrRow = await adminPool.query(`SELECT "outletId" FROM "Membership" WHERE id = 'm_mgr_a1'`);
         assert.equal(mgrRow.rows[0].outletId, "outlet_a1");
+        // RLS already hides other outlets from this manager; the grant rule must refuse them on its own too.
+        const { assertMayGrantAccess } = await import("../src/lib/staff-grants");
+        await assert.rejects(
+          assertMayGrantAccess(null as never, { role: "MANAGER", authorizedOutlets: [{ id: "outlet_a1" }] } as never, {
+            role: "CASHIER",
+            outletIds: ["outlet_a1", "outlet_a2"],
+          }),
+          /outlets you have access to/
+        );
         // What the edit form really sends when nothing about access changes
         const formSave = await send("PATCH", { membershipId: "m_cash_a1", role: "CASHIER", outletId: "outlet_a1", permissions: null, phone: "555" });
         assert.equal(formSave.status, 200, "a manager can still edit staff at their own outlet");
