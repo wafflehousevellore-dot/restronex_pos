@@ -625,6 +625,57 @@ async function main() {
         assert.equal(publicTokenJson.email, "invitee@alpha.test");
         assert.equal(publicTokenJson.tenantName, "Alpha Kitchen");
 
+        // A withdrawn or expired link says so. RLS hides the restaurant from it, which must not crash the check.
+        const linkStatus = async () => {
+          const r = await invRoute.GET(new NextRequest(`http://localhost/api/staff/invitations?token=${rawInvToken}`));
+          return { status: r.status, error: (await r.json()).error as string };
+        };
+        await adminPool.query(`UPDATE "StaffInvitation" SET "revokedAt" = NOW() WHERE email = 'invitee@alpha.test'`);
+        const revokedLink = await linkStatus();
+        assert.equal(revokedLink.status, 410);
+        assert.match(revokedLink.error, /revoked/);
+        await adminPool.query(
+          `UPDATE "StaffInvitation" SET "revokedAt" = NULL, "expiresAt" = NOW() - interval '1 day' WHERE email = 'invitee@alpha.test'`
+        );
+        const expiredLink = await linkStatus();
+        assert.equal(expiredLink.status, 410);
+        assert.match(expiredLink.error, /expired/);
+        await adminPool.query(
+          `UPDATE "StaffInvitation" SET "acceptedAt" = NOW(), "expiresAt" = NOW() + interval '7 days' WHERE email = 'invitee@alpha.test'`
+        );
+        const usedLink = await linkStatus();
+        assert.equal(usedLink.status, 409);
+        assert.match(usedLink.error, /already been accepted/);
+        await adminPool.query(`UPDATE "StaffInvitation" SET "acceptedAt" = NULL WHERE email = 'invitee@alpha.test'`);
+        assert.equal((await linkStatus()).status, 200);
+
+        // Adding staff without an invitation: works for a new person, never for someone else's account
+        setClerk("clk_owner_a", "org_a");
+        const directAdd = (email: string) =>
+          staffRoute.POST(
+            new NextRequest("http://localhost/api/staff", {
+              method: "POST",
+              body: JSON.stringify({ tenantId: "tenant_a", email, name: "Direct Add", role: "CASHIER", outletId: "outlet_a1", sendInvitation: false }),
+            })
+          );
+        const added = await directAdd("direct.add@alpha.test");
+        assert.equal(added.status, 200, "an owner can add a new person directly");
+        const addedId = (await added.json()).membership.id;
+        const addedRow = await adminPool.query(
+          `SELECT m.role, m."tenantId", u."clerkId", u."isPlatformAdmin" FROM "Membership" m JOIN "User" u ON u.id = m."userId" WHERE m.id = $1`,
+          [addedId]
+        );
+        assert.deepEqual(addedRow.rows[0], { role: "CASHIER", tenantId: "tenant_a", clerkId: null, isPlatformAdmin: false });
+        assert.equal((await directAdd("direct.add@alpha.test")).status, 400, "the same person cannot be added twice");
+        await adminPool.query(
+          `INSERT INTO "User" (id, email, name, role, "updatedAt") VALUES ('u_stranger', 'stranger@elsewhere.test', 'Private Name', 'OWNER', NOW())`
+        );
+        const stranger = await directAdd("stranger@elsewhere.test");
+        assert.equal(stranger.status, 409, "someone with an account must accept an invitation");
+        assert.ok(!(await stranger.text()).includes("Private Name"));
+        const strangerRows = await adminPool.query(`SELECT 1 FROM "Membership" WHERE "userId" = 'u_stranger'`);
+        assert.equal(strangerRows.rowCount, 0);
+
         // SCENARIO 6B: a manager cannot hand out, or give themselves, more access than they hold
         setClerk("clk_mgr_a1", "org_a");
         const send = (method: "POST" | "PATCH", body: Record<string, unknown>) =>

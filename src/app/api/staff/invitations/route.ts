@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
           },
         });
 
-        if (!invitation || invitation.tenant.status !== "ACTIVE") {
+        if (!invitation) {
           return { kind: "not_found" as const };
         }
         if (invitation.revokedAt) {
@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
             if (activeMembership) {
               return {
                 kind: "already_member" as const,
-                tenantName: invitation.tenant.name,
+                tenantName: invitation.tenant?.name,
                 role: activeMembership.role,
               };
             }
@@ -75,6 +75,10 @@ export async function GET(req: NextRequest) {
         }
         if (new Date() > invitation.expiresAt) {
           return { kind: "expired" as const };
+        }
+        // Checked last: RLS hides the restaurant from a withdrawn or expired link, so it reads as null there.
+        if (invitation.tenant?.status !== "ACTIVE") {
+          return { kind: "not_found" as const };
         }
 
         const outletNames: string[] = [];
@@ -182,7 +186,7 @@ export async function GET(req: NextRequest) {
         },
       });
 
-      if (!invitation || invitation.tenant.status !== "ACTIVE") {
+      if (!invitation || invitation.tenant?.status !== "ACTIVE") {
         const activeMemberships = await tx.membership.findMany({
           where: { userId: caller.id, status: "ACTIVE" },
           include: { tenant: { select: { id: true, name: true, slug: true, logoUrl: true, status: true } } },

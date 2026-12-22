@@ -217,32 +217,32 @@ export async function POST(req: NextRequest) {
       }
       await assertMayGrantAccess(tx, currentMembership, grant);
 
-      // Resolve or provision target User under invitation_flow email scope, then restore tenant_member context
-      await applyTransactionRlsContext(tx, {
-        ...rlsCtx,
-        userEmail: normalizedEmail,
-        accessMode: "invitation_flow",
-      });
-      let targetUser = await tx.user.findUnique({
-        where: { email: normalizedEmail },
-      });
-      if (!targetUser) {
-        targetUser = await tx.user.create({
+      // Look up or create the person under their own email. The owner's identity is left out on purpose:
+      // with it, RLS compares against the owner's email and refuses every new person.
+      await applyTransactionRlsContext(tx, { userEmail: normalizedEmail, accessMode: "invitation_flow" });
+      const existingUser = await tx.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } });
+      const targetUser =
+        existingUser ??
+        (await tx.user.create({
           data: {
             email: normalizedEmail,
             name: (name || normalizedEmail.split("@")[0]).trim(),
             role: requestedRole,
             isPlatformAdmin: false,
           },
-        });
-      }
+          select: { id: true },
+        }));
       await applyTransactionRlsContext(tx, rlsCtx);
 
-      const existingMember = await tx.membership.findFirst({
-        where: { userId: targetUser.id, tenantId },
-      });
-      if (existingMember) {
-        throw httpError(400, "This user is already a member of this organization");
+      if (existingUser) {
+        const existingMember = await tx.membership.findFirst({
+          where: { userId: existingUser.id, tenantId },
+        });
+        if (existingMember) {
+          throw httpError(400, "This user is already a member of this organization");
+        }
+        // Someone with an account joins only by accepting an invitation, never without knowing.
+        throw httpError(409, "This person already has a RestroNex account. Send them an invitation instead.");
       }
 
       const createdMembership = await tx.membership.create({
@@ -263,7 +263,7 @@ export async function POST(req: NextRequest) {
       await tx.staffProfile.create({
         data: {
           membershipId: createdMembership.id,
-          fullName: (name || targetUser.name).trim(),
+          fullName: (name || normalizedEmail.split("@")[0]).trim(),
           phone: phone?.trim() || null,
           jobTitle: jobTitle?.trim() || null,
           employeeCode: employeeCode?.trim() || null,
