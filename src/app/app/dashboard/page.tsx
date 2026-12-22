@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { getSession, resolveTenantId } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getEntitlements } from "@/lib/entitlements";
+import { getDashboardCounters } from "@/lib/dashboard-counters";
 import { withRlsTransaction } from "@/lib/rls-context";
 import {
   getTimeZoneDateString,
@@ -176,138 +177,46 @@ export default async function Dashboard({
       createdAt: { gte: periodStart, lte: periodEnd },
     };
 
-    const priorOrderWhere: any = {
-      tenantId,
-      status: { not: "CANCELLED" },
-      createdAt: { gte: priorStart, lte: priorEnd },
-    };
-
     if (selectedOutletId !== "all") {
       baseOrderWhere.outletId = selectedOutletId;
-      priorOrderWhere.outletId = selectedOutletId;
     }
 
     const urgentCutoff = new Date(now.getTime() - 15 * 60 * 1000);
 
-    const [
-      currentAgg,
-      priorAgg,
-      channelOrders,
-      periodOrdersList,
-      recentOrdersList,
-      activeKdsTickets,
-      urgentKdsTickets,
-      openOrdersCount,
-      preparingOrdersCount,
-      readyOrdersCount,
-      cancelledOrdersCount,
-      inventoryItems,
-      topSellingOrderItems,
-      salesByOutletGroup,
-    ] = await Promise.all([
-      // 1. Current period total
-      tx.order.aggregate({
-        where: baseOrderWhere,
-        _sum: { totalPaise: true },
-        _count: true,
-      }),
-
-      // 2. Prior period total
-      tx.order.aggregate({
-        where: priorOrderWhere,
-        _sum: { totalPaise: true },
-        _count: true,
-      }),
-
-      // 3. Orders grouped by channel and serviceMode
+    // Queries in one transaction run one after another, so each entry here costs a full round trip.
+    const [periodOrders, counters, recentOrdersList, inventoryItems, topSellingOrderItems, salesByOutletGroup] = await Promise.all([
+      // 1. Orders in the period: totals, channel split and trend are all computed from these rows
       tx.order.findMany({
         where: baseOrderWhere,
         select: {
-          id: true,
+          createdAt: true,
           type: true,
           serviceMode: true,
           channel: true,
           totalPaise: true,
         },
-      }),
-
-      // 4. Period orders list for trend grouping
-      tx.order.findMany({
-        where: baseOrderWhere,
-        select: {
-          createdAt: true,
-          totalPaise: true,
-        },
         orderBy: { createdAt: "asc" },
       }),
 
-      // 5. Recent 10 orders for live feed
+      // 2. Prior-period totals, order counts by status and kitchen ticket counts
+      getDashboardCounters(tx, {
+        tenantId,
+        outletId: selectedOutletId === "all" ? null : selectedOutletId,
+        periodStart,
+        periodEnd,
+        priorStart,
+        priorEnd,
+        urgentCutoff,
+      }),
+
+      // 3. Recent 10 orders for live feed (outlet names come from the tenant's outlets)
       tx.order.findMany({
         where: selectedOutletId === "all" ? { tenantId } : { tenantId, outletId: selectedOutletId },
         orderBy: { createdAt: "desc" },
         take: 10,
-        include: {
-          outlet: { select: { name: true } },
-        },
       }),
 
-      // 6. Active KDS tickets
-      tx.kitchenTicket.count({
-        where: {
-          tenantId,
-          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-          status: { in: ["NEW", "PREPARING", "RECEIVED"] },
-        },
-      }),
-
-      // 7. Urgent KDS tickets (>15 mins)
-      tx.kitchenTicket.count({
-        where: {
-          tenantId,
-          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-          status: { in: ["NEW", "PREPARING", "RECEIVED"] },
-          createdAt: { lte: urgentCutoff },
-        },
-      }),
-
-      // 8. Open orders
-      tx.order.count({
-        where: {
-          tenantId,
-          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-          status: { in: ["OPEN", "PENDING"] },
-        },
-      }),
-
-      // 9. Preparing orders
-      tx.order.count({
-        where: {
-          tenantId,
-          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-          status: "PREPARING",
-        },
-      }),
-
-      // 10. Ready orders
-      tx.order.count({
-        where: {
-          tenantId,
-          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-          status: "READY",
-        },
-      }),
-
-      // 11. Cancelled orders in period
-      tx.order.count({
-        where: {
-          tenantId,
-          ...(selectedOutletId !== "all" ? { outletId: selectedOutletId } : {}),
-          status: "CANCELLED",
-          createdAt: { gte: periodStart, lte: periodEnd },
-        },
-      }),
-
-      // 12. Inventory items for stock health
+      // 4. Inventory items for stock health
       tx.inventoryItem.findMany({
         where: { tenantId },
         select: {
@@ -319,7 +228,7 @@ export default async function Dashboard({
         },
       }),
 
-      // 13. Top-selling products in period
+      // 5. Top-selling products in period
       tx.orderItem.groupBy({
         by: ["menuItemId"],
         where: {
@@ -330,7 +239,7 @@ export default async function Dashboard({
         take: 10,
       }),
 
-      // 14. Sales by outlet group
+      // 6. Sales by outlet group
       tenant.outlets.length > 1
         ? tx.order.groupBy({
             by: ["outletId"],
@@ -365,17 +274,9 @@ export default async function Dashboard({
       tz,
       periodLabel,
       isHourly,
-      currentAgg,
-      priorAgg,
-      channelOrders,
-      periodOrdersList,
+      periodOrders,
+      counters,
       recentOrdersList,
-      activeKdsTickets,
-      urgentKdsTickets,
-      openOrdersCount,
-      preparingOrdersCount,
-      readyOrdersCount,
-      cancelledOrdersCount,
       inventoryItems,
       topSellingOrderItems,
       salesByOutletGroup,
@@ -462,17 +363,9 @@ export default async function Dashboard({
     tz,
     periodLabel,
     isHourly,
-    currentAgg,
-    priorAgg,
-    channelOrders,
-    periodOrdersList,
+    periodOrders,
+    counters,
     recentOrdersList,
-    activeKdsTickets,
-    urgentKdsTickets,
-    openOrdersCount,
-    preparingOrdersCount,
-    readyOrdersCount,
-    cancelledOrdersCount,
     inventoryItems,
     topSellingOrderItems,
     salesByOutletGroup,
@@ -480,12 +373,12 @@ export default async function Dashboard({
   } = dashboardResult;
 
   // Compute KPIs & Deltas
-  const currRevenue = currentAgg._sum.totalPaise || 0;
-  const currOrders = currentAgg._count || 0;
+  const currRevenue = periodOrders.reduce((sum, o) => sum + o.totalPaise, 0);
+  const currOrders = periodOrders.length;
   const currAov = currOrders > 0 ? Math.round(currRevenue / currOrders) : 0;
 
-  const prevRevenue = priorAgg._sum.totalPaise || 0;
-  const prevOrders = priorAgg._count || 0;
+  const prevRevenue = counters.priorRevenuePaise;
+  const prevOrders = counters.priorOrders;
   const prevAov = prevOrders > 0 ? Math.round(prevRevenue / prevOrders) : 0;
 
   const revenueDeltaPct =
@@ -502,7 +395,7 @@ export default async function Dashboard({
   let qrPaise = 0, qrCount = 0;
   let webPaise = 0, webCount = 0;
 
-  channelOrders.forEach((o) => {
+  periodOrders.forEach((o) => {
     const ch = (o.channel || "").toUpperCase();
     const tp = (o.type || "").toUpperCase();
     const sm = (o.serviceMode || "").toUpperCase();
@@ -593,7 +486,7 @@ export default async function Dashboard({
       trendBuckets[String(h)] = { label, revenuePaise: 0, orders: 0 };
     }
 
-    periodOrdersList.forEach((o) => {
+    periodOrders.forEach((o) => {
       const orderDate = new Date(o.createdAt);
       const hourStr = String(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(orderDate));
       if (trendBuckets[hourStr]) {
@@ -602,7 +495,7 @@ export default async function Dashboard({
       }
     });
   } else {
-    periodOrdersList.forEach((o) => {
+    periodOrders.forEach((o) => {
       const dayStr = getTimeZoneDateString(new Date(o.createdAt), tz);
       if (!trendBuckets[dayStr]) {
         const parts = dayStr.split("-");
@@ -637,6 +530,7 @@ export default async function Dashboard({
   });
 
   // Recent Orders formatted
+  const outletNames = new Map(tenant.outlets.map((o) => [o.id, o.name]));
   const recentOrders = recentOrdersList.map((o) => ({
     id: o.id,
     orderNumber: o.orderNumber,
@@ -644,7 +538,7 @@ export default async function Dashboard({
     channel: o.channel,
     customerName: o.customerName || "Walk-in Guest",
     customerPhone: o.customerPhone || null,
-    outletName: o.outlet?.name || "Main Outlet",
+    outletName: outletNames.get(o.outletId) || "Main Outlet",
     timeFormatted: new Intl.DateTimeFormat("en-IN", {
       timeZone: tz,
       hour: "2-digit",
@@ -731,12 +625,12 @@ export default async function Dashboard({
       topSellingProducts={topSellingProducts}
       recentOrders={recentOrders}
       operations={{
-        pendingOrdersCount: openOrdersCount,
-        preparingOrdersCount,
-        readyOrdersCount,
-        cancelledOrdersCount,
-        activeKdsTickets,
-        urgentKdsTickets,
+        pendingOrdersCount: counters.openOrders,
+        preparingOrdersCount: counters.preparingOrders,
+        readyOrdersCount: counters.readyOrders,
+        cancelledOrdersCount: counters.cancelledOrders,
+        activeKdsTickets: counters.activeKdsTickets,
+        urgentKdsTickets: counters.urgentKdsTickets,
         lowStockCount,
         outOfStockCount,
         criticalStockItems,
