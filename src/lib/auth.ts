@@ -62,12 +62,14 @@ export function getPreferenceCookieOptions(isHttps: boolean) {
   };
 }
 
-export async function createSession(user: SessionUser, opts?: { secure?: boolean }) {
+/** `clerkUserId`: pass it only when this request itself proved a Clerk sign-in (see isLegacySessionAllowedFor). */
+export async function createSession(user: SessionUser, opts?: { secure?: boolean; clerkUserId?: string }) {
   const token = signLegacySession({
     sub: user.id,
     email: user.email,
     name: user.name,
     isPlatformAdmin: user.isPlatformAdmin,
+    ...(opts?.clerkUserId ? { clk: opts.clerkUserId } : {}),
   });
   const c = await cookies();
   let isHttps = opts?.secure;
@@ -328,7 +330,7 @@ async function getSessionUncached(): Promise<{
               u = await tx.user.create({
                 data: {
                   clerkId: clerkUserId,
-                  email: email || `${clerkUserId}@clerk.local`,
+                  email: isEmailVerified ? email : `${clerkUserId}@clerk.local`,
                   name,
                   avatarUrl,
                   role: "OWNER",

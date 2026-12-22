@@ -195,6 +195,9 @@ async function main() {
     const { GET: callbackGET } = await import("../src/app/staff/auth-callback/route");
     const { POST: webhookPOST } = await import("../src/app/api/webhooks/clerk/route");
 
+    const { getSession } = await import("../src/lib/auth");
+    const { signLegacySession } = await import("../src/lib/security/jwt");
+
     const accept = (sub: string, body: Record<string, unknown> = {}) => {
       state.headers = { authorization: `Bearer tok:${sub}` };
       return acceptPOST(
@@ -291,7 +294,51 @@ async function main() {
       assert.equal(sessionSubject(res.cookies.get("restronex_session")?.value), "u_legacy");
     });
 
+    await check("a password session taken before the owner links is dead afterwards and is never renewed", async () => {
+      process.env.RESTRONEX_BUILD_EPOCH = String(Math.floor(Date.now() / 1000) - 3600);
+      try {
+        const squatter = signLegacySession({ sub: "u_legacy", email: "legacy@alpha.test" });
+        const present = () => {
+          state.clerkUserId = null;
+          state.cookies = { restronex_session: squatter };
+          return callbackGET(
+            new NextRequest("http://localhost/staff/auth-callback", { headers: { cookie: `restronex_session=${squatter}` } })
+          );
+        };
+        const before = await present();
+        assert.match(before.headers.get("location") || "", /\/staff\/dashboard$/);
+        assert.equal(before.cookies.get("restronex_session"), undefined, "a password session was renewed");
+
+        const owner = await callback("clk_legacy_owner");
+        const ownerToken = owner.cookies.get("restronex_session")!.value;
+
+        const after = await present();
+        assert.match(after.headers.get("location") || "", /\/staff\/login/);
+        assert.equal((await getSession()).userId, null);
+        state.cookies = { restronex_session: ownerToken };
+        assert.equal((await getSession()).userId, "u_legacy", "the owner's own session keeps working");
+      } finally {
+        delete process.env.RESTRONEX_BUILD_EPOCH;
+      }
+    });
+    await check("an invitation replaces the plain STAFF row the webhook may have created first", async () => {
+      await accept("clk_invitee", { token: "not-a-token" }); // creates the user row only
+      const u = await one(`SELECT id FROM "User" WHERE "clerkId" = 'clk_invitee'`);
+      await db.query(`INSERT INTO "Membership" (id, "userId", "tenantId", role, status) VALUES ('mem_i', $1, 'ten_a', 'STAFF', 'ACTIVE')`, [u.id]);
+      const res = await accept("clk_invitee");
+      assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
+      assert.equal((await one(`SELECT role FROM "Membership" WHERE id = 'mem_i'`)).role, "CASHIER");
+    });
+
     console.log("Clerk webhook");
+    await check("an unverified address is not reserved by a new account", async () => {
+      await webhook("user.created", {
+        id: "clk_new",
+        primary_email_address_id: "em_0",
+        email_addresses: [{ id: "em_0", email_address: "future@owner.test", verification: { status: "unverified" } }],
+      });
+      assert.equal((await one(`SELECT email FROM "User" WHERE "clerkId" = 'clk_new'`)).email, "clk_new@clerk.local");
+    });
     await check("an unverified address does not replace the stored email", async () => {
       await webhook("user.updated", {
         id: "clk_mixed_known",

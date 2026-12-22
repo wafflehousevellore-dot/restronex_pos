@@ -615,13 +615,13 @@ async function main() {
       const { getSession } = await import("../src/lib/auth");
       const nowSec = Math.floor(Date.now() / 1000);
       const buildEpoch = nowSec - 600; // "this release was built 10 minutes ago"
-      const tokenIssuedAt = (userId: string, email: string, iat: number) =>
+      const tokenIssuedAt = (userId: string, email: string, iat: number, clk?: string) =>
         // explicit exp: `expiresIn` is relative to iat, so an old iat would make the token already expired
-        jwt.sign({ sub: userId, email, name: "Legacy", isPlatformAdmin: true, iat, exp: nowSec + 3600 }, process.env.JWT_SECRET!);
-      const asLegacy = async (userId: string, email: string, iat: number) => {
+        jwt.sign({ sub: userId, email, name: "Legacy", isPlatformAdmin: true, iat, exp: nowSec + 3600, ...(clk ? { clk } : {}) }, process.env.JWT_SECRET!);
+      const asLegacy = async (userId: string, email: string, iat: number, clk?: string) => {
         authState.clerkUserId = null; // no Clerk session: only the cookie is presented
         authState.orgId = null;
-        authState.cookies = { restronex_session: tokenIssuedAt(userId, email, iat) };
+        authState.cookies = { restronex_session: tokenIssuedAt(userId, email, iat, clk) };
         return getSession();
       };
       const OLD = buildEpoch - 3600; // issued before this release
@@ -633,12 +633,15 @@ async function main() {
         assert.equal(legacyOld.userId, "u_legacy_pw", "legacy session works for a non-Clerk user");
         assert.equal(legacyOld.user?.isPlatformAdmin, false, "legacy sessions never carry platform-admin rights");
 
-        // Clerk-linked row: an OLD session is refused, a session minted after the build is honoured.
+        // Clerk-linked row: a password session is refused, old or fresh; one issued for its Clerk user is honoured.
         const linkedOld = await asLegacy("u_linked_pw", "linked@test.local", OLD);
         assert.equal(linkedOld.userId, null, "an old legacy session must not act for a Clerk-linked account");
         assert.equal(linkedOld.user, null);
-        const linkedFresh = await asLegacy("u_linked_pw", "linked@test.local", FRESH);
-        assert.equal(linkedFresh.userId, "u_linked_pw", "a session minted after the build (Clerk-verified flow) is still honoured");
+        assert.equal((await asLegacy("u_linked_pw", "linked@test.local", FRESH)).userId, null, "nor may a fresh password session");
+        assert.equal((await asLegacy("u_linked_pw", "linked@test.local", FRESH, "clk_someone_else")).userId, null);
+        const linkedClerkId = (await adminPool.query(`SELECT "clerkId" FROM "User" WHERE id = 'u_linked_pw'`)).rows[0].clerkId;
+        const linkedFresh = await asLegacy("u_linked_pw", "linked@test.local", FRESH, linkedClerkId);
+        assert.equal(linkedFresh.userId, "u_linked_pw", "a session issued for the linked Clerk user is honoured");
         assert.equal(linkedFresh.user?.isPlatformAdmin, false);
 
         // The takeover timeline: unlinked row + squatter's old session, then the real owner links Clerk.
@@ -646,6 +649,7 @@ async function main() {
         assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, "u_linked_pw", "before linking the squatter's session works (it is their own account)");
         await adminPool.query(`UPDATE "User" SET "clerkId" = 'clk_linked_pw' WHERE id = 'u_linked_pw'`);
         assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, null, "after the owner links Clerk, the same old session is dead immediately");
+        assert.equal((await asLegacy("u_linked_pw", "linked@test.local", FRESH)).userId, null, "even if the squatter signed in again after this build");
 
         // Platform-admin row reached through an old legacy token: refused.
         await adminPool.query(`UPDATE "User" SET "isPlatformAdmin" = true WHERE id = 'u_linked_pw'`);
@@ -661,7 +665,7 @@ async function main() {
       // Outside a Next build (no epoch) the cutoff is not enforced, which keeps script harnesses working.
       assert.equal((await asLegacy("u_linked_pw", "linked@test.local", OLD)).userId, "u_linked_pw");
     }
-    pass("Legacy sessions: honoured for non-Clerk users; for Clerk-linked users only if minted after the build; never platform admin");
+    pass("Legacy sessions: honoured for non-Clerk users; for Clerk-linked users only if issued for that Clerk user; never platform admin");
 
     setActor("clk_owner_a", "tenant_a");
     const [o1, o2, o3] = await Promise.all([

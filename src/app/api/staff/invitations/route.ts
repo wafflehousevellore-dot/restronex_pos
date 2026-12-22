@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { assertOutletOwnedByTenant, getAuthenticatedUser, requireStaffContext } from "@/lib/server-auth";
+import { assertMayGrantAccess } from "@/lib/staff-grants";
 import { clerkClient } from "@clerk/nextjs/server";
 
 /**
@@ -415,6 +416,12 @@ export async function POST(req: NextRequest) {
           await assertOutletOwnedByTenant(String(oid), membership.tenantId, { tx });
         }
       }
+
+      await assertMayGrantAccess(tx, membership, {
+        role: normalizedRole,
+        permissions,
+        outletIds: [outletId, ...(Array.isArray(outletIds) ? outletIds : [])].filter(Boolean).map(String),
+      });
 
       const created = await tx.staffInvitation.create({
         data: {

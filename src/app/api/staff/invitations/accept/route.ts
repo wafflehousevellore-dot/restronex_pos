@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
 import { getAuthenticatedUser, type AuthenticatedUser } from "@/lib/server-auth";
-import { createSession } from "@/lib/auth";
+import { createSession, getSession } from "@/lib/auth";
 import { clerkClient } from "@clerk/nextjs/server";
 import { cookies } from "next/headers";
 import { decideClerkLink } from "@/lib/security/legacy-credentials";
@@ -100,6 +100,9 @@ export async function POST(req: NextRequest) {
     const token = typeof body?.token === "string" ? body.token : undefined;
 
     let user: AuthenticatedUser | null = await getAuthenticatedUser().catch(() => null);
+    // The Clerk ID this request proved, as opposed to the one merely stored on the user's row.
+    const session = user ? await getSession().catch(() => null) : null;
+    let provenClerkId = session?.userId === user?.id ? session?.clerkUserId : undefined;
 
     // Strategy 1: Clerk verifyToken from Authorization header
     const authHeader = req.headers.get("authorization") || "";
@@ -109,7 +112,7 @@ export async function POST(req: NextRequest) {
       try {
         const { verifyToken } = await import("@clerk/nextjs/server");
         const payload = await verifyToken(bearerToken, { secretKey: process.env.CLERK_SECRET_KEY });
-        if (payload?.sub) user = await resolveUserForClerkId(String(payload.sub));
+        if (payload?.sub) provenClerkId = (user = await resolveUserForClerkId(String(payload.sub)))?.clerkUserId;
       } catch (jwtErr) {
         console.warn("[Accept Invitation] verifyToken notice:", jwtErr);
       }
@@ -121,7 +124,7 @@ export async function POST(req: NextRequest) {
         const client = await clerkClient();
         const reqState = await client.authenticateRequest(req);
         const authedClerkId = reqState.isSignedIn ? reqState.toAuth().userId : null;
-        if (authedClerkId) user = await resolveUserForClerkId(authedClerkId);
+        if (authedClerkId) provenClerkId = (user = await resolveUserForClerkId(authedClerkId))?.clerkUserId;
       } catch (authErr) {
         console.warn("[Accept Invitation] Clerk authenticateRequest notice:", authErr);
       }
@@ -333,6 +336,12 @@ export async function POST(req: NextRequest) {
           throw httpError(403, "Forbidden: your staff membership in this organization is suspended");
         }
 
+        // RLS lets an invitee insert their membership but not change one. The Clerk webhook can create a
+        // plain STAFF row before the invitation is accepted, so change it as the system, for this tenant
+        // only: the invitation was validated and claimed above. The context is replaced again below.
+        if (existingMembership) {
+          await applyTransactionRlsContext(tx, { tenantId: invitation.tenantId, accessMode: "webhook_system" });
+        }
         const membership = existingMembership
           ? await tx.membership.update({
               where: { id: existingMembership.id },
@@ -457,13 +466,17 @@ export async function POST(req: NextRequest) {
       sameSite: "lax",
     });
 
-    try {
-      await createSession({
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        isPlatformAdmin: user.isPlatformAdmin,
-      });
+    // A request that came in on an existing password session keeps that session.
+    if (provenClerkId) try {
+      await createSession(
+        {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          isPlatformAdmin: user.isPlatformAdmin,
+        },
+        { clerkUserId: provenClerkId }
+      );
     } catch (sessionErr) {
       console.warn("[Accept Invitation] createSession notice:", sessionErr);
     }

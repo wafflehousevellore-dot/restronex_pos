@@ -308,6 +308,15 @@ async function main() {
     assert.equal(enforceCsrf(cookieGet), null, "safe methods must not be blocked");
   });
 
+  await check("C7: another site cannot sign a visitor in to its own account", () => {
+    const signIn = (headers: Record<string, string>) =>
+      enforceCsrf(new NextRequest("https://app.restronex.in/api/auth/sign-in", { method: "POST", headers: { host: "app.restronex.in", ...headers } }));
+    assert.equal(signIn({ origin: "https://evil.example" })?.status, 403);
+    assert.equal(signIn({ "sec-fetch-site": "cross-site" })?.status, 403);
+    assert.equal(signIn({ origin: "https://app.restronex.in", "sec-fetch-site": "same-origin" }), null);
+    assert.equal(signIn({}), null, "non-browser clients are unaffected");
+  });
+
   await check("C7: signed webhook endpoints are exempt", () => {
     const req = new NextRequest("https://app.restronex.in/api/webhooks/razorpay", {
       method: "POST",

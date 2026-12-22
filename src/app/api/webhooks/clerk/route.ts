@@ -303,7 +303,7 @@ export async function POST(req: NextRequest) {
             await tx.user.create({
               data: {
                 clerkId: clerkUserId,
-                email: email || `${clerkUserId}@clerk.local`,
+                email: emailVerified ? email : `${clerkUserId}@clerk.local`,
                 name,
                 avatarUrl: u.image_url,
                 role: "OWNER",

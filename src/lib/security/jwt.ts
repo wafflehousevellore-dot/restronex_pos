@@ -28,6 +28,8 @@ export interface LegacySessionPayload {
   email?: string;
   name?: string;
   isPlatformAdmin?: boolean;
+  /** Clerk user ID whose verified sign-in this session was issued for; absent for password sign-in. */
+  clk?: string;
   /** Issued-at (unix seconds); added by jsonwebtoken on sign, present on verified tokens. */
   iat?: number;
 }

@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
     let userName: string = "";
     let isPlatformAdmin = false;
     let clerkUserId: string | null = null;
+    let signedInWithClerk = false;
     let storedEmailVerified = false;
 
     // 1. Authenticate via Clerk first
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
               return null;
             }
             if (decision.action === "create") {
-              if (!normalizedEmail) return null;
+              if (!normalizedEmail || !emailVerified) return null;
               return tx.user.create({
                 data: {
                   clerkId: clerkUserId,
@@ -83,6 +84,7 @@ export async function GET(req: NextRequest) {
           userEmail = foundUser.email;
           userName = foundUser.name;
           isPlatformAdmin = Boolean(foundUser.isPlatformAdmin);
+          signedInWithClerk = true;
           storedEmailVerified = emailVerified && normalizedEmail === foundUser.email.toLowerCase();
         }
       }
@@ -92,6 +94,7 @@ export async function GET(req: NextRequest) {
 
     // 2. JWT fallback if no Clerk user
     if (!userId) {
+      clerkUserId = null; // a refused Clerk identity must not travel with someone else's session
       const existingToken = req.cookies.get(COOKIE_NAME)?.value;
       if (existingToken) {
         try {
@@ -253,25 +256,27 @@ export async function GET(req: NextRequest) {
       } catch {}
     }
 
-    // 10. Generate JWT session token
-    const token = signLegacySession(
-      { sub: userId, email: userEmail, name: userName, isPlatformAdmin },
-      "7d"
-    );
-
-    // 11. Create response and safely set both session and org cookies
+    // 10. Create response and safely set both session and org cookies
     const redirectUrl = new URL(destination, req.url);
     const res = NextResponse.redirect(redirectUrl);
 
     const isSecure = process.env.NODE_ENV === "production" || req.headers.get("x-forwarded-proto") === "https";
 
-    res.cookies.set(COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: isSecure,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    // Only a Clerk sign-in earns a new session. An existing password session stays as it is: renewing
+    // it here would let a copied cookie outlive its 7 days for ever.
+    if (signedInWithClerk && clerkUserId) {
+      const token = signLegacySession(
+        { sub: userId, email: userEmail, name: userName, isPlatformAdmin, clk: clerkUserId },
+        "7d"
+      );
+      res.cookies.set(COOKIE_NAME, token, {
+        httpOnly: true,
+        secure: isSecure,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 7,
+      });
+    }
 
     res.cookies.set(ORG_COOKIE, targetMembership.tenantId, {
       path: "/",

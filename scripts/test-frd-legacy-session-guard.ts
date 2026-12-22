@@ -40,17 +40,20 @@ assert.strictEqual(isLegacySessionAllowedFor(bcryptMarker, OLD), true);
 ok("non-Clerk legacy accounts (including a bcrypt marker stored in clerkId): old and new sessions work, unchanged");
 
 assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, OLD), false);
-assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, { iat: EPOCH - 1 }), false);
-ok("Clerk-linked account: a session issued before the build is refused (the squatter's session)");
+assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, NEW), false);
+ok("Clerk-linked account: a password session is refused whenever it was issued (the squatter's session)");
 
-assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, NEW), true);
-assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, { iat: EPOCH }), true);
-ok("Clerk-linked account: a session issued at/after the build (Clerk-verified staff flows) is honoured");
+const viaClerk = { ...NEW, clk: "user_2abcClerk" };
+assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, viaClerk), true);
+assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, { ...OLD, clk: "user_2abcClerk" }), true);
+assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, { ...NEW, clk: "user_other" }), false);
+assert.strictEqual(isLegacySessionAllowedFor(nonClerk, viaClerk), false);
+ok("a session issued after a Clerk sign-in works only while the row is bound to that Clerk user");
 
 assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, {}), false);
 assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, null), false);
 assert.strictEqual(isLegacySessionAllowedFor(clerkLinked, { iat: Number.NaN }), false);
-ok("Clerk-linked account: a token with no usable issue time is refused");
+ok("Clerk-linked account: an empty or malformed token payload is refused");
 
 for (const bad of ["abc", "-5", "0", "NaN"]) {
   process.env.RESTRONEX_BUILD_EPOCH = bad;

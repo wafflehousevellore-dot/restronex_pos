@@ -58,7 +58,9 @@ function hostMatches(value: string | null, host: string | null): boolean {
 export function enforceCsrf(req: NextRequest): NextResponse | null {
   if (!MUTATING_METHODS.has(req.method.toUpperCase())) return null;
   if (isCsrfExemptPath(req.nextUrl.pathname)) return null;
-  if (!hasCookieSession(req)) return null;
+  // Sign-in is checked even without a session, or another site could sign a visitor in to its own account.
+  const hasSession = hasCookieSession(req);
+  if (!hasSession && req.nextUrl.pathname !== "/api/auth/sign-in") return null;
 
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
   if (!host) return forbidden("missing host");
@@ -79,6 +81,8 @@ export function enforceCsrf(req: NextRequest): NextResponse | null {
   }
 
   if (secFetchSite === "same-origin" || secFetchSite === "none") return null;
+
+  if (!hasSession) return null; // not a browser form post
 
   // Cookie present but no provenance headers: reject by default. Bearer-only
   // clients never reach this branch because they carry no session cookie.

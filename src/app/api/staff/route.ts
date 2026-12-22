@@ -5,6 +5,7 @@ import {
   authErrorResponse,
 } from "@/lib/server-auth";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
+import { assertMayGrantAccess } from "@/lib/staff-grants";
 import crypto from "crypto";
 import { clerkClient } from "@clerk/nextjs/server";
 
@@ -114,6 +115,12 @@ export async function POST(req: NextRequest) {
       accessMode: "tenant_member",
     };
 
+    const grant = {
+      role: requestedRole,
+      permissions,
+      outletIds: outletId ? [String(outletId), ...rawOutletIds] : rawOutletIds,
+    };
+
     // If sendInvitation requested, generate single-use invite token
     if (sendInvitation !== false) {
       const rawToken = crypto.randomBytes(32).toString("hex");
@@ -127,6 +134,7 @@ export async function POST(req: NextRequest) {
         for (const oid of rawOutletIds) {
           await assertOutletOwnedByTenant(oid, tenantId, { tx, userId, clerkUserId: user.clerkUserId });
         }
+        await assertMayGrantAccess(tx, currentMembership, grant);
 
         const createdInvite = await tx.staffInvitation.create({
           data: {
@@ -207,6 +215,7 @@ export async function POST(req: NextRequest) {
       for (const oid of rawOutletIds) {
         await assertOutletOwnedByTenant(oid, tenantId, { tx, userId, clerkUserId: user.clerkUserId });
       }
+      await assertMayGrantAccess(tx, currentMembership, grant);
 
       // Resolve or provision target User under invitation_flow email scope, then restore tenant_member context
       await applyTransactionRlsContext(tx, {
@@ -293,6 +302,20 @@ export async function POST(req: NextRequest) {
   }
 }
 
+function parsePermissions(json: string | null): string[] {
+  try {
+    const parsed = JSON.parse(json || "[]");
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function sameSet(next: unknown, stored: string[]): boolean {
+  const a = new Set(Array.isArray(next) ? next.map(String) : []);
+  return a.size === new Set(stored).size && stored.every((p) => a.has(p));
+}
+
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
@@ -316,7 +339,7 @@ export async function PATCH(req: NextRequest) {
     const updated = await withRlsTransaction(rlsCtx, async (tx) => {
       const targetMembership = await tx.membership.findUnique({
         where: { id: String(membershipId) },
-        include: { user: true, staffProfile: true },
+        include: { user: true, staffProfile: true, outletMembers: { select: { outletId: true, status: true } } },
       });
       if (!targetMembership) throw httpError(404, "Membership not found");
       if (targetMembership.tenantId !== currentMembership.tenantId) {
@@ -330,8 +353,12 @@ export async function PATCH(req: NextRequest) {
         throw httpError(403, "Only owners can modify or assign owner/head-office accounts");
       }
 
+      // The edit form always sends these fields, so compare with what is stored.
+      const permissionsChanged =
+        permissions !== undefined && !sameSet(permissions, parsePermissions(targetMembership.permissionsJson));
+
       if (
-        permissions !== undefined &&
+        permissionsChanged &&
         !["OWNER", "HEAD_OFFICE"].includes(currentMembership.role)
       ) {
         throw httpError(403, "Only owners or head-office can modify custom permissions");
@@ -340,9 +367,13 @@ export async function PATCH(req: NextRequest) {
       if (
         targetMembership.userId === userId &&
         currentMembership.role !== "OWNER" &&
-        (requestedRole !== undefined || permissions !== undefined || status !== undefined)
+        (requestedRole !== undefined ||
+          permissions !== undefined ||
+          status !== undefined ||
+          outletId !== undefined ||
+          outletIds !== undefined)
       ) {
-        throw httpError(403, "Self-modification of role, permissions, or status is not allowed");
+        throw httpError(403, "Self-modification of role, permissions, outlets, or status is not allowed");
       }
 
       if (outletId !== undefined && outletId) {
@@ -354,6 +385,17 @@ export async function PATCH(req: NextRequest) {
           await assertOutletOwnedByTenant(oid, targetMembership.tenantId, { tx, userId, clerkUserId: user.clerkUserId });
           validOutletIds.push(oid);
         }
+      }
+
+      if (requestedRole !== undefined || outletId !== undefined || Array.isArray(outletIds)) {
+        const primary = outletId !== undefined ? outletId : targetMembership.outletId;
+        const extra = Array.isArray(outletIds)
+          ? validOutletIds
+          : targetMembership.outletMembers.filter((m) => m.status === "ACTIVE").map((m) => m.outletId);
+        await assertMayGrantAccess(tx, currentMembership, {
+          role: requestedRole ?? targetMembership.role,
+          outletIds: primary ? [String(primary), ...extra] : extra,
+        });
       }
 
       const u = await tx.membership.update({
