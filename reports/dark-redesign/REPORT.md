@@ -37,7 +37,7 @@ One browser test expected the previous background colour `#0F1014`; it now expec
 - Need particular restaurants or catalogue data missing from the test database: aggregator-overview-audit, stage2-four-slot-routing, step16-complete-system-audit, rebuild-suite, whatsapp-invoice, marketplace-e2e.
 - Need valid Razorpay test keys, storage or a signed-in session: razorpay-standard, razorpay-standard-integration, production-handover-audit, menu-images, all-pipelines, full-e2e.
 - integrations-suite: 9 of 10; cause not investigated.
-- payments-checkout-qr-rls-integration: 23 of 26 money rules; three subscription renewal rules fail, also on the original code. Cause not investigated.
+- payments-checkout-qr-rls-integration: **corrected 23 December, it passes 46 of 46.** The three failures reported here came from running it with the Staging test settings loaded, which its stand-in payment data does not expect. The app was not at fault.
 
 rebuild-suite, whatsapp-invoice and razorpay-standard exit without an error although they do not pass.
 

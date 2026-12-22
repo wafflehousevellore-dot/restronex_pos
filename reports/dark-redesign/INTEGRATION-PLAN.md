@@ -2,6 +2,8 @@
 
 23 December 2026. The owner approved the design at `2d1c0f1`. **This is a plan. Nothing in it has been run: no push, merge, deployment or change to a release branch.**
 
+> **Progress, 23 December:** the owner chose to create and test the combined branch. Steps 1 and 2 of section 4 are done: see [the results](RELEASE-REDESIGN-TEST-RESULTS.md). Everything from step 3 on still needs approval.
+
 ## 1. Recommendation
 
 Three Production releases, in this order:
@@ -96,7 +98,7 @@ Go back at once if sign-in or sales fail, a total or tax is wrong, one restauran
 |---|---|
 | Staff cannot find buttons during a rush | Names and positions of actions were kept; send pictures first; go live in a quiet hour |
 | People who had chosen the light theme see dark | Intended. They can choose light again in Settings |
-| A held-orders browser test failed once on 23 December, then passed on retry | Cause unknown. Repeat it at least 10 times in step 2; do not go live if it fails again without an explanation |
+| A held-orders browser test failed once on 23 December, then passed on retry | Most likely the test, not the app: its switch to the second restaurant did not take effect. It then passed 10 of 10 with no retries |
 | Dark screens in bright light or on old kitchen tablets | Check in step 4 |
 | The Android APK keeps its old look | Separate work and a separate approval |
 | Known and unchanged: React warning 418, Super Admin overview showing 0 businesses with test data | Not blockers, but check the overview against real data on Staging |
