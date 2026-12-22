@@ -38,7 +38,7 @@ The first five are in the live code. They were found by reading the code and pro
 - Cancelling a restaurant's newest plan in Super Admin did not end its access if an older plan was still running.
 - Inventory and Close the day opened on the newest outlet, not the one shown at the top of the screen.
 
-Changed files, compared with the candidate: 56 files, 1,515 lines added and 397 removed. No package, database, region or deployment setting changed. List them with `git diff --name-only 9ba684f 61dfd15`.
+Changed files, compared with the candidate: 56 files, 1,513 lines added and 395 removed. No package, database, region or deployment setting changed. List them with `git diff --name-only 9ba684f 61dfd15`.
 
 ## 4. Test results
 

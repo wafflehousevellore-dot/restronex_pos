@@ -1,5 +1,7 @@
 # Installable web app: release report, 22 Dec 2026
 
+> Updated later the same day: the branch now also contains the billing, POS and report fixes. For the commit to release and the latest test results, see [the final handover report](FINAL-HANDOVER-REPORT-2026-12-22.md).
+
 **Software: PASS in local tests. Release: BLOCKED.** The app has not been used on a real phone or on Staging. Nothing is pushed, merged or deployed, and Production is untouched.
 
 | | |
