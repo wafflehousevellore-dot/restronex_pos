@@ -48,7 +48,7 @@ export default function AppShell({
   return (
     <RestroNexThemeProvider>
       <ToastProvider>
-        <div className="min-h-screen bg-[#F8FAF9] text-[#172B25] flex flex-col antialiased">
+        <div className="min-h-screen bg-background text-foreground flex flex-col antialiased">
           {/* Reusable Grouped Sidebar for Desktop & Compact Mobile Drawer */}
           <AppSidebar
             collapsed={collapsed}
@@ -63,7 +63,7 @@ export default function AppShell({
           {/* Main Content Area */}
           <div
             className={cn(
-              "flex-1 flex flex-col min-h-screen transition-all duration-300 bg-[#F8FAF9]",
+              "flex-1 flex flex-col min-h-screen transition-all duration-300 bg-background",
               collapsed ? "lg:pl-[72px]" : "lg:pl-[260px]"
             )}
           >
@@ -76,15 +76,12 @@ export default function AppShell({
             />
 
             {/* Page Content Body with Safe-Area & Mobile Bottom Nav clearance */}
-            <main className="flex-1 p-3 sm:p-5 lg:p-8 pb-20 lg:pb-8 bg-[#F8FAF9] text-[#172B25] max-w-[1600px] w-full mx-auto">
+            <main className="flex-1 p-3 sm:p-5 lg:p-8 pb-24 lg:pb-8 bg-background text-foreground max-w-[1600px] w-full mx-auto">
               {children}
             </main>
 
             {/* Mobile Bottom Navigation Bar (Phone/Tablet Viewports) */}
-            <MobileBottomNav
-              onOpenDrawer={() => setMobileOpen(true)}
-              user={user}
-            />
+            <MobileBottomNav onOpenDrawer={() => setMobileOpen(true)} />
 
             {/* Standardized Application Footer */}
             <footer className="border-t border-[#E5EBE7] bg-white px-6 py-4 text-xs text-[#718078] flex flex-wrap gap-2 items-center justify-between mt-auto hidden lg:flex">

@@ -372,6 +372,12 @@ export default async function Dashboard({
     menuItems,
   } = dashboardResult;
 
+  // In the restaurant's own time zone, so the server and the browser always agree
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date())
+  );
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
   // Compute KPIs & Deltas
   const currRevenue = periodOrders.reduce((sum, o) => sum + o.totalPaise, 0);
   const currOrders = periodOrders.length;
@@ -594,6 +600,8 @@ export default async function Dashboard({
   return (
     <DashboardClient
       userName={user.name || "Owner"}
+      greeting={greeting}
+      tables={{ occupied: counters.occupiedTables, total: counters.totalTables }}
       businessName={tenant.name}
       businessType={tenant.businessType || "Restaurant"}
       outlets={tenant.outlets.map((o) => ({ id: o.id, name: o.name }))}

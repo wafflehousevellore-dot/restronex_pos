@@ -1,12 +1,20 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
-import { WifiOff, RefreshCw, Download, X } from "lucide-react";
+import { WifiOff, RefreshCw, X } from "lucide-react";
+import {
+  INSTALLED_STORAGE_KEY,
+  INSTALL_READY_EVENT,
+  type BeforeInstallPromptEvent,
+} from "@/lib/pwa-install";
 
 interface PwaContextType {
   isOnline: boolean;
+  /** Chrome (Android or desktop) has offered its own install prompt for this page. */
   canInstall: boolean;
-  promptInstall: () => Promise<void>;
+  /** Running as the installed app, or installed earlier from this browser. */
+  isInstalled: boolean;
+  promptInstall: () => Promise<"accepted" | "dismissed" | "unavailable">;
   updateAvailable: boolean;
   applyUpdate: () => void;
 }
@@ -14,7 +22,8 @@ interface PwaContextType {
 const PwaContext = createContext<PwaContextType>({
   isOnline: true,
   canInstall: false,
-  promptInstall: async () => {},
+  isInstalled: false,
+  promptInstall: async () => "unavailable",
   updateAvailable: false,
   applyUpdate: () => {},
 });
@@ -23,89 +32,150 @@ export function usePwa() {
   return useContext(PwaContext);
 }
 
+/** An installed POS can stay open for days, so ask for updates on return and at this interval. */
+const UPDATE_CHECK_MS = 30 * 60 * 1000;
+
+function rememberInstalled(installed: boolean) {
+  try {
+    if (installed) localStorage.setItem(INSTALLED_STORAGE_KEY, "1");
+    else localStorage.removeItem(INSTALLED_STORAGE_KEY);
+  } catch {
+    // storage blocked: the button then simply shows the manual steps
+  }
+}
+
 export function PwaProvider({ children }: { children: React.ReactNode }) {
   const [isOnline, setIsOnline] = useState<boolean>(true);
-  const [canInstall, setCanInstall] = useState<boolean>(false);
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [updateAvailable, setUpdateAvailable] = useState<boolean>(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState<boolean>(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [dismissUpdate, setDismissUpdate] = useState<boolean>(false);
   const userRequestedUpdateRef = useRef<boolean>(false);
 
   useEffect(() => {
-    // Initial online state
-    if (typeof window !== "undefined") {
-      setIsOnline(navigator.onLine);
+    setIsOnline(navigator.onLine);
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
-      const handleOnline = () => setIsOnline(true);
-      const handleOffline = () => setIsOnline(false);
-
-      window.addEventListener("online", handleOnline);
-      window.addEventListener("offline", handleOffline);
-
-      // Listen for PWA install prompt
-      const handleBeforeInstall = (e: Event) => {
-        e.preventDefault();
-        setDeferredPrompt(e);
-        setCanInstall(true);
-      };
-      window.addEventListener("beforeinstallprompt", handleBeforeInstall);
-
-      // Register Service Worker in production or localhost
-      if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
-        const hadController = Boolean(navigator.serviceWorker.controller);
-        navigator.serviceWorker
-          .register("/sw.js")
-          .then((registration) => {
-            // Check for updates
-            registration.addEventListener("updatefound", () => {
-              const newWorker = registration.installing;
-              if (newWorker) {
-                newWorker.addEventListener("statechange", () => {
-                  if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
-                    setWaitingWorker(newWorker);
-                    setUpdateAvailable(true);
-                  }
-                });
-              }
-            });
-          })
-          .catch((err) => {
-            console.warn("[PWA SW Register Error]:", err);
-          });
-
-        let refreshing = false;
-        const handleControllerChange = () => {
-          // Reload only when upgrading an already-controlled page at user request
-          if ((hadController || userRequestedUpdateRef.current) && userRequestedUpdateRef.current && !refreshing) {
-            refreshing = true;
-            window.location.reload();
-          }
-        };
-        navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
-      }
-
-      return () => {
-        window.removeEventListener("online", handleOnline);
-        window.removeEventListener("offline", handleOffline);
-        window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
-      };
+  // Install state. The prompt event itself is captured by the inline script in the root layout.
+  useEffect(() => {
+    const standalone = window.matchMedia?.("(display-mode: standalone)");
+    let remembered = false;
+    try {
+      remembered = localStorage.getItem(INSTALLED_STORAGE_KEY) === "1";
+    } catch {
+      // storage blocked
     }
+    setIsInstalled(
+      Boolean(standalone?.matches) ||
+        (window.navigator as Navigator & { standalone?: boolean }).standalone === true ||
+        remembered
+    );
+
+    const handleReady = () => {
+      if (!window.__restronexInstallPrompt) return;
+      // Chrome only offers the prompt while the app is not installed, so this also detects removal.
+      setDeferredPrompt(window.__restronexInstallPrompt);
+      setIsInstalled(false);
+      rememberInstalled(false);
+    };
+    const handleInstalled = () => {
+      window.__restronexInstallPrompt = null;
+      setDeferredPrompt(null);
+      setIsInstalled(true);
+      rememberInstalled(true);
+    };
+
+    handleReady();
+    window.addEventListener(INSTALL_READY_EVENT, handleReady);
+    window.addEventListener("appinstalled", handleInstalled);
+    return () => {
+      window.removeEventListener(INSTALL_READY_EVENT, handleReady);
+      window.removeEventListener("appinstalled", handleInstalled);
+    };
+  }, []);
+
+  // Service worker registration (production or localhost) and update detection
+  useEffect(() => {
+    if (
+      !("serviceWorker" in navigator) ||
+      (window.location.protocol !== "https:" && window.location.hostname !== "localhost")
+    ) {
+      return;
+    }
+    let registration: ServiceWorkerRegistration | null = null;
+    let cancelled = false;
+
+    const offerUpdate = (worker: ServiceWorker | null) => {
+      // Without a controller this is the first install, not an update.
+      if (cancelled || !worker || !navigator.serviceWorker.controller) return;
+      setWaitingWorker(worker);
+      setDismissUpdate(false);
+    };
+
+    navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((reg) => {
+        if (cancelled) return;
+        registration = reg;
+        offerUpdate(reg.waiting); // downloaded on an earlier visit and still waiting
+        reg.addEventListener("updatefound", () => {
+          const worker = reg.installing;
+          worker?.addEventListener("statechange", () => {
+            if (worker.state === "installed") offerUpdate(worker);
+          });
+        });
+      })
+      .catch((err) => {
+        console.warn("[PWA SW Register Error]:", err);
+      });
+
+    const checkForUpdate = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) {
+        registration?.update().catch(() => {});
+      }
+    };
+    const timer = setInterval(checkForUpdate, UPDATE_CHECK_MS);
+    document.addEventListener("visibilitychange", checkForUpdate);
+
+    const handleControllerChange = () => {
+      // Reload only when the user asked for the update
+      if (!userRequestedUpdateRef.current) return;
+      userRequestedUpdateRef.current = false;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkForUpdate);
+      navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+    };
   }, []);
 
   const promptInstall = async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
+    if (!deferredPrompt) return "unavailable" as const;
+    await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === "accepted") {
-      setCanInstall(false);
-      setDeferredPrompt(null);
-    }
+    // Each event can be used once. Chrome sends a new one if the app is still not installed.
+    window.__restronexInstallPrompt = null;
+    setDeferredPrompt(null);
+    return outcome;
   };
 
+  const updateAvailable = waitingWorker !== null;
+
   const applyUpdate = () => {
-    userRequestedUpdateRef.current = true;
-    if (waitingWorker) {
+    if (waitingWorker && waitingWorker.state === "installed") {
+      userRequestedUpdateRef.current = true;
       waitingWorker.postMessage({ type: "SKIP_WAITING" });
     } else {
       window.location.reload();
@@ -116,7 +186,8 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     <PwaContext.Provider
       value={{
         isOnline,
-        canInstall,
+        canInstall: deferredPrompt !== null,
+        isInstalled,
         promptInstall,
         updateAvailable,
         applyUpdate,
@@ -136,23 +207,23 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
       {/* New Version Update Banner */}
       {updateAvailable && !dismissUpdate && (
-        <div className="bg-[#172B25] text-white px-4 py-2.5 text-xs font-medium flex items-center justify-between sticky top-0 z-50 border-b border-emerald-500/30 shadow-lg animate-in slide-in-from-top">
+        <div className="bg-foreground text-background px-4 py-2.5 text-xs font-medium flex items-center justify-between sticky top-0 z-50 shadow-lg animate-in slide-in-from-top">
           <div className="flex items-center gap-2">
-            <RefreshCw className="w-4 h-4 text-emerald-400 shrink-0" />
+            <RefreshCw className="w-4 h-4 shrink-0" />
             <span>
-              A new version of RestroNex is available with performance and security enhancements.
+              A new version of RestroNex is ready.
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={applyUpdate}
-              className="px-3 py-1 rounded-lg bg-[#16845B] hover:bg-[#126b4a] text-white font-bold text-xs shadow-xs transition cursor-pointer"
+              className="px-3 py-1 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs shadow-xs transition cursor-pointer"
             >
               Update &amp; Reload
             </button>
             <button
               onClick={() => setDismissUpdate(true)}
-              className="p-1 text-gray-400 hover:text-white transition"
+              className="p-1 opacity-70 hover:opacity-100 transition"
               title="Dismiss"
             >
               <X className="w-4 h-4" />

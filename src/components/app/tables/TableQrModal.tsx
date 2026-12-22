@@ -221,7 +221,7 @@ export function TableQrModal({
           </div>
 
           {/* QR Code */}
-          <div className="p-4 bg-[#F4F6F5] rounded-3xl inline-block border border-[#E5EBE7] shadow-inner">
+          <div data-paper className="p-4 bg-[#F4F6F5] rounded-3xl inline-block border border-[#E5EBE7] shadow-inner">
             <QRCodeSVG
               value={qrUrl}
               size={180}

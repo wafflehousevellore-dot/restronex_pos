@@ -2,22 +2,27 @@
 
 import * as React from "react";
 import { Moon, Sun } from "lucide-react";
-import { useTheme } from "./ThemeProvider";
+import { useTheme, type ThemeMode } from "./ThemeProvider";
 import { cn } from "@/lib/utils";
 
 interface ThemeToggleProps {
   className?: string;
   compact?: boolean;
+  /** Also save the choice elsewhere, e.g. to the signed-in user's profile. */
+  onSelect?: (theme: ThemeMode) => void;
 }
 
-export function ThemeToggle({ className, compact = false }: ThemeToggleProps) {
+export function ThemeToggle({ className, compact = false, onSelect }: ThemeToggleProps) {
   const { theme, toggleTheme, mounted } = useTheme();
   const isDark = mounted ? theme === "dark" : false;
 
   return (
     <button
       type="button"
-      onClick={toggleTheme}
+      onClick={() => {
+        onSelect?.(isDark ? "light" : "dark");
+        toggleTheme();
+      }}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       title={isDark ? "Switch to light theme" : "Switch to dark theme"}
       className={cn(

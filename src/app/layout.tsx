@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./app-dark.css";
 import { brand } from "@/lib/brand";
 import E2BTokenSync from "@/components/E2BTokenSync";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -8,6 +9,8 @@ import JsonLd from "@/components/marketing/JsonLd";
 import { ClerkSessionGuard } from "@/components/auth/ClerkSessionGuard";
 import { PwaProvider } from "@/components/pwa/PwaProvider";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { THEME_INIT_SCRIPT } from "@/lib/app-theme";
+import { INSTALL_CAPTURE_SCRIPT } from "@/lib/pwa-install";
 
 export const viewport: Viewport = {
   themeColor: [
@@ -41,6 +44,7 @@ export const metadata: Metadata = {
   creator: "RestroNex",
   publisher: "RestroNex",
   applicationName: "RestroNex POS",
+  appleWebApp: { capable: true, title: "RestroNex", statusBarStyle: "black" },
   alternates: {
     canonical: "https://www.restronexpos.com",
   },
@@ -94,13 +98,11 @@ export const metadata: Metadata = {
   },
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var k="restronex-theme";var t=localStorage.getItem(k);var d=t==="dark"||((!t||t==="system")&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;if(d){r.classList.add("dark");r.style.colorScheme="dark";}else{r.classList.remove("dark");r.style.colorScheme="light";}}catch(e){}})();`;
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="h-full" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + INSTALL_CAPTURE_SCRIPT }} />
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/icon.png" type="image/png" sizes="32x32" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />

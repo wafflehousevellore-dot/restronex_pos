@@ -39,32 +39,32 @@ export function RevenueTrendChart({ data }: { data: TrendPoint[] }) {
 
   if (chartData.length === 0) {
     return (
-      <div className="h-72 flex items-center justify-center text-xs text-[#718078] border border-dashed border-[#E5EBE7] rounded-2xl bg-[#F8FAF9]">
+      <div className="h-72 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-2xl bg-surface-secondary">
         No revenue data recorded for this selected time window.
       </div>
     );
   }
 
   return (
-    <div className="h-72 w-full min-w-0">
+    <div className="h-52 md:h-72 w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
           <defs>
             <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#16845B" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#16845B" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.45} />
+              <stop offset="95%" stopColor="var(--primary)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 11, fill: "#718078" }}
+            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             tickLine={false}
-            axisLine={{ stroke: "#E5EBE7" }}
+            axisLine={{ stroke: "var(--border)" }}
             minTickGap={24}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: "#718078" }}
+            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             tickLine={false}
             axisLine={false}
             width={58}
@@ -72,12 +72,12 @@ export function RevenueTrendChart({ data }: { data: TrendPoint[] }) {
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: "#FFFFFF",
-              borderColor: "#E5EBE7",
+              backgroundColor: "var(--surface-elevated)",
+              borderColor: "var(--border)",
               borderRadius: "16px",
               boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.05)",
               fontSize: "12px",
-              color: "#172B25",
+              color: "var(--foreground)",
               padding: "10px 14px",
             }}
             formatter={(val: any, name: any) => {
@@ -90,10 +90,10 @@ export function RevenueTrendChart({ data }: { data: TrendPoint[] }) {
             type="monotone"
             dataKey="revenueInr"
             name="Revenue"
-            stroke="#16845B"
+            stroke="var(--primary)"
             strokeWidth={2.5}
             fill="url(#revenueGrad)"
-            activeDot={{ r: 5, fill: "#16845B", stroke: "#FFFFFF", strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: "var(--primary)", stroke: "var(--surface)", strokeWidth: 2 }}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -104,26 +104,26 @@ export function RevenueTrendChart({ data }: { data: TrendPoint[] }) {
 export function OrderVolumeChart({ data }: { data: TrendPoint[] }) {
   if (data.length === 0) {
     return (
-      <div className="h-72 flex items-center justify-center text-xs text-[#718078] border border-dashed border-[#E5EBE7] rounded-2xl bg-[#F8FAF9]">
+      <div className="h-72 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-2xl bg-surface-secondary">
         No order data recorded for this selected time window.
       </div>
     );
   }
 
   return (
-    <div className="h-72 w-full min-w-0">
+    <div className="h-52 md:h-72 w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 11, fill: "#718078" }}
+            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             tickLine={false}
-            axisLine={{ stroke: "#E5EBE7" }}
+            axisLine={{ stroke: "var(--border)" }}
             minTickGap={24}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: "#718078" }}
+            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             tickLine={false}
             axisLine={false}
             width={40}
@@ -131,12 +131,12 @@ export function OrderVolumeChart({ data }: { data: TrendPoint[] }) {
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: "#FFFFFF",
-              borderColor: "#E5EBE7",
+              backgroundColor: "var(--surface-elevated)",
+              borderColor: "var(--border)",
               borderRadius: "16px",
               boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.05)",
               fontSize: "12px",
-              color: "#172B25",
+              color: "var(--foreground)",
               padding: "10px 14px",
             }}
             formatter={(val: any) => [`${val} orders`, "Total Orders"]}
@@ -144,7 +144,7 @@ export function OrderVolumeChart({ data }: { data: TrendPoint[] }) {
           <Bar
             dataKey="orders"
             name="Orders"
-            fill="#16845B"
+            fill="var(--primary)"
             radius={[6, 6, 0, 0]}
             maxBarSize={40}
           />
@@ -164,14 +164,14 @@ export function AovTrendChart({ data }: { data: TrendPoint[] }) {
 
   if (chartData.length === 0) {
     return (
-      <div className="h-72 flex items-center justify-center text-xs text-[#718078] border border-dashed border-[#E5EBE7] rounded-2xl bg-[#F8FAF9]">
+      <div className="h-72 flex items-center justify-center text-xs text-muted-foreground border border-dashed border-border rounded-2xl bg-surface-secondary">
         No AOV data recorded for this selected time window.
       </div>
     );
   }
 
   return (
-    <div className="h-72 w-full min-w-0">
+    <div className="h-52 md:h-72 w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
           <defs>
@@ -180,16 +180,16 @@ export function AovTrendChart({ data }: { data: TrendPoint[] }) {
               <stop offset="95%" stopColor="#0284C7" stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 11, fill: "#718078" }}
+            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             tickLine={false}
-            axisLine={{ stroke: "#E5EBE7" }}
+            axisLine={{ stroke: "var(--border)" }}
             minTickGap={24}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: "#718078" }}
+            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             tickLine={false}
             axisLine={false}
             width={58}
@@ -197,12 +197,12 @@ export function AovTrendChart({ data }: { data: TrendPoint[] }) {
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: "#FFFFFF",
-              borderColor: "#E5EBE7",
+              backgroundColor: "var(--surface-elevated)",
+              borderColor: "var(--border)",
               borderRadius: "16px",
               boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.05)",
               fontSize: "12px",
-              color: "#172B25",
+              color: "var(--foreground)",
               padding: "10px 14px",
             }}
             formatter={(val: any) => [formatINR(Math.round(Number(val) * 100)), "Average Order Value"]}
@@ -214,7 +214,7 @@ export function AovTrendChart({ data }: { data: TrendPoint[] }) {
             stroke="#0284C7"
             strokeWidth={2.5}
             fill="url(#aovGrad)"
-            activeDot={{ r: 5, fill: "#0284C7", stroke: "#FFFFFF", strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: "#0284C7", stroke: "var(--surface)", strokeWidth: 2 }}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -243,30 +243,30 @@ export function OutletComparisonBarChart({
           layout="vertical"
           margin={{ top: 5, right: 20, left: 20, bottom: 5 }}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" horizontal={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
           <XAxis
             type="number"
-            tick={{ fontSize: 11, fill: "#718078" }}
+            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
             tickLine={false}
-            axisLine={{ stroke: "#E5EBE7" }}
+            axisLine={{ stroke: "var(--border)" }}
             tickFormatter={(v) => formatCompactINR(Number(v || 0) * 100)}
           />
           <YAxis
             type="category"
             dataKey="name"
-            tick={{ fontSize: 12, fill: "#172B25", fontWeight: 600 }}
+            tick={{ fontSize: 12, fill: "var(--foreground)", fontWeight: 600 }}
             tickLine={false}
             axisLine={false}
             width={100}
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: "#FFFFFF",
-              borderColor: "#E5EBE7",
+              backgroundColor: "var(--surface-elevated)",
+              borderColor: "var(--border)",
               borderRadius: "16px",
               boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.05)",
               fontSize: "12px",
-              color: "#172B25",
+              color: "var(--foreground)",
               padding: "10px 14px",
             }}
             formatter={(val: any, name: any) => {
@@ -277,7 +277,7 @@ export function OutletComparisonBarChart({
           <Bar
             dataKey="revenueInr"
             name="Revenue"
-            fill="#16845B"
+            fill="var(--primary)"
             radius={[0, 6, 6, 0]}
             maxBarSize={28}
           />

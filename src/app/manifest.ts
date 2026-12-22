@@ -2,15 +2,18 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    // Already-installed copies are identified by the old start_url. Keep this value, or they would
+    // stop receiving manifest updates and a second app could be installed beside them.
+    id: '/app/pos',
     name: 'RestroNex — Restaurant POS & Management System',
-    short_name: 'RestroNex POS',
+    short_name: 'RestroNex',
     description: 'Enterprise Multi-Tenant Restaurant POS, Mobile Billing, Inventory Management & Kitchen Operations',
-    start_url: '/app/pos',
+    start_url: '/app/launch',
     scope: '/',
     display: 'standalone',
     orientation: 'any',
-    background_color: '#F8FAF9',
-    theme_color: '#16845B',
+    background_color: '#0F1014',
+    theme_color: '#0F1014',
     categories: ['business', 'finance', 'productivity', 'utilities'],
     icons: [
       {
@@ -20,7 +23,7 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: 'any',
       },
       {
-        src: '/icon-192.png',
+        src: '/icon-maskable-192.png',
         sizes: '192x192',
         type: 'image/png',
         purpose: 'maskable',
@@ -32,7 +35,7 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: 'any',
       },
       {
-        src: '/icon-512.png',
+        src: '/icon-maskable-512.png',
         sizes: '512x512',
         type: 'image/png',
         purpose: 'maskable',

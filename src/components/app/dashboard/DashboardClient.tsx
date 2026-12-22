@@ -31,6 +31,7 @@ import dynamic from "next/dynamic";
 import { DataTable, ColumnDef } from "@/components/ui/data-table";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import type { TrendPoint } from "./DashboardCharts";
+import { PhoneHome } from "@/components/app/phone/PhoneHome";
 import { cn } from "@/lib/utils";
 
 const ChartSkeleton = () => (
@@ -58,6 +59,8 @@ const OutletComparisonBarChart = dynamic(
 
 export interface DashboardClientProps {
   userName: string;
+  greeting: string;
+  tables: { occupied: number; total: number };
   businessName: string;
   businessType: string;
   outlets: { id: string; name: string }[];
@@ -145,6 +148,8 @@ export interface DashboardClientProps {
 
 export function DashboardClient({
   userName,
+  greeting,
+  tables,
   businessName,
   businessType,
   outlets,
@@ -168,14 +173,6 @@ export function DashboardClient({
   const [customEnd, setCustomEnd] = React.useState(initialEndDate);
   const [showCustomRange, setShowCustomRange] = React.useState(selectedRange === "custom");
   const [isUpdating, setIsUpdating] = React.useState(false);
-
-  // Time-of-day greeting
-  const greeting = React.useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "Good morning";
-    if (hour < 17) return "Good afternoon";
-    return "Good evening";
-  }, []);
 
   const updateFilters = (newParams: Record<string, string | undefined>) => {
     setIsUpdating(true);
@@ -342,9 +339,9 @@ export function DashboardClient({
   ];
 
   return (
-    <div className="space-y-6 text-foreground">
+    <div className="flex flex-col gap-4 md:gap-6 text-foreground">
       {/* Top Header Card */}
-      <div className="rounded-3xl border border-border bg-surface p-4 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+      <div className="rounded-3xl border border-border bg-surface p-4 sm:p-6 shadow-xs flex max-md:hidden flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 rounded-full bg-primary/15 border border-primary/20 px-3 py-1 text-xs font-bold text-primary">
             <Sparkles className="h-3.5 w-3.5" />
@@ -419,6 +416,20 @@ export function DashboardClient({
         </div>
       </div>
 
+      <PhoneHome
+        userName={userName}
+        greeting={greeting}
+        businessName={businessName}
+        outlets={outlets}
+        selectedOutletId={selectedOutletId}
+        selectedRange={selectedRange}
+        kpis={kpis}
+        operations={operations}
+        tables={tables}
+        onOutletChange={handleOutletChange}
+        onRangeChange={handleRangeChange}
+      />
+
       {/* Custom Date Pickers Drawer / Expandable Bar */}
       {showCustomRange && (
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs flex flex-wrap items-center gap-3 animate-in fade-in">
@@ -449,9 +460,10 @@ export function DashboardClient({
       )}
 
       {/* 8 Main KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-md:order-1">
         {/* Total Revenue */}
         <SummaryCard
+          className="max-md:hidden"
           title="Period Revenue"
           value={formatINR(kpis.revenuePaise)}
           change={
@@ -474,6 +486,7 @@ export function DashboardClient({
 
         {/* Total Orders */}
         <SummaryCard
+          className="max-md:hidden"
           title="Total Orders"
           value={`${kpis.ordersCount} orders`}
           change={
@@ -496,6 +509,7 @@ export function DashboardClient({
 
         {/* Average Order Value (AOV) */}
         <SummaryCard
+          className="max-md:hidden"
           title="Average Order Value"
           value={formatINR(kpis.aovPaise)}
           change={
@@ -594,10 +608,10 @@ export function DashboardClient({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Trend Visualizer (2 Cols) */}
         <Card className="lg:col-span-2 bg-surface border-border shadow-xs">
-          <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2 gap-3">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2 gap-3 max-md:p-3.5 max-md:pb-1">
             <div>
               <CardTitle className="text-base text-foreground">Operational Trends</CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
+              <CardDescription className="text-xs text-muted-foreground max-md:hidden">
                 Hourly / daily pacing across selected period ({periodLabel})
               </CardDescription>
             </div>
@@ -643,7 +657,7 @@ export function DashboardClient({
             </div>
           </CardHeader>
 
-          <CardContent className="pt-2">
+          <CardContent className="pt-2 max-md:p-2">
             {activeChartTab === "revenue" && <RevenueTrendChart data={trendData} />}
             {activeChartTab === "orders" && <OrderVolumeChart data={trendData} />}
             {activeChartTab === "aov" && <AovTrendChart data={trendData} />}
@@ -702,7 +716,7 @@ export function DashboardClient({
       </div>
 
       {/* Operational Overview & Live Kitchen / Stock Health */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-md:order-1">
         {/* Pending & Kitchen Status */}
         <Link href="/app/kitchen" className="block group">
           <Card className="h-full bg-surface border-border group-hover:border-primary/40 shadow-xs transition">
@@ -826,7 +840,7 @@ export function DashboardClient({
 
       {/* Multi-Outlet Comparison (When > 1 Outlet Exists) */}
       {outletComparison && outletComparison.length > 1 && (
-        <Card className="bg-surface border-border shadow-xs">
+        <Card className="bg-surface border-border shadow-xs max-md:order-1">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2 gap-2">
             <div>
               <CardTitle className="text-base text-foreground">Outlet Performance Comparison</CardTitle>
@@ -896,7 +910,7 @@ export function DashboardClient({
       )}
 
       {/* Top-Selling Products Grid */}
-      <Card className="bg-surface border-border shadow-xs">
+      <Card className="bg-surface border-border shadow-xs max-md:order-1">
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2 gap-2">
           <div>
             <CardTitle className="text-base text-foreground">Top-Selling Menu Items</CardTitle>
@@ -927,7 +941,7 @@ export function DashboardClient({
       </Card>
 
       {/* Recent Orders Stream */}
-      <Card className="bg-surface border-border shadow-xs">
+      <Card className="bg-surface border-border shadow-xs max-md:order-1">
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-2 gap-2">
           <div>
             <CardTitle className="text-base text-foreground">Live Order Feed</CardTitle>

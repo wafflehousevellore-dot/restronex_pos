@@ -21,6 +21,7 @@ import {
 import { useClerk } from "@clerk/nextjs";
 import { clearRestroNexSessionClient } from "@/lib/client-auth";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { MobileBottomNav } from "@/components/app/MobileBottomNav";
 
 interface StaffShellProps {
   children: React.ReactNode;
@@ -107,6 +108,16 @@ export function StaffShell({
     { label: "Notifications", href: "/staff/notifications", icon: Bell, show: true },
     { label: "My Profile", href: "/staff/profile", icon: User, show: true },
   ].filter((item) => item.show);
+
+  const bottomNavItems = [
+    { label: "Home", href: "/staff/dashboard" },
+    { label: "POS", href: "/staff/pos" },
+    { label: "Orders", href: "/staff/orders" },
+    { label: "Inventory", href: "/staff/inventory" },
+  ].flatMap((tab) => {
+    const allowed = navItems.find((item) => item.href === tab.href);
+    return allowed ? [{ ...tab, icon: allowed.icon }] : [];
+  });
 
   const activeOutlet =
     membership.authorizedOutlets.find((o) => o.id === activeOutletId) ||
@@ -283,9 +294,17 @@ export function StaffShell({
       </header>
 
       {/* Main Page Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
         {children}
       </main>
+
+      <MobileBottomNav
+        items={bottomNavItems}
+        onOpenDrawer={() => {
+          setMobileMenuOpen(true);
+          window.scrollTo({ top: 0 });
+        }}
+      />
     </div>
   );
 }

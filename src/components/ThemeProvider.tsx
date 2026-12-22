@@ -1,7 +1,9 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
+import { useTheme } from "@/components/theme/ThemeProvider";
+import { APP_APPEARANCE_KEY, hasChosenAppearance, resolveAppMode } from "@/lib/app-theme";
 export type {
   AccentPreset,
   AppearanceMode,
@@ -17,10 +19,8 @@ import type {
   UserAppearancePreferences,
 } from "../../packages/shared-types/src";
 
-const STORAGE_KEY = "restronex_appearance";
-
 export const DEFAULT_APPEARANCE: UserAppearancePreferences = {
-  mode: "LIGHT",
+  mode: "DARK",
   accent: "EMERALD",
   density: "COMFORTABLE",
   textScale: "DEFAULT",
@@ -37,66 +37,45 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-function applyDomTheme(prefs: UserAppearancePreferences, resolved: "light" | "dark") {
-  if (typeof document === "undefined") return;
+/** Preferences the user never saved (server or browser defaults) fall back to the dark app theme. */
+function normalizePreferences(raw: Partial<UserAppearancePreferences>): UserAppearancePreferences {
+  return { ...DEFAULT_APPEARANCE, ...raw, mode: resolveAppMode(raw) };
+}
+
+/** Light/dark itself is written to the page by the root ThemeProvider only. */
+function applyDomPreferences(prefs: UserAppearancePreferences) {
   const root = document.documentElement;
-  root.classList.toggle("dark", resolved === "dark");
-  root.classList.toggle("light", resolved === "light");
-  root.dataset.theme = resolved;
   root.dataset.accent = prefs.accent;
   root.dataset.density = prefs.density;
   root.dataset.textScale = prefs.textScale;
-  root.style.colorScheme = resolved;
 }
 
 export function RestroNexThemeProvider({ children }: { children: React.ReactNode }) {
   const { isSignedIn } = useAuth();
+  const { theme: resolvedTheme, setAppMode } = useTheme();
   const [preferences, setPreferences] = useState<UserAppearancePreferences>(() => {
     if (typeof window === "undefined") return DEFAULT_APPEARANCE;
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const raw = window.localStorage.getItem(APP_APPEARANCE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        return { ...DEFAULT_APPEARANCE, ...parsed };
-      }
-      const toggleTheme = window.localStorage.getItem("restronex-theme");
-      if (toggleTheme === "dark") {
-        return { ...DEFAULT_APPEARANCE, mode: "DARK" };
+        return normalizePreferences(JSON.parse(raw));
       }
     } catch {
       // ignore
     }
     return DEFAULT_APPEARANCE;
   });
-  const [systemDark, setSystemDark] = useState<boolean>(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return false;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  });
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    setSystemDark(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, []);
-
-  const resolvedTheme: "light" | "dark" = useMemo(() => {
-    if (preferences.mode === "DARK") return "dark";
-    if (preferences.mode === "LIGHT") return "light";
-    return systemDark ? "dark" : "light";
-  }, [preferences.mode, systemDark]);
-
-  useEffect(() => {
-    applyDomTheme(preferences, resolvedTheme);
+    applyDomPreferences(preferences);
+    setAppMode(preferences.mode);
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+      window.localStorage.setItem(APP_APPEARANCE_KEY, JSON.stringify(preferences));
     } catch {
       // ignore
     }
-  }, [preferences, resolvedTheme]);
+  }, [preferences, setAppMode]);
 
   // Cross-device preference sync when signed in
   useEffect(() => {
@@ -107,12 +86,12 @@ export function RestroNexThemeProvider({ children }: { children: React.ReactNode
         const res = await fetch("/api/user/preferences", { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
-        if (!cancelled && data?.preferences) {
+        if (!cancelled && data?.preferences && hasChosenAppearance(data.preferences.updatedAt)) {
           setPreferences((prev) => {
             const remoteTs = Date.parse(data.preferences.updatedAt || "");
             const localTs = Date.parse(prev.updatedAt || "");
             if (!Number.isNaN(remoteTs) && (Number.isNaN(localTs) || remoteTs >= localTs)) {
-              return data.preferences;
+              return normalizePreferences(data.preferences);
             }
             return prev;
           });
@@ -135,7 +114,7 @@ export function RestroNexThemeProvider({ children }: { children: React.ReactNode
       };
       setPreferences(next);
       try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        window.localStorage.setItem(APP_APPEARANCE_KEY, JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -145,11 +124,12 @@ export function RestroNexThemeProvider({ children }: { children: React.ReactNode
         const res = await fetch("/api/user/preferences", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patch),
+          // Always send the mode: the server would otherwise fill in its own light default.
+          body: JSON.stringify({ mode: next.mode, ...patch }),
         });
         if (res.ok) {
           const data = await res.json();
-          if (data?.preferences) setPreferences(data.preferences);
+          if (data?.preferences) setPreferences(normalizePreferences(data.preferences));
         }
       } finally {
         setSyncing(false);
@@ -160,7 +140,7 @@ export function RestroNexThemeProvider({ children }: { children: React.ReactNode
 
   const resetPreferences = useCallback(async () => {
     await updatePreferences({
-      mode: "LIGHT" as AppearanceMode,
+      mode: "DARK" as AppearanceMode,
       accent: "EMERALD" as AccentPreset,
       density: "COMFORTABLE" as DensityMode,
       textScale: "DEFAULT" as TextScaleMode,

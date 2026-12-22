@@ -12,6 +12,8 @@ export interface POSProductGridProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
+  /** On phones the search box is closed until the header's search button is tapped. */
+  phoneSearchOpen?: boolean;
   className?: string;
 }
 
@@ -52,18 +54,20 @@ const ProductCard = React.memo(function ProductCard({ item, onSelectItem }: Prod
         )}
 
         {/* Veg / Non-Veg Dot Indicator */}
-        <span className="absolute top-1.5 left-1.5 rounded-md bg-surface/90 backdrop-blur-xs p-1 shadow-2xs border border-border">
-          <span
-            className={cn(
-              "block h-2 w-2 rounded-full",
-              item.isVeg ? "bg-emerald-600" : "bg-red-600"
-            )}
-          />
+        <span
+          title={item.isVeg ? "Veg" : "Non-veg"}
+          className={cn(
+            "absolute top-1.5 right-1.5 rounded-[4px] border-[1.5px] bg-white p-[3px] shadow-2xs",
+            item.isVeg ? "border-emerald-600" : "border-red-600"
+          )}
+          data-paper
+        >
+          <span className={cn("block h-1.5 w-1.5 rounded-full", item.isVeg ? "bg-emerald-600" : "bg-red-600")} />
         </span>
 
         {/* Modifiers Badge */}
         {hasAddons && !isSoldOut && (
-          <span className="absolute bottom-1.5 right-1.5 rounded-md bg-primary text-primary-foreground text-[9px] font-bold px-1.5 py-0.5 shadow-2xs">
+          <span className="absolute bottom-1.5 left-1.5 rounded-md bg-primary text-primary-foreground text-[9px] font-bold px-1.5 py-0.5 shadow-2xs">
             Customise
           </span>
         )}
@@ -80,7 +84,7 @@ const ProductCard = React.memo(function ProductCard({ item, onSelectItem }: Prod
 
       {/* Item Metadata */}
       <div className="flex-1 flex flex-col justify-between space-y-1">
-        <div className="font-bold text-xs text-foreground line-clamp-2 leading-tight group-hover:text-primary transition-colors">
+        <div className="font-bold text-sm md:text-xs text-foreground line-clamp-2 leading-tight group-hover:text-primary transition-colors">
           {item.name}
         </div>
 
@@ -90,8 +94,8 @@ const ProductCard = React.memo(function ProductCard({ item, onSelectItem }: Prod
           </span>
 
           {!isSoldOut && (
-            <div className="h-6 w-6 rounded-lg bg-primary/12 group-hover:bg-primary text-primary group-hover:text-primary-foreground flex items-center justify-center transition-colors shadow-2xs">
-              <Plus className="h-3.5 w-3.5" />
+            <div className="h-8 w-8 md:h-7 md:w-7 rounded-full bg-primary group-hover:bg-primary-hover text-primary-foreground flex items-center justify-center transition-colors shadow-2xs">
+              <Plus className="h-4 w-4" />
             </div>
           )}
         </div>
@@ -106,6 +110,7 @@ export function POSProductGrid({
   searchQuery,
   onSearchChange,
   searchInputRef,
+  phoneSearchOpen = false,
   className,
 }: POSProductGridProps) {
   const [visibleCount, setVisibleCount] = React.useState(36);
@@ -122,11 +127,17 @@ export function POSProductGrid({
     <div
       className={cn(
         "flex flex-col h-full bg-surface border border-border rounded-3xl p-4 shadow-2xs overflow-hidden",
+        "max-md:bg-transparent max-md:border-0 max-md:rounded-none max-md:p-0 max-md:shadow-none max-md:overflow-visible",
         className
       )}
     >
       {/* Top Search Toolbar */}
-      <div className="pb-3 border-b border-border flex items-center justify-between gap-3">
+      <div
+        className={cn(
+          "pb-3 border-b border-border flex items-center justify-between gap-3 max-md:border-0",
+          !phoneSearchOpen && !searchQuery && "max-md:hidden"
+        )}
+      >
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
@@ -135,7 +146,7 @@ export function POSProductGrid({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search items by name or code... (Press F1 or /)"
-            className="w-full h-10 rounded-2xl border border-border bg-background pl-9 pr-14 text-sm text-foreground placeholder-[#A0ACA5] focus:outline-none focus:border-primary focus:bg-surface focus:ring-2 focus:ring-primary/15 transition"
+            className="w-full h-10 rounded-2xl border border-border bg-background pl-9 pr-14 text-base md:text-sm text-foreground placeholder-[#A0ACA5] focus:outline-none focus:border-primary focus:bg-surface focus:ring-2 focus:ring-primary/15 transition"
           />
           <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground bg-surface border border-border rounded-md pointer-events-none">
             F1
@@ -148,7 +159,7 @@ export function POSProductGrid({
       </div>
 
       {/* Product Tiles Scrollable Grid */}
-      <div className="flex-1 overflow-y-auto pt-3 scrollbar-thin">
+      <div className="flex-1 overflow-y-auto pt-3 scrollbar-thin max-md:overflow-visible max-md:pt-0">
         {items.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center p-8 text-center text-muted-foreground">
             <div className="h-12 w-12 rounded-2xl bg-surface flex items-center justify-center text-muted-foreground mb-3">

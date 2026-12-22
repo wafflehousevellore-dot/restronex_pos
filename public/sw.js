@@ -7,13 +7,18 @@
  * or private tenant records in public cache storage.
  */
 
-const CACHE_VERSION = "restronex-v1.2.1";
+// Every deployment serves a different sw-version.js. Browsers compare imported scripts byte for
+// byte, so each release installs a new worker and clears the previous release's cache.
+importScripts("/sw-version.js");
+const CACHE_VERSION = `v2-${self.RESTRONEX_BUILD || "dev"}`;
 const STATIC_CACHE_NAME = `restronex-static-${CACHE_VERSION}`;
 
 // Pre-cached critical static shell assets
 const STATIC_ASSETS = [
   "/icon-192.png",
   "/icon-512.png",
+  "/icon-maskable-192.png",
+  "/icon-maskable-512.png",
   "/apple-touch-icon.png",
   "/favicon.ico",
   "/logo.png",
@@ -25,9 +30,13 @@ self.addEventListener("install", (event) => {
     caches
       .open(STATIC_CACHE_NAME)
       .then((cache) =>
-        Promise.allSettled(STATIC_ASSETS.map((asset) => cache.add(asset)))
+        // "reload" bypasses the HTTP cache, so a new release never stores the old icons again
+        Promise.allSettled(
+          STATIC_ASSETS.map((asset) => cache.add(new Request(asset, { cache: "reload" })))
+        )
       )
-      .then(() => self.skipWaiting())
+  // No skipWaiting() here: the new worker waits until the user accepts "Update & Reload" (or closes
+  // every window), so a bill in progress is never interrupted and the reload really loads the update.
   );
 });
 
@@ -85,13 +94,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static Assets (_next/static, images, fonts): Cache-first with network fallback
+  // Cache-first, for an explicit list only: build files (content-hashed) and our own public artwork.
+  // Anything else, including any image or file belonging to a restaurant, always goes to the network.
   if (
     url.pathname.startsWith("/_next/static/") ||
-    url.pathname.match(/\.(png|jpg|jpeg|svg|gif|webp|woff2|woff|ttf|css)$/)
+    url.pathname.startsWith("/images/") ||
+    STATIC_ASSETS.includes(url.pathname)
   ) {
     event.respondWith(
-      caches.match(request).then((cachedResponse) => {
+      caches.match(request, { cacheName: STATIC_CACHE_NAME }).then((cachedResponse) => {
         if (cachedResponse) return cachedResponse;
         return fetch(request).then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
@@ -113,9 +124,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(request)
       .then((networkResponse) => networkResponse)
-      .catch(async (err) => {
-        const cached = await caches.match(request);
-        if (cached) return cached;
+      .catch((err) => {
         if (request.signal && request.signal.aborted) throw err;
         // Offline placeholder or fallback
         return new Response(
@@ -125,11 +134,11 @@ self.addEventListener("fetch", (event) => {
               <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
               <title>RestroNex — Offline</title>
               <style>
-                body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #F8FAF9; color: #172B25; padding: 2rem; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80vh; }
-                .card { background: white; border: 1px solid #E5EBE7; border-radius: 1.5rem; padding: 2rem; max-width: 400px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
-                h1 { font-size: 1.25rem; font-weight: 800; margin-bottom: 0.5rem; color: #172B25; }
-                p { font-size: 0.875rem; color: #718078; line-height: 1.5; margin-bottom: 1.5rem; }
-                button { background: #16845B; color: white; border: none; font-weight: 700; font-size: 0.875rem; padding: 0.75rem 1.5rem; border-radius: 0.75rem; cursor: pointer; }
+                body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0F1014; color: #F6F7F9; padding: 2rem; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80vh; }
+                .card { background: #1A1D22; border: 1px solid #2D3138; border-radius: 1.5rem; padding: 2rem; max-width: 400px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+                h1 { font-size: 1.25rem; font-weight: 800; margin-bottom: 0.5rem; color: #F6F7F9; }
+                p { font-size: 0.875rem; color: #A6ABB4; line-height: 1.5; margin-bottom: 1.5rem; }
+                button { background: #F4562F; color: white; border: none; font-weight: 700; font-size: 0.875rem; padding: 0.75rem 1.5rem; border-radius: 0.75rem; cursor: pointer; }
               </style>
             </head>
             <body>

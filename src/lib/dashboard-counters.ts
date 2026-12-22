@@ -10,6 +10,8 @@ export interface DashboardCounters {
   cancelledOrders: number;
   activeKdsTickets: number;
   urgentKdsTickets: number;
+  occupiedTables: number;
+  totalTables: number;
 }
 
 /**
@@ -55,7 +57,11 @@ export async function getDashboardCounters(
       (SELECT COUNT(*)::int AS "activeKdsTickets",
               COUNT(*) FILTER (WHERE "createdAt" <= ${utc(args.urgentCutoff)})::int AS "urgentKdsTickets"
          FROM "KitchenTicket"
-        WHERE ${scope} AND "status" IN ('NEW', 'PREPARING', 'RECEIVED')) kds
+        WHERE ${scope} AND "status" IN ('NEW', 'PREPARING', 'RECEIVED')) kds,
+      (SELECT COUNT(*) FILTER (WHERE "status" IN ('OCCUPIED', 'BILLING', 'BILLED'))::int AS "occupiedTables",
+              COUNT(*)::int AS "totalTables"
+         FROM "Table"
+        WHERE ${scope}) floor
   `;
   return row;
 }

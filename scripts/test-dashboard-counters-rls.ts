@@ -42,6 +42,11 @@ async function main() {
         ('a1','ta','A1','a1','x','x','1','ACTIVE',NOW()), ('a2','ta','A2','a2','x','x','1','ACTIVE',NOW()), ('b1','tb','B1','b1','x','x','1','ACTIVE',NOW());
     `);
 
+    await admin.query(`
+      INSERT INTO "Table" (id, "tenantId", "outletId", number, status) VALUES
+        ('t1','ta','a1','1','OCCUPIED'), ('t2','ta','a1','2','AVAILABLE'), ('t3','ta','a2','1','BILLING'), ('t4','tb','b1','1','OCCUPIED');
+    `);
+
     const adminPrisma = new PrismaClient({ adapter: new PrismaPg(admin) });
     const now = Date.UTC(2026, 11, 22, 9, 0, 0);
     const hour = 3_600_000;
@@ -93,6 +98,8 @@ async function main() {
           }),
           activeKdsTickets: await tx.kitchenTicket.count({ where: kds }),
           urgentKdsTickets: await tx.kitchenTicket.count({ where: { ...kds, createdAt: { lte: range.urgentCutoff } } }),
+          occupiedTables: await tx.table.count({ where: { ...base, status: { in: ["OCCUPIED", "BILLING", "BILLED"] } } }),
+          totalTables: await tx.table.count({ where: base }),
         };
         assert.ok(Object.values(expected).every((v) => v > 0), `fixture covers every counter: ${JSON.stringify(expected)}`);
         assert.deepEqual(await getDashboardCounters(tx, { tenantId: "ta", outletId, ...range }), expected);

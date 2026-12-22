@@ -24,6 +24,11 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
 
+  --color-primary-text: var(--primary-text);
+  --color-success-text: var(--success-text);
+  --color-warning-text: var(--warning-text);
+  --color-destructive-text: var(--destructive-text);
+
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
 
@@ -67,6 +72,7 @@
   --primary: #D93627;
   --primary-hover: #C52F23;
   --primary-foreground: #FFFFFF;
+  --primary-text: var(--primary);
   --accent: #F2A23A;
   --accent-foreground: #202329;
 
@@ -159,6 +165,37 @@
   --shadow-3d-md-val: 0 6px 16px -3px rgba(0, 0, 0, 0.42), 0 2px 5px -1px rgba(0, 0, 0, 0.28);
   --shadow-3d-lg-val: 0 14px 32px -6px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
   --inner-highlight: rgba(255, 255, 255, 0.05);
+}
+
+/* Signed-in app and sign-in screens: near-black, charcoal cards, orange-red accent. The website
+   keeps the .dark palette above. data-screen is set in src/lib/app-theme.ts. */
+.dark[data-screen="app"] {
+  --background: #0F1014;
+  --surface: #1A1D22;
+  --surface-secondary: #22262C;
+  --surface-elevated: #2B2F36;
+  --sidebar: #0B0C10;
+
+  --primary: #F4562F;
+  --primary-hover: #DD4722;
+  --primary-foreground: #FFFFFF;
+  --primary-text: #FF7A57;
+  --accent: #F5A022;
+
+  --foreground: #F6F7F9;
+  --muted-foreground: #A6ABB4;
+  --border: #2D3138;
+  --focus-ring: #F4562F;
+
+  --success: #1B7F3C;
+  --success-foreground: #FFFFFF;
+  --success-text: #4CC97B;
+  --warning: #F5A022;
+  --warning-foreground: #1A1206;
+  --warning-text: #F7B24A;
+  --destructive: #C8323A;
+  --destructive-foreground: #FFFFFF;
+  --destructive-text: #FF7D80;
 }
 
 * {
@@ -377,4 +414,57 @@ body {
     size: auto;
     margin: 0;
   }
+}
+
+/* Clerk's form on the sign-in screens. Clerk's own styles sit outside Tailwind's layers and would
+   override utility classes, so these are plain rules. */
+.auth-screen .cl-rootBox,
+.auth-screen .cl-cardBox {
+  width: 100%;
+  max-width: none;
+}
+.auth-screen :is(.cl-cardBox, .cl-card, .cl-footer) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* Room for the focus rings of the full-width fields */
+.auth-screen .cl-card {
+  padding: 4px;
+  margin: 0;
+}
+/* The page title already says this. Later steps keep Clerk's header: it says where the code went. */
+.auth-screen :is(.cl-signIn-start, .cl-signUp-start) .cl-header {
+  display: none;
+}
+.auth-screen .cl-formFieldInput {
+  min-height: 48px;
+  font-size: 16px; /* smaller text makes iPhones zoom in on focus */
+  background: var(--surface);
+}
+.auth-screen .cl-formButtonPrimary {
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  box-shadow: none;
+}
+.auth-screen .cl-formButtonPrimary:hover {
+  background: var(--primary-hover);
+}
+.auth-screen .cl-socialButtonsBlockButton {
+  min-height: 48px;
+  background: #ffffff;
+}
+.auth-screen .cl-socialButtonsBlockButton:hover {
+  background: #ececec;
+}
+.auth-screen .cl-socialButtonsBlockButtonText {
+  color: #1f1f1f;
+  font-weight: 600;
+}
+.auth-screen .cl-footerActionLink {
+  color: var(--primary-text);
 }

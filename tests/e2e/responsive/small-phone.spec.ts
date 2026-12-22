@@ -13,7 +13,7 @@ test.describe("Small phone web layout", () => {
       await page.setViewportSize({ width: 320, height: 568 });
       await page.goto("/app/dashboard", { waitUntil: "load" });
       const nav = page.locator("nav").filter({ hasText: "More" });
-      for (const name of ["Home", "POS", "Orders", "Stock"]) {
+      for (const name of ["Home", "POS", "Orders", "Inventory"]) {
         const box = await nav.getByRole("link", { name: new RegExp(`^${name}`) }).boundingBox();
         expect(box, `${name} tab visible`).not.toBeNull();
         expect(box!.height).toBeGreaterThanOrEqual(44);

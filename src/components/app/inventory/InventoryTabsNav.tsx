@@ -17,6 +17,7 @@ import {
 export type InventoryTabType =
   | "STOCK"
   | "LOW_STOCK"
+  | "IN_OUT"
   | "BULK_SALES"
   | "RECIPES"
   | "PURCHASES"

@@ -29,6 +29,9 @@ import {
   Clock,
   Keyboard,
   Layers,
+  MoreVertical,
+  Search,
+  ShoppingCart,
   FileText,
   Trash2,
   Minus,
@@ -51,6 +54,7 @@ import {
   resolvePrintableReceiptHeader,
 } from "@/lib/receipt-display";
 import { normalizeValidUpiVpa } from "@/lib/upi";
+import { PhoneHeader, PhoneSelect, phoneIconButton } from "@/components/app/phone/PhoneUI";
 import { POSCategoryNav } from "./pos/POSCategoryNav";
 import { POSProductGrid } from "./pos/POSProductGrid";
 import { POSCustomiseModal } from "./pos/POSCustomiseModal";
@@ -239,6 +243,9 @@ export default function POSClient({
   const [items] = useState<MenuItem[]>(initialItems);
   const [tables] = useState<Table[]>(initialTables);
   const [outlets] = useState<Outlet[]>(initialOutlets);
+  // Phone layout: search and the printer/held/recent tools open from the header buttons
+  const [phoneSearchOpen, setPhoneSearchOpen] = useState(false);
+  const [phoneToolsOpen, setPhoneToolsOpen] = useState(false);
   const [selectedOutlet, setSelectedOutlet] = useState<string>(
     initialSelectedOutletId && initialOutlets.some((o) => o.id === initialSelectedOutletId)
       ? initialSelectedOutletId
@@ -1229,12 +1236,54 @@ export default function POSClient({
   };
 
   return (
-    <div className="space-y-4 text-[#172B25] min-w-0 max-w-full overflow-x-hidden">
+    <div
+      className={cn(
+        "space-y-4 text-[#172B25] min-w-0 max-w-full overflow-x-clip",
+        // Room for the cart bar, so the last row of items can still be tapped
+        cart.length > 0 && "max-md:pb-16"
+      )}
+    >
+      <PhoneHeader
+        title="POS"
+        picker={<PhoneSelect label="Outlet" value={selectedOutlet} options={outlets} onChange={setSelectedOutlet} />}
+      >
+        <button
+          type="button"
+          aria-label="Search menu"
+          aria-expanded={phoneSearchOpen}
+          className={cn(phoneIconButton, phoneSearchOpen && "border-primary text-primary-text")}
+          onClick={() => {
+            if (phoneSearchOpen) setProductSearchQuery("");
+            else requestAnimationFrame(() => searchInputRef.current?.focus());
+            setPhoneSearchOpen(!phoneSearchOpen);
+          }}
+        >
+          <Search className="h-4.5 w-4.5" />
+        </button>
+        <button
+          type="button"
+          aria-label="More actions"
+          aria-expanded={phoneToolsOpen}
+          className={cn(phoneIconButton, phoneToolsOpen && "border-primary text-primary-text")}
+          onClick={() => setPhoneToolsOpen(!phoneToolsOpen)}
+        >
+          <MoreVertical className="h-4.5 w-4.5" />
+          {heldOrders.length > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary" />
+          )}
+        </button>
+      </PhoneHeader>
+
       {/* Top POS Action & Status Bar */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 min-w-0">
+      <div
+        className={cn(
+          "rounded-2xl border border-[#E5EBE7] bg-white p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3 min-w-0",
+          !phoneToolsOpen && "max-md:hidden"
+        )}
+      >
         {/* Left: Outlet & Table Context */}
         <div className="flex items-center gap-2.5 flex-wrap min-w-0 max-w-full">
-          <div className="flex items-center gap-1.5 font-bold text-sm text-[#172B25] min-w-0 max-w-full">
+          <div className="max-md:hidden flex items-center gap-1.5 font-bold text-sm text-[#172B25] min-w-0 max-w-full">
             <span className="shrink-0">Terminal</span>
             <span className="text-xs text-[#718078] shrink-0">•</span>
             <select
@@ -1298,7 +1347,7 @@ export default function POSClient({
           <button
             type="button"
             onClick={() => setShowShortcutsModal(true)}
-            className="p-1.5 rounded-xl border border-[#E5EBE7] text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] transition"
+            className="max-md:hidden p-1.5 rounded-xl border border-[#E5EBE7] text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] transition"
             title="Keyboard shortcuts (?)"
           >
             <Keyboard className="h-4 w-4" />
@@ -1329,7 +1378,7 @@ export default function POSClient({
       )}
 
       {/* Main Three-Panel Desktop POS Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[210px_1fr_400px] xl:grid-cols-[230px_1fr_420px] gap-4 h-[calc(100vh-190px)] min-h-[640px]">
+      <div className="grid grid-cols-1 lg:grid-cols-[210px_1fr_400px] xl:grid-cols-[230px_1fr_420px] gap-4 h-[calc(100vh-190px)] min-h-[640px] max-md:h-auto max-md:min-h-0">
         {/* PANEL 1: Category Navigation & Diet Filters */}
         <div className="h-full hidden md:block">
           <POSCategoryNav
@@ -1347,18 +1396,18 @@ export default function POSClient({
         {/* PANEL 2: Product Cards Grid & Mobile Categories */}
         <div className="h-full flex flex-col gap-2 min-h-0">
           {/* Mobile Categories Horizontal Scroller (<md) */}
-          <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none shrink-0">
+          <div className="-mx-3 px-3 flex md:hidden items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] shrink-0">
             <button
               type="button"
               onClick={() => setSelectedCategory("All")}
               className={cn(
-                "px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition shrink-0 select-none",
+                "min-h-10 px-4 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0 select-none",
                 selectedCategory === "All"
                   ? "bg-[#16845B] text-white shadow-2xs"
                   : "bg-white border border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
               )}
             >
-              All ({items.length})
+              All
             </button>
             {categories.map((c) => (
               <button
@@ -1366,13 +1415,13 @@ export default function POSClient({
                 type="button"
                 onClick={() => setSelectedCategory(c.id)}
                 className={cn(
-                  "px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition shrink-0 select-none",
+                  "min-h-10 px-4 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0 select-none",
                   selectedCategory === c.id
                     ? "bg-[#16845B] text-white shadow-2xs"
                     : "bg-white border border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
                 )}
               >
-                {c.name} ({c.count})
+                {c.name}
               </button>
             ))}
           </div>
@@ -1384,12 +1433,13 @@ export default function POSClient({
               searchQuery={productSearchQuery}
               onSearchChange={setProductSearchQuery}
               searchInputRef={searchInputRef}
+              phoneSearchOpen={phoneSearchOpen}
             />
           </div>
         </div>
 
         {/* PANEL 3: Current Order (Cart & Checkout) */}
-        <div className="h-full flex flex-col bg-white border border-[#E5EBE7] rounded-3xl p-4 shadow-2xs overflow-hidden">
+        <div className="h-full flex max-md:hidden flex-col bg-white border border-[#E5EBE7] rounded-3xl p-4 shadow-2xs overflow-hidden">
           {/* Order Header: Type & Table */}
           <div className="pb-3 border-b border-[#E5EBE7] space-y-2.5 shrink-0">
             {/* Order Type Tabs */}
@@ -1670,27 +1720,19 @@ export default function POSClient({
 
       {/* Mobile Floating Cart Summary Pill (Phones & Tablets) */}
       {cart.length > 0 && !showMobileCartDrawer && (
-        <div className="fixed bottom-20 left-3 right-3 z-40 lg:hidden">
+        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 lg:hidden">
           <button
             type="button"
             onClick={() => setShowMobileCartDrawer(true)}
-            className="w-full bg-[#16845B] hover:bg-[#116B49] text-white rounded-2xl p-3 shadow-xl flex items-center justify-between font-bold text-xs active:scale-[0.99] transition duration-150 border border-emerald-400/30 backdrop-blur-md cursor-pointer"
+            aria-label={`View Cart: ${totalCartCount} ${totalCartCount === 1 ? "item" : "items"}, ${formatINR(grandTotalPaise)}`}
+            className="w-full min-h-13 bg-primary hover:bg-primary-hover text-primary-foreground rounded-2xl px-4 shadow-xl flex items-center gap-3 font-bold text-sm active:scale-[0.99] transition cursor-pointer"
           >
-            <div className="flex items-center gap-2.5">
-              <div className="h-7 w-7 rounded-xl bg-white/20 flex items-center justify-center text-xs font-black">
-                {totalCartCount}
-              </div>
-              <div className="text-left">
-                <span className="block text-[10px] font-normal text-emerald-100">
-                  {totalCartCount} {totalCartCount === 1 ? "item" : "items"} in cart
-                </span>
-                <span className="text-sm font-black tracking-tight">{formatINR(grandTotalPaise)}</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 bg-white text-[#16845B] px-3.5 py-1.5 rounded-xl font-bold shadow-xs">
-              <span>View Cart & Pay</span>
-              <ChevronRight className="h-4 w-4" />
-            </div>
+            <ShoppingCart className="h-5 w-5" />
+            <span>
+              {totalCartCount} {totalCartCount === 1 ? "item" : "items"}
+            </span>
+            <span className="ml-auto text-base font-extrabold tabular-nums">{formatINR(grandTotalPaise)}</span>
+            <ChevronRight className="h-5 w-5" />
           </button>
         </div>
       )}

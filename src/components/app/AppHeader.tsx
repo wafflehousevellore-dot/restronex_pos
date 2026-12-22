@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { UserButton, OrganizationSwitcher, useClerk } from "@clerk/nextjs";
+import { OrganizationSwitcher } from "@clerk/nextjs";
 import {
   Menu,
   ShoppingCart,
@@ -11,12 +11,13 @@ import {
   Sparkles,
   CheckCircle2,
   Store,
-  LogOut,
 } from "lucide-react";
 import { OutletSwitcher, OutletItem } from "@/components/ui/outlet-switcher";
 import { Breadcrumbs, BreadcrumbItem } from "@/components/ui/breadcrumbs";
-import { clearRestroNexSessionClient } from "@/lib/client-auth";
+import { AccountButton } from "./AccountButton";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { useRestroNexTheme } from "@/components/ThemeProvider";
+import { cn } from "@/lib/utils";
 
 export interface AppHeaderProps {
   onOpenMobile: () => void;
@@ -50,20 +51,27 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   return items;
 }
 
+/** These screens have their own compact header on phones (see components/app/phone). */
+const PHONE_HEADER_ROUTES = ["/app/dashboard", "/app/pos", "/app/orders", "/app/inventory"];
+
+function InAppThemeToggle() {
+  const { updatePreferences } = useRestroNexTheme();
+  return (
+    <ThemeToggle
+      compact
+      onSelect={(theme) => void updatePreferences({ mode: theme === "dark" ? "DARK" : "LIGHT" })}
+    />
+  );
+}
+
 export function AppHeader({
   onOpenMobile,
   tenant,
   outlet,
 }: AppHeaderProps) {
   const pathname = usePathname();
-  const { signOut } = useClerk();
   const breadcrumbItems = React.useMemo(() => buildBreadcrumbs(pathname), [pathname]);
   const [showNotifications, setShowNotifications] = React.useState(false);
-
-  async function handleOwnerSignOut() {
-    await clearRestroNexSessionClient();
-    await signOut({ redirectUrl: "/login" });
-  }
 
   const outlets: OutletItem[] = (tenant?.outlets || [])
     .filter((o: any) => o.status !== "INACTIVE")
@@ -76,7 +84,12 @@ export function AppHeader({
     }));
 
   return (
-    <header className="sticky top-0 z-20 h-[68px] flex items-center justify-between gap-3 border-b border-border bg-surface/95 backdrop-blur-md px-4 sm:px-6 shadow-3d-sm">
+    <header
+      className={cn(
+        PHONE_HEADER_ROUTES.includes(pathname) && "max-md:hidden",
+        "sticky top-0 z-20 h-[68px] flex items-center justify-between gap-3 border-b border-border bg-surface/95 backdrop-blur-md px-4 sm:px-6 shadow-3d-sm"
+      )}
+    >
       {/* Left: Hamburger & Breadcrumbs */}
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <button
@@ -115,7 +128,7 @@ export function AppHeader({
 
       {/* Right: Outlet Switcher, Theme Toggle, Notifications, Actions, User */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        <ThemeToggle compact />
+        <InAppThemeToggle />
         {/* Outlet Switcher */}
         {outlets.length > 0 && (
           <div className="hidden md:block">
@@ -200,24 +213,7 @@ export function AppHeader({
           <span className="sm:hidden">POS</span>
         </Link>
 
-        {/* Clerk User Button */}
-        <UserButton
-          appearance={{
-            elements: {
-              userButtonAvatarBox: "h-8 w-8 rounded-full border border-border",
-              userButtonPopoverActionButton__signOut: { display: "none" },
-              userButtonPopoverActionButton__signOutAll: { display: "none" },
-            },
-          }}
-        >
-          <UserButton.MenuItems>
-            <UserButton.Action
-              label="Sign out"
-              labelIcon={<LogOut className="h-4 w-4" />}
-              onClick={() => void handleOwnerSignOut()}
-            />
-          </UserButton.MenuItems>
-        </UserButton>
+        <AccountButton />
       </div>
     </header>
   );

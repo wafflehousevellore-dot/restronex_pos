@@ -1,9 +1,8 @@
 "use client";
-import { PageShell } from "@/components/marketing/PageShell";
+import { AuthScreen, authAppearance } from "@/components/auth/AuthScreen";
 import { SignIn as ClerkSignIn } from "@clerk/nextjs";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Building2, UtensilsCrossed } from "lucide-react";
 
 export default function SignInPage() {
   const [planInfo, setPlanInfo] = useState<{ plan: string | null; cycle: string | null; next: string | null }>({
@@ -29,48 +28,39 @@ export default function SignInPage() {
   }, []);
 
   return (
-    <PageShell title="Sign in to RestroNex" subtitle="Select your role to access your workspace." badge="Sign In • RestroNex">
-      {/* Role Switcher */}
-      <div className="max-w-md mx-auto mb-6 p-1.5 bg-[#F0F4F1] rounded-2xl flex items-center border border-[#E0E8E3]">
-        <div className="flex-1 py-2 px-3 text-center rounded-xl bg-white shadow-xs text-xs font-bold text-[#16845B] flex items-center justify-center gap-1.5">
-          <Building2 className="w-3.5 h-3.5" />
-          Restaurant Owner
-        </div>
-        <Link
-          href="/staff/login"
-          className="flex-1 py-2 px-3 text-center rounded-xl text-xs font-semibold text-[#718078] hover:text-[#172B25] hover:bg-white/60 transition flex items-center justify-center gap-1.5"
-        >
-          <UtensilsCrossed className="w-3.5 h-3.5 text-[#718078]" />
-          Staff Portal →
-        </Link>
-      </div>
-
-      {planInfo.plan && (
-        <div className="max-w-md mx-auto mb-4 rounded-2xl border border-[#16845B]/20 bg-[#E8F5EE] p-3 text-sm text-[#172B25] font-medium">
-          Selected <b className="text-[#16845B]">{planInfo.plan}</b> • {planInfo.cycle} preserved → checkout.{" "}
-          <Link href="/pricing" className="underline font-semibold text-[#16845B]">
-            Change
+    <AuthScreen
+      title="Welcome Back"
+      subtitle="Sign in to your restaurant"
+      notice={
+        planInfo.plan && (
+          <div className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm text-foreground">
+            Your <b className="capitalize">{planInfo.plan}</b> plan ({(planInfo.cycle || "MONTHLY").toLowerCase()}) is saved for
+            checkout.{" "}
+            <Link href="/pricing" className="font-semibold text-primary-text underline">
+              Change
+            </Link>
+          </div>
+        )
+      }
+      footer={
+        <>
+          Kitchen or restaurant staff?{" "}
+          <Link href="/staff/login" className="font-semibold text-primary-text hover:underline">
+            Staff sign in
           </Link>
-        </div>
-      )}
-      <div className="flex justify-center">
-        <ClerkSignIn
-          routing="path"
-          path="/sign-in"
-          signUpUrl={`/sign-up?plan=${planInfo.plan || ""}&cycle=${planInfo.cycle || ""}&next=${encodeURIComponent(
-            planInfo.next || "/app/auth-callback"
-          )}`}
-          forceRedirectUrl={planInfo.next || "/app/auth-callback"}
-          fallbackRedirectUrl="/app/auth-callback"
-        />
-      </div>
-
-      <div className="max-w-md mx-auto mt-6 text-center text-xs text-[#718078]">
-        Are you a kitchen employee or POS cashier?{" "}
-        <Link href="/staff/login" className="font-semibold text-[#16845B] hover:underline">
-          Go to Staff Login
-        </Link>
-      </div>
-    </PageShell>
+        </>
+      }
+    >
+      <ClerkSignIn
+        routing="path"
+        path="/sign-in"
+        signUpUrl={`/sign-up?plan=${planInfo.plan || ""}&cycle=${planInfo.cycle || ""}&next=${encodeURIComponent(
+          planInfo.next || "/app/auth-callback"
+        )}`}
+        forceRedirectUrl={planInfo.next || "/app/auth-callback"}
+        fallbackRedirectUrl="/app/auth-callback"
+        appearance={authAppearance}
+      />
+    </AuthScreen>
   );
 }

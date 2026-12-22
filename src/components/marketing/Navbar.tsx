@@ -163,7 +163,10 @@ export default function Navbar() {
 
           {/* Mobile & Tablet actions & toggle */}
           <div className="flex xl:hidden items-center gap-2">
-            <ThemeToggle compact />
+            {/* No room next to Install App on the narrowest phones: it is in the menu there */}
+            <div className="max-[399px]:hidden">
+              <ThemeToggle compact />
+            </div>
             <InstallAppButton variant="mobile-bar" />
             <button
               className="rounded-xl p-2.5 text-foreground hover:bg-background transition-colors"
@@ -237,6 +240,9 @@ export default function Navbar() {
                 Get Started Free
               </Link>
               <InstallAppButton variant="drawer" onAction={() => setOpen(false)} />
+              <div className="min-[400px]:hidden">
+                <ThemeToggle />
+              </div>
             </div>
           </div>
         </div>

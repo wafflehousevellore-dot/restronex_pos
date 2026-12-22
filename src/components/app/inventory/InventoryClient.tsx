@@ -17,6 +17,9 @@ import { InventoryMetricsCards } from "./InventoryMetricsCards";
 import { InventoryTabsNav, InventoryTabType } from "./InventoryTabsNav";
 import { IngredientsTable } from "./IngredientsTable";
 import { IngredientModal } from "./IngredientModal";
+import { cn } from "@/lib/utils";
+import { PhoneChips, PhoneHeader, PhoneSelect, phoneIconButton } from "@/components/app/phone/PhoneUI";
+import { PhoneStockList, StockMovementList } from "@/components/app/phone/PhoneStock";
 
 const TabLoadingSkeleton = () => (
   <div className="rounded-3xl border border-[#292E3A] bg-[#12141C] p-8 text-center min-h-[300px] flex items-center justify-center animate-pulse">
@@ -34,18 +37,42 @@ const InventoryReportsView = dynamic(() => import("./InventoryReportsView").then
 const StockTransfersPanel = dynamic(() => import("./StockTransfersPanel").then(m => m.StockTransfersPanel), { ssr: false, loading: TabLoadingSkeleton });
 const LowStockAlertsPanel = dynamic(() => import("./LowStockAlertsPanel").then(m => m.LowStockAlertsPanel), { ssr: false, loading: TabLoadingSkeleton });
 
+const INVENTORY_TABS: InventoryTabType[] = [
+  "STOCK",
+  "LOW_STOCK",
+  "IN_OUT",
+  "BULK_SALES",
+  "PURCHASES",
+  "RECIPES",
+  "TRANSFERS",
+  "SUPPLIERS",
+  "REPORTS",
+];
+
+const PHONE_TABS = [
+  { id: "STOCK", label: "Stock" },
+  { id: "IN_OUT", label: "In / Out" },
+  { id: "SUPPLIERS", label: "Suppliers" },
+  { id: "LOW_STOCK", label: "Alerts" },
+  { id: "PURCHASES", label: "Purchases" },
+  { id: "TRANSFERS", label: "Transfers" },
+  { id: "RECIPES", label: "Recipes" },
+  { id: "BULK_SALES", label: "Bulk sales" },
+  { id: "REPORTS", label: "Ledger" },
+];
+
 export function InventoryClient() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<InventoryTabType>(() => {
-    if (tabParam && ["STOCK", "LOW_STOCK", "BULK_SALES", "PURCHASES", "RECIPES", "TRANSFERS", "SUPPLIERS", "REPORTS"].includes(tabParam)) {
+    if (tabParam && INVENTORY_TABS.includes(tabParam as InventoryTabType)) {
       return tabParam as InventoryTabType;
     }
     return "STOCK";
   });
 
   useEffect(() => {
-    if (tabParam && ["STOCK", "BULK_SALES", "PURCHASES", "RECIPES", "TRANSFERS", "SUPPLIERS", "REPORTS"].includes(tabParam)) {
+    if (tabParam && INVENTORY_TABS.includes(tabParam as InventoryTabType)) {
       setActiveTab(tabParam as InventoryTabType);
     }
   }, [tabParam]);
@@ -309,8 +336,22 @@ export function InventoryClient() {
     setShowAdjustmentModal(true);
   };
 
+  const openAddStock = () => {
+    setAdjustmentItem(null);
+    setAdjustmentAction("RESTOCK");
+    setShowAdjustmentModal(true);
+  };
+  const openNewItem = () => {
+    setEditingItem(null);
+    setShowItemModal(true);
+  };
+  const openEditItem = (item: any) => {
+    setEditingItem(item);
+    setShowItemModal(true);
+  };
+
   return (
-    <div className="space-y-6 text-[#F3F4F6] pb-12">
+    <div className="space-y-4 md:space-y-6 text-[#F3F4F6] pb-12">
       {/* Toast Notification */}
       {toast && (
         <div
@@ -324,8 +365,35 @@ export function InventoryClient() {
         </div>
       )}
 
+      <PhoneHeader
+        title="Inventory"
+        picker={
+          outlets.length > 0 && (
+            <PhoneSelect
+              label="Outlet"
+              value={selectedOutlet}
+              options={outlets.length > 1 ? [{ id: "ALL", name: "All outlets" }, ...outlets] : outlets}
+              onChange={setSelectedOutlet}
+            />
+          )
+        }
+      >
+        <button type="button" aria-label="Refresh stock levels" className={phoneIconButton} onClick={loadData}>
+          <RefreshCw className="h-4.5 w-4.5" />
+        </button>
+        <button type="button" aria-label="New ingredient" className={phoneIconButton} onClick={openNewItem}>
+          <Plus className="h-5 w-5" />
+        </button>
+      </PhoneHeader>
+      <PhoneChips
+        label="Inventory section"
+        chips={PHONE_TABS}
+        active={activeTab}
+        onSelect={(id) => setActiveTab(id as InventoryTabType)}
+      />
+
       {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="max-md:hidden flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-black tracking-tight text-[#F3F4F6]">
@@ -370,21 +438,17 @@ export function InventoryClient() {
       </div>
 
       {/* KPI Summary Cards */}
-      <InventoryMetricsCards metrics={metrics} />
+      <div className={cn(activeTab !== "REPORTS" && "max-md:hidden")}>
+        <InventoryMetricsCards metrics={metrics} />
+      </div>
 
       {/* Navigation Tabs Bar */}
+      <div className="max-md:hidden">
       <InventoryTabsNav
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        onOpenAddIngredient={() => {
-          setEditingItem(null);
-          setShowItemModal(true);
-        }}
-        onOpenAdjustment={() => {
-          setAdjustmentItem(null);
-          setAdjustmentAction("RESTOCK");
-          setShowAdjustmentModal(true);
-        }}
+        onOpenAddIngredient={openNewItem}
+        onOpenAdjustment={openAddStock}
         onOpenTransfer={() => setShowTransferModal(true)}
         itemsCount={items.length}
         lowStockCount={metrics.lowStockCount + metrics.outOfStockCount}
@@ -392,19 +456,46 @@ export function InventoryClient() {
         posCount={metrics.pendingPurchaseOrders}
         suppliersCount={suppliers.length}
       />
+      </div>
 
       {/* Active Tab View */}
       {activeTab === "STOCK" && (
-        <IngredientsTable
-          items={items}
-          onQuickRestock={handleQuickRestock}
-          onQuickWaste={handleQuickWaste}
-          onEditItem={(item) => {
-            setEditingItem(item);
-            setShowItemModal(true);
-          }}
-          onDeleteItem={handleDeleteItem}
-        />
+        <>
+          <div className="max-md:hidden">
+            <IngredientsTable
+              items={items}
+              onQuickRestock={handleQuickRestock}
+              onQuickWaste={handleQuickWaste}
+              onEditItem={openEditItem}
+              onDeleteItem={handleDeleteItem}
+            />
+          </div>
+          <div className="md:hidden">
+            <PhoneStockList
+              items={items}
+              loading={loading}
+              onRestock={handleQuickRestock}
+              onWaste={handleQuickWaste}
+              onEdit={openEditItem}
+              onDelete={handleDeleteItem}
+            />
+          </div>
+        </>
+      )}
+
+      {activeTab === "IN_OUT" && <StockMovementList movements={movements} items={items} />}
+
+      {(activeTab === "STOCK" || activeTab === "IN_OUT") && items.length > 0 && (
+        <div className="md:hidden fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30">
+          <button
+            type="button"
+            onClick={openAddStock}
+            className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-xl transition active:scale-[0.99] cursor-pointer"
+          >
+            <Plus className="h-5 w-5" />
+            Add Stock
+          </button>
+        </div>
       )}
 
       {activeTab === "BULK_SALES" && (

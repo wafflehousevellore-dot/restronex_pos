@@ -775,7 +775,7 @@ export default function PaymentsClient() {
                     });
                     return previewUpiUrl ? (
                       <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-[#E5EBE7] flex flex-col sm:flex-row items-center gap-4">
-                        <div className="bg-white p-2 rounded-xl border border-[#E5EBE7] shrink-0 shadow-xs">
+                        <div data-paper className="bg-white p-2 rounded-xl border border-[#E5EBE7] shrink-0 shadow-xs">
                           <QRCodeSVG
                             value={previewUpiUrl}
                             size={112}

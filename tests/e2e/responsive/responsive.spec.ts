@@ -121,7 +121,7 @@ test.describe("L. Cross-Browser, Public Website & Responsive Mobile/Tablet UX", 
       await expect(bottomNav.getByRole("link", { name: "Home", exact: true })).toBeVisible();
       await expect(bottomNav.getByRole("link", { name: /POS/i })).toBeVisible();
       await expect(bottomNav.getByRole("link", { name: "Orders", exact: true })).toBeVisible();
-      await expect(bottomNav.getByRole("link", { name: "Stock", exact: true })).toBeVisible();
+      await expect(bottomNav.getByRole("link", { name: "Inventory", exact: true })).toBeVisible();
 
       const moreBtn = bottomNav.getByRole("button", { name: /More/i });
       await expect(moreBtn).toBeVisible();
@@ -143,7 +143,7 @@ test.describe("L. Cross-Browser, Public Website & Responsive Mobile/Tablet UX", 
       // Navigate to Orders and Inventory on mobile
       await bottomNav.getByRole("link", { name: "Orders", exact: true }).click();
       await ownerPage.waitForURL(/\/app\/orders/);
-      await bottomNav.getByRole("link", { name: "Stock", exact: true }).click();
+      await bottomNav.getByRole("link", { name: "Inventory", exact: true }).click();
       await ownerPage.waitForURL(/\/app\/inventory/);
 
       await assertNoUnexpectedBrowserErrors(diagnostics);

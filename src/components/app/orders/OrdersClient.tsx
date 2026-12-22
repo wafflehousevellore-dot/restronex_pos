@@ -17,7 +17,12 @@ const OrderCancelModal = dynamic(
   () => import("./OrderCancelModal").then((m) => m.OrderCancelModal),
   { ssr: false }
 );
-import { ShoppingBag, AlertCircle, CheckCircle } from "lucide-react";
+import { ShoppingBag, SlidersHorizontal } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { PhoneChips, PhoneHeader, PhoneSelect, phoneIconButton } from "@/components/app/phone/PhoneUI";
+import { PhoneOrderList } from "@/components/app/phone/PhoneOrderList";
+
+const RUNNING_STATUSES = ["OPEN", "PLACED", "PENDING", "ACCEPTED", "PREPARING"];
 
 interface OrdersClientProps {
   initialOrders?: OrderRecord[];
@@ -35,6 +40,18 @@ export function OrdersClient({
 
   // Tab & Filters State
   const [activeTab, setActiveTab] = useState("ALL");
+  const [phoneFiltersOpen, setPhoneFiltersOpen] = useState(false);
+
+  // Phones open on "Running" (new, accepted and preparing together); the wide layout has no such tab.
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 767px)");
+    const sync = () =>
+      setActiveTab((tab) => (phone.matches ? (tab === "ALL" ? "RUNNING" : tab) : tab === "RUNNING" ? "ALL" : tab));
+    sync();
+    phone.addEventListener("change", sync);
+    return () => phone.removeEventListener("change", sync);
+  }, []);
+
   const [filters, setFilters] = useState<OrderFilterState>({
     search: "",
     outletId: "ALL",
@@ -264,6 +281,9 @@ export function OrdersClient({
   // Tab Filtering
   const filteredOrders = useMemo(() => {
     if (activeTab === "ALL") return orders;
+    if (activeTab === "RUNNING") {
+      return orders.filter((o) => RUNNING_STATUSES.includes(o.status));
+    }
     if (activeTab === "NEW") {
       return orders.filter((o) => o.status === "OPEN" || o.status === "PLACED" || o.status === "PENDING");
     }
@@ -501,8 +521,44 @@ export function OrdersClient({
 
   return (
     <div className="space-y-4 text-slate-800">
+      <PhoneHeader
+        title="Orders"
+        picker={
+          outlets.length > 0 && (
+            <PhoneSelect
+              label="Outlet"
+              value={filters.outletId}
+              options={outlets.length > 1 ? [{ id: "ALL", name: "All outlets" }, ...outlets] : outlets}
+              onChange={(outletId) => handleFilterChange({ outletId })}
+            />
+          )
+        }
+      >
+        <button
+          type="button"
+          aria-label="Search and filter orders"
+          aria-expanded={phoneFiltersOpen}
+          className={cn(phoneIconButton, phoneFiltersOpen && "border-primary text-primary-text")}
+          onClick={() => setPhoneFiltersOpen(!phoneFiltersOpen)}
+        >
+          <SlidersHorizontal className="h-4.5 w-4.5" />
+        </button>
+      </PhoneHeader>
+      <PhoneChips
+        label="Order status"
+        active={activeTab}
+        onSelect={setActiveTab}
+        chips={[
+          { id: "RUNNING", label: "Running", count: metrics.new + metrics.accepted + metrics.preparing },
+          { id: "READY", label: "Ready", count: metrics.ready },
+          { id: "COMPLETED", label: "Completed" },
+          { id: "CANCELLED", label: "Cancelled" },
+          { id: "ALL", label: "All" },
+        ]}
+      />
+
       {/* 1. Header with Title & Live Order Status */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="max-md:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-[#16845B]" />
@@ -523,21 +579,26 @@ export function OrdersClient({
       </div>
 
       {/* 2. Operational Metrics Cards (Section 2) */}
-      <OrderMetricsCards
-        metrics={metrics}
-        activeStatusFilter={activeTab}
-        onSelectStatus={(st) => setActiveTab(st)}
-      />
+      <div className="max-md:hidden">
+        <OrderMetricsCards
+          metrics={metrics}
+          activeStatusFilter={activeTab}
+          onSelectStatus={(st) => setActiveTab(st)}
+        />
+      </div>
 
       {/* 3. Status Tabs (Section 3) */}
-      <OrderTabsNav
-        activeTab={activeTab}
-        onTabChange={(tab) => setActiveTab(tab)}
-        metrics={metrics}
-        heldOrdersCount={heldOrdersCount}
-      />
+      <div className="max-md:hidden">
+        <OrderTabsNav
+          activeTab={activeTab}
+          onTabChange={(tab) => setActiveTab(tab)}
+          metrics={metrics}
+          heldOrdersCount={heldOrdersCount}
+        />
+      </div>
 
       {/* 4. Filter Toolbar (Section 4 & 10) */}
+      <div className={cn(!phoneFiltersOpen && "max-md:hidden")}>
       <OrderFilterBar
         filters={filters}
         onFilterChange={handleFilterChange}
@@ -550,15 +611,21 @@ export function OrdersClient({
         onExportCsv={handleExportCsv}
         totalFilteredCount={filteredOrders.length}
       />
+      </div>
 
       {/* 5. Main Order Table (Section 4) */}
-      <OrderTable
-        orders={filteredOrders}
-        onSelectOrder={(ord) => setSelectedOrder(ord)}
-        onQuickStatusChange={(orderId, next) => handleUpdateStatus(orderId, next)}
-        onQuickPrint={(ord) => handleReprintBill(ord)}
-        isLoading={isLoading}
-      />
+      <div className="max-md:hidden">
+        <OrderTable
+          orders={filteredOrders}
+          onSelectOrder={(ord) => setSelectedOrder(ord)}
+          onQuickStatusChange={(orderId, next) => handleUpdateStatus(orderId, next)}
+          onQuickPrint={(ord) => handleReprintBill(ord)}
+          isLoading={isLoading}
+        />
+      </div>
+      <div className="md:hidden">
+        <PhoneOrderList orders={filteredOrders} onSelect={setSelectedOrder} isLoading={isLoading} />
+      </div>
 
       {/* 6. Order Details Drawer (Section 5 & 8) */}
       <OrderDetailsDrawer
