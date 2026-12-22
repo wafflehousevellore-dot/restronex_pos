@@ -35,7 +35,7 @@ This is a **third, separate release**: security hotfix first, then the full cand
 | 17 | Android phone | **BLOCKED** | `PWA-DEVICE-ACCEPTANCE-CHECKLIST.md` |
 | 18 | iPhone | **BLOCKED** | Same checklist |
 | 19 | Firefox and Safari | NOT RUN | |
-| 20 | Theme matches the brand | PASS with two mismatches | Section 6; not functional failures |
+| 20 | Theme matches the brand | PASS | Section 6; the green Pay Cash label is still slightly faint |
 | 21 | Staging check while signed in | **BLOCKED** | Uploads fail on this network |
 
 ## 1. What `40b9b78` contains
@@ -124,13 +124,14 @@ The phone screenshots of POS and the cart were measured against the website at t
 | Cards | `#1A1D22` and `#22262C`, charcoal | Match |
 | Main text | `#F6F7F9`, contrast 15.8 to 1 on cards | Match |
 | Secondary text | `#A6ABB4` grey, 7.3 to 1 on cards | Match |
-| Main buttons | `#F4562F`, orange-coral, as in your design picture | See T1 and T2 |
+| Main buttons | `#D93627`, the website's red | Match (changed 22 Dec at your choice) |
 | Logo | Same fork-and-leaf mark on the sign-in screen and icon | Match |
 
-- **T1. The app's coral is more orange than the website's.** The website uses `#D93627` (light) and `#FF5542` (dark). The app follows your design picture instead.
-- **T2. White text on the main buttons is slightly too faint.** Contrast is 3.38 to 1 on coral and 3.65 to 1 on the green Pay Cash button. The accessibility guideline is 4.5 to 1 for normal text and 3 to 1 for large text, and most button labels count as normal. The website's red gives 4.66.
+**You chose the website's red.** The app's main buttons changed from `#F4562F` to `#D93627`. White labels on them now have a contrast of 4.66 to 1, or 5.52 when pressed (it was 3.38; the guideline is 4.5). Red text and icons on dark keep the brighter coral `#FF7A57`, which reads at 5.2 to 7.4 to 1.
 
-**Nothing was changed for these.** One change would settle both for the coral buttons: use the website's `#D93627` behind white text, and keep the brighter coral for icons and links on dark. That moves away from your picture, so it is your choice.
+Tested after the change: type check and production build passed, 13 of 13 app checks passed, and 56 of 56 browser tests passed (POS, sign-in and screen sizes on desktop, phone and tablet Chrome). One of the app checks now fails if the colour or its contrast changes.
+
+**Still slightly faint:** white on the green Pay Cash button is 3.65 to 1. It was not changed.
 
 The green Pay Cash button is deliberate: it separates cash from UPI. The preview picture on the website's home page still shows the old light POS.
 
@@ -152,7 +153,6 @@ Use the steps in section 8 of `RELEASE-READINESS-REPORT-2026-12-22.md` with this
 ### Owner approvals
 | Approval | When |
 |---|---|
-| Button colour: keep the design's coral, or use the website's red | Any time before release |
 | App branch to Staging | After the candidate is stable and uploads work |
 | Production build, not live | After Staging and both phone checklists |
 | Go live | After that build is checked |

@@ -195,6 +195,31 @@ async function main() {
     assert.equal(read("src/app/app-dark.css"), css, "run npx tsx scripts/generate-app-dark-css.ts");
   });
 
+  await test("app buttons use the website's red, and button and red text are readable", () => {
+    const css = read("src/app/globals.css");
+    const palette = (selector: string) => {
+      const block = css.slice(css.indexOf(`\n${selector} {`)).split("\n}")[0];
+      return (name: string) => new RegExp(`--${name}: (#[0-9A-Fa-f]{6});`).exec(block)![1];
+    };
+    const app = palette('.dark[data-screen="app"]');
+    const light = (hex: string) =>
+      [1, 3, 5]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const contrast = (a: string, b: string) => {
+      const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    assert.equal(app("primary"), palette(":root")("primary"));
+    for (const button of ["primary", "primary-hover"]) {
+      assert.ok(contrast(app("primary-foreground"), app(button)) >= 4.5, `text on ${button}`);
+    }
+    for (const card of ["background", "surface", "surface-secondary", "surface-elevated"]) {
+      assert.ok(contrast(app("primary-text"), app(card)) >= 4.5, `red text on ${card}`);
+    }
+  });
+
   await test("stock levels follow the restaurant's own alert level", () => {
     const at = (currentStock: number) => stockLevel({ currentStock, lowStockThreshold: 10 }).label;
     assert.deepEqual([0, 5, 6, 10, 11].map(at), ["Out of Stock", "Critical", "Low Stock", "Low Stock", "In Stock"]);

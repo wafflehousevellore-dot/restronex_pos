@@ -138,7 +138,7 @@ self.addEventListener("fetch", (event) => {
                 .card { background: #1A1D22; border: 1px solid #2D3138; border-radius: 1.5rem; padding: 2rem; max-width: 400px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
                 h1 { font-size: 1.25rem; font-weight: 800; margin-bottom: 0.5rem; color: #F6F7F9; }
                 p { font-size: 0.875rem; color: #A6ABB4; line-height: 1.5; margin-bottom: 1.5rem; }
-                button { background: #F4562F; color: white; border: none; font-weight: 700; font-size: 0.875rem; padding: 0.75rem 1.5rem; border-radius: 0.75rem; cursor: pointer; }
+                button { background: #D93627; color: white; border: none; font-weight: 700; font-size: 0.875rem; padding: 0.75rem 1.5rem; border-radius: 0.75rem; cursor: pointer; }
               </style>
             </head>
             <body>

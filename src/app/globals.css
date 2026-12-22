@@ -25,6 +25,8 @@
   --color-primary-foreground: var(--primary-foreground);
 
   --color-primary-text: var(--primary-text);
+  /* Red text and icons: the button red is too dark to read on the app's charcoal cards */
+  --text-color-primary: var(--primary-text);
   --color-success-text: var(--success-text);
   --color-warning-text: var(--warning-text);
   --color-destructive-text: var(--destructive-text);
@@ -167,8 +169,9 @@
   --inner-highlight: rgba(255, 255, 255, 0.05);
 }
 
-/* Signed-in app and sign-in screens: near-black, charcoal cards, orange-red accent. The website
-   keeps the .dark palette above. data-screen is set in src/lib/app-theme.ts. */
+/* Signed-in app and sign-in screens: near-black, charcoal cards, the website's red on
+   buttons and a brighter coral for text, icons and focus rings. The website keeps the .dark palette
+   above. data-screen is set in src/lib/app-theme.ts. */
 .dark[data-screen="app"] {
   --background: #0F1014;
   --surface: #1A1D22;
@@ -176,8 +179,8 @@
   --surface-elevated: #2B2F36;
   --sidebar: #0B0C10;
 
-  --primary: #F4562F;
-  --primary-hover: #DD4722;
+  --primary: #D93627;
+  --primary-hover: #C52F23;
   --primary-foreground: #FFFFFF;
   --primary-text: #FF7A57;
   --accent: #F5A022;
