@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import dynamic from "next/dynamic";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, fetchOutlets } from "@/lib/api";
 import { orderAudio } from "@/lib/audio-engine";
 import { dispatchClientPrintJob } from "@/lib/client-print";
 import { OrderMetricsCards, OrderMetrics } from "./OrderMetricsCards";
@@ -83,8 +83,7 @@ export function OrdersClient({
   // Fetch Outlets if not provided
   useEffect(() => {
     if (outlets.length === 0) {
-      apiFetch("/api/outlets")
-        .then((r) => r.json())
+      fetchOutlets()
         .then((data) => {
           if (Array.isArray(data)) {
             setOutlets(data.map((o: any) => ({ id: o.id, name: o.name })));

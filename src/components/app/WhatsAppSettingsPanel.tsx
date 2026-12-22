@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, fetchOutlets } from "@/lib/api";
 import { resolveOutletSelection } from "@/lib/outlet-selection";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,8 +23,7 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
   }, [selectedOutletId]);
 
   useEffect(() => {
-    apiFetch("/api/outlets")
-      .then((r) => r.json())
+    fetchOutlets()
       .then((list) => {
         if (Array.isArray(list)) {
           setOutlets(list);

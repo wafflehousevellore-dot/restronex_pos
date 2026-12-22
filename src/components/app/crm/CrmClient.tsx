@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, fetchOutlets } from "@/lib/api";
 import { CrmMetricsCards } from "./CrmMetricsCards";
 import { CrmTabsNav, CrmTabKey } from "./CrmTabsNav";
 import { CustomerDirectoryTable } from "./CustomerDirectoryTable";
@@ -151,7 +151,7 @@ export function CrmClient() {
   // Load Outlets
   const loadOutlets = useCallback(async () => {
     try {
-      const res = await apiFetch("/api/outlets").then((r) => r.json());
+      const res = await fetchOutlets();
       if (Array.isArray(res)) {
         setOutlets(res.map((o: any) => ({ id: o.id, name: o.name })));
       }

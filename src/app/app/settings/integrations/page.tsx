@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { fetchOutlets } from "@/lib/api";
 import WhatsAppSettingsPanel from "@/components/app/WhatsAppSettingsPanel";
 import SmsSettingsPanel from "@/components/app/messaging/SmsSettingsPanel";
 import MessageDeliveryLogsPanel from "@/components/app/messaging/MessageDeliveryLogsPanel";
@@ -15,8 +15,7 @@ export default function WhatsAppAndPrintingSettingsPage() {
   const [selectedOutletId, setSelectedOutletId] = useState<string>("");
 
   useEffect(() => {
-    apiFetch("/api/outlets")
-      .then((r) => r.json())
+    fetchOutlets()
       .then((list) => {
         if (Array.isArray(list)) setOutlets(list);
       })

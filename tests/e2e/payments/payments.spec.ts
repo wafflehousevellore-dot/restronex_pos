@@ -5,6 +5,65 @@ import { provisionSandboxTenant } from "../../helpers/tenant-factory";
 import { gotoAppIdle } from "../../helpers/network-idle";
 
 test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
+  test("the owner closes the day on the Payments page and sees the cash difference", async ({ browser }) => {
+    const sandbox = await provisionSandboxTenant(browser, { prefix: "day-end" });
+    try {
+      const { ownerPage: p, data } = sandbox;
+      await gotoAppIdle(p, "/app/pos");
+      await p.getByRole("button", { name: "TAKEAWAY", exact: true }).first().click();
+      await p.locator(`text="${data.menu.margheritaName}"`).first().click();
+      const sale = p.waitForResponse((r) => r.url().endsWith("/api/orders") && r.request().method() === "POST");
+      await p.getByRole("button", { name: /^(Pay )?Cash/i }).filter({ visible: true }).first().click();
+      const total = (await (await sale).json()).totals.total as number;
+
+      await gotoAppIdle(p, "/app/payments");
+      await p.getByLabel("Cash at start (₹)").fill("500");
+      await p.getByLabel("Cash counted now (₹)").fill(String(500 + total / 100 - 10));
+      await p.getByRole("button", { name: "Close today" }).click();
+      const result = p.getByRole("status").filter({ hasText: "is closed for" });
+      await expect(result).toContainText("1 bills");
+      await expect(result).toContainText(/Difference\s*-₹10|Difference\s*₹-10|Difference\s*−₹10/);
+    } finally {
+      await sandbox.cleanup();
+    }
+  });
+
+  test("expenses, tokens and reservations can be added, and outlet menus are filled", async ({ browser }) => {
+    const sandbox = await provisionSandboxTenant(browser, { prefix: "outlets", createSecondaryOutlet: true });
+    try {
+      const p = sandbox.ownerPage;
+      const outlet = sandbox.outlet1Id;
+      const pick = () => p.locator("main select").filter({ has: p.locator(`option[value="${outlet}"]`) }).first();
+
+      await gotoAppIdle(p, "/app/expenses");
+      await pick().selectOption(outlet);
+      await p.getByPlaceholder("5000").fill("750");
+      await p.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(p.getByText("₹750").first()).toBeVisible();
+
+      await gotoAppIdle(p, "/app/tokens");
+      await pick().selectOption(outlet);
+      await p.getByRole("button", { name: "Issue Token" }).click();
+      await expect(p.getByText("Active Queue — 1")).toBeVisible();
+
+      await gotoAppIdle(p, "/app/reservations");
+      await pick().selectOption(outlet);
+      await p.getByLabel("Date and time").fill("2030-01-15T19:30");
+      await p.getByPlaceholder("Amit").fill("QA Booking");
+      await p.getByPlaceholder("+91").fill("+919800000002");
+      await p.getByRole("button", { name: "Book" }).click();
+      await expect(p.getByText("QA Booking").first()).toBeVisible();
+      await expect(p.getByText(/15\/1\/2030|1\/15\/2030|15\/01\/2030/).first()).toBeVisible();
+
+      for (const page of ["/app/tables", "/app/inventory", "/app/orders", "/app/kitchen"]) {
+        await gotoAppIdle(p, page);
+        await expect(p.locator(`option[value="${outlet}"]`).first(), page).toBeAttached();
+      }
+    } finally {
+      await sandbox.cleanup();
+    }
+  });
+
   test("Direct UPI validates invalid VPA (400), previews live QR, settles POS UPI order & logs ledger row", async ({
     browser,
     diagnostics,

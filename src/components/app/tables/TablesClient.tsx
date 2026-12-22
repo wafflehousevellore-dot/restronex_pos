@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, fetchOutlets } from "@/lib/api";
 import { escapeHtml } from "@/lib/html-escape";
 import { 
   Utensils, 
@@ -65,7 +65,7 @@ export function TablesClient() {
       if (selectedOutlet) q.set("outletId", selectedOutlet);
 
       const [oList, tList, mList] = await Promise.all([
-        apiFetch("/api/outlets").then((r) => r.json()).catch(() => []),
+        fetchOutlets(),
         apiFetch(`/api/tables?${q.toString()}`).then((r) => r.json()).catch(() => []),
         apiFetch("/api/tenants").then((r) => r.json()).catch(() => []),
       ]);

@@ -55,6 +55,14 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
   if (e2b && !headers['e2b-traffic-access-token']) headers['e2b-traffic-access-token'] = e2b;
   return fetch(url, { ...init, headers, credentials: 'same-origin' });
 }
+/** The active outlets the signed-in person may use. `/api/outlets` returns them with head-office totals. */
+export async function fetchOutlets(): Promise<any[]> {
+  try {
+    const data = await (await apiFetch('/api/outlets')).json();
+    const list = Array.isArray(data) ? data : data?.outlets;
+    return Array.isArray(list) ? list.filter((o: any) => o.status !== 'INACTIVE') : [];
+  } catch { return []; }
+}
 // For direct SDK use (Node): sandbox.getHost + header pattern you pasted
 // const sandbox = await Sandbox.create({ network:{ allowPublicTraffic:false }});
 // const host = sandbox.getHost(3000);

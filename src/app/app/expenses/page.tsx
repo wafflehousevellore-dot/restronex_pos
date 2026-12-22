@@ -1,5 +1,5 @@
 "use client";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, fetchOutlets } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { DarkCard, DarkCardContent, DarkCardHeader, DarkCardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -16,7 +16,7 @@ export default function Expenses() {
   }
 
   async function loadOutlets() {
-    const o = await apiFetch("/api/outlets").then((r) => r.json()).catch(() => []);
+    const o = await fetchOutlets();
     if (Array.isArray(o)) setOutlets(o);
   }
 
@@ -26,7 +26,8 @@ export default function Expenses() {
   }, []);
 
   async function add() {
-    await apiFetch("/api/expenses", {
+    if (!form.outletId || !(parseFloat(form.amount) > 0)) return alert("Choose the outlet and enter the amount.");
+    const res = await apiFetch("/api/expenses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -34,6 +35,10 @@ export default function Expenses() {
         amountPaise: Math.round(parseFloat(form.amount || "0") * 100),
       }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return alert(err.error || "The expense could not be saved.");
+    }
     setForm({ ...form, amount: "", note: "" });
     load();
   }

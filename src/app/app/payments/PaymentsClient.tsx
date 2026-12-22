@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { formatINR } from "@/lib/money";
+import { DayEndCard } from "@/components/app/payments/DayEndCard";
 import {
   CreditCard,
   ShieldCheck,
@@ -391,6 +392,7 @@ export default function PaymentsClient() {
       {/* Tab 1: Transactions Ledger */}
       {activeTab === "TRANSACTIONS" && (
         <div className="space-y-4">
+          <DayEndCard onClosed={loadData} />
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-[#E5EBE7] shadow-2xs">
             <div className="relative flex-1 min-w-[240px]">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#718078]" />

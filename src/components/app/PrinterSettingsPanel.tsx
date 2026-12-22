@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, fetchOutlets } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import {
@@ -59,7 +59,7 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
       const [pList, jList, oList] = await Promise.all([
         apiFetch(`/api/printers${qs}`).then((r) => r.json()).catch(() => []),
         apiFetch(`/api/print-jobs${qs}`).then((r) => r.json()).catch(() => []),
-        apiFetch("/api/outlets").then((r) => r.json()).catch(() => []),
+        fetchOutlets(),
       ]);
       if (Array.isArray(pList)) setPrinters(pList);
       if (Array.isArray(jList)) setJobs(jList);

@@ -1,5 +1,5 @@
 "use client";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, fetchOutlets } from "@/lib/api";
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -9,7 +9,7 @@ export default function Tokens() {
   const [outlets, setOutlets] = useState<any[]>([]);
 
   async function loadOutlets() {
-    const o = await apiFetch("/api/outlets").then((r) => r.json()).catch(() => []);
+    const o = await fetchOutlets();
     if (Array.isArray(o)) setOutlets(o);
   }
 
@@ -28,11 +28,16 @@ export default function Tokens() {
   }, [load]);
 
   async function issue() {
-    await apiFetch("/api/tokens", {
+    if (!outletId) return alert("Choose the outlet first.");
+    const res = await apiFetch("/api/tokens", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ outletId }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return alert(err.error || "The token could not be issued.");
+    }
     load();
   }
 

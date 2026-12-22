@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, fetchOutlets } from "@/lib/api";
 import {
   Boxes,
   RefreshCw,
@@ -116,7 +116,7 @@ export function InventoryClient() {
     let active = true;
     Promise.all([
       apiFetch("/api/suppliers").then((r) => r.json()).catch(() => []),
-      apiFetch("/api/outlets").then((r) => r.json()).catch(() => []),
+      fetchOutlets(),
     ]).then(([supRes, outRes]) => {
       if (!active) return;
       if (Array.isArray(supRes)) setSuppliers(supRes);

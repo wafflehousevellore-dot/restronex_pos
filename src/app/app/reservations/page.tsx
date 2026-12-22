@@ -1,5 +1,5 @@
 "use client";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, fetchOutlets } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { DarkCard, DarkCardContent, DarkCardHeader, DarkCardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -15,7 +15,7 @@ export default function Reservations() {
   }
 
   async function loadOutlets() {
-    const o = await apiFetch("/api/outlets").then((r) => r.json()).catch(() => []);
+    const o = await fetchOutlets();
     if (Array.isArray(o)) setOutlets(o);
   }
 
@@ -25,15 +25,20 @@ export default function Reservations() {
   }, []);
 
   async function create() {
-    await apiFetch("/api/reservations", {
+    if (!form.outletId || !form.date) return alert("Choose the outlet and the date and time.");
+    const res = await apiFetch("/api/reservations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...form,
         partySize: parseInt(form.partySize || "2"),
-        date: form.date || new Date().toISOString(),
+        date: new Date(form.date).toISOString(),
       }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return alert(err.error || "The booking could not be saved.");
+    }
     load();
   }
 
@@ -48,7 +53,7 @@ export default function Reservations() {
         <DarkCardHeader>
           <DarkCardTitle className="text-base font-bold text-[#172B25]">New Reservation</DarkCardTitle>
         </DarkCardHeader>
-        <DarkCardContent className="grid sm:grid-cols-5 gap-3">
+        <DarkCardContent className="grid sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div>
             <Label className="text-xs font-semibold text-[#718078]">Outlet</Label>
             <select
@@ -63,6 +68,16 @@ export default function Reservations() {
                 </option>
               ))}
             </select>
+          </div>
+          <div>
+            <Label htmlFor="reservation-date" className="text-xs font-semibold text-[#718078]">Date and time</Label>
+            <Input
+              id="reservation-date"
+              type="datetime-local"
+              value={form.date}
+              onChange={(e) => setForm({ ...form, date: e.target.value })}
+              className="mt-1 bg-white border-[#E5EBE7] text-[#172B25]"
+            />
           </div>
           <div>
             <Label className="text-xs font-semibold text-[#718078]">Name</Label>
