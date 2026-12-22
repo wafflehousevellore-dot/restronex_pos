@@ -39,6 +39,7 @@ Only the **Owner** can refund payments and change business settings.
 ## QR ordering (guests order from their phones)
 - Each table has its own QR sticker. Guests scan it, choose items and place the order. It goes straight to the kitchen screen.
 - A guest order is **unpaid** until a cashier settles it at the counter (or the guest pays online, if the owner enabled it).
+- **To take the payment:** in POS choose the table, and the guest's order appears; or open the order in **Orders** and tap **Paid in cash**, **Paid by UPI** or **Paid by card**. **Never type the order in again:** the food would be cooked twice and the sale counted twice.
 - If a QR sticker is lost or photographed, tell the owner. They can switch QR ordering off for that table immediately.
 
 ## Kitchen screen (KDS)
@@ -46,7 +47,12 @@ New tickets appear automatically. Tap **Accept**, then **Preparing**, then **Rea
 
 ## Cancellations and refunds
 - **Cancel** (Manager or Owner) returns the table to available and restores stock for recipe items.
-- **Refunds** (Owner only) cannot exceed what was paid.
+- **Refunds** (Owner only) cannot exceed what was paid. Refunding the whole bill cancels the order.
+
+## Closing the day (Manager or Owner)
+1. Take payment for, or cancel, every open order.
+2. Open **Payments & Day-End**. Enter the cash at the start and the cash counted now.
+3. Tap **Close today** and note the difference.
 
 ## If something goes wrong
 | Problem | What to do |

@@ -8,6 +8,7 @@ Website: https://www.restronexpos.com · Support: your RestroNex administrator
 1. Open **www.restronexpos.com → Get Started** (or **/owner/signup**).
 2. Sign up with your email (a verification code is emailed to you) or Google. Passwords must be at least **15 characters** and are checked against known breached-password lists.
 3. Choose a plan and complete checkout (Razorpay).
+   > **Check the GST rate with your accountant.** New restaurants start at 18%, but the usual restaurant rate is 5%. You can change it later in **Settings → GST on bills**. Bills already made keep their old rate.
 4. The **10-step onboarding** opens automatically: business details, GST/FSSAI, first outlet, tax rates, categories, menu items, tables, printers, staff, finish. You can leave and resume; progress is saved.
 
 ## 2. Owner login
@@ -36,12 +37,20 @@ Website: https://www.restronexpos.com · Support: your RestroNex administrator
 3. Apply discount if required; GST is calculated automatically per item.
 4. **Pay**: Cash, UPI (QR), Card, or **Split** between methods. Pressing Pay twice never creates two orders.
 5. After payment: **Print** the thermal receipt, open the **Invoice PDF**, or share the invoice link.
-- **Hold/Resume** keeps a cart aside while you serve another customer.
+- **Hold/Resume** keeps a cart aside while you serve another customer. Held bills stay on that device only, for that restaurant and outlet.
+
+**Taking payment for a guest's QR order.** Do not type the order in again.
+- **In POS:** choose Dine-in and the table. The guest's order appears. Take the payment.
+- **Or in Orders:** open the order and tap **Paid in cash**, **Paid by UPI** or **Paid by card**.
+- The order must be paid as it was ordered. Bill extra items separately.
+- An order cannot be marked complete until its payment is recorded.
+
+**Closing the day.** Open **Payments & Day-End**, enter the cash at the start and the cash counted, then tap **Close today**. It shows the cash that should be in the drawer and the difference. If bills are still unpaid it says how many; **Close anyway** closes regardless. Closing again the same day replaces the earlier figures.
 
 ## 7. Inventory
 - **Inventory → Items**: create ingredients with unit, opening stock, low-stock level.
 - **Stock IN**: Restock / Supplier delivery / Customer return. **Stock OUT**: Waste / Damage / Expiry / Supplier return. Stock cannot go below zero for manual OUT.
-- **Recipes**: link ingredients to a menu item; each sale deducts them automatically.
+- **Recipes**: link ingredients to a menu item; each sale deducts them automatically. For a guest QR order this happens when staff first accept it or take its payment.
 - **Cancelling an order before cooking starts** puts the stock back. Once the kitchen has started (Preparing or later) stock is not returned automatically — record waste or a return instead. **Refunds return money, not stock.**
 - **Suppliers / Purchase orders**, **Bulk (wholesale) sale**, and the **movement history** for every item (with before/after stock).
 
@@ -72,6 +81,8 @@ Website: https://www.restronexpos.com · Support: your RestroNex administrator
 3. To verify the file, compare the SHA-256 shown on **/download** with the file you downloaded.
 4. Updates install over the old version and keep your data. iPhone: use the website in Safari and **Add to Home Screen**.
 
+The website can also be installed as an app: see `handover/PHONE-AND-PRINTER-SETUP.md`. This is part of the third release and is not live yet.
+
 ## 12. Backups and support
 See `reports/BACKUP-AND-RESTORE-RUNBOOK.md` for the exact ₹0 backup and restore procedure.
 - Your data is stored in a managed PostgreSQL 17 database (Supabase). **The Supabase project is on the Free plan, which does not include automated daily backups or self-service restore.** Current protection: a full manual backup (`pg_dump`) is taken and restore-tested before every release (latest verified: 19 Dec 2026, before the Phase 6M release), and stored off the database server.
@@ -85,6 +96,8 @@ See `reports/BACKUP-AND-RESTORE-RUNBOOK.md` for the exact ₹0 backup and restor
 - **Bluetooth printing from the mobile app** works on Android only, with Bluetooth Classic (SPP) printers. Bluetooth-LE-only printers are listed but are not supported in the app.
 - The website currently offers Android app **1.1.0**; **1.2.1** (Bluetooth printer support) is published after physical printer acceptance.
 - **iPhone app**: not distributed; use the web app.
+- **Scheduled reports** can be saved but are never sent. Download reports from **Reports → Export** instead.
+- The full list is in `handover/README.md`.
 
 ## 14. Final QA and deployment report
 See `reports/PHASE-7-COMPLETE-IMPLEMENTATION-REPORT.md` and `reports/PHASE-8-FINAL-RELEASE-REPORT.md`.
