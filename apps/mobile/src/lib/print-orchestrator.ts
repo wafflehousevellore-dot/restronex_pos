@@ -10,6 +10,9 @@
  *   (one native write, one ACK). Server jobs are de-duplicated per order as well.
  * - Reconnect is attempted once, and only BEFORE any byte is written. A failure after the
  *   write started is never retried automatically (it could print a partial duplicate).
+ * - One printer link, one user at a time: connecting and writing are queued, so two receipts
+ *   never close each other's connection and each write's timeout starts when its turn comes.
+ * - The link is opened while the server prepares the receipt, not after it.
  */
 import { interpretPaperStatus, type MobilePrintStatus } from "./escpos-status";
 
@@ -50,6 +53,16 @@ export function writeTimeoutMs(byteLength: number): number {
 
 const inFlight = new Map<string, Promise<MobilePrintResult>>();
 
+type Link = { ok: boolean; error?: string };
+let linkQueue: Promise<unknown> = Promise.resolve();
+let connecting: Promise<Link> | null = null;
+
+function queued<T>(fn: () => Promise<T>): Promise<T> {
+  const turn = linkQueue.then(fn);
+  linkQueue = turn.catch(() => undefined);
+  return turn;
+}
+
 export function createPrintOrchestrator(deps: {
   native: NativePrinterLike | null;
   api: ApiLike;
@@ -60,7 +73,17 @@ export function createPrintOrchestrator(deps: {
 }) {
   const { native, api, printJobsPath } = deps;
 
-  async function ensureConnected(): Promise<{ ok: boolean; error?: string }> {
+  /** Joins an attempt that is already under way, so waiting receipts do not each time out in turn. */
+  function ensureConnected(): Promise<Link> {
+    connecting ??= queued(openLink)
+      .catch((e: any): Link => ({ ok: false, error: e?.message || "Could not connect to the printer." }))
+      .finally(() => {
+        connecting = null;
+      });
+    return connecting;
+  }
+
+  async function openLink(): Promise<Link> {
     if (!native) return { ok: false, error: "Bluetooth printing needs the RestroNex Android app." };
     const address = await deps.getRememberedAddress();
     if (!address) return { ok: false, error: "No Bluetooth printer selected. Open Printers to connect one." };
@@ -78,10 +101,11 @@ export function createPrintOrchestrator(deps: {
     return { ok: false, error: lastError };
   }
 
-  async function run(request: PrintRequest): Promise<MobilePrintResult> {
+  async function run(request: PrintRequest, background: (work: Promise<void>) => void): Promise<MobilePrintResult> {
     const width = request.paperWidth ? { paperWidth: request.paperWidth } : {};
     const body =
       "orderId" in request ? { orderId: request.orderId, jobType: "BILL", ...width } : { printerId: request.printerId, jobType: "TEST", ...width };
+    const link = ensureConnected();
     const job = await api.post<any>(printJobsPath, body);
     const jobId: string | null = job?.jobId ?? null;
 
@@ -108,7 +132,7 @@ export function createPrintOrchestrator(deps: {
       return { status: "FAILED", message: job?.error || "The server did not return printable data for this job.", jobId };
     }
 
-    const conn = await ensureConnected();
+    const conn = await link;
     if (!conn.ok) {
       await ack("OFFLINE", conn.error);
       return { status: "OFFLINE", message: conn.error || "Printer offline.", jobId };
@@ -117,9 +141,16 @@ export function createPrintOrchestrator(deps: {
     try {
       const bytes = Math.floor((job.escPosBase64.length * 3) / 4);
       const pauseMs = (await deps.getChunkPauseMs?.().catch(() => 0)) ?? 0;
-      const res = await native!.write(job.escPosBase64, STATUS_TIMEOUT_MS, writeTimeoutMs(bytes), pauseMs);
+      const res = await queued(async () => {
+        // The link may have dropped, or the printer been changed, while this receipt waited.
+        const still = await openLink();
+        if (!still.ok) throw new Error(still.error);
+        return native!.write(job.escPosBase64, STATUS_TIMEOUT_MS, writeTimeoutMs(bytes), pauseMs);
+      });
       const verdict = interpretPaperStatus(res.statusByte);
-      await ack(verdict.status, verdict.status === "PRINTED" ? undefined : verdict.message);
+      // The paper is out, so do not hold the cashier while the server is told.
+      if (verdict.status === "PRINTED") background(ack("PRINTED"));
+      else await ack(verdict.status, verdict.message);
       return { status: verdict.status, message: verdict.message, jobId };
     } catch (e: any) {
       const msg = e?.message || "Printing failed.";
@@ -133,7 +164,13 @@ export function createPrintOrchestrator(deps: {
     const key = "orderId" in request ? `order:${request.orderId}` : `test:${request.printerId}`;
     const existing = inFlight.get(key);
     if (existing) return existing;
-    const p = run(request).finally(() => inFlight.delete(key));
+    // Kept until the server has been told as well: a tap before that would be handed the job again.
+    let reported: Promise<void> = Promise.resolve();
+    const p = run(request, (work) => {
+      reported = work;
+    }).finally(() => {
+      void reported.finally(() => inFlight.delete(key));
+    });
     inFlight.set(key, p);
     return p;
   }

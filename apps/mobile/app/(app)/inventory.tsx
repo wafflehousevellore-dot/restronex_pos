@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useThemeColors } from "@/theme/ThemeProvider";
 import { Modal, Pressable, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui";
 import { formatDateTime, formatMoney, spacing } from "@/theme/tokens";
 import { enqueueOfflineMutation, generateIdempotencyKey } from "@/lib/offline-queue";
+import { createRetryKey } from "@/lib/retry-key";
 import { hasMobilePermission } from "@/lib/permissions";
 
 interface StockMovementDTO {
@@ -73,6 +74,10 @@ export default function InventoryScreen() {
   const [onlyLowStock, setOnlyLowStock] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<InventoryItemDTO | null>(null);
+  const [adjustKey] = useState(() => createRetryKey(() => generateIdempotencyKey("inv")));
+  useEffect(() => {
+    if (!selectedItem) adjustKey.clear();
+  }, [selectedItem, adjustKey]);
   const [action, setAction] = useState<AdjustAction>("SUPPLIER_DELIVERY");
   const [quantity, setQuantity] = useState("");
   const [notes, setNotes] = useState("");
@@ -196,6 +201,8 @@ export default function InventoryScreen() {
         quantity: String(qtyNum),
         notes: notes.trim(),
       };
+      // Sent online too: a repeat after a timeout must not move the stock twice.
+      const idempotencyKey = adjustKey.keyFor(payload);
 
       if (!isOnline) {
         await enqueueOfflineMutation({
@@ -203,14 +210,15 @@ export default function InventoryScreen() {
           endpoint: API_ENDPOINTS.inventory,
           method: "PATCH",
           payload,
-          idempotencyKey: generateIdempotencyKey("inv"),
+          idempotencyKey,
         });
         return { queued: true };
       }
 
-      return api.patch(API_ENDPOINTS.inventory, payload);
+      return api.patch(API_ENDPOINTS.inventory, { ...payload, idempotencyKey }, idempotencyKey);
     },
     onSuccess: (res: any) => {
+      adjustKey.clear();
       showToast(res?.queued ? "Stock draft queued offline" : "Stock ledger updated");
       setSelectedItem(null);
       setQuantity("");

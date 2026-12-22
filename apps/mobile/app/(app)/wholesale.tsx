@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useThemeColors } from "@/theme/ThemeProvider";
 import { Linking, Pressable, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui";
 import { formatDateTime, formatMoney, spacing } from "@/theme/tokens";
 import { generateIdempotencyKey } from "@/lib/offline-queue";
+import { createRetryKey } from "@/lib/retry-key";
 import { shareReceiptText } from "@/lib/printer";
 
 interface WholesaleLine {
@@ -95,15 +96,18 @@ export default function WholesaleScreen() {
 
   const totalPaise = lines.reduce((acc, l) => acc + l.quantity * l.unitPricePaise, 0);
 
+  const [saleKey] = useState(() => createRetryKey(() => generateIdempotencyKey("ws")));
+  useEffect(() => {
+    if (lines.length === 0) saleKey.clear();
+  }, [lines.length, saleKey]);
+
   const submitSale = useMutation({
     mutationFn: async () => {
       if (!isOnline) throw new Error("Wholesale sale requires an active internet connection.");
       if (!activeOutletId) throw new Error("Please select an authorized outlet.");
 
-      const idempotencyKey = generateIdempotencyKey("ws");
-      const payload = {
+      const sale = {
         outletId: activeOutletId,
-        idempotencyKey,
         customerName: customerName.trim() || undefined,
         customerPhone: customerPhone.trim() || undefined,
         paymentMethod: "CASH" as const,
@@ -115,6 +119,8 @@ export default function WholesaleScreen() {
           unitPricePaise: l.unitPricePaise,
         })),
       };
+      const idempotencyKey = saleKey.keyFor(sale);
+      const payload = { ...sale, idempotencyKey };
 
       const parsed = createBulkSaleInputSchema.safeParse(payload);
       if (!parsed.success) throw new Error(parsed.error.issues[0].message);
@@ -127,6 +133,7 @@ export default function WholesaleScreen() {
       return res.bulkSale;
     },
     onSuccess: (sale) => {
+      saleKey.clear();
       setLines([]);
       setCustomerName("");
       setCustomerPhone("");

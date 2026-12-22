@@ -30,9 +30,10 @@ import { getCachedJson, setCachedJson } from "@/lib/storage";
 import { fetchMenu, menuQueryKey } from "@/lib/menu-query";
 import { getSessionScopeUser, posDraftKey } from "@/lib/session-scope";
 import { generateIdempotencyKey } from "@/lib/offline-queue";
+import { createRetryKey } from "@/lib/retry-key";
 import { normalizeCreatedOrderResponse, type NormalizedOrderReceipt } from "@/lib/order-response";
 import { shareReceiptText } from "@/lib/printer";
-import { printServerJobViaBluetooth } from "@/lib/bluetooth-printer";
+import { connectRememberedPrinter, printServerJobViaBluetooth } from "@/lib/bluetooth-printer";
 import { hasMobilePermission } from "@/lib/permissions";
 
 interface CartLine {
@@ -99,6 +100,8 @@ export default function PosScreen() {
   const [variantTarget, setVariantTarget] = useState<MenuItemDTO | null>(null);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [lastOrder, setLastOrder] = useState<NormalizedOrderReceipt | null>(null);
+  const [checkoutKey] = useState(() => createRetryKey(() => generateIdempotencyKey("pos")));
+  const [printing, setPrinting] = useState(false);
   const [printStatusMsg, setPrintStatusMsg] = useState<string | null>(null);
   const canDiscount = hasMobilePermission(context?.activeRole, "pos.apply_discount");
   // Device caches are keyed by signed-in user + restaurant so a shared counter phone never
@@ -113,6 +116,11 @@ export default function PosScreen() {
     queryFn: fetchMenu(api, scopeUserId, context?.activeTenantId),
     enabled: Boolean(context?.activeTenantId),
   });
+
+  // An emptied cart ends the order, so the next one is new even if it is identical.
+  useEffect(() => {
+    if (cart.length === 0) checkoutKey.clear();
+  }, [cart.length, checkoutKey]);
 
   const draftLoadedFor = useRef<string | null>(null);
   useEffect(() => {
@@ -219,7 +227,6 @@ export default function PosScreen() {
       if (!isOnline) {
         throw new Error("Offline: draft saved locally. Reconnect to complete checkout & payment.");
       }
-      const idempotencyKey = generateIdempotencyKey("pos");
       const discountPaise = canDiscount
         ? Math.max(0, Math.round(Number(discountRupees || 0) * 100))
         : 0;
@@ -236,33 +243,36 @@ export default function PosScreen() {
       }
       const mappedPaymentMethod =
         paymentMethod === "RAZORPAY" ? "RAZORPAY_ONLINE" : paymentMethod;
+      const payload = {
+        outletId: activeOutletId,
+        type: serviceMode,
+        serviceMode,
+        paymentMethod: mappedPaymentMethod,
+        splitPayments: splitList,
+        discountPaise,
+        customerPhone: customerPhone.trim() || undefined,
+        notes: orderNotes.trim() || undefined,
+        items: cart.map((l) => ({
+          menuItemId: l.menuItem.id,
+          name: l.menuItem.name,
+          variantId: l.variantId,
+          variantName: l.variantName,
+          selectedAddons: (l.addonIds || []).map((optionId) => ({ optionId })),
+          unitPricePaise: l.unitPricePaise,
+          quantity: l.quantity,
+        })),
+      };
+      const idempotencyKey = checkoutKey.keyFor(payload);
       const res = await api.post<{ order?: OrderDTO } & OrderDTO>(
         API_ENDPOINTS.orders,
-        {
-          outletId: activeOutletId,
-          type: serviceMode,
-          serviceMode,
-          paymentMethod: mappedPaymentMethod,
-          splitPayments: splitList,
-          discountPaise,
-          customerPhone: customerPhone.trim() || undefined,
-          notes: orderNotes.trim() || undefined,
-          idempotencyKey,
-          items: cart.map((l) => ({
-            menuItemId: l.menuItem.id,
-            name: l.menuItem.name,
-            variantId: l.variantId,
-            variantName: l.variantName,
-            selectedAddons: (l.addonIds || []).map((optionId) => ({ optionId })),
-            unitPricePaise: l.unitPricePaise,
-            quantity: l.quantity,
-          })),
-        },
+        { ...payload, idempotencyKey },
         idempotencyKey
       );
       return normalizeCreatedOrderResponse(res);
     },
     onSuccess: (order) => {
+      checkoutKey.clear();
+      connectRememberedPrinter(); // usually ready by the time Print Receipt is tapped
       setCart([]);
       setCustomerPhone("");
       setDiscountRupees("");
@@ -288,7 +298,7 @@ export default function PosScreen() {
             title={m.replace("_", " ")}
             variant={serviceMode === m ? "primary" : "secondary"}
             onPress={() => setServiceMode(m)}
-            style={{ flex: 1, minHeight: 40 }}
+            style={{ flex: 1 }}
           />
         ))}
       </View>
@@ -330,7 +340,7 @@ export default function PosScreen() {
             title={pm}
             variant={paymentMethod === pm ? "primary" : "secondary"}
             onPress={() => setPaymentMethod(pm)}
-            style={{ flex: 1, minWidth: 72, minHeight: 40 }}
+            style={{ flex: 1, minWidth: 72 }}
           />
         ))}
       </View>
@@ -450,7 +460,7 @@ export default function PosScreen() {
                 onPress={() => setSelectedCategory("ALL")}
                 style={{
                   paddingHorizontal: 14,
-                  height: 38,
+                  height: 44,
                   borderRadius: 999,
                   justifyContent: "center",
                   backgroundColor: selectedCategory === "ALL" ? colors.primary : colors.primarySurface,
@@ -468,7 +478,7 @@ export default function PosScreen() {
                   onPress={() => setSelectedCategory(c.id)}
                   style={{
                     paddingHorizontal: 14,
-                    height: 38,
+                    height: 44,
                     borderRadius: 999,
                     justifyContent: "center",
                     backgroundColor:
@@ -646,7 +656,9 @@ export default function PosScreen() {
             <Button
               title="Print Receipt"
               variant="secondary"
+              loading={printing}
               onPress={async () => {
+                setPrinting(true);
                 // Same server job as before (de-duplicated per order, so retries never duplicate);
                 // a Bluetooth printer paired with this phone is written to directly.
                 try {
@@ -656,6 +668,8 @@ export default function PosScreen() {
                 } catch (err: any) {
                   setPrintStatusMsg(`FAILED: ${err?.message || "Print dispatch failed"}`);
                   showToast(err?.message || "Print dispatch failed", "error");
+                } finally {
+                  setPrinting(false);
                 }
               }}
             />

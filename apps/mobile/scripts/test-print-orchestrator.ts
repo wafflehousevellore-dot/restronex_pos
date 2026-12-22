@@ -21,14 +21,16 @@ type Script = {
   writeResult?: { bytesWritten: number; statusByte: number | null };
   writeError?: string;
   writeDelayMs?: number;
+  connectDelayMs?: number;
 };
 
 function harness(
   script: Script,
   job: any = {},
-  opts: { remembered?: string | null; nativeNull?: boolean; ackFails?: boolean; chunkPauseMs?: number } = {}
+  opts: { remembered?: string | null; nativeNull?: boolean; ackFails?: boolean; ackDelayMs?: number; chunkPauseMs?: number } = {}
 ) {
-  const calls = { connect: [] as number[], write: 0, posts: [] as any[], acks: [] as any[], pauses: [] as number[] };
+  let busy = 0;
+  const calls = { overlaps: 0, order: [] as string[], connect: [] as number[], write: 0, posts: [] as any[], acks: [] as any[], pauses: [] as number[] };
   let connected = Boolean(script.connected);
   let failsLeft = script.connectFails ?? 0;
   const native = {
@@ -36,6 +38,11 @@ function harness(
     connectedAddress: () => (connected ? "AA:BB:CC:DD:EE:FF" : null),
     connect: async (_a: string, timeoutMs: number) => {
       calls.connect.push(timeoutMs);
+      calls.order.push("connect");
+      if (busy > 0) calls.overlaps += 1;
+      busy += 1;
+      if (script.connectDelayMs) await sleep(script.connectDelayMs);
+      busy -= 1;
       if (failsLeft > 0) {
         failsLeft -= 1;
         throw new Error(script.connectError || "Printer did not answer within 8 s.");
@@ -48,7 +55,10 @@ function harness(
     write: async (_b64: string, _status: number, _timeout: number, chunkPauseMs: number) => {
       calls.write += 1;
       calls.pauses.push(chunkPauseMs);
+      if (busy > 0) calls.overlaps += 1;
+      busy += 1;
       if (script.writeDelayMs) await sleep(script.writeDelayMs);
+      busy -= 1;
       if (script.writeError) {
         connected = false;
         throw new Error(script.writeError);
@@ -61,10 +71,12 @@ function harness(
       if (path.endsWith("/ack")) {
         calls.acks.push(body);
         if (opts.ackFails) throw new Error("network");
+        if (opts.ackDelayMs) await sleep(opts.ackDelayMs);
         return {};
       }
       calls.posts.push(body);
       await sleep(5);
+      calls.order.push("job ready");
       return { jobId: "job_1", printerType: "BLUETOOTH_THERMAL", requiresClientDispatch: true, escPosBase64: Buffer.from("receipt").toString("base64"), ...job };
     },
   };
@@ -166,6 +178,32 @@ async function main() {
   r = await h.orch.print({ orderId: "o14" });
   assert.strictEqual(r.status, "PRINTED");
   ok("ACK network failure does not turn a confirmed print into an error");
+
+  h = harness({ connected: false, connectDelayMs: 20, writeDelayMs: 20 });
+  const pair = await Promise.all([h.orch.print({ orderId: "o15" }), h.orch.print({ orderId: "o16" })]);
+  assert.deepStrictEqual(pair.map((p) => p.status), ["PRINTED", "PRINTED"]);
+  assert.strictEqual(h.calls.connect.length, 1);
+  assert.strictEqual(h.calls.write, 2);
+  assert.strictEqual(h.calls.overlaps, 0);
+  assert.strictEqual(h.calls.order[0], "connect");
+  ok("two receipts with the printer asleep -> one connection, opened before the receipt is ready; writes take turns");
+
+  h = harness({ connected: false, connectFails: 9 });
+  const off = await Promise.all([h.orch.print({ orderId: "o17" }), h.orch.print({ orderId: "o18" })]);
+  assert.deepStrictEqual(off.map((p) => p.status), ["OFFLINE", "OFFLINE"]);
+  assert.strictEqual(h.calls.connect.length, 2);
+  ok("two receipts with the printer off -> both report OFFLINE after one shared attempt");
+
+  h = harness({ connected: true }, {}, { ackDelayMs: 60 });
+  const t0 = Date.now();
+  await h.orch.print({ orderId: "o19" });
+  assert.ok(Date.now() - t0 < 50, "waited for the server");
+  await h.orch.print({ orderId: "o19" });
+  assert.strictEqual(h.calls.write, 1);
+  await sleep(80);
+  await h.orch.print({ orderId: "o19" });
+  assert.strictEqual(h.calls.posts.length, 2);
+  ok("a confirmed print is shown at once; a tap before the server knows does not print again");
 
   assert.ok(writeTimeoutMs(300 * 1024) > writeTimeoutMs(1024));
   assert.strictEqual(writeTimeoutMs(1024), 11_000);

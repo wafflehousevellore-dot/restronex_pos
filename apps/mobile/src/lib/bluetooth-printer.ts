@@ -72,6 +72,14 @@ function orchestrator(api: ApiLike) {
   });
 }
 
+/** Opens the link to the remembered printer ahead of a likely print. Failures surface when printing. */
+export function connectRememberedPrinter(): void {
+  if (!BtPrinterNative) return;
+  void getRememberedPrinter()
+    .then((p) => (p ? orchestrator({ post: () => Promise.reject(new Error("connect only")) }).ensureConnected() : null))
+    .catch(() => undefined);
+}
+
 /**
  * Prints a server print job over Bluetooth Classic and ACKs the honest result to the server.
  * The server builds the ESC/POS bytes (58/80 mm; raster for Tamil) and de-duplicates per order;

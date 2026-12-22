@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Store,
   Plus,
@@ -39,6 +39,7 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   // Create Sale Dialog State
+  const lastAttempt = useRef<{ contents: string; key: string } | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -148,6 +149,7 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
     } else {
       setLineItems([]);
     }
+    lastAttempt.current = null; // a newly opened form is a new sale
     setShowCreateModal(true);
   };
 
@@ -247,38 +249,44 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
     }
     setErrorMsg(null);
     setSubmitting(true);
-    const idempotencyKey =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const sale = {
+      outletId: formOutletId,
+      customerName: customerName.trim() || undefined,
+      customerPhone: customerPhone.trim() || undefined,
+      customerGstin: customerGstin.trim() || undefined,
+      customerAddress: customerAddress.trim() || undefined,
+      paymentMethod,
+      paymentStatus,
+      notes: notes.trim() || undefined,
+      isDraft,
+      items: lineItems.map((l) => ({
+        inventoryItemId: l.inventoryItemId,
+        quantity: l.quantity,
+        sellingUnit: l.sellingUnit,
+        unitPricePaise: l.unitPricePaise,
+        discountPaise: l.discountPaise,
+        taxRateBps: l.taxRateBps,
+      })),
+    };
+    // Submitting the same sale again after a timeout repeats its key, so the server records it once.
+    const contents = JSON.stringify(sale);
+    if (lastAttempt.current?.contents !== contents) {
+      const key =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      lastAttempt.current = { contents, key };
+    }
     try {
       const res = await apiFetch("/api/inventory/bulk-sales", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          outletId: formOutletId,
-          idempotencyKey,
-          customerName: customerName.trim() || undefined,
-          customerPhone: customerPhone.trim() || undefined,
-          customerGstin: customerGstin.trim() || undefined,
-          customerAddress: customerAddress.trim() || undefined,
-          paymentMethod,
-          paymentStatus,
-          notes: notes.trim() || undefined,
-          isDraft,
-          items: lineItems.map((l) => ({
-            inventoryItemId: l.inventoryItemId,
-            quantity: l.quantity,
-            sellingUnit: l.sellingUnit,
-            unitPricePaise: l.unitPricePaise,
-            discountPaise: l.discountPaise,
-            taxRateBps: l.taxRateBps,
-          })),
-        }),
+        body: JSON.stringify({ ...sale, idempotencyKey: lastAttempt.current.key }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to record bulk sale");
+      lastAttempt.current = null;
 
       setShowCreateModal(false);
       loadData();

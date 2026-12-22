@@ -30,6 +30,7 @@ async function run() {
     getOfflineQueue,
     syncOfflineQueue,
   } = await import("../src/lib/offline-queue");
+  const { setSessionScopeUser } = await import("../src/lib/session-scope");
 
   // 1. Offline queue enqueue, deduplication, and sync
   const k1 = generateIdempotencyKey("pos");
@@ -61,6 +62,12 @@ async function run() {
       getAuthToken: async () => "jwt_1",
       getTenantId: () => "ten_1",
     });
+    // Signed out: nothing is replayed and nothing is lost (queued actions belong to a user).
+    assert.equal((await syncOfflineQueue(client)).synced, 0);
+    assert.equal(syncCalls, 0);
+    assert.equal((await getOfflineQueue()).length, 1);
+
+    setSessionScopeUser("user_1");
     const syncRes = await syncOfflineQueue(client);
     assert.equal(syncRes.synced, 1);
     assert.equal(syncRes.remaining.length, 0);
