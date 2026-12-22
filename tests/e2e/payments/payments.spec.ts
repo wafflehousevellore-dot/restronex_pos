@@ -65,6 +65,19 @@ test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
         await gotoAppIdle(p, page);
         await expect(p.locator(`option[value="${outlet}"]`).first(), page).toBeAttached();
       }
+
+      // Pages start on the outlet in the header, not on the newest one
+      const second = sandbox.outlet2Id!;
+      const { hostname } = new URL(p.url());
+      for (const expected of [outlet, second]) {
+        if (expected === second) {
+          await p.context().addCookies([{ name: "restronex_outlet", value: second, domain: hostname, path: "/" }]);
+        }
+        await gotoAppIdle(p, "/app/payments");
+        await expect(p.locator("#day-end-outlet")).toHaveValue(expected);
+        await gotoAppIdle(p, "/app/inventory");
+        await expect(pick()).toHaveValue(expected);
+      }
     } finally {
       await sandbox.cleanup();
     }

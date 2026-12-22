@@ -55,12 +55,20 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
   if (e2b && !headers['e2b-traffic-access-token']) headers['e2b-traffic-access-token'] = e2b;
   return fetch(url, { ...init, headers, credentials: 'same-origin' });
 }
-/** The active outlets the signed-in person may use. `/api/outlets` returns them with head-office totals. */
+/**
+ * The active outlets the signed-in person may use, with the outlet shown in the header first (the one
+ * they picked, else the oldest), so a page that starts on the first outlet starts on that one.
+ */
 export async function fetchOutlets(): Promise<any[]> {
   try {
     const data = await (await apiFetch('/api/outlets')).json();
     const list = Array.isArray(data) ? data : data?.outlets;
-    return Array.isArray(list) ? list.filter((o: any) => o.status !== 'INACTIVE') : [];
+    if (!Array.isArray(list)) return [];
+    const picked = document.cookie.match(/(?:^|; )restronex_outlet=([^;]*)/)?.[1];
+    const age = (o: any) => new Date(o.createdAt).getTime() || 0;
+    return list
+      .filter((o: any) => o.status !== 'INACTIVE')
+      .sort((a: any, b: any) => Number(b.id === picked) - Number(a.id === picked) || age(a) - age(b));
   } catch { return []; }
 }
 // For direct SDK use (Node): sandbox.getHost + header pattern you pasted
