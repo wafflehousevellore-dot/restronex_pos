@@ -223,6 +223,7 @@ export default async function POSPage(){
     area: t.area,
     currentOrderId: t.currentOrderId,
     orderTotalPaise: t.orderTotalPaise,
+    outletId: t.outletId,
   }));
   const outletData = outlets.map(o=> ({ id:o.id, name:o.name }));
   const brandSettings = {
@@ -242,6 +243,9 @@ export default async function POSPage(){
   const preferredOutletId = cookieStore.get("restronex_outlet")?.value;
   return (
     <POSClient
+      key={tenantId}
+      tenantId={tenantId}
+      soleOutletId={outlets.length === 1 ? outlets[0].id : null}
       initialItems={items}
       initialTables={tableData}
       initialOutlets={outletData}

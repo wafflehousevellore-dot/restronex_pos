@@ -19,17 +19,21 @@ const OrderCancelModal = dynamic(
 );
 import { ShoppingBag, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { countHeldOrders } from "@/lib/held-orders";
 import { PhoneChips, PhoneHeader, PhoneSelect, phoneIconButton } from "@/components/app/phone/PhoneUI";
 import { PhoneOrderList } from "@/components/app/phone/PhoneOrderList";
 
 const RUNNING_STATUSES = ["OPEN", "PLACED", "PENDING", "ACCEPTED", "PREPARING"];
 
 interface OrdersClientProps {
+  /** Restaurant this page was rendered for; null shows no held bills */
+  tenantId: string | null;
   initialOrders?: OrderRecord[];
   initialOutlets?: Array<{ id: string; name: string }>;
 }
 
 export function OrdersClient({
+  tenantId,
   initialOrders = [],
   initialOutlets = [],
 }: OrdersClientProps) {
@@ -71,16 +75,10 @@ export function OrdersClient({
   // Initialize sound settings and held orders count
   useEffect(() => {
     setSoundEnabled(orderAudio.isSoundEnabled());
-    try {
-      const held = localStorage.getItem("restronex_pos_held_orders");
-      if (held) {
-        const parsed = JSON.parse(held);
-        if (Array.isArray(parsed)) {
-          setHeldOrdersCount(parsed.length);
-        }
-      }
-    } catch {}
   }, []);
+  useEffect(() => {
+    setHeldOrdersCount(countHeldOrders(tenantId, filters.outletId === "ALL" ? undefined : filters.outletId));
+  }, [tenantId, filters.outletId]);
 
   // Fetch Outlets if not provided
   useEffect(() => {

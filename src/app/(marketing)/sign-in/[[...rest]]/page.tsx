@@ -1,5 +1,6 @@
 "use client";
 import { AuthScreen, authAppearance } from "@/components/auth/AuthScreen";
+import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 import { SignIn as ClerkSignIn } from "@clerk/nextjs";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -18,7 +19,10 @@ export default function SignInPage() {
       document.cookie.split("; ").find((s) => s.startsWith("restronex_plan="))?.split("=")[1] ||
       localStorage.getItem("restronex_plan");
     const cycle = p.get("cycle") || "MONTHLY";
-    const next = p.get("next") || (plan ? `/app/auth-callback?plan=${plan}&cycle=${cycle}` : "/app/auth-callback");
+    const next = sanitizeNextPath(
+      p.get("next"),
+      plan ? `/app/auth-callback?plan=${plan}&cycle=${cycle}` : "/app/auth-callback"
+    );
     setPlanInfo({ plan: plan ? decodeURIComponent(plan) : null, cycle, next });
     if (plan) {
       document.cookie = `restronex_plan=${encodeURIComponent(

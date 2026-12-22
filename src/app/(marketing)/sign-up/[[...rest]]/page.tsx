@@ -1,5 +1,6 @@
 "use client";
 import { PageShell } from "@/components/marketing/PageShell";
+import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 import { SignUp as ClerkSignUp } from "@clerk/nextjs";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -21,7 +22,10 @@ export default function SignUpPage() {
       p.get("cycle") ||
       document.cookie.split("; ").find((s) => s.startsWith("restronex_cycle="))?.split("=")[1] ||
       "MONTHLY";
-    const next = p.get("next") || (plan ? `/app/auth-callback?plan=${plan}&cycle=${cycle}` : "/app/auth-callback");
+    const next = sanitizeNextPath(
+      p.get("next"),
+      plan ? `/app/auth-callback?plan=${plan}&cycle=${cycle}` : "/app/auth-callback"
+    );
     setPlanInfo({ plan: plan ? decodeURIComponent(plan) : null, cycle, next });
     if (plan) {
       document.cookie = `restronex_plan=${encodeURIComponent(

@@ -142,6 +142,7 @@ export default async function StaffPOSPage() {
     area: t.area,
     currentOrderId: t.currentOrderId,
     orderTotalPaise: t.orderTotalPaise,
+    outletId: t.outletId,
   }));
 
   const outletData = outlets.map((o) => ({ id: o.id, name: o.name }));
@@ -162,7 +163,10 @@ export default async function StaffPOSPage() {
 
   return (
     <div className="space-y-4">
+      {/* No soleOutletId: this page only knows the outlets this person may use, not all of them */}
       <POSClient
+        key={tenantId}
+        tenantId={tenantId}
         initialItems={items}
         initialTables={tableData}
         initialOutlets={outletData}

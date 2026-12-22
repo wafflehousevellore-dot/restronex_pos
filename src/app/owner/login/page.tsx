@@ -1,6 +1,7 @@
 "use client";
 
 import { AuthLoading, AuthScreen, authAppearance } from "@/components/auth/AuthScreen";
+import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 import { SignIn as ClerkSignIn, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -10,12 +11,12 @@ function OwnerLoginContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
-  const next = searchParams.get("next") || "/app/auth-callback";
+  const next = sanitizeNextPath(searchParams.get("next"), "/app/auth-callback");
 
   // Automatically redirect already-authenticated owners to their dashboard
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      router.replace(next.startsWith("/app") ? next : "/app/auth-callback");
+      router.replace(next);
     }
   }, [isLoaded, isSignedIn, next, router]);
 

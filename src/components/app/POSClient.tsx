@@ -1,5 +1,6 @@
 "use client";
 
+import { addHeldOrder, claimLegacyHeldOrders, readHeldOrders, removeHeldOrder } from "@/lib/held-orders";
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
   calcTaxBreakdown,
@@ -135,6 +136,7 @@ export type Table = {
   area: string;
   currentOrderId?: string | null;
   orderTotalPaise?: number | null;
+  outletId?: string | null;
 };
 
 export type Outlet = { id: string; name: string };
@@ -206,6 +208,8 @@ function calculateCouponDiscount(code: string, subtotalPaise: number): number {
 }
 
 export default function POSClient({
+  tenantId,
+  soleOutletId,
   initialItems,
   initialTables,
   initialOutlets,
@@ -214,6 +218,10 @@ export default function POSClient({
   initialTaxRates,
   initialSelectedOutletId,
 }: {
+  /** Restaurant this page was rendered for. Give the component key={tenantId}, so nothing carries over. */
+  tenantId: string;
+  /** The outlet's ID when the restaurant has exactly one */
+  soleOutletId?: string | null;
   initialItems: MenuItem[];
   initialTables: Table[];
   initialOutlets: Outlet[];
@@ -271,6 +279,7 @@ export default function POSClient({
   } | null>(null);
 
   const [heldOrders, setHeldOrders] = useState<HeldOrder[]>([]);
+  const [unclaimedHeldCount, setUnclaimedHeldCount] = useState(0);
   const [showHoldOrdersModal, setShowHoldOrdersModal] = useState<boolean>(false);
   const [showSplitModal, setShowSplitModal] = useState<boolean>(false);
   const [showRecentOrdersDrawer, setShowRecentOrdersDrawer] = useState<boolean>(false);
@@ -378,23 +387,14 @@ export default function POSClient({
     return list;
   }, [items, selectedCategory, dietFilter, inStockOnly, productSearchQuery]);
 
-  // Load held orders from localStorage on mount
+  // Held bills belong to this restaurant and the selected outlet
+  const heldScope = useMemo(() => ({ tenantId, outletId: selectedOutlet }), [tenantId, selectedOutlet]);
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("restronex_pos_held_orders");
-      if (saved) {
-        setHeldOrders(JSON.parse(saved));
-      }
-    } catch {}
-  }, []);
-
-  // Save held orders to localStorage
-  const saveHeldOrders = (orders: HeldOrder[]) => {
-    setHeldOrders(orders);
-    try {
-      localStorage.setItem("restronex_pos_held_orders", JSON.stringify(orders));
-    } catch {}
-  };
+    setUnclaimedHeldCount(
+      claimLegacyHeldOrders({ tenantId, soleOutletId, menuItemIds: items.map((i) => i.id), tables })
+    );
+    setHeldOrders(readHeldOrders(heldScope));
+  }, [heldScope, tenantId, soleOutletId, items, tables]);
 
   const holdOrderRef = useRef<() => void>(() => {});
 
@@ -692,7 +692,11 @@ export default function POSClient({
       totalPaise: grandTotalPaise,
     };
 
-    saveHeldOrders([...heldOrders, newHeld]);
+    if (!addHeldOrder(heldScope, newHeld)) {
+      setMsg({ type: "error", text: "This device could not save the held bill. Your cart is unchanged." });
+      return;
+    }
+    setHeldOrders(readHeldOrders(heldScope));
     setCart([]);
     setSelectedTable("");
     setCustomerName("");
@@ -711,12 +715,14 @@ export default function POSClient({
     if (held.tableId) setSelectedTable(held.tableId);
     if (held.customerName) setCustomerName(held.customerName);
     if (held.customerPhone) setCustomerPhone(held.customerPhone);
-    saveHeldOrders(heldOrders.filter((h) => h.id !== held.id));
+    removeHeldOrder(heldScope, held.id);
+    setHeldOrders(readHeldOrders(heldScope));
     setMsg({ type: "info", text: `Resumed order "${held.label}".` });
   };
 
   const handleDeleteHeldOrder = (heldId: string) => {
-    saveHeldOrders(heldOrders.filter((h) => h.id !== heldId));
+    removeHeldOrder(heldScope, heldId);
+    setHeldOrders(readHeldOrders(heldScope));
   };
 
   // Bill & Tax Calculations
@@ -2000,6 +2006,7 @@ export default function POSClient({
         open={showHoldOrdersModal}
         onClose={() => setShowHoldOrdersModal(false)}
         heldOrders={heldOrders}
+        unclaimedCount={unclaimedHeldCount}
         onResumeOrder={handleResumeOrder}
         onDeleteOrder={handleDeleteHeldOrder}
       />

@@ -376,6 +376,27 @@ async function main() {
     assert.ok(!staffCallback.includes("destination = nextParam ||"), "raw nextParam must not be assigned");
   });
 
+  await check("C3: every sign-in and sign-up page sanitizes next", () => {
+    for (const rel of [
+      "src/app/owner/login/page.tsx",
+      "src/app/owner/signup/page.tsx",
+      "src/app/staff/login/page.tsx",
+      "src/app/(marketing)/sign-in/[[...rest]]/page.tsx",
+      "src/app/(marketing)/sign-up/[[...rest]]/page.tsx",
+    ]) {
+      const src = readSource(rel);
+      const reads = src.match(/\.get\("next"\)/g) ?? [];
+      const sanitized = src.match(/sanitizeNextPath\(\s*\w+\.get\("next"\)/g) ?? [];
+      assert.ok(reads.length > 0 && reads.length === sanitized.length, `${rel} uses next without sanitizeNextPath`);
+    }
+    for (const evil of ["/\t/evil.example", "/app/..//evil.example", "%2F%2Fevil.example", "https:%2F%2Fevil.example", "JaVaScRiPt:alert(1)"]) {
+      assert.equal(sanitizeNextPath(evil, "/app/auth-callback"), "/app/auth-callback", JSON.stringify(evil));
+    }
+    for (const ok of ["/checkout?plan=growth&cycle=YEARLY&outlets=2", "/app/pos", "/get-started?plan=growth", "/staff/accept-invitation?token=abc"]) {
+      assert.equal(sanitizeNextPath(ok, "/app/auth-callback"), ok);
+    }
+  });
+
   await check("C6 (56C): public routes and webhooks wire checkRateLimit", () => {
     for (const rel of [
       "src/app/api/demo-requests/route.ts",

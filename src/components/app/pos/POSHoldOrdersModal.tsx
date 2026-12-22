@@ -23,6 +23,8 @@ export interface POSHoldOrdersModalProps {
   open: boolean;
   onClose: () => void;
   heldOrders: HeldOrder[];
+  /** Older bills on this device that could not be matched to a restaurant, so are never listed */
+  unclaimedCount?: number;
   onResumeOrder: (order: HeldOrder) => void;
   onDeleteOrder: (orderId: string) => void;
 }
@@ -31,6 +33,7 @@ export function POSHoldOrdersModal({
   open,
   onClose,
   heldOrders,
+  unclaimedCount = 0,
   onResumeOrder,
   onDeleteOrder,
 }: POSHoldOrdersModalProps) {
@@ -142,6 +145,12 @@ export function POSHoldOrdersModal({
                 </div>
               );
             })
+          )}
+          {unclaimedCount > 0 && (
+            <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              {unclaimedCount} older held {unclaimedCount === 1 ? "bill" : "bills"} on this device could not be matched to
+              a restaurant and outlet, so {unclaimedCount === 1 ? "it stays" : "they stay"} hidden. Nothing was deleted.
+            </p>
           )}
         </div>
       </div>

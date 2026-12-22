@@ -1,6 +1,7 @@
 "use client";
 
 import { useSearchParams, useRouter } from "next/navigation";
+import { sanitizeNextPath } from "@/lib/security/safe-redirect";
 import { SignIn as ClerkSignIn, useAuth, useClerk } from "@clerk/nextjs";
 import Link from "next/link";
 import { Suspense, useEffect } from "react";
@@ -13,7 +14,7 @@ function StaffLoginContent() {
   const { isLoaded, isSignedIn } = useAuth();
   const { signOut } = useClerk();
   const error = searchParams.get("error");
-  const next = searchParams.get("next") || "/staff/dashboard";
+  const next = sanitizeNextPath(searchParams.get("next"), "/staff/dashboard");
 
   // Automatically redirect already-authenticated staff members ONLY if there is no error state
   useEffect(() => {
