@@ -19,7 +19,7 @@ Nothing was deployed, pushed, merged, migrated or published. Verified by reading
 | 1 | Type check | PASS | PASS (web and mobile) |
 | 2 | ESLint, 0 errors | PASS (450 warnings) | PASS (448 warnings) |
 | 3 | Production build | PASS | PASS |
-| 4 | Database, RLS, security and unit suites | PASS, 45 of 45 | PASS, 55 of 55 |
+| 4 | Database, RLS, security and unit suites | 45 of 46 PASS, 1 BLOCKED (repeated 22 Dec, 21:55) | 54 of 55 PASS, 1 BLOCKED. An earlier version counted the blocked WhatsApp suite as passed |
 | 5 | Row-level security enabled and forced on every table (test database) | PASS, 77 of 77 | PASS, 77 of 77 |
 | 6 | Browser regression, desktop and mobile Chrome, no retries | FAIL: 44 of 51 passed, 7 failed, 0 timeouts. None traced to the hotfix (section 5) | PASS after a test correction: 51 of 51 in the full run; 23 of 24 in the latest partial run, and the failing test passes 5 of 5 since (section 5) |
 | 7 | All 19 security fixes present, and each one proven by a test | PASS | PASS |
@@ -111,6 +111,7 @@ The complete diff against the live code was read: 15 source files and 6 test scr
 - `user.deleted` from Clerk is not handled. A role change made in Clerk can still promote or demote an owner in the app.
 - `StaffInvitation.rawToken` is stored in plain text, for the Copy link button.
 - No Content-Security-Policy header.
+- In Production, two coupon tables (`PlatformCoupon`, `PlatformCouponRedemption`) still carry Supabase's default permissions for its public roles. Row rules give those roles no access to any row, so this is low risk. Removing the permissions needs a Production database change, which is not approved.
 - The review did not cover live configuration, native code, or most order, payment, inventory and platform admin routes.
 
 ### What people will notice
@@ -262,7 +263,7 @@ No schema change is needed. Both proposals in `reports/db-proposals/` stay unapp
 Both use the existing build command (`prisma generate && next build --webpack`) and the existing environment variables. Neither has a migration.
 
 ### Before any deployment
-1. **A working upload path.** Uploads fail on the current network. Do not repeat the upload experiments.
+1. **A working upload path.** Uploads failed earlier on 22 Dec. By 22:01 the connection had recovered in a small check: 80 of 80 requests succeeded, 40 of them carrying 4 KB, against 16 of 60 before. A full upload (21.8 MB) has not been tried since. Try once, with approval. If it fails, stop.
 2. **Backup (owner).** Follow `BACKUP-AND-RESTORE-RUNBOOK.md` section 3. The data file must end with `PostgreSQL database dump complete`. Keep the checksums with it. The files contain customer data: keep them encrypted and out of this repository.
 3. **Prove the backup restores.** Follow section 4 of the runbook on a local copy, never on Production. It counts as verified only when:
    - every restore command finishes without an error;
@@ -281,6 +282,8 @@ For the candidate:
 ```bash
 git -C "/Users/ajayg/Documents/RESTRO NEX /release-candidate-next" worktree add --detach "/Users/ajayg/Documents/RESTRO NEX /deploy-candidate-61dfd15" 61dfd158f8451ea25c5c013751ea39428d98c62c
 ```
+The hotfix folder already exists: it was prepared on 22 Dec and linked to Staging. Skip the first command for it, and the link command in step 1.
+
 Run the remaining commands from inside that folder. Before every deployment, check all three:
 ```bash
 git rev-parse HEAD

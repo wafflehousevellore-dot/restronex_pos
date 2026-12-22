@@ -2,7 +2,7 @@
 
 ## 1. Decision
 
-**NO-GO for Production today.** The software passes its local tests, but it has not been checked on Staging, on a real phone or on a real printer. Uploads to Vercel still fail from this network, and there is no fresh backup that has been restored successfully.
+**NO-GO for Production today.** The software passes its local tests, but it has not been checked on Staging, on a real phone or on a real printer. No full upload to Vercel has succeeded from this network yet, and there is no fresh Production backup.
 
 **GO for the owner's review** of this package and for the Staging check, once uploads work.
 
@@ -61,7 +61,7 @@ Counts come from each test's own summary, not its exit code.
 - **Second runs:** all eight failures happened during set-up, when this Mac could not reach Clerk's test service. No single run passed everything.
 - **After the last code change** (which outlet a page starts on), I repeated the type check, build and browser tests, and the two suites that touch that code. The other suites ran just before it.
 - **Runs I threw away:** three earlier browser runs do not count. One lost its connection, one used a build without the sign-in key, and one filled Clerk's limit of 100 test users. The last also showed the wrong-outlet fault described above.
-- The hotfix was not changed tonight. Its earlier results stand: 44 of 45 suites passed with 1 blocked, and 44 of 51 browser tests passed. The seven failures are older faults that are also in the live site.
+- The hotfix was not changed tonight. It was built again and its suites repeated: 45 of 46 passed, 1 blocked. Its earlier browser result stands: 44 of 51 browser tests passed. The seven failures are older faults that are also in the live site.
 
 ## 5. Production, checked by reading only
 
@@ -113,8 +113,8 @@ No release needs a database change, so rolling back does not touch data. **Never
 
 | Blocker | Who |
 |---|---|
-| Uploads to Vercel fail: data is damaged on the network path | Owner: a working connection or another upload route |
-| Backup and restore test | Owner |
+| Upload to Vercel not proven. The connection recovered at about 22:00 (80 of 80 small requests succeeded), but no full upload has been tried since | Owner: approve one Staging deployment |
+| Production backup, restored to a test database. The procedure itself was tested on made-up data and corrected | Owner |
 | Signed-in check on Staging | After uploads work |
 | Razorpay payment with a test card | Owner's test account |
 | EC58B printer, barcode scanner, Android phone and iPhone | Owner: real devices |
