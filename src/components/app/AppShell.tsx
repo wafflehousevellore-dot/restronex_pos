@@ -29,9 +29,9 @@ export default function AppShell({
   React.useEffect(() => {
     try {
       const saved = localStorage.getItem("restronex_sidebar_collapsed");
-      if (saved !== null) {
-        setCollapsed(saved === "true");
-      }
+      // Until the user chooses, small laptops and tablets start with the icon rail so the POS has room
+      const smallDesktop = window.innerWidth >= 1024 && window.innerWidth < 1280;
+      setCollapsed(saved !== null ? saved === "true" : smallDesktop);
     } catch {}
   }, []);
 

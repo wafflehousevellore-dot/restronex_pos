@@ -1470,7 +1470,7 @@ export default function POSClient({
       )}
 
       {/* Main Three-Panel Desktop POS Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[170px_minmax(0,1fr)_320px] xl:grid-cols-[200px_minmax(0,1fr)_380px] gap-4 h-[calc(100vh-190px)] min-h-[640px] max-md:h-auto max-md:min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-[184px_minmax(0,1fr)_320px] xl:grid-cols-[200px_minmax(0,1fr)_380px] gap-4 h-[calc(100vh-190px)] min-h-[560px] max-md:h-auto max-md:min-h-0">
         {/* PANEL 1: Category Navigation & Diet Filters */}
         <div className="h-full hidden md:block">
           <POSCategoryNav

@@ -180,11 +180,11 @@ export function AppSidebar({
         )}
       >
         {/* Brand & Toggle Header */}
-        <div className="h-[68px] px-4 flex items-center justify-between border-b border-white/10 bg-sidebar shrink-0">
+        <div className={cn("h-[68px] px-4 flex items-center justify-between border-b border-white/10 bg-sidebar shrink-0", collapsed && !mobileOpen && "lg:justify-center")}>
           <Link
             href="/app/dashboard"
             onClick={onCloseMobile}
-            className="flex items-center gap-2.5 overflow-hidden"
+            className={cn("flex items-center gap-2.5 overflow-hidden", collapsed && !mobileOpen && "lg:hidden")}
           >
             <Logo size="small" variant="dark" showText={!collapsed || mobileOpen} />
           </Link>

@@ -110,7 +110,7 @@ export function AppHeader({
         </div>
 
         {/* Dynamic Breadcrumbs (>=sm) */}
-        <div className="hidden sm:block min-w-0">
+        <div className="hidden sm:block min-w-0 overflow-hidden whitespace-nowrap">
           <Breadcrumbs items={breadcrumbItems} />
         </div>
       </div>
