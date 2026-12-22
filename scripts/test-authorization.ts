@@ -468,18 +468,19 @@ async function main() {
     subscription: {
       // Paying tenants (FRD-SUB-01 gates new sales on an active subscription); this suite tests
       // authorization, so every tenant is given a current paid period.
-      findFirst: async ({ where }: any = {}) =>
+      findMany: async ({ where }: any = {}) =>
         where?.tenantId
-          ? {
+          ? [{
               id: `sub_${where.tenantId}`,
               tenantId: where.tenantId,
               status: "ACTIVE",
+              currentPeriodStart: new Date(),
+              createdAt: new Date(),
               currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3600 * 1000),
               gracePeriodEndsAt: null,
               plan: { slug: "growth", name: "Growth", maxOutlets: 5, maxUsers: 50, featuresJson: "[]" },
-            }
-          : null,
-      findMany: async () => [],
+            }]
+          : [],
     },
     subscriptionPlan: {
       findMany: async () => [],

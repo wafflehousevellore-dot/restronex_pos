@@ -64,7 +64,7 @@ async function main() {
     // ---------------------------------------------------------------- fixtures
     await admin.query(`INSERT INTO "SubscriptionPlan" ("id","name","slug","priceMonthlyPaise","priceAnnualPaise","featuresJson","maxOutlets","maxUsers")
                        VALUES ('plan_g','Growth','growth',199900,1999000,'["pos"]',5,50)`);
-    type Sub = { status: string; end: number; grace?: number | null };
+    type Sub = { status: string; end: number; grace?: number | null; start?: number; cancelled?: number };
     const cases: Array<[string, Sub[], boolean]> = [
       ["paid and active", [{ status: "ACTIVE", end: 10 }], true],
       ["active, period ended 1 day ago (default 7-day grace)", [{ status: "ACTIVE", end: -1 }], true],
@@ -80,6 +80,10 @@ async function main() {
       ["explicit shorter grace (already over)", [{ status: "ACTIVE", end: -2, grace: -1 }], false],
       ["latest by period end decides (cancelled newest)", [{ status: "CANCELLED", end: 30 }, { status: "ACTIVE", end: 10 }], false],
       ["latest by period end decides (active newest)", [{ status: "ACTIVE", end: 30 }, { status: "CANCELLED", end: 10 }], true],
+      ["an unpaid checkout with a later end does not hide a paid plan", [{ status: "PENDING", end: 30 }, { status: "ACTIVE", end: 10 }], true],
+      ["longest plan cancelled today, older plan still running", [{ status: "CANCELLED", end: 30, cancelled: 0 }, { status: "ACTIVE", end: 10 }], false],
+      ["paid again after the cancellation", [{ status: "CANCELLED", end: 300, cancelled: -5 }, { status: "ACTIVE", end: 28, start: -2 }], true],
+      ["longest plan cancelled, older plan in grace", [{ status: "CANCELLED", end: 30, cancelled: 0 }, { status: "ACTIVE", end: -2 }], false],
       ["no subscription at all", [], false],
     ];
     const tenants: Array<{ id: string; token: string; label: string; expect: boolean }> = [];
@@ -101,10 +105,11 @@ async function main() {
       ]);
       for (const [j, s] of subs.entries()) {
         await admin.query(
-          `INSERT INTO "Subscription" ("id","tenantId","planId","status","currentPeriodStart","currentPeriodEnd","gracePeriodEndsAt")
-           VALUES ($1,$2,'plan_g',$3, now() - interval '40 days', now() + ($4::float * interval '1 day'),
-                   CASE WHEN $5::float IS NULL THEN NULL ELSE now() + ($5::float * interval '1 day') END)`,
-          [`sub_${i}_${j}`, id, s.status, s.end, s.grace ?? null]
+          `INSERT INTO "Subscription" ("id","tenantId","planId","status","currentPeriodStart","currentPeriodEnd","gracePeriodEndsAt","cancelledAt")
+           VALUES ($1,$2,'plan_g',$3, now() + ($6::float * interval '1 day'), now() + ($4::float * interval '1 day'),
+                   CASE WHEN $5::float IS NULL THEN NULL ELSE now() + ($5::float * interval '1 day') END,
+                   now() + ($7::float * interval '1 day'))`,
+          [`sub_${i}_${j}`, id, s.status, s.end, s.grace ?? null, s.start ?? -40, s.cancelled ?? null]
         );
       }
     }

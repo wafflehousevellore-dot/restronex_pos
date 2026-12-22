@@ -7,12 +7,14 @@
 -- public.get_public_qr_gateway_summary: a SECURITY DEFINER function with a pinned search_path,
 -- guarded by is_qr_authorized(), executable only by the application role.
 --
--- Rule = exactly src/lib/entitlements.ts (hasActiveSubscription), using the tenant's LATEST
--- subscription by currentPeriodEnd:
+-- Rule = exactly src/lib/entitlements.ts (hasActiveSubscription). Allowed when the tenant has any
+-- subscription that is:
 --   ACTIVE and now <= currentPeriodEnd                                   -> allowed (paid period)
 --   ACTIVE or PAST_DUE and now > currentPeriodEnd and now <= grace end   -> allowed (grace)
 --     grace end = gracePeriodEndsAt, else currentPeriodEnd + 7 days
 --   anything else (no subscription, PENDING, CANCELLED, EXPIRED, ...)    -> not allowed
+-- An unpaid checkout never hides a paid plan. A CANCELLED plan that would have run longer ends access,
+-- unless the other plan was paid for after the cancellation.
 --
 -- Additive and idempotent. Does not change any table, policy or existing function, and nothing calls
 -- it until the route patch (reports/db-proposals/guest-order-entitlement-gate.patch) is deployed.
@@ -31,19 +33,21 @@ AS $function$
       OR public.is_tenant_member(p_tenant_id)
       OR public.is_platform_admin()
     )
-    AND COALESCE((
-      SELECT (l."status" = 'ACTIVE' AND pg_catalog.now() <= l."currentPeriodEnd")
-          OR (l."status" IN ('ACTIVE', 'PAST_DUE')
-              AND pg_catalog.now() > l."currentPeriodEnd"
-              AND pg_catalog.now() <= COALESCE(l."gracePeriodEndsAt", l."currentPeriodEnd" + INTERVAL '7 days'))
-      FROM (
-        SELECT s."status", s."currentPeriodEnd", s."gracePeriodEndsAt"
-        FROM public."Subscription" s
-        WHERE s."tenantId" = p_tenant_id
-        ORDER BY s."currentPeriodEnd" DESC
-        LIMIT 1
-      ) l
-    ), false);
+    AND EXISTS (
+      SELECT 1 FROM public."Subscription" s
+      WHERE s."tenantId" = p_tenant_id
+        AND ((s."status" = 'ACTIVE' AND pg_catalog.now() <= s."currentPeriodEnd")
+          OR (s."status" IN ('ACTIVE', 'PAST_DUE')
+              AND pg_catalog.now() > s."currentPeriodEnd"
+              AND pg_catalog.now() <= COALESCE(s."gracePeriodEndsAt", s."currentPeriodEnd" + INTERVAL '7 days')))
+        AND NOT EXISTS (
+          SELECT 1 FROM public."Subscription" c
+          WHERE c."tenantId" = p_tenant_id
+            AND c."status" = 'CANCELLED'
+            AND c."currentPeriodEnd" > s."currentPeriodEnd"
+            AND (c."cancelledAt" IS NULL OR c."cancelledAt" >= s."currentPeriodStart")
+        )
+    );
 $function$;
 
 COMMENT ON FUNCTION public.get_public_qr_ordering_entitlement(text) IS

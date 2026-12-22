@@ -554,6 +554,10 @@ async function main() {
       },
     },
     subscription: {
+      findMany: async ({ where }: any = {}) =>
+        store.subscriptions.filter(
+          (s) => (!where?.tenantId || s.tenantId === where.tenantId) && (!where?.planId || s.planId === where.planId)
+        ),
       findFirst: async ({ where }: any) =>
         store.subscriptions.find(
           (s) =>

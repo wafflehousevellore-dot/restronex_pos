@@ -8,19 +8,34 @@ type SubscriptionPeriod = {
   currentPeriodStart: Date | string;
   currentPeriodEnd: Date | string;
   gracePeriodEndsAt?: Date | string | null;
+  cancelledAt?: Date | string | null;
   createdAt: Date | string;
 };
 
 const ms = (d: Date | string) => new Date(d).getTime();
 
-/** 0 = paid period running, 1 = in grace, 2 = was paid once, 3 = checkout never paid. */
-function rank(sub: SubscriptionPeriod, now: number): number {
+/**
+ * Cancelling a restaurant's longest-running plan ends its access, even if an older plan still has days
+ * left. Only a payment made after the cancellation opens it again.
+ */
+function endedByCancellation(sub: SubscriptionPeriod, all: SubscriptionPeriod[]): boolean {
+  return all.some(
+    (c) =>
+      c.status === "CANCELLED" &&
+      ms(c.currentPeriodEnd) > ms(sub.currentPeriodEnd) &&
+      (!c.cancelledAt || ms(c.cancelledAt) >= ms(sub.currentPeriodStart))
+  );
+}
+
+/** 0 = paid period running, 1 = in grace, 2 = ended, 3 = checkout never paid. */
+function rank(sub: SubscriptionPeriod, now: number, all: SubscriptionPeriod[]): number {
+  if (sub.status === "PENDING") return 3;
+  if (endedByCancellation(sub, all)) return 2;
   const end = ms(sub.currentPeriodEnd);
   if (sub.status === "ACTIVE" && end >= now) return 0;
   const graceEnd = sub.gracePeriodEndsAt ? ms(sub.gracePeriodEndsAt) : end + GRACE_DAYS * DAY_MS;
   if ((sub.status === "ACTIVE" || sub.status === "PAST_DUE") && end < now && graceEnd >= now) return 1;
-  // Activating a plan marks the restaurant's other unpaid checkouts CANCELLED
-  return sub.status === "PENDING" || sub.status === "CANCELLED" ? 3 : 2;
+  return 2;
 }
 
 /**
@@ -31,8 +46,8 @@ function rank(sub: SubscriptionPeriod, now: number): number {
 export function sortSubscriptionsByRelevance<T extends SubscriptionPeriod>(subs: T[], now = new Date()): T[] {
   const at = now.getTime();
   return [...subs].sort((a, b) => {
-    const ra = rank(a, at);
-    const rb = rank(b, at);
+    const ra = rank(a, at, subs);
+    const rb = rank(b, at, subs);
     if (ra !== rb) return ra - rb;
     const byPeriod =
       ra < 2 ? ms(b.currentPeriodStart) - ms(a.currentPeriodStart) : ra === 2 ? ms(b.currentPeriodEnd) - ms(a.currentPeriodEnd) : 0;
@@ -69,9 +84,10 @@ export async function activatePaidSubscription(
     cancelledAt: null,
     trialEndsAt: null,
   };
+  // The restaurant's other unpaid checkouts are over. Not CANCELLED: that means access was ended
   await tx.subscription.updateMany({
     where: { tenantId, status: "PENDING", ...(existing ? { id: { not: existing.id } } : {}) },
-    data: { status: "CANCELLED" },
+    data: { status: "EXPIRED", currentPeriodEnd: now },
   });
   return existing
     ? tx.subscription.update({ where: { id: existing.id }, data })

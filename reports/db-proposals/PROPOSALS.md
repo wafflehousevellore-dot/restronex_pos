@@ -65,8 +65,9 @@ unchanged as `restronex_app`; failure and recovery path; rollback leaves the old
 `get_public_qr_gateway_summary`: `SET search_path TO 'pg_catalog'`, no PUBLIC, executable by `restronex_app` and
 `service_role` only. It answers only if the caller already holds a valid, enabled QR context for that tenant
 (`is_qr_authorized`) or is a tenant member / platform admin, so it cannot be used to probe other tenants. The rule is
-exactly `src/lib/entitlements.ts`: latest subscription by `currentPeriodEnd`; ACTIVE inside the period, or ACTIVE /
-PAST_DUE after it until `gracePeriodEndsAt` (default period end + 7 days).
+exactly `src/lib/entitlements.ts`: any subscription that is ACTIVE inside its period, or ACTIVE / PAST_DUE after it until
+`gracePeriodEndsAt` (default period end + 7 days). Unpaid checkouts are ignored. A cancelled plan that would have run
+longer ends access unless a later payment was made (updated 22 Dec 2026 together with the application rule).
 
 *Option A (rejected):* add the entitlement check inside `is_qr_authorized`. That would also stop guests viewing the menu
 and paying an already-open bill, and it changes every RLS policy that uses the function. Too broad.

@@ -197,9 +197,8 @@ export async function resolveUserCustomerJourney(
     const subscriptions = sortSubscriptionsByRelevance(tenant.subscriptions || [], now);
 
     // Find latest active or past_due subscription
-    const activeSub = subscriptions.find(
-      (s) => s.status === "ACTIVE" || s.status === "PAST_DUE"
-    );
+    const best = subscriptions[0];
+    const activeSub = best && (best.status === "ACTIVE" || best.status === "PAST_DUE") ? best : undefined;
     const expiredSub = !activeSub
       ? subscriptions.find((s) => s.status === "EXPIRED" || s.status === "CANCELLED")
       : null;
