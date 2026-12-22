@@ -2,11 +2,11 @@
 
 ## 1. Decision
 
-**NO-GO for Production today.** The software passes its local tests, but it has not been checked on Staging, on a real phone or on a real printer. No full upload to Vercel has succeeded from this network yet, and there is no fresh Production backup.
+**NO-GO for Production today.** The software passes its local tests, and the hotfix is on Staging with [most checks passed](STAGING-CHECK-HOTFIX-2026-12-22.md). Releases 2 and 3 have not been checked on Staging, nothing has been checked on a real phone or printer, and there is no fresh Production backup.
 
-**GO for the owner's review** of this package and for the Staging check, once uploads work.
+**GO for the owner's review** of this package and for the rest of the Staging check.
 
-Nothing was deployed, pushed or merged. No Production data, setting or database structure was changed, no real payment was made and no APK was published.
+Only the hotfix was deployed, to Staging, with the owner's approval. Nothing was pushed or merged. No Production data, setting or database structure was changed, no real payment was made and no APK was published.
 
 ## 2. Releases and commits
 
@@ -113,9 +113,9 @@ No release needs a database change, so rolling back does not touch data. **Never
 
 | Blocker | Who |
 |---|---|
-| Upload to Vercel not proven. The connection recovered at about 22:00 (80 of 80 small requests succeeded), but no full upload has been tried since | Owner: approve one Staging deployment |
+| Uploads: **cleared.** The hotfix reached Staging on the first attempt at 22:24 | Done |
 | Production backup, restored to a test database. The procedure itself was tested on made-up data and corrected | Owner |
-| Signed-in check on Staging | After uploads work |
+| Staging: owner, POS, held orders and QR passed for the hotfix; staff and onboarding still to test. Releases 2 and 3 not started. [Results](STAGING-CHECK-HOTFIX-2026-12-22.md) | Owner: a second sign-in |
 | Razorpay payment with a test card | Owner's test account |
 | EC58B printer, barcode scanner, Android phone and iPhone | Owner: real devices |
 | WhatsApp, Swiggy and Zomato | Provider approval. These do not block the rest |
