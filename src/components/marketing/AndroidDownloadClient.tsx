@@ -121,10 +121,10 @@ export default function AndroidDownloadClient({
   return (
     <div className="mx-auto max-w-[1100px] px-4 sm:px-6 lg:px-8 py-12 space-y-10">
       {/* Hero Card */}
-      <section className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 sm:p-10 shadow-sm">
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 sm:p-10 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
           <div className="space-y-4 max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#16845B]/30 bg-[#16845B]/10 px-3.5 py-1 text-xs font-bold text-[#16845B]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1 text-xs font-bold text-primary">
               <Smartphone className="h-3.5 w-3.5" />
               <span>OFFICIAL ANDROID APK · {manifest.packageId}</span>
             </div>
@@ -143,7 +143,7 @@ export default function AndroidDownloadClient({
                 type="button"
                 onClick={handleDownload}
                 disabled={downloading}
-                className="inline-flex items-center gap-2.5 rounded-full bg-[#16845B] px-7 py-3.5 text-sm font-bold text-white hover:bg-[#116B49] disabled:opacity-60 transition shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-2.5 rounded-xl bg-primary px-7 py-3.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover disabled:opacity-60 transition shadow-sm cursor-pointer"
               >
                 <Download className="h-4 w-4" />
                 <span>
@@ -158,7 +158,7 @@ export default function AndroidDownloadClient({
               <a
                 href={manifest.downloadUrl}
                 download={manifest.fileName}
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--background)] px-5 py-3.5 text-xs font-semibold text-[var(--foreground)] hover:border-[#16845B] transition"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--background)] px-5 py-3.5 text-xs font-semibold text-[var(--foreground)] hover:border-primary transition"
               >
                 Direct APK Link
               </a>
@@ -168,7 +168,7 @@ export default function AndroidDownloadClient({
               <div className="space-y-1.5 pt-2 max-w-md">
                 <div className="h-2 w-full rounded-full bg-[var(--muted)] overflow-hidden">
                   <div
-                    className="h-full bg-[#16845B] transition-all duration-200"
+                    className="h-full bg-primary transition-all duration-200"
                     style={{ width: `${progress ?? 35}%` }}
                   />
                 </div>
@@ -181,8 +181,8 @@ export default function AndroidDownloadClient({
             )}
 
             {errorMsg && (
-              <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs sm:text-sm text-[var(--foreground)]">
-                <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+              <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-xs sm:text-sm text-[var(--foreground)]">
+                <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold">APK Download Status</div>
                   <div className="mt-0.5 text-[var(--muted-foreground)]">{errorMsg}</div>
@@ -192,7 +192,7 @@ export default function AndroidDownloadClient({
 
             {!isPublished && !errorMsg && (
               <div className="mt-2 inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--muted)]/50 px-3.5 py-2 text-xs text-[var(--muted-foreground)]">
-                <ShieldCheck className="h-4 w-4 text-[#16845B]" />
+                <ShieldCheck className="h-4 w-4 text-primary" />
                 <span>
                   Release manifest is staged for <strong className="text-[var(--foreground)]">v{manifest.version}</strong>. Signed binary upload pending owner release sign-off.
                 </span>
@@ -202,7 +202,7 @@ export default function AndroidDownloadClient({
 
           {/* Metadata Summary Card */}
           <div className="w-full lg:w-[360px] rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 space-y-3 text-xs">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#16845B]">
+            <div className="text-xs font-bold uppercase tracking-wider text-primary">
               Release Details
             </div>
             <div className="grid grid-cols-2 gap-y-2.5 gap-x-3">
@@ -239,7 +239,7 @@ export default function AndroidDownloadClient({
                   <button
                     type="button"
                     onClick={copySha256}
-                    className="inline-flex items-center gap-1 text-[#16845B] font-semibold hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-primary font-semibold hover:underline cursor-pointer"
                   >
                     {copiedSha ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                     <span>{copiedSha ? "Copied" : "Copy"}</span>
@@ -258,13 +258,13 @@ export default function AndroidDownloadClient({
       <div className="grid md:grid-cols-2 gap-6">
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 space-y-4">
           <h2 className="text-lg font-extrabold text-[var(--foreground)] flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-[#16845B]" />
+            <CheckCircle2 className="h-5 w-5 text-primary" />
             <span>What&apos;s New in v{manifest.version}</span>
           </h2>
           <ul className="space-y-2.5 text-sm text-[var(--muted-foreground)]">
             {manifest.releaseNotes.map((note, idx) => (
               <li key={idx} className="flex items-start gap-2.5">
-                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#16845B] shrink-0" />
+                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
                 <span>{note}</span>
               </li>
             ))}
@@ -273,7 +273,7 @@ export default function AndroidDownloadClient({
 
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 space-y-4">
           <h2 className="text-lg font-extrabold text-[var(--foreground)] flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-[#16845B]" />
+            <ShieldCheck className="h-5 w-5 text-primary" />
             <span>Verified Official Distribution</span>
           </h2>
           <p className="text-sm text-[var(--muted-foreground)] leading-relaxed">
@@ -317,7 +317,7 @@ export default function AndroidDownloadClient({
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 space-y-4">
           <div className="space-y-2">
             <h3 className="text-base font-extrabold text-[var(--foreground)] flex items-center gap-2">
-              <RefreshCw className="h-4 w-4 text-[#16845B]" />
+              <RefreshCw className="h-4 w-4 text-primary" />
               <span>Updating Existing App</span>
             </h3>
             <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
@@ -329,7 +329,7 @@ export default function AndroidDownloadClient({
 
           <div className="space-y-2 pt-3 border-t border-[var(--border)]">
             <h3 className="text-base font-extrabold text-[var(--foreground)] flex items-center gap-2">
-              <HelpCircle className="h-4 w-4 text-[#16845B]" />
+              <HelpCircle className="h-4 w-4 text-primary" />
               <span>Troubleshooting</span>
             </h3>
             <ul className="space-y-1.5 text-xs text-[var(--muted-foreground)]">

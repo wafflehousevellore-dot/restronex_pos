@@ -55,21 +55,21 @@ export default function FAQ() {
             key={f.q}
             className={`rounded-2xl border p-6 transition-all shadow-xs ${
               i === 0
-                ? "bg-[#E8F5EE] border-[#16845B]/30"
-                : "bg-white border-[#E5EBE7] hover:border-[#16845B]/30"
+                ? "bg-primary/12 border-primary/30"
+                : "bg-surface border-border hover:border-primary/30"
             }`}
           >
             <div className="flex justify-between items-start gap-4">
-              <div className="text-base font-bold text-[#172B25]">{f.q}</div>
+              <div className="text-base font-bold text-foreground">{f.q}</div>
               <div
                 className={`h-6 w-6 rounded-full grid place-items-center text-xs shrink-0 font-bold ${
-                  i === 0 ? "bg-[#16845B] text-white" : "bg-[#F8FAF9] border border-[#E5EBE7] text-[#718078]"
+                  i === 0 ? "bg-primary text-primary-foreground" : "bg-surface-secondary border border-border text-muted-foreground"
                 }`}
               >
                 ⌄
               </div>
             </div>
-            <div className="mt-3 text-sm leading-relaxed text-[#718078]">{f.a}</div>
+            <div className="mt-3 text-sm leading-relaxed text-muted-foreground">{f.a}</div>
           </div>
         ))}
       </div>

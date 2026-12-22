@@ -72,9 +72,9 @@ export default function PlatformVerificationGate({
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAF9] text-[#172B25] flex items-center justify-center p-4">
-      <div className="max-w-md w-full rounded-3xl border border-[#E5EBE7] bg-white p-8 shadow-sm space-y-5 text-center">
-        <div className="mx-auto h-12 w-12 rounded-2xl bg-[#E8F5EE] border border-[#16845B]/20 grid place-items-center text-[#16845B]">
+    <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
+      <div className="max-w-md w-full rounded-2xl border border-border bg-surface p-8 shadow-sm space-y-5 text-center">
+        <div className="mx-auto h-12 w-12 rounded-2xl bg-primary/12 border border-primary/30 grid place-items-center text-primary shrink-0">
           {reason === "TOTP_REQUIRED" ? (
             <KeyRound className="h-6 w-6" />
           ) : (
@@ -82,19 +82,19 @@ export default function PlatformVerificationGate({
           )}
         </div>
         <div>
-          <span className="inline-block rounded-full bg-[#E8F5EE] border border-[#16845B]/20 px-3 py-0.5 text-[11px] font-bold text-[#16845B] uppercase">
+          <span className="inline-block rounded-full bg-primary/12 border border-primary/30 px-3 py-0.5 text-[11px] font-bold text-primary uppercase">
             {reason === "TOTP_REQUIRED"
               ? "Authenticator 2FA Required"
               : reason === "MFA_REQUIRED"
                 ? "2FA Verification Required"
                 : "Step-Up Verification Required"}
           </span>
-          <h1 className="mt-3 text-xl font-black text-[#172B25]">Platform Owner Verification</h1>
-          <p className="mt-2 text-xs text-[#718078] leading-relaxed">{message}</p>
+          <h1 className="mt-3 text-xl font-black text-foreground">Platform Owner Verification</h1>
+          <p className="mt-2 text-xs text-muted-foreground leading-relaxed">{message}</p>
         </div>
 
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 font-medium">
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive font-medium">
             {error}
           </div>
         )}
@@ -104,7 +104,7 @@ export default function PlatformVerificationGate({
             <div>
               <label
                 htmlFor="platform-totp-code"
-                className="block text-[11px] font-bold text-[#718078] uppercase tracking-wider mb-1.5"
+                className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5"
               >
                 {useBackupMode ? "8-Character Backup Recovery Code" : "6-Digit Authenticator App Code"}
               </label>
@@ -118,14 +118,14 @@ export default function PlatformVerificationGate({
                 maxLength={useBackupMode ? 12 : 6}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className="w-full rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] px-4 py-3 text-center font-mono text-lg font-bold tracking-[0.25em] text-[#172B25] focus:border-[#16845B] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-border bg-surface-secondary px-4 py-3 text-center font-mono text-lg font-bold tracking-[0.25em] text-foreground focus:border-primary focus:bg-surface-elevated focus:outline-none"
               />
             </div>
 
             <Button
               type="submit"
               disabled={verifying}
-              className="w-full rounded-full bg-[#16845B] hover:bg-[#116B49] text-white font-bold text-xs py-3 cursor-pointer"
+              className="w-full rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs py-3 cursor-pointer"
             >
               <ShieldCheck className="h-4 w-4 mr-1.5" />
               {verifying ? "Verifying Code..." : "Unlock Platform Admin"}
@@ -138,7 +138,7 @@ export default function PlatformVerificationGate({
                 setCode("");
                 setError(null);
               }}
-              className="w-full text-center text-xs font-semibold text-[#16845B] hover:underline py-1 cursor-pointer"
+              className="w-full text-center text-xs font-semibold text-primary hover:underline py-1 cursor-pointer"
             >
               {useBackupMode
                 ? "Use 6-digit Authenticator App code instead"
@@ -151,7 +151,7 @@ export default function PlatformVerificationGate({
               type="button"
               onClick={handleClerkReverify}
               disabled={verifying}
-              className="w-full rounded-full bg-[#16845B] hover:bg-[#116B49] text-white font-bold text-xs py-3 cursor-pointer"
+              className="w-full rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs py-3 cursor-pointer"
             >
               <ShieldCheck className="h-4 w-4 mr-1.5" />
               {verifying ? "Opening Clerk Verification..." : "Verify with Clerk MFA / Email OTP"}
@@ -163,7 +163,7 @@ export default function PlatformVerificationGate({
           type="button"
           variant="outline"
           onClick={() => signOut({ redirectUrl: "/sign-in?next=/platform" })}
-          className="w-full rounded-full border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] text-xs font-semibold py-2.5 cursor-pointer"
+          className="w-full rounded-full border-border bg-surface text-muted-foreground hover:text-foreground text-xs font-semibold py-2.5 cursor-pointer"
         >
           <LogOut className="h-3.5 w-3.5 mr-1.5" /> Sign Out &amp; Re-Authenticate
         </Button>

@@ -43,39 +43,39 @@ export default function WaiterOrderingPage() {
     >
       <div className="space-y-10">
         <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-6">
-          <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 sm:p-8 shadow-xs">
-            <div className="flex items-center gap-2.5 text-[#16845B] font-bold text-sm mb-3">
+          <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xs">
+            <div className="flex items-center gap-2.5 text-primary font-bold text-sm mb-3">
               <Smartphone className="h-5 w-5" />
               <span>Tableside Speed & Accuracy</span>
             </div>
-            <h2 className="text-xl font-bold text-[#172B25]">Empower Your Stewards On The Floor</h2>
-            <p className="mt-2 text-sm text-[#718078] leading-relaxed">
+            <h2 className="text-xl font-bold text-foreground">Empower Your Stewards On The Floor</h2>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               RestroNex Captain App works on standard Android smartphones, iPhones, and tablets. It eliminates round-trips to the billing terminal, drastically speeding up table turnaround times.
             </p>
 
             <div className="mt-6 grid sm:grid-cols-2 gap-4">
               {capabilities.map((c) => (
-                <div key={c.title} className="p-4 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9]/60 space-y-1.5">
-                  <div className="flex items-center gap-2 font-bold text-sm text-[#172B25]">
-                    <Check className="h-4 w-4 text-[#16845B] shrink-0" />
+                <div key={c.title} className="p-4 rounded-xl border border-border bg-surface-secondary space-y-1.5">
+                  <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+                    <Check className="h-4 w-4 text-primary shrink-0" />
                     <span>{c.title}</span>
                   </div>
-                  <p className="text-xs text-[#718078] leading-relaxed pl-6">{c.desc}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed pl-6">{c.desc}</p>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 sm:p-8 shadow-xs flex flex-col justify-between">
+          <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xs flex flex-col justify-between">
             <div>
-              <div className="flex items-center gap-2 text-[#16845B] font-bold text-xs uppercase tracking-wider mb-2">
+              <div className="flex items-center gap-2 text-primary font-bold text-xs uppercase tracking-wider mb-2">
                 <Zap className="h-4 w-4" /> Operational Flow
               </div>
-              <h3 className="text-lg font-bold text-[#172B25]">Tableside to Kitchen in Under 5 Seconds</h3>
+              <h3 className="text-lg font-bold text-foreground">Tableside to Kitchen in Under 5 Seconds</h3>
               <ol className="mt-5 space-y-3 pl-2">
                 {workflow.map((step, idx) => (
-                  <li key={idx} className="flex gap-3 text-sm text-[#718078]">
-                    <span className="h-6 w-6 rounded-full bg-[#E8F5EE] text-[#16845B] font-bold text-xs flex items-center justify-center shrink-0">
+                  <li key={idx} className="flex gap-3 text-sm text-muted-foreground">
+                    <span className="h-6 w-6 rounded-full bg-primary/12 text-primary font-bold text-xs flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
                     <span className="leading-snug">{step}</span>
@@ -84,20 +84,20 @@ export default function WaiterOrderingPage() {
               </ol>
             </div>
 
-            <div className="mt-8 pt-6 border-t border-[#E5EBE7] space-y-3">
-              <div className="flex items-center gap-2 text-xs text-[#16845B] font-semibold">
+            <div className="mt-8 pt-6 border-t border-border space-y-3">
+              <div className="flex items-center gap-2 text-xs text-primary font-semibold">
                 <ShieldCheck className="h-4 w-4" /> Role-Based Access Enforced Server-Side
               </div>
               <div className="flex flex-wrap gap-3">
                 <Link
                   href="/sign-up"
-                  className="rounded-full bg-[#16845B] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#116B49] transition shadow-xs inline-flex items-center gap-1.5"
+                  className="rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover transition shadow-xs inline-flex items-center gap-1.5"
                 >
                   Get Started <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/pricing"
-                  className="rounded-full border border-[#E5EBE7] bg-white px-6 py-2.5 text-sm font-semibold text-[#172B25] hover:bg-[#F8FAF9] transition shadow-xs"
+                  className="rounded-xl border border-border bg-surface-elevated px-6 py-2.5 text-sm font-semibold text-foreground hover:bg-surface-hover transition shadow-xs"
                 >
                   View Plans
                 </Link>

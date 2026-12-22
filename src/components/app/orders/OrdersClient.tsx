@@ -544,7 +544,7 @@ export function OrdersClient({
   };
 
   return (
-    <div className="space-y-4 text-slate-800">
+    <div className="space-y-4 text-foreground">
       <PhoneHeader
         title="Orders"
         picker={
@@ -584,19 +584,19 @@ export function OrdersClient({
       {/* 1. Header with Title & Live Order Status */}
       <div className="max-md:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
-            <ShoppingBag className="w-5 h-5 text-[#16845B]" />
+          <h1 className="text-xl font-black tracking-tight text-foreground flex items-center gap-2">
+            <ShoppingBag className="w-5 h-5 text-primary" />
             Order Management
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Enterprise unified order control terminal across POS, Dine-In, QR, and Online Aggregators.
           </p>
         </div>
 
         {/* Real-time Heartbeat Indicator */}
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-success/10 text-success border border-success/30">
+            <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
             Live SSE Connected
           </span>
         </div>

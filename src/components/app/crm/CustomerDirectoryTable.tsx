@@ -84,17 +84,17 @@ export function CustomerDirectoryTable({
   const getSegmentBadgeColor = (segment: string) => {
     switch (segment) {
       case "VIP":
-        return "bg-purple-100 text-purple-900 border-purple-300";
+        return "bg-violet/15 text-violet border-violet/30";
       case "REGULAR":
-        return "bg-emerald-100 text-emerald-900 border-emerald-300";
+        return "bg-success/15 text-success border-success/30";
       case "NEW":
-        return "bg-blue-100 text-blue-900 border-blue-300";
+        return "bg-info/15 text-info border-info/30";
       case "AT_RISK":
-        return "bg-amber-100 text-amber-900 border-amber-300";
+        return "bg-warning/15 text-warning border-warning/30";
       case "CHURNED":
-        return "bg-rose-100 text-rose-900 border-rose-300";
+        return "bg-destructive/15 text-destructive border-destructive/30";
       default:
-        return "bg-gray-100 text-gray-800 border-gray-300";
+        return "bg-surface-secondary text-foreground border-border";
     }
   };
 
@@ -104,12 +104,12 @@ export function CustomerDirectoryTable({
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         {/* Search input */}
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#718078]" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, phone, email, tags..."
-            className="pl-9 bg-white border-[#E5EBE7] text-xs h-9 rounded-xl text-[#172B25] shadow-2xs"
+            className="pl-9 bg-surface border-border text-xs h-9 rounded-xl text-foreground shadow-2xs"
           />
         </div>
 
@@ -120,7 +120,7 @@ export function CustomerDirectoryTable({
             <select
               value={selectedOutlet}
               onChange={(e) => setSelectedOutlet(e.target.value)}
-              className="bg-white border border-[#E5EBE7] text-xs h-9 rounded-xl px-3 text-[#172B25] shadow-2xs focus:outline-hidden"
+              className="bg-surface-secondary border border-border text-xs h-9 rounded-xl px-3 text-foreground shadow-2xs focus:outline-hidden"
             >
               <option value="">All Outlets</option>
               {outlets.map((o) => (
@@ -135,9 +135,9 @@ export function CustomerDirectoryTable({
             variant="outline"
             size="sm"
             onClick={handleExportCsv}
-            className="h-9 rounded-xl border-[#E5EBE7] bg-white text-xs font-bold text-[#172B25] hover:bg-[#F8FAF9] shadow-2xs cursor-pointer gap-1.5"
+            className="h-9 rounded-xl border-border bg-surface-elevated text-xs font-bold text-foreground hover:bg-surface-hover shadow-2xs cursor-pointer gap-1.5"
           >
-            <Download className="h-3.5 w-3.5 text-[#16845B]" /> Export CSV
+            <Download className="h-3.5 w-3.5 text-primary" /> Export CSV
           </Button>
 
           <Button
@@ -145,15 +145,15 @@ export function CustomerDirectoryTable({
             size="sm"
             onClick={onRefresh}
             disabled={loading}
-            className="h-9 w-9 p-0 rounded-xl border-[#E5EBE7] bg-white text-xs font-bold hover:bg-[#F8FAF9] shadow-2xs"
+            className="h-9 w-9 p-0 rounded-xl border-border bg-surface-elevated text-xs font-bold hover:bg-surface-hover shadow-2xs"
           >
-            <RefreshCw className={`h-4 w-4 text-[#718078] ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-4 w-4 text-muted-foreground ${loading ? "animate-spin" : ""}`} />
           </Button>
 
           <Button
             size="sm"
             onClick={onAddCustomer}
-            className="h-9 rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold px-4 shadow-xs cursor-pointer gap-1.5"
+            className="h-9 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-4 shadow-xs cursor-pointer gap-1.5"
           >
             <UserPlus className="h-4 w-4" /> Add Diner
           </Button>
@@ -166,25 +166,25 @@ export function CustomerDirectoryTable({
           <button
             key={seg.key}
             onClick={() => setSelectedSegment(seg.key)}
-            className={`rounded-full px-3.5 py-1 text-xs font-bold transition cursor-pointer border ${
+            className={`rounded-xl px-3.5 py-1 text-xs font-bold transition cursor-pointer border ${
               selectedSegment === seg.key
-                ? "bg-[#172B25] text-white border-[#172B25]"
-                : "bg-white text-[#718078] border-[#E5EBE7] hover:border-[#718078]/40"
+                ? "bg-surface-elevated text-foreground border-border"
+                : "bg-surface text-muted-foreground border-border hover:border-border"
             }`}
           >
             {seg.label}
           </button>
         ))}
-        <span className="text-xs text-[#718078] font-medium ml-auto pl-2 whitespace-nowrap">
+        <span className="text-xs text-muted-foreground font-medium ml-auto pl-2 whitespace-nowrap">
           Showing <b>{filtered.length}</b> of <b>{customers.length}</b> diners
         </span>
       </div>
 
       {/* Diners Table Card */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white shadow-xs overflow-hidden">
+      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAF9] border-b border-[#E5EBE7] text-[#718078] font-bold uppercase text-[10px] tracking-wider">
+            <thead className="bg-surface-secondary border-b border-border text-muted-foreground font-bold uppercase text-[11px] tracking-wider">
               <tr>
                 <th className="py-3 px-4">Diner Name & Contact</th>
                 <th className="py-3 px-3">Tier & Segment</th>
@@ -195,16 +195,16 @@ export function CustomerDirectoryTable({
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5EBE7] text-[#172B25]">
+            <tbody className="divide-y divide-border text-foreground">
               {loading && customers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-xs text-[#718078] animate-pulse">
+                  <td colSpan={7} className="py-16 text-center text-xs text-muted-foreground animate-pulse">
                     Loading customer directory...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-xs text-[#718078]">
+                  <td colSpan={7} className="py-16 text-center text-xs text-muted-foreground">
                     No diners match the selected search and segment filters.
                   </td>
                 </tr>
@@ -212,20 +212,20 @@ export function CustomerDirectoryTable({
                 filtered.map((c) => (
                   <tr
                     key={c.id}
-                    className="hover:bg-[#F8FAF9]/70 transition-colors group cursor-pointer"
+                    className="hover:bg-surface-elevated transition-colors group cursor-pointer"
                     onClick={() => onSelectCustomer(c.id)}
                   >
                     {/* Name & Contact */}
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F5EE] text-[#16845B] font-black text-xs">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary font-black text-xs">
                           {c.name ? c.name.charAt(0).toUpperCase() : "G"}
                         </div>
                         <div>
-                          <div className="font-bold text-[#172B25] group-hover:text-[#16845B] transition">
+                          <div className="font-bold text-foreground group-hover:text-primary transition">
                             {c.name || "Guest Customer"}
                           </div>
-                          <div className="text-[11px] text-[#718078] font-medium flex items-center gap-2 mt-0.5">
+                          <div className="text-[11px] text-muted-foreground font-medium flex items-center gap-2 mt-0.5">
                             <span className="flex items-center gap-0.5">
                               <Phone className="h-3 w-3" /> {c.phone}
                             </span>
@@ -244,13 +244,13 @@ export function CustomerDirectoryTable({
                       <div className="flex flex-col gap-1 items-start">
                         {c.tier && (
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase border ${c.tier.color}`}
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-black uppercase border ${c.tier.color}`}
                           >
                             {c.tier.badge}
                           </span>
                         )}
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase border ${getSegmentBadgeColor(
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-black uppercase border ${getSegmentBadgeColor(
                             c.segment
                           )}`}
                         >
@@ -261,21 +261,21 @@ export function CustomerDirectoryTable({
 
                     {/* Visits & Spend */}
                     <td className="py-3.5 px-3">
-                      <div className="font-black text-[#172B25]">
+                      <div className="font-black text-foreground">
                         ₹{Math.round((c.totalSpentPaise || 0) / 100).toLocaleString()}
                       </div>
-                      <div className="text-[11px] text-[#718078] font-medium">
+                      <div className="text-[11px] text-muted-foreground font-medium">
                         {c.visitCount || 0} visits
                       </div>
                     </td>
 
                     {/* Loyalty Points */}
                     <td className="py-3.5 px-3">
-                      <div className="flex items-center gap-1 font-black text-amber-900">
-                        <Award className="h-3.5 w-3.5 text-amber-600" />
+                      <div className="flex items-center gap-1 font-black text-warning">
+                        <Award className="h-3.5 w-3.5 text-warning" />
                         <span>{c.loyaltyPoints || 0} pts</span>
                       </div>
-                      <div className="text-[10px] text-[#718078]">
+                      <div className="text-[11px] text-muted-foreground">
                         Worth ₹{c.loyaltyPoints || 0}
                       </div>
                     </td>
@@ -284,8 +284,8 @@ export function CustomerDirectoryTable({
                     <td className="py-3.5 px-3">
                       <div className="flex flex-col gap-1">
                         <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
-                            c.whatsappOptIn === false ? "text-red-700" : "text-[#16845B]"
+                          className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                            c.whatsappOptIn === false ? "text-destructive" : "text-success"
                           }`}
                         >
                           {c.whatsappOptIn === false ? (
@@ -296,8 +296,8 @@ export function CustomerDirectoryTable({
                           Bills {c.whatsappOptIn === false ? "Opt-Out" : "Enabled"}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
-                            c.marketingOptIn ? "text-emerald-700" : "text-[#718078]"
+                          className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                            c.marketingOptIn ? "text-success" : "text-muted-foreground"
                           }`}
                         >
                           {c.marketingOptIn ? (
@@ -317,19 +317,19 @@ export function CustomerDirectoryTable({
                           {c.tags.slice(0, 2).map((t: string) => (
                             <span
                               key={t}
-                              className="rounded-full bg-[#F8FAF9] border border-[#E5EBE7] px-2 py-0.5 text-[10px] font-bold text-[#172B25]"
+                              className="rounded-full bg-surface-secondary border border-border px-2 py-0.5 text-[11px] font-bold text-foreground"
                             >
                               #{t}
                             </span>
                           ))}
                           {c.tags.length > 2 && (
-                            <span className="text-[10px] text-[#718078] font-bold">
+                            <span className="text-[11px] text-muted-foreground font-bold">
                               +{c.tags.length - 2}
                             </span>
                           )}
                         </div>
                       ) : (
-                        <span className="text-[10px] text-[#718078] italic">—</span>
+                        <span className="text-[11px] text-muted-foreground italic">—</span>
                       )}
                     </td>
 
@@ -343,7 +343,7 @@ export function CustomerDirectoryTable({
                           variant="ghost"
                           size="sm"
                           onClick={() => onSelectCustomer(c.id)}
-                          className="h-8 w-8 p-0 text-[#718078] hover:text-[#16845B] hover:bg-[#E8F5EE] rounded-lg cursor-pointer"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/20 rounded-lg cursor-pointer"
                           title="View Dossier"
                         >
                           <Eye className="h-4 w-4" />
@@ -352,7 +352,7 @@ export function CustomerDirectoryTable({
                           variant="ghost"
                           size="sm"
                           onClick={() => onEditCustomer(c)}
-                          className="h-8 w-8 p-0 text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] rounded-lg cursor-pointer"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground hover:bg-surface-hover rounded-lg cursor-pointer"
                           title="Edit Profile"
                         >
                           <Edit className="h-4 w-4" />

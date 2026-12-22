@@ -37,91 +37,91 @@ export function TableMetricsBar({ tables }: TableMetricsBarProps) {
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
       {/* Total Tables */}
-      <div className="bg-white rounded-2xl p-3.5 border border-[#E5EBE7] shadow-xs flex flex-col justify-between">
-        <div className="flex items-center justify-between text-xs font-semibold text-[#718078]">
+      <div className="bg-surface rounded-2xl p-3.5 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span>Total Tables</span>
-          <Utensils className="h-4 w-4 text-[#16845B]" />
+          <Utensils className="h-4 w-4 text-primary" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-2xl font-black text-[#172B25]">{totalTables}</span>
-          <span className="text-xs text-[#718078] font-medium">{totalSeats} seats</span>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-2xl font-black text-foreground">{totalTables}</span>
+          <span className="text-xs text-muted-foreground font-medium">{totalSeats} seats</span>
         </div>
       </div>
 
       {/* Available */}
-      <div className="bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-xs flex flex-col justify-between bg-emerald-50/20">
-        <div className="flex items-center justify-between text-xs font-semibold text-emerald-800">
+      <div className="bg-surface rounded-2xl p-3.5 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="h-2 w-2 rounded-full bg-success" />
             Available
           </span>
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          <CheckCircle2 className="h-4 w-4 text-success" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-2xl font-black text-emerald-700">{availableTables}</span>
-          <span className="text-xs text-emerald-600 font-medium">Ready</span>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-2xl font-black text-foreground">{availableTables}</span>
+          <span className="text-xs text-muted-foreground font-medium">Ready</span>
         </div>
       </div>
 
       {/* Occupied */}
-      <div className="bg-white rounded-2xl p-3.5 border border-blue-100 shadow-xs flex flex-col justify-between bg-blue-50/20">
-        <div className="flex items-center justify-between text-xs font-semibold text-blue-800">
+      <div className="bg-surface rounded-2xl p-3.5 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-blue-500" />
+            <span className="h-2 w-2 rounded-full bg-info" />
             Occupied
           </span>
-          <Users className="h-4 w-4 text-blue-600" />
+          <Users className="h-4 w-4 text-info" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-2xl font-black text-blue-700">{occupiedTables}</span>
-          <span className="text-xs text-blue-600 font-medium">{occupiedSeats} seated</span>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-2xl font-black text-foreground">{occupiedTables}</span>
+          <span className="text-xs text-muted-foreground font-medium">{occupiedSeats} seated</span>
         </div>
       </div>
 
       {/* Reserved */}
-      <div className="bg-white rounded-2xl p-3.5 border border-purple-100 shadow-xs flex flex-col justify-between bg-purple-50/20">
-        <div className="flex items-center justify-between text-xs font-semibold text-purple-800">
+      <div className="bg-surface rounded-2xl p-3.5 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-purple-500" />
+            <span className="h-2 w-2 rounded-full bg-violet" />
             Reserved
           </span>
-          <Clock className="h-4 w-4 text-purple-600" />
+          <Clock className="h-4 w-4 text-violet" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-2xl font-black text-purple-700">{reservedTables}</span>
-          <span className="text-xs text-purple-600 font-medium">Booked</span>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-2xl font-black text-foreground">{reservedTables}</span>
+          <span className="text-xs text-muted-foreground font-medium">Booked</span>
         </div>
       </div>
 
       {/* Billed / Cleaning */}
-      <div className="bg-white rounded-2xl p-3.5 border border-amber-100 shadow-xs flex flex-col justify-between bg-amber-50/20">
-        <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
+      <div className="bg-surface rounded-2xl p-3.5 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-amber-500" />
+            <span className="h-2 w-2 rounded-full bg-warning" />
             Billed / Clean
           </span>
-          <Sparkles className="h-4 w-4 text-amber-600" />
+          <Sparkles className="h-4 w-4 text-warning" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-2xl font-black text-amber-700">{billedTables + cleaningTables}</span>
-          <span className="text-xs text-amber-600 font-medium">
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-2xl font-black text-foreground">{billedTables + cleaningTables}</span>
+          <span className="text-xs text-muted-foreground font-medium">
             {billedTables} bil / {cleaningTables} cln
           </span>
         </div>
       </div>
 
       {/* Seating Occupancy % */}
-      <div className="bg-white rounded-2xl p-3.5 border border-[#E5EBE7] shadow-xs flex flex-col justify-between">
-        <div className="flex items-center justify-between text-xs font-semibold text-[#718078]">
+      <div className="bg-surface rounded-2xl p-3.5 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span>Occupancy</span>
-          <Percent className="h-4 w-4 text-[#16845B]" />
+          <Percent className="h-4 w-4 text-primary" />
         </div>
         <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="text-2xl font-black text-[#172B25]">{occupancyRate}%</span>
-          <div className="w-14 bg-gray-100 rounded-full h-2 overflow-hidden">
+          <span className="text-2xl font-black text-foreground">{occupancyRate}%</span>
+          <div className="w-14 bg-surface-secondary rounded-full h-2 overflow-hidden">
             <div 
               className={`h-full rounded-full transition-all duration-500 ${
-                occupancyRate > 80 ? "bg-red-500" : occupancyRate > 50 ? "bg-amber-500" : "bg-[#16845B]"
+                occupancyRate > 80 ? "bg-destructive" : occupancyRate > 50 ? "bg-warning" : "bg-primary"
               }`}
               style={{ width: `${Math.min(occupancyRate, 100)}%` }}
             />
@@ -130,16 +130,16 @@ export function TableMetricsBar({ tables }: TableMetricsBarProps) {
       </div>
 
       {/* Active Revenue */}
-      <div className="col-span-2 md:col-span-1 lg:col-span-1 bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-xs flex flex-col justify-between bg-gradient-to-br from-white to-emerald-50/30">
-        <div className="flex items-center justify-between text-xs font-semibold text-emerald-800">
+      <div className="col-span-2 md:col-span-1 lg:col-span-1 bg-surface rounded-2xl p-3.5 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span>Active Sales</span>
-          <TrendingUp className="h-4 w-4 text-[#16845B]" />
+          <TrendingUp className="h-4 w-4 text-success" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-xl font-black text-[#16845B] truncate">
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-xl font-black text-foreground">
             {formatINR(activeRevenuePaise)}
           </span>
-          <span className="text-[10px] text-emerald-700 font-semibold uppercase">Live</span>
+          <span className="text-[11px] text-muted-foreground font-semibold uppercase">Live</span>
         </div>
       </div>
     </div>

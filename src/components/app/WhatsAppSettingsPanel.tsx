@@ -122,14 +122,14 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
   const isConnected = configSnapshot?.status === "CONNECTED";
 
   return (
-    <div className="space-y-5 text-[#172B25]">
+    <div className="space-y-5 text-foreground">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {outlets.length > 0 && selectedOutletId === undefined && (
             <select
               value={activeOutletId}
               onChange={(e) => setActiveOutletId(e.target.value)}
-              className="rounded-full border border-[#E5EBE7] bg-white px-4 py-1.5 text-xs font-bold text-[#172B25]"
+              className="rounded-xl border border-border bg-surface-secondary px-4 py-1.5 text-xs font-bold text-foreground"
             >
               <option value="">Organization Default (All Outlets)</option>
               {outlets.map((o) => (
@@ -146,14 +146,14 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
             type="button"
             onClick={runRetryQueue}
             disabled={processingQueue}
-            className="rounded-full border border-[#E5EBE7] bg-white px-4 py-1.5 text-xs font-bold text-[#16845B] hover:bg-[#F8FAF9] cursor-pointer"
+            className="rounded-xl border border-border bg-surface-elevated px-4 py-1.5 text-xs font-bold text-primary hover:bg-surface-hover cursor-pointer"
           >
             {processingQueue ? "Processing..." : "Run Retry Worker"}
           </button>
           <button
             type="button"
             onClick={refreshPanel}
-            className="p-2 rounded-full border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] cursor-pointer"
+            className="p-2 rounded-full border border-border bg-surface-elevated text-muted-foreground hover:text-foreground cursor-pointer"
             title="Refresh delivery logs"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -165,8 +165,8 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
         <div
           className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between ${
             msg.type === "success"
-              ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
-              : "bg-red-50 border-red-200 text-red-700"
+              ? "bg-success/12 border-success/30 text-success"
+              : "bg-destructive/10 border-destructive/30 text-destructive"
           }`}
         >
           <span>{msg.text}</span>
@@ -183,10 +183,10 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
-          <CardHeader className="pb-3 border-b border-[#E5EBE7]">
-            <CardTitle className="text-sm font-bold text-[#172B25]">Send Test WhatsApp Message</CardTitle>
-            <CardDescription className="text-xs text-[#718078]">
+        <Card className="bg-surface border-border shadow-xs">
+          <CardHeader className="pb-3 border-b border-border">
+            <CardTitle className="text-sm font-bold text-foreground">Send Test WhatsApp Message</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">
               {isConnected
                 ? "Verify live delivery from your connected WhatsApp Business number"
                 : "Connect your WhatsApp Business account above to enable live test messages"}
@@ -198,13 +198,13 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
               onChange={(e) => setTestPhone(e.target.value)}
               placeholder="+91 98765 43210"
               disabled={!isConnected}
-              className="bg-white border-[#E5EBE7] text-xs font-mono"
+              className="bg-surface border-border text-xs font-mono"
             />
             <button
               type="button"
               onClick={handleSendTest}
               disabled={sendingTest || !isConnected}
-              className="w-full rounded-full bg-[#16845B] hover:bg-[#116B49] disabled:opacity-50 text-white py-2 text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full rounded-full bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground py-2 text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Play className="h-3.5 w-3.5" />
               {sendingTest ? "Sending..." : "Send Test Message →"}
@@ -212,20 +212,20 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
           </CardContent>
         </Card>
 
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
-          <CardHeader className="pb-3 border-b border-[#E5EBE7]">
-            <CardTitle className="text-sm font-bold text-[#172B25]">Delivery Health Summary</CardTitle>
-            <CardDescription className="text-xs text-[#718078]">
+        <Card className="bg-surface border-border shadow-xs">
+          <CardHeader className="pb-3 border-b border-border">
+            <CardTitle className="text-sm font-bold text-foreground">Delivery Health Summary</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">
               Automatic webhook tracking for Sent, Delivered, Read &amp; Opt-out events
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#F8FAF9] border border-[#E5EBE7]">
-              <span className="text-[#718078] font-medium">Last Successful Delivery</span>
-              <span className="font-bold text-[#172B25] flex items-center gap-1.5">
+            <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-secondary border border-border">
+              <span className="text-muted-foreground font-medium">Last Successful Delivery</span>
+              <span className="font-bold text-foreground flex items-center gap-1.5">
                 {lastSuccess ? (
                   <>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#16845B]" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                     {new Date(lastSuccess.at).toLocaleString("en-IN")}
                   </>
                 ) : (
@@ -233,9 +233,9 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
                 )}
               </span>
             </div>
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#F8FAF9] border border-[#E5EBE7]">
-              <span className="text-[#718078] font-medium">Failed Jobs Pending Retry</span>
-              <span className="font-bold text-red-700">
+            <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-secondary border border-border">
+              <span className="text-muted-foreground font-medium">Failed Jobs Pending Retry</span>
+              <span className="font-bold text-destructive">
                 {logs.filter((l) => l.status === "FAILED").length}
               </span>
             </div>
@@ -243,15 +243,15 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
         </Card>
       </div>
 
-      <Card className="bg-white border-[#E5EBE7] shadow-xs">
-        <CardHeader className="pb-3 border-b border-[#E5EBE7]">
-          <CardTitle className="text-sm font-bold text-[#172B25]">WhatsApp Delivery History &amp; Failed Retries</CardTitle>
+      <Card className="bg-surface border-border shadow-xs">
+        <CardHeader className="pb-3 border-b border-border">
+          <CardTitle className="text-sm font-bold text-foreground">WhatsApp Delivery History &amp; Failed Retries</CardTitle>
         </CardHeader>
         <CardContent className="pt-3">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#E5EBE7] text-[#718078] font-semibold">
+                <tr className="border-b border-border text-muted-foreground font-semibold">
                   <th className="py-2.5">Time</th>
                   <th>Order</th>
                   <th>Recipient</th>
@@ -259,10 +259,10 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
                   <th>Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5EBE7]/60">
+              <tbody className="divide-y divide-border">
                 {logs.map((l) => (
-                  <tr key={l.id} className="hover:bg-[#F8FAF9]">
-                    <td className="py-2.5 font-mono text-[#718078]">
+                  <tr key={l.id} className="hover:bg-surface-elevated">
+                    <td className="py-2.5 font-mono text-muted-foreground">
                       {new Date(l.createdAt).toLocaleString("en-IN", {
                         day: "2-digit",
                         month: "short",
@@ -270,22 +270,22 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
                         minute: "2-digit",
                       })}
                     </td>
-                    <td className="font-mono text-[#172B25]">{l.orderNumber || "TEST"}</td>
-                    <td className="font-bold text-[#172B25]">{l.recipientPhone}</td>
+                    <td className="font-mono text-foreground">{l.orderNumber || "TEST"}</td>
+                    <td className="font-bold text-foreground">{l.recipientPhone}</td>
                     <td>
                       <span
-                        className={`rounded-full border px-2 py-0.5 font-bold text-[10px] ${
+                        className={`rounded-full border px-2 py-0.5 font-bold text-[11px] ${
                           l.status === "DELIVERED" || l.status === "READ" || l.status === "SENT"
-                            ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
+                            ? "bg-success/12 border-success/30 text-success"
                             : l.status === "FAILED" || l.status === "OPTED_OUT"
-                            ? "bg-red-50 border-red-200 text-red-700"
-                            : "bg-amber-50 border-amber-200 text-amber-800"
+                            ? "bg-destructive/10 border-destructive/30 text-destructive"
+                            : "bg-warning/10 border-warning/30 text-warning"
                         }`}
                       >
                         {l.status}
                       </span>
                       {l.errorMessage && (
-                        <div className="text-[10px] text-red-600 mt-0.5 max-w-[260px] truncate">{l.errorMessage}</div>
+                        <div className="text-[11px] text-destructive mt-0.5 max-w-[260px] truncate">{l.errorMessage}</div>
                       )}
                     </td>
                     <td>
@@ -293,7 +293,7 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
                         <button
                           type="button"
                           onClick={() => handleRetryLog(l.orderId!)}
-                          className="text-[#16845B] hover:underline font-bold text-[11px] cursor-pointer"
+                          className="text-primary hover:underline font-bold text-[11px] cursor-pointer"
                         >
                           Retry →
                         </button>
@@ -303,7 +303,7 @@ export default function WhatsAppSettingsPanel({ selectedOutletId }: { selectedOu
                 ))}
                 {logs.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-[#718078]">
+                    <td colSpan={5} className="py-6 text-center text-muted-foreground">
                       No WhatsApp delivery logs recorded yet.
                     </td>
                   </tr>

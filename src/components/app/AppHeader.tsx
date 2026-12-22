@@ -87,7 +87,7 @@ export function AppHeader({
     <header
       className={cn(
         PHONE_HEADER_ROUTES.includes(pathname) && "max-md:hidden",
-        "sticky top-0 z-20 h-[68px] flex items-center justify-between gap-3 border-b border-border bg-surface/95 backdrop-blur-md px-4 sm:px-6 shadow-3d-sm"
+        "sticky top-0 z-20 h-[68px] flex items-center justify-between gap-3 border-b border-border bg-background/95 backdrop-blur-md px-4 sm:px-6"
       )}
     >
       {/* Left: Hamburger & Breadcrumbs */}
@@ -95,7 +95,7 @@ export function AppHeader({
         <button
           type="button"
           onClick={onOpenMobile}
-          className="lg:hidden p-2 rounded-xl border border-border bg-surface text-foreground hover:bg-surface-secondary shadow-3d-sm transition shrink-0"
+          className="lg:hidden p-2 rounded-xl border border-border bg-surface text-foreground hover:bg-surface-hover shadow-3d-sm transition shrink-0"
           aria-label="Open navigation menu"
         >
           <Menu className="h-5 w-5" />
@@ -117,10 +117,9 @@ export function AppHeader({
 
       {/* Center: Global Search & Live Sync */}
       <div className="hidden xl:flex items-center gap-3">
-        <div className="inline-flex items-center gap-2 rounded-full bg-primary/12 border border-primary/25 px-3 py-1 text-xs font-semibold text-primary">
+        <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-muted-foreground">
           <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-success" />
           </span>
           <span>Cloud Sync Active</span>
         </div>
@@ -150,7 +149,7 @@ export function AppHeader({
             appearance={{
               elements: {
                 organizationSwitcherTrigger:
-                  "bg-surface border border-border text-foreground hover:bg-background text-xs font-semibold py-1.5 px-2.5 rounded-xl shadow-2xs",
+                  "bg-surface border border-border text-foreground hover:bg-surface-hover text-xs font-semibold py-1.5 px-2.5 rounded-xl shadow-2xs",
                 organizationPreviewTextContainer: "text-foreground",
                 organizationSwitcherTriggerIcon: "text-muted-foreground",
               },
@@ -163,7 +162,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={() => setShowNotifications(!showNotifications)}
-            className="p-2 rounded-xl border border-border bg-surface text-muted-foreground hover:text-foreground hover:bg-background shadow-2xs transition relative"
+            className="p-2 rounded-xl border border-border bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-hover shadow-2xs transition relative"
             title="Notifications"
             aria-label="View notifications"
           >
@@ -175,7 +174,7 @@ export function AppHeader({
             <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-border bg-surface p-4 shadow-xl z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="flex items-center justify-between pb-2 border-b border-border">
                 <span className="text-xs font-bold text-foreground">Notifications</span>
-                <span className="text-[10px] text-primary font-bold">1 New</span>
+                <span className="text-[11px] text-primary font-bold">1 New</span>
               </div>
               <div className="py-3 space-y-2.5">
                 <div className="flex items-start gap-2.5">
@@ -197,7 +196,7 @@ export function AppHeader({
         {/* Setup Wizard */}
         <Link
           href="/app/onboarding"
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface hover:bg-background hover:border-primary/30 px-3.5 py-2 text-xs font-semibold text-foreground shadow-2xs transition"
+          className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface hover:bg-surface-hover hover:border-primary/30 px-3.5 py-2 text-xs font-semibold text-foreground shadow-2xs transition"
         >
           <Sparkles className="h-3.5 w-3.5 text-primary" />
           <span>Wizard</span>
@@ -206,7 +205,7 @@ export function AppHeader({
         {/* Open POS Primary Button */}
         <Link
           href="/app/pos"
-          className="rounded-xl bg-primary hover:bg-primary-hover px-4 py-2 text-xs font-bold text-white shadow-xs hover:shadow-sm transition flex items-center gap-1.5 active:scale-95"
+          className="rounded-xl bg-primary hover:bg-primary-hover px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:shadow-sm transition flex items-center gap-1.5 active:scale-95"
         >
           <ShoppingCart className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Open POS</span>

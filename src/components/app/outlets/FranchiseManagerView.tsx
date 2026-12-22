@@ -21,83 +21,83 @@ export function FranchiseManagerView({ outlets }: FranchiseManagerViewProps) {
   return (
     <div className="space-y-6">
       {/* Overview Banner */}
-      <div className="bg-gradient-to-br from-[#172B25] to-[#126b49] text-white p-6 rounded-3xl shadow-sm space-y-3">
+      <div className="border border-border bg-surface-elevated text-foreground p-6 rounded-2xl shadow-sm space-y-3">
         <div className="flex items-center gap-2">
-          <Handshake className="h-5 w-5 text-emerald-400" />
-          <span className="text-xs font-black uppercase tracking-widest text-emerald-300">
+          <Handshake className="h-5 w-5 text-success" />
+          <span className="text-xs font-black uppercase tracking-widest text-success">
             Chain & Franchise Governance
           </span>
         </div>
         <h2 className="text-xl font-black">
           Head Office Quality Standards & Brand Compliance
         </h2>
-        <p className="text-xs text-white/80 max-w-2xl leading-relaxed">
+        <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
           Ensure unified customer experience across all branch locations. Manage franchisee partner compliance, enforce master recipe costing, centralize billing configurations, and track royalty contributions in real-time.
         </p>
       </div>
 
       {/* Franchise Standards Checklist */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-        <div className="bg-white p-4 rounded-3xl border border-[#E5EBE7] shadow-xs space-y-2">
-          <div className="flex items-center gap-2 text-emerald-700">
-            <CheckCircle2 className="h-5 w-5 text-[#16845B]" />
+        <div className="bg-surface p-4 rounded-2xl border border-border shadow-xs space-y-2">
+          <div className="flex items-center gap-2 text-success">
+            <CheckCircle2 className="h-5 w-5 text-success" />
             <span className="text-xs font-black">Master Menu Sync</span>
           </div>
-          <p className="text-[11px] text-[#718078]">
+          <p className="text-[11px] text-muted-foreground">
             Base items, variants and modifiers locked to Head Office specifications.
           </p>
         </div>
 
-        <div className="bg-white p-4 rounded-3xl border border-[#E5EBE7] shadow-xs space-y-2">
-          <div className="flex items-center gap-2 text-emerald-700">
-            <CheckCircle2 className="h-5 w-5 text-[#16845B]" />
+        <div className="bg-surface p-4 rounded-2xl border border-border shadow-xs space-y-2">
+          <div className="flex items-center gap-2 text-success">
+            <CheckCircle2 className="h-5 w-5 text-success" />
             <span className="text-xs font-black">Recipe BOM Control</span>
           </div>
-          <p className="text-[11px] text-[#718078]">
+          <p className="text-[11px] text-muted-foreground">
             Strict portion control and ingredient deduction per sales ticket.
           </p>
         </div>
 
-        <div className="bg-white p-4 rounded-3xl border border-[#E5EBE7] shadow-xs space-y-2">
-          <div className="flex items-center gap-2 text-emerald-700">
-            <CheckCircle2 className="h-5 w-5 text-[#16845B]" />
+        <div className="bg-surface p-4 rounded-2xl border border-border shadow-xs space-y-2">
+          <div className="flex items-center gap-2 text-success">
+            <CheckCircle2 className="h-5 w-5 text-success" />
             <span className="text-xs font-black">Tax & GST Invoicing</span>
           </div>
-          <p className="text-[11px] text-[#718078]">
+          <p className="text-[11px] text-muted-foreground">
             Automated tax calculation, invoice series numbering and digital receipting.
           </p>
         </div>
 
-        <div className="bg-white p-4 rounded-3xl border border-[#E5EBE7] shadow-xs space-y-2">
-          <div className="flex items-center gap-2 text-emerald-700">
-            <CheckCircle2 className="h-5 w-5 text-[#16845B]" />
+        <div className="bg-surface p-4 rounded-2xl border border-border shadow-xs space-y-2">
+          <div className="flex items-center gap-2 text-success">
+            <CheckCircle2 className="h-5 w-5 text-success" />
             <span className="text-xs font-black">Audited Stock Moves</span>
           </div>
-          <p className="text-[11px] text-[#718078]">
+          <p className="text-[11px] text-muted-foreground">
             Immutable movement history for inter-branch transfers and kitchen wastage.
           </p>
         </div>
       </div>
 
       {/* Franchise Outlets Directory */}
-      <div className="bg-white rounded-3xl border border-[#E5EBE7] overflow-hidden shadow-xs">
-        <div className="p-4 border-b border-[#E5EBE7] bg-[#F4F6F5] flex items-center justify-between">
+      <div className="bg-surface rounded-2xl border border-border overflow-hidden shadow-xs">
+        <div className="p-4 border-b border-border bg-surface-secondary flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-black text-[#172B25]">
+            <h3 className="text-sm font-black text-foreground">
               Branch Operational Profiles & Governance
             </h3>
-            <p className="text-xs text-[#718078]">
+            <p className="text-xs text-muted-foreground">
               Operating model, manager assignment, and sales contribution
             </p>
           </div>
-          <span className="text-xs font-bold text-[#16845B] bg-emerald-100 px-3 py-1 rounded-full">
+          <span className="text-xs font-bold text-primary bg-success/15 px-3 py-1 rounded-full">
             {outlets.length} Governed Outlets
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F4F6F5] border-b border-[#E5EBE7] text-[#718078] uppercase text-[10px] font-black tracking-wider">
+            <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase text-[11px] font-black tracking-wider">
               <tr>
                 <th className="py-3 px-4">Branch Location</th>
                 <th className="py-3 px-4">Operating Model</th>
@@ -107,23 +107,23 @@ export function FranchiseManagerView({ outlets }: FranchiseManagerViewProps) {
                 <th className="py-3 px-4 text-right">Brand Compliance</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5EBE7]">
+            <tbody className="divide-y divide-border">
               {outlets.map((outlet, idx) => {
                 const isCompanyOwned = idx === 0;
 
                 return (
-                  <tr key={outlet.id} className="hover:bg-gray-50/70 transition">
+                  <tr key={outlet.id} className="hover:bg-surface-elevated transition">
                     <td className="py-3.5 px-4">
-                      <div className="font-extrabold text-[#172B25] text-sm">{outlet.name}</div>
-                      <div className="text-[11px] text-[#718078]">{outlet.city || "Bengaluru"}</div>
+                      <div className="font-extrabold text-foreground text-sm">{outlet.name}</div>
+                      <div className="text-[11px] text-muted-foreground">{outlet.city || "Bengaluru"}</div>
                     </td>
 
                     <td className="py-3.5 px-4">
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${
                           isCompanyOwned
-                            ? "bg-blue-100 text-blue-800"
-                            : "bg-purple-100 text-purple-800"
+                            ? "bg-info/15 text-info"
+                            : "bg-violet/15 text-violet"
                         }`}
                       >
                         {isCompanyOwned ? "Company Flagship" : "Franchise Partner"}
@@ -131,29 +131,29 @@ export function FranchiseManagerView({ outlets }: FranchiseManagerViewProps) {
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <div className="text-xs font-semibold text-[#172B25]">
+                      <div className="text-xs font-semibold text-foreground">
                         {outlet.openingHours || "11:00 AM - 11:00 PM"}
                       </div>
-                      <div className="text-[11px] text-[#718078]">
+                      <div className="text-[11px] text-muted-foreground">
                         {outlet.serviceModes || "Dine-in, Takeaway"}
                       </div>
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <div className="font-black text-[#16845B] text-sm">
+                      <div className="font-black text-foreground text-sm">
                         {formatINR(outlet.revenuePaise || 0)}
                       </div>
-                      <div className="text-[11px] text-[#718078]">
+                      <div className="text-[11px] text-muted-foreground">
                         {outlet.orderCount || 0} customer orders
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 font-bold text-[#172B25]">
+                    <td className="py-3.5 px-4 font-bold text-foreground">
                       {outlet.staffCount || 0} assigned
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-success/15 text-success">
                         <ShieldCheck className="h-3 w-3" />
                         Verified
                       </span>

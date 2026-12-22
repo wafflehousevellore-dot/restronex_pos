@@ -60,9 +60,9 @@ export default function TrustMetricsSection() {
             return (
               <div
                 key={idx}
-                className="p-5 sm:p-6 rounded-3xl bg-surface border border-border shadow-xs text-center space-y-2 hover:border-primary transition-colors"
+                className="p-5 sm:p-6 rounded-2xl bg-surface border border-border shadow-xs text-center space-y-2 hover:border-primary transition-colors"
               >
-                <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary mx-auto grid place-items-center">
+                <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary mx-auto grid place-items-center shrink-0">
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">

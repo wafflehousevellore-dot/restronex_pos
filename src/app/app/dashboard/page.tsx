@@ -23,21 +23,21 @@ export default async function Dashboard({
   if (!userId || !user) {
     return (
       <div className="max-w-3xl mx-auto py-12">
-        <div className="rounded-3xl border border-[#E5EBE7] bg-white p-8 text-center shadow-xs">
-          <div className="text-xl font-bold text-[#172B25]">Please sign in</div>
-          <div className="text-sm text-[#718078] mt-1.5">
+        <div className="rounded-2xl border border-border bg-surface p-8 text-center shadow-xs">
+          <div className="text-xl font-bold text-foreground">Please sign in</div>
+          <div className="text-sm text-muted-foreground mt-1.5">
             Your session expired. Sign in to view your restaurant management dashboard.
           </div>
           <div className="mt-6 flex gap-3 justify-center">
             <Link
               href="/sign-in"
-              className="rounded-xl bg-[#16845B] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#116B49] shadow-xs"
+              className="rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover shadow-xs"
             >
               Sign In
             </Link>
             <Link
               href="/sign-up"
-              className="rounded-xl border border-[#E5EBE7] bg-white px-6 py-2.5 text-sm font-semibold text-[#172B25] hover:bg-[#F8FAF9]"
+              className="rounded-xl border border-border bg-surface-elevated px-6 py-2.5 text-sm font-semibold text-foreground hover:bg-surface-hover"
             >
               Create Account
             </Link>
@@ -52,14 +52,14 @@ export default async function Dashboard({
   if (!tenantId) {
     return (
       <div className="max-w-3xl mx-auto py-12 space-y-4">
-        <Card className="p-8 text-center bg-white border-[#E5EBE7] shadow-xs">
-          <div className="text-xl font-bold text-[#172B25]">No restaurant business found</div>
-          <div className="text-sm text-[#718078] mt-1.5">
+        <Card className="p-8 text-center bg-surface border-border shadow-xs">
+          <div className="text-xl font-bold text-foreground">No restaurant business found</div>
+          <div className="text-sm text-muted-foreground mt-1.5">
             Create or link your restaurant business to continue.
           </div>
           <Link
             href="/app/organization"
-            className="mt-6 inline-block rounded-xl bg-[#16845B] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#116B49] shadow-xs"
+            className="mt-6 inline-block rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover shadow-xs"
           >
             Create organization →
           </Link>
@@ -306,31 +306,31 @@ export default async function Dashboard({
     return (
       <div className="max-w-3xl mx-auto py-8 space-y-4">
         {!ent.hasActiveSubscription && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 flex items-center justify-between gap-3">
+          <div className="rounded-2xl border border-warning/30 bg-warning/10 p-4 text-xs text-warning flex items-center justify-between gap-3">
             <span>
               <b>Restaurant in Setup Mode:</b> Complete Restaurant Onboarding and select your plan to
               activate full POS billing.
             </span>
             <Link
               href="/checkout?plan=growth&cycle=MONTHLY"
-              className="rounded-xl bg-[#16845B] text-white px-4 py-1.5 font-bold hover:bg-[#116B49] shrink-0"
+              className="rounded-xl bg-primary text-primary-foreground px-4 py-1.5 font-bold hover:bg-primary-hover shrink-0"
             >
               Select Plan →
             </Link>
           </div>
         )}
-        <Card className="p-6 bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="p-6 bg-surface border-border shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-base font-bold text-[#172B25]">Onboarding in progress</div>
-              <div className="text-xs text-[#718078] mt-0.5">
+              <div className="text-base font-bold text-foreground">Onboarding in progress</div>
+              <div className="text-xs text-muted-foreground mt-0.5">
                 Step {Math.min(tenant.onboardingStep + 1, 10)} of 10 -{" "}
                 {stepNames[Math.min(tenant.onboardingStep, 9)]} • Progress is saved
               </div>
             </div>
             <Link
               href="/app/onboarding"
-              className="rounded-xl bg-[#16845B] px-5 py-2 text-sm font-bold text-white hover:bg-[#116B49] shadow-xs"
+              className="rounded-xl bg-primary px-5 py-2 text-sm font-bold text-primary-foreground hover:bg-primary-hover shadow-xs"
             >
               Continue onboarding →
             </Link>
@@ -341,10 +341,10 @@ export default async function Dashboard({
                 key={i}
                 className={`h-2 rounded-full ${
                   i < tenant.onboardingStep
-                    ? "bg-[#16845B]"
+                    ? "bg-primary"
                     : i === tenant.onboardingStep
-                    ? "bg-[#16845B]/60"
-                    : "bg-[#E5EBE7]"
+                    ? "bg-primary/60"
+                    : "bg-surface-elevated"
                 }`}
               />
             ))}
@@ -439,7 +439,7 @@ export default async function Dashboard({
       revenuePaise: dineInPaise,
       orderCount: dineInCount,
       percentage: currRevenue > 0 ? Math.round((dineInPaise / currRevenue) * 100) : 0,
-      color: "bg-emerald-600",
+      color: "bg-success",
     },
     {
       channel: "takeaway",
@@ -447,7 +447,7 @@ export default async function Dashboard({
       revenuePaise: takeawayPaise,
       orderCount: takeawayCount,
       percentage: currRevenue > 0 ? Math.round((takeawayPaise / currRevenue) * 100) : 0,
-      color: "bg-amber-500",
+      color: "bg-warning",
     },
     {
       channel: "qr_direct",
@@ -455,7 +455,7 @@ export default async function Dashboard({
       revenuePaise: qrPaise,
       orderCount: qrCount,
       percentage: currRevenue > 0 ? Math.round((qrPaise / currRevenue) * 100) : 0,
-      color: "bg-teal-500",
+      color: "bg-success",
     },
     {
       channel: "swiggy",
@@ -463,7 +463,7 @@ export default async function Dashboard({
       revenuePaise: swiggyPaise,
       orderCount: swiggyCount,
       percentage: currRevenue > 0 ? Math.round((swiggyPaise / currRevenue) * 100) : 0,
-      color: "bg-orange-500",
+      color: "bg-warning",
     },
     {
       channel: "zomato",
@@ -471,7 +471,7 @@ export default async function Dashboard({
       revenuePaise: zomatoPaise,
       orderCount: zomatoCount,
       percentage: currRevenue > 0 ? Math.round((zomatoPaise / currRevenue) * 100) : 0,
-      color: "bg-red-500",
+      color: "bg-destructive",
     },
     {
       channel: "website",
@@ -479,7 +479,7 @@ export default async function Dashboard({
       revenuePaise: webPaise,
       orderCount: webCount,
       percentage: currRevenue > 0 ? Math.round((webPaise / currRevenue) * 100) : 0,
-      color: "bg-sky-500",
+      color: "bg-info",
     },
   ].filter((c) => c.orderCount > 0 || c.revenuePaise > 0);
 

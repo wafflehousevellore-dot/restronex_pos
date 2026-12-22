@@ -157,26 +157,26 @@ export function MenuCsvModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4">
       <div
-        className="w-full max-w-lg bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden"
+        className="w-full max-w-lg bg-surface rounded-2xl shadow-xl border border-border overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="p-4 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
             {mode === "EXPORT" ? (
-              <Download className="w-5 h-5 text-[#16845B]" />
+              <Download className="w-5 h-5 text-primary" />
             ) : (
-              <Upload className="w-5 h-5 text-[#16845B]" />
+              <Upload className="w-5 h-5 text-primary" />
             )}
-            <span className="font-bold text-sm text-slate-900">
+            <span className="font-bold text-sm text-foreground">
               {mode === "EXPORT" ? "Export Restaurant Menu" : "Import Menu from CSV"}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded text-slate-400 hover:text-slate-600"
+            className="p-1 rounded text-muted-foreground hover:text-muted-foreground"
           >
             <X className="w-4 h-4" />
           </button>
@@ -185,27 +185,27 @@ export function MenuCsvModal({
         <div className="p-4 space-y-4 text-xs">
           {mode === "EXPORT" ? (
             <div className="space-y-3">
-              <p className="text-slate-600">
+              <p className="text-muted-foreground">
                 Download your entire restaurant menu as a structured CSV file, including prices,
                 SKUs, food classification, and categories.
               </p>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-700">
+              <div className="p-3 bg-surface-secondary border border-border rounded-xl text-foreground">
                 <span className="font-bold block mb-1">Export Summary:</span>
                 <p>• {items.length} Products</p>
                 <p>• {categories.length} Categories</p>
               </div>
-              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+              <div className="pt-2 flex justify-end gap-2 border-t border-border">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-semibold"
+                  className="px-3 py-1.5 rounded-lg border border-border text-muted-foreground font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleExport}
-                  className="px-4 py-1.5 rounded-lg bg-[#16845B] hover:bg-[#13734f] text-white font-bold flex items-center gap-1.5"
+                  className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-bold flex items-center gap-1.5"
                 >
                   <Download className="w-4 h-4" />
                   Download CSV
@@ -214,7 +214,7 @@ export function MenuCsvModal({
             </div>
           ) : (
             <div className="space-y-3">
-              <p className="text-slate-600">
+              <p className="text-muted-foreground">
                 Upload a CSV file containing columns for <strong>Product Name</strong>,{" "}
                 <strong>Price</strong>, <strong>Category</strong>, and <strong>Veg/Non-Veg</strong>.
               </p>
@@ -223,13 +223,13 @@ export function MenuCsvModal({
                 type="file"
                 accept=".csv"
                 onChange={handleFileChange}
-                className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-200 file:bg-slate-50 file:text-xs file:font-semibold hover:file:bg-slate-100 cursor-pointer"
+                className="w-full text-xs text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-border file:bg-surface-secondary file:text-xs file:font-semibold hover:file:bg-surface-elevated cursor-pointer"
               />
 
               {validationErrors.length > 0 && (
-                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 space-y-1">
+                <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-xl text-destructive space-y-1">
                   <span className="font-bold flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                    <AlertTriangle className="w-3.5 h-3.5 text-destructive" />
                     Validation Notices:
                   </span>
                   {validationErrors.slice(0, 3).map((err, i) => (
@@ -241,19 +241,19 @@ export function MenuCsvModal({
               )}
 
               {parsedRows.length > 0 && (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800">
+                <div className="p-3 bg-success/10 border border-success/30 rounded-xl text-success">
                   <span className="font-bold flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                     {parsedRows.length} valid products parsed and ready for import.
                   </span>
                 </div>
               )}
 
-              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+              <div className="pt-2 flex justify-end gap-2 border-t border-border">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-semibold"
+                  className="px-3 py-1.5 rounded-lg border border-border text-muted-foreground font-semibold"
                 >
                   Cancel
                 </button>
@@ -261,7 +261,7 @@ export function MenuCsvModal({
                   type="button"
                   disabled={parsedRows.length === 0 || isProcessing}
                   onClick={handleConfirmImport}
-                  className="px-4 py-1.5 rounded-lg bg-[#16845B] hover:bg-[#13734f] text-white font-bold disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-bold disabled:opacity-50 flex items-center gap-1.5"
                 >
                   <Upload className="w-4 h-4" />
                   {isProcessing ? "Importing..." : `Import ${parsedRows.length} Products`}

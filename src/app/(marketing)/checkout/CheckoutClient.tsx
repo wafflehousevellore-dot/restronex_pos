@@ -219,7 +219,7 @@ export default function CheckoutClient({
         setTimeout(()=> router.push(vj.next || "/app/onboarding"), 1200);
       },
       prefill: { name: "RestroNex User", email: "", contact: "" },
-      theme: { color: "#16845B" },
+      theme: { color: "#FF574F" },
       modal: { ondismiss: ()=> setMsg({type:"error", text:"Checkout dismissed. You can retry or use UPI QR."})},
     };
     const rzp = new window.Razorpay(options);
@@ -232,15 +232,15 @@ export default function CheckoutClient({
   if (step==="success" && paymentId) {
     return (
       <div className="max-w-2xl mx-auto space-y-4">
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white p-8 text-center shadow-lg">
-          <div className="mx-auto h-12 w-12 rounded-full bg-[#E8F5EE] border border-[#16845B]/20 grid place-items-center text-[#16845B] text-xl font-bold">✓</div>
-          <h2 className="mt-4 text-2xl font-black text-[#172B25]">Payment verified — welcome to RestroNex!</h2>
-          <p className="mt-2 text-sm text-[#718078]">Server verified signature, webhook idempotency ensured. Your subscription is now <b className="text-[#16845B]">ACTIVE</b>.</p>
+        <div className="rounded-2xl border border-border bg-surface p-8 text-center shadow-lg">
+          <div className="mx-auto h-12 w-12 rounded-full bg-primary/12 border border-primary/30 grid place-items-center text-primary text-xl font-bold shrink-0">✓</div>
+          <h2 className="mt-4 text-2xl font-black text-foreground">Payment verified — welcome to RestroNex!</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Server verified signature, webhook idempotency ensured. Your subscription is now <b className="text-primary">ACTIVE</b>.</p>
           <div className="mt-6 flex flex-wrap gap-3 justify-center">
-            <Link href="/app/onboarding" className="rounded-full bg-[#16845B] px-6 py-3 text-sm font-bold text-white hover:bg-[#116B49] shadow-sm">
+            <Link href="/app/onboarding" className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary-hover shadow-sm">
               Continue to onboarding →
             </Link>
-            <Link href="/app/dashboard" className="rounded-full border border-[#E5EBE7] bg-white px-6 py-3 text-sm font-semibold text-[#172B25] hover:bg-[#F8FAF9]">
+            <Link href="/app/dashboard" className="rounded-xl border border-border bg-surface-elevated px-6 py-3 text-sm font-semibold text-foreground hover:bg-surface-hover">
               Go to dashboard
             </Link>
           </div>
@@ -250,130 +250,130 @@ export default function CheckoutClient({
   }
 
   return (
-    <div className="mx-auto max-w-[1120px] space-y-6 text-[#172B25]">
+    <div className="mx-auto max-w-[1120px] space-y-6 text-foreground">
       {!isAuthenticated && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm text-amber-900"><b>Sign in required</b> — your plan <b>{plan}</b> is saved. Create account to checkout.</div>
+        <div className="rounded-2xl border border-warning/30 bg-warning/8 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-sm text-warning"><b>Sign in required</b> — your plan <b>{plan}</b> is saved. Create account to checkout.</div>
           <div className="flex gap-2">
-            <Link href={`/sign-up?plan=${plan}&cycle=${cycle}&next=${encodeURIComponent(`/checkout?plan=${plan}&cycle=${cycle}`)}`} className="rounded-full bg-[#16845B] px-5 py-2 text-sm font-bold text-white shadow-xs">Create account & continue →</Link>
-            <Link href={`/sign-in?plan=${plan}&cycle=${cycle}`} className="rounded-full border border-[#E5EBE7] bg-white px-5 py-2 text-sm font-semibold text-[#172B25]">Sign in</Link>
+            <Link href={`/sign-up?plan=${plan}&cycle=${cycle}&next=${encodeURIComponent(`/checkout?plan=${plan}&cycle=${cycle}`)}`} className="rounded-xl bg-primary px-5 py-2 text-sm font-bold text-primary-foreground shadow-xs">Create account & continue →</Link>
+            <Link href={`/sign-in?plan=${plan}&cycle=${cycle}`} className="rounded-xl border border-border bg-surface-elevated px-5 py-2 text-sm font-semibold text-foreground">Sign in</Link>
           </div>
         </div>
       )}
 
       {/* Plan selector (preserved state) */}
-      <div className="flex flex-wrap gap-2 items-center bg-white border border-[#E5EBE7] p-3 rounded-2xl shadow-xs">
-        <span className="text-xs font-semibold text-[#718078]">Plan:</span>
+      <div className="flex flex-wrap gap-2 items-center bg-surface border border-border p-3 rounded-2xl shadow-xs">
+        <span className="text-xs font-semibold text-muted-foreground">Plan:</span>
         {["starter","growth","business"].map(s=> (
           <button
             key={s}
             onClick={()=>setPlan(s)}
-            className={`rounded-full px-4 py-1.5 text-xs font-bold border capitalize transition ${
-              plan===s ? "bg-[#16845B] text-white border-[#16845B] shadow-xs" : "bg-[#F8FAF9] border-[#E5EBE7] text-[#718078] hover:text-[#172B25]"
+            className={`rounded-xl px-4 py-1.5 text-xs font-bold border capitalize transition ${
+              plan===s ? "bg-primary text-primary-foreground border-primary shadow-xs" : "bg-surface-secondary border-border text-muted-foreground hover:text-foreground"
             }`}
           >
             {s}
           </button>
         ))}
-        <span className="ml-3 text-xs font-semibold text-[#718078]">Cycle:</span>
+        <span className="ml-3 text-xs font-semibold text-muted-foreground">Cycle:</span>
         {(["MONTHLY","ANNUAL"] as const).map(c=> (
           <button
             key={c}
             onClick={()=>setCycle(c)}
-            className={`rounded-full px-4 py-1.5 text-xs font-bold border transition ${
-              cycle===c ? "bg-[#16845B] text-white border-[#16845B] shadow-xs" : "bg-[#F8FAF9] border-[#E5EBE7] text-[#718078]"
+            className={`rounded-xl px-4 py-1.5 text-xs font-bold border transition ${
+              cycle===c ? "bg-primary text-primary-foreground border-primary shadow-xs" : "bg-surface-secondary border-border text-muted-foreground"
             }`}
           >
             {c}
           </button>
         ))}
-        <div className="ml-auto flex items-center gap-2 text-xs text-[#718078]">
+        <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
           Outlets (max {totals.plan.maxOutlets}):
           <button
             type="button"
             onClick={() => setOutlets(Math.max(1, outlets - 1))}
             disabled={outlets <= 1}
-            className="h-7 w-7 rounded-full border border-[#E5EBE7] bg-[#F8FAF9] text-[#172B25] hover:bg-[#E8F5EE] disabled:opacity-40"
+            className="h-7 w-7 rounded-full border border-border bg-surface-secondary text-foreground hover:bg-primary/20 disabled:opacity-40"
           >
             −
           </button>
-          <span className="w-6 text-center font-bold text-[#172B25]">{outlets}</span>
+          <span className="w-6 text-center font-bold text-foreground">{outlets}</span>
           <button
             type="button"
             onClick={() => setOutlets(Math.min(totals.plan.maxOutlets, outlets + 1))}
             disabled={outlets >= totals.plan.maxOutlets}
-            className="h-7 w-7 rounded-full bg-[#16845B] text-white disabled:opacity-40"
+            className="h-7 w-7 rounded-full bg-primary text-primary-foreground disabled:opacity-40"
           >
             +
           </button>
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-[1.2fr_420px] gap-6">
+      <div className="grid lg:grid-cols-[1.2fr_420px] gap-6 *:min-w-0">
         {/* Summary */}
-        <Card className="bg-white border-[#E5EBE7] shadow-sm">
+        <Card className="bg-surface border-border shadow-sm">
           <CardHeader>
-            <CardTitle className="text-[#172B25] flex items-center justify-between">
+            <CardTitle className="text-foreground flex flex-wrap items-center justify-between gap-x-3">
               Order summary
-              <span className="text-xs font-normal text-[#718078]">Server verified • GST 18%</span>
+              <span className="text-xs font-normal text-muted-foreground">Server verified • GST 18%</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9] p-4">
+            <div className="rounded-2xl border border-border bg-surface-secondary p-4">
               <div className="flex justify-between items-start">
                 <div>
-                  <div className="text-base font-black text-[#172B25]">{totals.plan.name} • {cycle.toLowerCase()} • {totals.plan.maxUsers} staff</div>
-                  <div className="text-xs text-[#718078] mt-0.5">{totals.plan.tagline} • {totals.plan.maxOutlets} outlets included</div>
+                  <div className="text-base font-black text-foreground">{totals.plan.name} • {cycle.toLowerCase()} • {totals.plan.maxUsers} staff</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{totals.plan.tagline} • {totals.plan.maxOutlets} outlets included</div>
                 </div>
-                <span className="rounded-full bg-[#E8F5EE] border border-[#E5EBE7] text-[#16845B] px-3 py-1 text-xs font-bold">
+                <span className="rounded-full bg-primary/12 border border-border text-primary px-3 py-1 text-xs font-bold">
                   Instant Activation
                 </span>
               </div>
-              <ul className="mt-4 space-y-2 text-xs text-[#718078]">
+              <ul className="mt-4 space-y-2 text-xs text-muted-foreground">
                 {totals.plan.features.slice(0,4).map((f:string)=> (
-                  <li key={f} className="flex gap-2 text-[#172B25]">
-                    <Check className="h-4 w-4 text-[#16845B] shrink-0 mt-0.5" />
+                  <li key={f} className="flex gap-2 text-foreground">
+                    <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                     <span>{f}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9] p-4 space-y-2.5">
+            <div className="rounded-2xl border border-border bg-surface-secondary p-4 space-y-2.5">
               <div className="flex justify-between text-sm">
-                <span className="text-[#718078]">Subtotal ({outlets} outlet{outlets>1?'s':''} × {formatINR(totals.basePaise)})</span>
-                <span className="font-semibold text-[#172B25]">{formatINR(totals.subtotal)}</span>
+                <span className="text-muted-foreground">Subtotal ({outlets} outlet{outlets>1?'s':''} × {formatINR(totals.basePaise)})</span>
+                <span className="font-semibold text-foreground">{formatINR(totals.subtotal)}</span>
               </div>
               {totals.discountPaise>0 && (
-                <div className="flex justify-between text-sm text-[#16845B] font-bold">
+                <div className="flex justify-between text-sm text-primary font-bold">
                   <span>Coupon Discount ({coupon})</span>
                   <span>−{formatINR(totals.discountPaise)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-xs text-[#718078]">
+              <div className="flex justify-between text-xs text-muted-foreground">
                 <span>Taxable Amount</span>
-                <span className="text-[#172B25] font-medium">{formatINR(totals.taxable)}</span>
+                <span className="text-foreground font-medium">{formatINR(totals.taxable)}</span>
               </div>
-              <div className="flex justify-between text-xs text-[#718078]">
+              <div className="flex justify-between text-xs text-muted-foreground">
                 <span>GST 18% (CGST 9% + SGST 9%)</span>
-                <span className="text-[#172B25] font-medium">{formatINR(totals.gstPaise)}</span>
+                <span className="text-foreground font-medium">{formatINR(totals.gstPaise)}</span>
               </div>
-              <div className="flex justify-between text-base font-black pt-2 border-t border-[#E5EBE7] text-[#172B25]">
+              <div className="flex justify-between text-base font-black pt-2 border-t border-border text-foreground">
                 <span>Total payable</span>
-                <span className="text-[#16845B]">{formatINR(totals.totalPaise)}</span>
+                <span className="text-foreground">{formatINR(totals.totalPaise)}</span>
               </div>
-              <div className="text-[11px] text-[#718078]">INR • Paise math • Razorpay order amount in paise • Webhook HMAC verified</div>
+              <div className="text-[11px] text-muted-foreground">INR • Paise math • Razorpay order amount in paise • Webhook HMAC verified</div>
             </div>
 
             {hasTenant && (
-              <div className="rounded-xl bg-[#E8F5EE] border border-[#E5EBE7] p-3 text-xs text-[#16845B] font-medium">
+              <div className="rounded-xl bg-primary/12 border border-border p-3 text-xs text-primary font-medium">
                 You already have a business ({tenantId?.slice(0,8)}…). Checkout will upgrade/renew its subscription.
               </div>
             )}
 
             {msg && (
               <div className={`rounded-xl border p-3 text-sm ${
-                msg.type==="success" ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]" : msg.type==="error" ? "bg-red-50 border-red-200 text-red-700" : "bg-blue-50 border-blue-200 text-blue-700"
+                msg.type==="success" ? "bg-primary/12 border-primary/30 text-primary" : msg.type==="error" ? "bg-destructive/10 border-destructive/30 text-destructive" : "bg-info/10 border-info/30 text-info"
               }`}>
                 {msg.text}
               </div>
@@ -382,68 +382,68 @@ export default function CheckoutClient({
         </Card>
 
         {/* Official Razorpay Payment Card */}
-        <Card className="bg-white border-[#E5EBE7] shadow-sm h-fit lg:sticky lg:top-6">
-          <CardHeader className="pb-3 border-b border-[#E5EBE7]">
-            <CardTitle className="text-[#172B25] flex items-center justify-between text-base">
+        <Card className="bg-surface border-border shadow-sm h-fit lg:sticky lg:top-6">
+          <CardHeader className="pb-3 border-b border-border">
+            <CardTitle className="text-foreground flex items-center justify-between text-base">
               <span className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-[#16845B]" />
+                <CreditCard className="h-4 w-4 text-primary" />
                 Official Razorpay Checkout
               </span>
-              <span className="text-[10px] uppercase font-bold tracking-wider text-[#16845B] bg-[#E8F5EE] border border-[#16845B]/20 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+              <span className="text-[11px] uppercase font-bold tracking-wider text-primary bg-primary/12 border border-primary/30 px-2.5 py-0.5 rounded-full flex items-center gap-1">
                 <ShieldCheck className="h-3 w-3" />
                 RBI Verified
               </span>
             </CardTitle>
-            <p className="text-xs text-[#718078] mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Direct checkout via Razorpay official payment gateway
             </p>
           </CardHeader>
           <CardContent className="space-y-4 pt-4">
             {/* Accepted Methods Banner */}
-            <div className="rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9] p-3.5 space-y-3">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#718078] flex items-center justify-between">
+            <div className="rounded-2xl border border-border bg-surface-secondary p-3.5 space-y-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                 <span>Accepted Payment Methods</span>
-                <span className="text-[#16845B] font-semibold lowercase">all in 1 checkout</span>
+                <span className="text-primary font-semibold lowercase">all in 1 checkout</span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl border border-[#E5EBE7] bg-white p-2.5 flex items-center gap-2.5 shadow-2xs">
-                  <div className="h-8 w-8 rounded-lg bg-[#E8F5EE] grid place-items-center text-sm font-black text-[#16845B] shrink-0">
+                <div className="rounded-xl border border-border bg-surface p-2.5 flex items-center gap-2.5 shadow-2xs">
+                  <div className="h-8 w-8 rounded-lg bg-primary/12 grid place-items-center text-sm font-black text-primary shrink-0">
                     ⚡
                   </div>
                   <div className="min-w-0">
-                    <div className="font-bold text-[#172B25] text-xs">UPI & QR</div>
-                    <div className="text-[10px] text-[#718078] truncate">GPay, PhonePe, Paytm, CRED</div>
+                    <div className="font-bold text-foreground text-xs">UPI & QR</div>
+                    <div className="text-[11px] text-muted-foreground truncate">GPay, PhonePe, Paytm, CRED</div>
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E5EBE7] bg-white p-2.5 flex items-center gap-2.5 shadow-2xs">
-                  <div className="h-8 w-8 rounded-lg bg-[#E8F5EE] grid place-items-center text-sm font-black text-[#16845B] shrink-0">
+                <div className="rounded-xl border border-border bg-surface p-2.5 flex items-center gap-2.5 shadow-2xs">
+                  <div className="h-8 w-8 rounded-lg bg-primary/12 grid place-items-center text-sm font-black text-primary shrink-0">
                     💳
                   </div>
                   <div className="min-w-0">
-                    <div className="font-bold text-[#172B25] text-xs">Debit & Credit</div>
-                    <div className="text-[10px] text-[#718078] truncate">Visa, Mastercard, RuPay</div>
+                    <div className="font-bold text-foreground text-xs">Debit & Credit</div>
+                    <div className="text-[11px] text-muted-foreground truncate">Visa, Mastercard, RuPay</div>
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E5EBE7] bg-white p-2.5 flex items-center gap-2.5 shadow-2xs">
-                  <div className="h-8 w-8 rounded-lg bg-[#E8F5EE] grid place-items-center text-sm font-black text-[#16845B] shrink-0">
+                <div className="rounded-xl border border-border bg-surface p-2.5 flex items-center gap-2.5 shadow-2xs">
+                  <div className="h-8 w-8 rounded-lg bg-primary/12 grid place-items-center text-sm font-black text-primary shrink-0">
                     🏦
                   </div>
                   <div className="min-w-0">
-                    <div className="font-bold text-[#172B25] text-xs">Net Banking</div>
-                    <div className="text-[10px] text-[#718078] truncate">50+ Indian Banks</div>
+                    <div className="font-bold text-foreground text-xs">Net Banking</div>
+                    <div className="text-[11px] text-muted-foreground truncate">50+ Indian Banks</div>
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E5EBE7] bg-white p-2.5 flex items-center gap-2.5 shadow-2xs">
-                  <div className="h-8 w-8 rounded-lg bg-[#E8F5EE] grid place-items-center text-sm font-black text-[#16845B] shrink-0">
+                <div className="rounded-xl border border-border bg-surface p-2.5 flex items-center gap-2.5 shadow-2xs">
+                  <div className="h-8 w-8 rounded-lg bg-primary/12 grid place-items-center text-sm font-black text-primary shrink-0">
                     👛
                   </div>
                   <div className="min-w-0">
-                    <div className="font-bold text-[#172B25] text-xs">Wallets & EMI</div>
-                    <div className="text-[10px] text-[#718078] truncate">Paytm, Mobikwik & more</div>
+                    <div className="font-bold text-foreground text-xs">Wallets & EMI</div>
+                    <div className="text-[11px] text-muted-foreground truncate">Paytm, Mobikwik & more</div>
                   </div>
                 </div>
               </div>
@@ -455,18 +455,18 @@ export default function CheckoutClient({
                 <button
                   type="button"
                   onClick={() => setShowCouponInput(true)}
-                  className="text-xs text-[#718078] hover:text-[#16845B] transition flex items-center gap-1.5 font-medium"
+                  className="text-xs text-muted-foreground hover:text-primary transition flex items-center gap-1.5 font-medium"
                 >
                   <Tag className="h-3 w-3" /> Have a promo code?
                 </button>
               ) : (
-                <div className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] p-3 space-y-2">
+                <div className="rounded-xl border border-border bg-surface-secondary p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold text-[#172B25] flex items-center gap-1.5">
-                      <Tag className="h-3 w-3 text-[#16845B]" /> Promo Code
+                    <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      <Tag className="h-3 w-3 text-primary" /> Promo Code
                     </Label>
                     {coupon && (
-                      <span className="text-[10px] font-bold text-[#16845B] bg-[#E8F5EE] px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <span className="text-[11px] font-bold text-primary bg-primary/12 px-2 py-0.5 rounded-full flex items-center gap-1">
                         <Check className="h-3 w-3" /> Applied
                       </span>
                     )}
@@ -476,12 +476,12 @@ export default function CheckoutClient({
                       value={couponInput}
                       onChange={e => { setCouponInput(e.target.value); setCouponStatus(null); }}
                       placeholder="Enter promo code (e.g. WELCOME10)"
-                      className="flex-1 bg-white border-[#E5EBE7] text-[#172B25] text-xs h-9"
+                      className="flex-1 bg-surface border-border text-foreground text-xs h-9"
                     />
                     <Button
                       type="button"
                       size="sm"
-                      className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white font-bold text-xs h-9 px-4 cursor-pointer"
+                      className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs h-9 px-4 cursor-pointer"
                       onClick={() => applyCouponCode()}
                     >
                       Apply
@@ -491,7 +491,7 @@ export default function CheckoutClient({
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="rounded-xl border-red-200 bg-red-50 text-red-600 text-xs h-9 px-2 cursor-pointer"
+                        className="rounded-xl border-destructive/30 bg-destructive/10 text-destructive text-xs h-9 px-2 cursor-pointer"
                         onClick={removeCouponCode}
                       >
                         <X className="h-3.5 w-3.5" />
@@ -501,7 +501,7 @@ export default function CheckoutClient({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="text-[#718078] text-xs h-9 px-2 cursor-pointer"
+                        className="text-muted-foreground text-xs h-9 px-2 cursor-pointer"
                         onClick={() => setShowCouponInput(false)}
                       >
                         Cancel
@@ -509,7 +509,7 @@ export default function CheckoutClient({
                     )}
                   </div>
                   {couponStatus && (
-                    <div className={`text-[11px] p-2 rounded-lg border ${couponStatus.startsWith("✓") ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]" : "bg-red-50 border-red-200 text-red-600"}`}>
+                    <div className={`text-[11px] p-2 rounded-lg border ${couponStatus.startsWith("✓") ? "bg-primary/12 border-primary/30 text-primary" : "bg-destructive/10 border-destructive/30 text-destructive"}`}>
                       {couponStatus}
                     </div>
                   )}
@@ -522,7 +522,7 @@ export default function CheckoutClient({
               <Button
                 onClick={startCheckout}
                 disabled={loading || step === "processing"}
-                className="w-full rounded-2xl bg-[#16845B] hover:bg-[#116B49] text-white py-6 text-sm font-black shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all hover:scale-[1.01]"
+                className="w-full rounded-2xl bg-primary hover:bg-primary-hover text-primary-foreground py-6 text-sm font-black shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all hover:scale-[1.01]"
               >
                 {loading ? (
                   <>
@@ -544,45 +544,45 @@ export default function CheckoutClient({
             </div>
 
             {/* Trust and Compliance Badges */}
-            <div className="rounded-xl bg-[#F8FAF9] border border-[#E5EBE7] p-3 space-y-2 text-center">
-              <div className="flex items-center justify-center gap-3 text-[11px] font-semibold text-[#172B25]">
+            <div className="rounded-xl bg-surface-secondary border border-border p-3 space-y-2 text-center">
+              <div className="flex items-center justify-center gap-3 text-[11px] font-semibold text-foreground">
                 <span className="flex items-center gap-1">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#16845B]" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
                   PCI-DSS Level 1
                 </span>
-                <span className="text-[#E5EBE7]">•</span>
+                <span className="text-foreground">•</span>
                 <span className="flex items-center gap-1">
-                  <Lock className="h-3.5 w-3.5 text-[#16845B]" />
+                  <Lock className="h-3.5 w-3.5 text-primary" />
                   256-Bit SSL
                 </span>
-                <span className="text-[#E5EBE7]">•</span>
+                <span className="text-foreground">•</span>
                 <span className="flex items-center gap-1">
-                  <Zap className="h-3.5 w-3.5 text-[#16845B]" />
+                  <Zap className="h-3.5 w-3.5 text-primary" />
                   Instant Activation
                 </span>
               </div>
-              <div className="text-[10px] text-[#718078]">
+              <div className="text-[11px] text-muted-foreground">
                 Protected by Razorpay official payment infrastructure. GST invoice delivered instantly.
               </div>
             </div>
 
-            <div className="text-[11px] text-[#718078] text-center pt-1">
+            <div className="text-[11px] text-muted-foreground text-center pt-1">
               By paying you agree to Terms • Subscription auto-renews • Cancel anytime
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white p-4 text-xs text-[#718078] flex flex-wrap gap-3 justify-between shadow-xs">
+      <div className="rounded-2xl border border-border bg-surface p-4 text-xs text-muted-foreground flex flex-wrap gap-3 justify-between shadow-xs">
         <span className="flex flex-wrap items-center gap-1.5">
           Need help?{" "}
-          <Link href="/contact" className="text-[#16845B] font-medium hover:underline">Contact sales</Link>
+          <Link href="/contact" className="text-primary font-medium hover:underline">Contact sales</Link>
           <span>•</span>
-          <a href={brand.contact.telUrl} className="text-[#16845B] font-medium hover:underline">{brand.contact.phone}</a>
+          <a href={brand.contact.telUrl} className="text-primary font-medium hover:underline">{brand.contact.phone}</a>
           <span>•</span>
-          <a href={brand.contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="text-[#16845B] font-medium hover:underline">WhatsApp</a>
+          <a href={brand.contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">WhatsApp</a>
           <span>•</span>
-          <a href={brand.contact.mailtoUrl} className="text-[#16845B] font-medium hover:underline">{brand.contact.email}</a>
+          <a href={brand.contact.mailtoUrl} className="text-primary font-medium hover:underline">{brand.contact.email}</a>
         </span>
         <span>Trusted by 2,400+ restaurants • Offline-ready</span>
       </div>

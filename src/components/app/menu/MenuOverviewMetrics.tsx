@@ -41,29 +41,29 @@ export function MenuOverviewMetrics({
       value: metrics.totalProducts,
       icon: Utensils,
       color: "text-foreground",
-      bgColor: "bg-surface-secondary",
+      bgColor: "bg-surface",
       borderColor: "border-border",
-      ring: "ring-2 ring-slate-800",
+      ring: "ring-2 ring-border",
     },
     {
       id: "ACTIVE",
       label: "Active Products",
       value: metrics.activeProducts,
       icon: CheckCircle2,
-      color: "text-emerald-600 dark:text-emerald-400",
-      bgColor: "bg-emerald-500/12",
-      borderColor: "border-emerald-500/25",
-      ring: "ring-2 ring-emerald-600",
+      color: "text-success ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      ring: "ring-2 ring-success",
     },
     {
       id: "OUT_OF_STOCK",
       label: "Out of Stock",
       value: metrics.outOfStockProducts,
       icon: AlertTriangle,
-      color: "text-rose-600 dark:text-rose-400",
-      bgColor: "bg-rose-500/12",
-      borderColor: "border-rose-500/25",
-      ring: "ring-2 ring-rose-600",
+      color: "text-destructive ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      ring: "ring-2 ring-destructive",
       highlight: metrics.outOfStockProducts > 0,
     },
     {
@@ -71,10 +71,10 @@ export function MenuOverviewMetrics({
       label: "Categories",
       value: metrics.categoriesCount,
       icon: FolderTree,
-      color: "text-indigo-600 dark:text-indigo-400",
-      bgColor: "bg-indigo-500/12",
-      borderColor: "border-indigo-500/25",
-      ring: "ring-2 ring-indigo-600",
+      color: "text-info ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      ring: "ring-2 ring-info",
       nonFilterable: true,
     },
     {
@@ -82,30 +82,30 @@ export function MenuOverviewMetrics({
       label: "With Modifiers",
       value: metrics.productsWithModifiers,
       icon: Layers,
-      color: "text-purple-600 dark:text-purple-400",
-      bgColor: "bg-purple-500/12",
-      borderColor: "border-purple-500/25",
-      ring: "ring-2 ring-purple-600",
+      color: "text-violet ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      ring: "ring-2 ring-violet",
     },
     {
       id: "VEG",
       label: "Pure Veg Items",
       value: metrics.vegCount,
       icon: Leaf,
-      color: "text-emerald-600 dark:text-emerald-400",
-      bgColor: "bg-emerald-500/12",
-      borderColor: "border-emerald-500/25",
-      ring: "ring-2 ring-emerald-600",
+      color: "text-success ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      ring: "ring-2 ring-success",
     },
     {
       id: "NON_VEG",
       label: "Non-Veg Items",
       value: metrics.nonVegCount,
       icon: Beef,
-      color: "text-red-600 dark:text-red-400",
-      bgColor: "bg-red-500/12",
-      borderColor: "border-red-500/25",
-      ring: "ring-2 ring-red-600",
+      color: "text-destructive ",
+      bgColor: "bg-surface",
+      borderColor: "border-border",
+      ring: "ring-2 ring-destructive",
     },
   ];
 
@@ -132,13 +132,12 @@ export function MenuOverviewMetrics({
                 ? card.ring + " shadow-sm border-transparent"
                 : card.nonFilterable
                 ? "cursor-default"
-                : "hover:border-slate-400 hover:shadow-xs cursor-pointer"
+                : "hover:bg-surface-elevated cursor-pointer"
             }`}
           >
             {card.highlight && (
               <span className="absolute top-2 right-2 flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-destructive"></span>
               </span>
             )}
 
@@ -146,11 +145,11 @@ export function MenuOverviewMetrics({
               <span className="text-[11px] font-semibold text-muted-foreground truncate pr-1">
                 {card.label}
               </span>
-              <Icon className={`w-3.5 h-3.5 ${card.color} shrink-0 opacity-80`} />
+              <Icon className={`w-3.5 h-3.5 ${card.color} shrink-0`} />
             </div>
 
             <div className="mt-1.5">
-              <span className={`text-lg font-black tracking-tight ${card.color}`}>
+              <span className={`text-lg font-black tracking-tight tabular-nums ${card.highlight ? card.color : "text-foreground"}`}>
                 {card.value}
               </span>
             </div>

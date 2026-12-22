@@ -79,20 +79,20 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
   }
 
   return (
-    <Card className="rounded-3xl border border-[#E5EBE7] bg-white shadow-xs">
+    <Card className="rounded-2xl border border-border bg-surface shadow-xs">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle className="text-base font-black text-[#172B25]">
+            <CardTitle className="text-base font-black text-foreground">
               Customer Message Delivery Logs
             </CardTitle>
-            <CardDescription className="text-xs text-[#718078]">
+            <CardDescription className="text-xs text-muted-foreground">
               Real-time audit trail and delivery tracking for all customer WhatsApp and SMS receipts.
             </CardDescription>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex bg-[#F8FAF9] p-0.5 rounded-xl border border-[#E5EBE7] text-xs font-bold">
+            <div className="flex bg-surface-secondary p-0.5 rounded-xl border border-border text-xs font-bold">
               {["ALL", "WHATSAPP", "SMS"].map((ch) => (
                 <button
                   key={ch}
@@ -100,8 +100,8 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
                   onClick={() => setChannelFilter(ch)}
                   className={`px-3 py-1 rounded-lg transition cursor-pointer ${
                     channelFilter === ch
-                      ? "bg-white text-[#172B25] shadow-xs"
-                      : "text-[#718078] hover:text-[#172B25]"
+                      ? "bg-surface text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {ch}
@@ -113,7 +113,7 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
               type="button"
               onClick={loadLogs}
               disabled={loading}
-              className="p-2 rounded-xl border border-[#E5EBE7] bg-white hover:bg-[#F8FAF9] text-[#718078] hover:text-[#172B25] transition cursor-pointer disabled:opacity-50"
+              className="p-2 rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-muted-foreground hover:text-foreground transition cursor-pointer disabled:opacity-50"
               title="Refresh Logs"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -127,8 +127,8 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
           <div
             className={`p-3 rounded-2xl text-xs font-bold border ${
               msg.type === "success"
-                ? "bg-[#E8F5EE] border-[#B2DECA] text-[#16845B]"
-                : "bg-red-50 border-red-200 text-red-600"
+                ? "bg-success/12 border-border text-success"
+                : "bg-destructive/10 border-destructive/30 text-destructive"
             }`}
           >
             {msg.text}
@@ -136,13 +136,13 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
         )}
 
         {logs.length === 0 ? (
-          <div className="text-center py-12 text-[#718078] text-xs">
+          <div className="text-center py-12 text-muted-foreground text-xs">
             {loading ? "Loading delivery logs..." : "No message delivery logs recorded yet."}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E5EBE7] text-[11px] uppercase tracking-wider text-[#718078] font-bold">
+              <thead className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
                 <tr>
                   <th className="py-2.5 px-3">Date &amp; Time</th>
                   <th className="py-2.5 px-3">Order</th>
@@ -152,7 +152,7 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
                   <th className="py-2.5 px-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5EBE7]">
+              <tbody className="divide-y divide-border">
                 {logs.map((log) => {
                   const dateStr = new Date(log.createdAt).toLocaleString("en-IN", {
                     day: "2-digit",
@@ -165,19 +165,19 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
                   const isFailed = log.status === "FAILED";
 
                   return (
-                    <tr key={log.id} className="hover:bg-[#F8FAF9]/60 transition">
-                      <td className="py-3 px-3 text-[#718078] whitespace-nowrap font-mono text-[11px]">
+                    <tr key={log.id} className="hover:bg-surface-elevated transition">
+                      <td className="py-3 px-3 text-muted-foreground whitespace-nowrap font-mono text-[11px]">
                         {dateStr}
                       </td>
-                      <td className="py-3 px-3 font-bold text-[#172B25] whitespace-nowrap">
+                      <td className="py-3 px-3 font-bold text-foreground whitespace-nowrap">
                         {log.order?.orderNumber || log.orderId.slice(-6)}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             log.channel === "WHATSAPP"
-                              ? "bg-[#E8F5EE] text-[#16845B]"
-                              : "bg-blue-50 text-blue-600"
+                              ? "bg-primary/12 text-primary"
+                              : "bg-info/10 text-info"
                           }`}
                         >
                           {log.channel === "WHATSAPP" ? (
@@ -188,17 +188,17 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
                           <span>{log.channel}</span>
                         </span>
                       </td>
-                      <td className="py-3 px-3 font-mono text-[#172B25] whitespace-nowrap">
+                      <td className="py-3 px-3 font-mono text-foreground whitespace-nowrap">
                         {log.recipientPhone}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             isSuccess
-                              ? "bg-[#E8F5EE] text-[#16845B]"
+                              ? "bg-primary/12 text-primary"
                               : isFailed
-                              ? "bg-red-50 text-red-600"
-                              : "bg-gray-100 text-gray-600"
+                              ? "bg-destructive/10 text-destructive"
+                              : "bg-surface-secondary text-muted-foreground"
                           }`}
                         >
                           {isSuccess ? (
@@ -209,7 +209,7 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
                           <span>{log.status}</span>
                         </span>
                         {log.errorMessage && (
-                          <div className="text-[10px] text-red-500 max-w-xs truncate mt-0.5">
+                          <div className="text-[11px] text-destructive max-w-xs truncate mt-0.5">
                             {log.errorMessage}
                           </div>
                         )}
@@ -220,7 +220,7 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
                             type="button"
                             onClick={() => handleRetry(log)}
                             disabled={retryingId === log.id}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#16845B] hover:underline cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline cursor-pointer disabled:opacity-50"
                           >
                             <RotateCcw className={`h-3 w-3 ${retryingId === log.id ? "animate-spin" : ""}`} />
                             <span>{retryingId === log.id ? "Retrying..." : "Retry"}</span>

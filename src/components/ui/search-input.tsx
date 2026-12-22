@@ -61,16 +61,16 @@ export function SearchInput({
 
   return (
     <div className={cn("relative flex items-center w-full", className)}>
-      <Search className="absolute left-3.5 h-4 w-4 text-[#718078] pointer-events-none shrink-0" />
+      <Search className="absolute left-3.5 h-4 w-4 text-muted-foreground pointer-events-none shrink-0" />
       <input
         type="text"
         value={internalValue}
         onChange={handleChange}
         placeholder={placeholder}
         className={cn(
-          "h-10 w-full rounded-xl border border-[#E5EBE7] bg-white pl-9.5 pr-8 text-sm text-[#172B25] placeholder-[#A0ACA5] shadow-2xs transition-all",
-          "focus:outline-none focus:border-[#16845B] focus:ring-2 focus:ring-[#16845B]/20",
-          "disabled:cursor-not-allowed disabled:bg-[#F8FAF9] disabled:opacity-60",
+          "h-10 w-full rounded-xl border border-border bg-surface-secondary pl-9.5 pr-8 text-sm text-foreground placeholder-muted-foreground shadow-2xs transition-all",
+          "focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30",
+          "disabled:cursor-not-allowed disabled:bg-surface-secondary disabled:opacity-60",
           shortcutHint && "pr-16"
         )}
         {...props}
@@ -80,14 +80,14 @@ export function SearchInput({
         <button
           type="button"
           onClick={handleClear}
-          className="absolute right-2.5 p-1 rounded-md text-[#718078] hover:text-[#172B25] hover:bg-[#F0F4F2] transition-colors"
+          className="absolute right-2.5 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
           title="Clear search"
         >
           <X className="h-3.5 w-3.5" />
           <span className="sr-only">Clear</span>
         </button>
       ) : shortcutHint ? (
-        <kbd className="absolute right-2.5 hidden sm:inline-flex items-center gap-0.5 rounded border border-[#E5EBE7] bg-[#F8FAF9] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#718078] pointer-events-none">
+        <kbd className="absolute right-2.5 hidden sm:inline-flex items-center gap-0.5 rounded border border-border bg-surface-secondary px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground pointer-events-none">
           {shortcutHint}
         </kbd>
       ) : null}

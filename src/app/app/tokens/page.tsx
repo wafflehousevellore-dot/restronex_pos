@@ -51,21 +51,21 @@ export default function Tokens() {
   }
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       <div>
-        <h1 className="text-2xl font-black text-[#172B25]">Token Management — QSR Queue</h1>
-        <p className="text-xs text-[#718078] mt-1">Live order token dispatch and overhead LED calling display integration.</p>
+        <h1 className="text-2xl font-black text-foreground">Token Management — QSR Queue</h1>
+        <p className="text-xs text-muted-foreground mt-1">Live order token dispatch and overhead LED calling display integration.</p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base font-bold text-[#172B25]">Issue Token</CardTitle>
+          <CardTitle className="text-base font-bold text-foreground">Issue Token</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
           <select
             value={outletId}
             onChange={(e) => setOutletId(e.target.value)}
-            className="rounded-xl border border-[#E5EBE7] bg-white px-3.5 py-2 text-sm text-[#172B25] focus:outline-none focus:border-[#16845B]"
+            className="rounded-xl border border-border bg-surface-secondary px-3.5 py-2 text-sm text-foreground focus:outline-none focus:border-primary"
           >
             <option value="">Select outlet</option>
             {outlets.map((o) => (
@@ -76,13 +76,13 @@ export default function Tokens() {
           </select>
           <button
             onClick={issue}
-            className="rounded-full bg-[#16845B] hover:bg-[#116B49] px-6 py-2 text-sm font-bold text-white transition shadow-xs"
+            className="rounded-xl bg-primary hover:bg-primary-hover px-6 py-2 text-sm font-bold text-primary-foreground transition shadow-xs"
           >
             Issue Token
           </button>
           <button
             onClick={load}
-            className="rounded-full border border-[#E5EBE7] bg-white px-4 py-2 text-sm font-semibold text-[#172B25] hover:bg-[#F8FAF9] transition shadow-xs"
+            className="rounded-xl border border-border bg-surface-elevated px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover transition shadow-xs"
           >
             Refresh
           </button>
@@ -91,7 +91,7 @@ export default function Tokens() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base font-bold text-[#172B25]">Active Queue — {tokens.length}</CardTitle>
+          <CardTitle className="text-base font-bold text-foreground">Active Queue — {tokens.length}</CardTitle>
         </CardHeader>
         <CardContent className="grid sm:grid-cols-3 gap-3">
           {tokens.map((t) => (
@@ -99,19 +99,19 @@ export default function Tokens() {
               key={t.id}
               className={`rounded-2xl border p-5 text-center transition ${
                 t.status === "WAITING"
-                  ? "bg-[#F8FAF9] border-[#E5EBE7] text-[#172B25]"
-                  : "bg-[#E8F5EE] text-[#16845B] border-[#16845B]/30"
+                  ? "bg-surface-secondary border-border text-foreground"
+                  : "bg-primary/12 text-primary border-primary/30"
               }`}
             >
               <div className="text-3xl font-black">#{t.tokenNo}</div>
               <div className="text-xs font-semibold mt-1">
                 {t.status} • Queue #{t.queuePos}
               </div>
-              <div className="text-xs text-[#718078] mt-1">{new Date(t.createdAt).toLocaleTimeString()}</div>
+              <div className="text-xs text-muted-foreground mt-1">{new Date(t.createdAt).toLocaleTimeString()}</div>
               {t.status === "WAITING" && (
                 <button
                   onClick={() => advance(t.id)}
-                  className="mt-3 rounded-full bg-[#16845B] text-white hover:bg-[#116B49] px-4 py-1.5 text-xs font-bold transition shadow-xs"
+                  className="mt-3 rounded-xl bg-primary text-primary-foreground hover:bg-primary-hover px-4 py-1.5 text-xs font-bold transition shadow-xs"
                 >
                   Mark Ready & Bump
                 </button>
@@ -119,7 +119,7 @@ export default function Tokens() {
             </div>
           ))}
           {tokens.length === 0 && (
-            <div className="text-sm text-[#718078] col-span-full text-center py-8 border border-dashed border-[#E5EBE7] rounded-xl">
+            <div className="text-sm text-muted-foreground col-span-full text-center py-8 border border-dashed border-border rounded-xl">
               No active tokens in queue.
             </div>
           )}
@@ -127,7 +127,7 @@ export default function Tokens() {
       </Card>
 
       <Card>
-        <CardContent className="pt-6 text-xs text-[#718078] leading-relaxed">
+        <CardContent className="pt-6 text-xs text-muted-foreground leading-relaxed">
           Overhead Digital Display mirror enabled at <code>/display/[outletSlug]</code>. Token sequence respects queue positioning with automatic audio chime when bumped.
         </CardContent>
       </Card>

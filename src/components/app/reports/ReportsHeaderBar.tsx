@@ -50,12 +50,12 @@ export function ReportsHeaderBar({
   const isCustom = filters.rangePreset === "CUSTOM";
 
   return (
-    <div className="rounded-2xl border border-[#E5EBE7] bg-white p-4 shadow-xs space-y-3">
+    <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs space-y-3">
       {/* Top Filter Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Preset Selector */}
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-0.5">
-          <Calendar className="h-4 w-4 text-[#16845B] shrink-0" />
+          <Calendar className="h-4 w-4 text-primary shrink-0" />
           <div className="flex items-center gap-1.5 flex-nowrap">
             {PRESETS.map((p) => {
               const active = filters.rangePreset === p.key;
@@ -63,10 +63,10 @@ export function ReportsHeaderBar({
                 <button
                   key={p.key}
                   onClick={() => onFilterChange({ rangePreset: p.key })}
-                  className={`rounded-full px-3 py-1 text-xs font-bold transition whitespace-nowrap cursor-pointer border ${
+                  className={`rounded-xl px-3 py-1 text-xs font-bold transition whitespace-nowrap cursor-pointer border ${
                     active
-                      ? "bg-[#16845B] text-white border-[#16845B] shadow-2xs"
-                      : "bg-[#F8FAF9] text-[#718078] border-[#E5EBE7] hover:text-[#172B25] hover:border-[#16845B]/40"
+                      ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                      : "bg-surface-secondary text-muted-foreground border-border hover:text-foreground hover:border-primary/40"
                   }`}
                 >
                   {p.label}
@@ -77,13 +77,13 @@ export function ReportsHeaderBar({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2 ml-auto">
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           <Button
             variant="outline"
             size="sm"
             onClick={onRefresh}
             disabled={loading}
-            className="h-8 rounded-xl border-[#E5EBE7] text-xs font-bold gap-1 text-[#172B25] hover:bg-[#F8FAF9]"
+            className="h-8 rounded-xl border-border text-xs font-bold gap-1 text-foreground hover:bg-surface-hover"
             title="Refresh Data"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -94,16 +94,16 @@ export function ReportsHeaderBar({
             variant="outline"
             size="sm"
             onClick={onOpenSchedules}
-            className="h-8 rounded-xl border-[#E5EBE7] text-xs font-bold gap-1 text-[#172B25] hover:bg-[#F8FAF9]"
+            className="h-8 rounded-xl border-border text-xs font-bold gap-1 text-foreground hover:bg-surface-hover"
           >
-            <Clock className="h-3.5 w-3.5 text-purple-600" />
+            <Clock className="h-3.5 w-3.5 text-violet" />
             <span>Schedules</span>
           </Button>
 
           <Button
             size="sm"
             onClick={onOpenExports}
-            className="h-8 rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold gap-1 px-3.5 shadow-xs"
+            className="h-8 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold gap-1 px-3.5 shadow-xs"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export Center</span>
@@ -112,15 +112,15 @@ export function ReportsHeaderBar({
       </div>
 
       {/* Granular Scope Selectors (Outlet, Order Type, Payment, Custom Dates) */}
-      <div className="flex flex-wrap items-center gap-2.5 pt-2.5 border-t border-[#E5EBE7] text-xs">
+      <div className="flex flex-wrap items-center gap-2.5 pt-2.5 border-t border-border text-xs">
         {/* Outlet Scope */}
-        <div className="flex items-center gap-1.5 bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-2.5 py-1">
-          <MapPin className="h-3.5 w-3.5 text-[#16845B]" />
-          <span className="text-[11px] font-bold text-[#718078]">Outlet:</span>
+        <div className="flex min-w-0 max-w-full items-center gap-1.5 bg-surface-secondary border border-border rounded-xl px-2.5 py-1">
+          <MapPin className="h-3.5 w-3.5 text-primary" />
+          <span className="text-[11px] font-bold text-muted-foreground">Outlet:</span>
           <select
             value={filters.outletId || "ALL"}
             onChange={(e) => onFilterChange({ outletId: e.target.value === "ALL" ? null : e.target.value })}
-            className="bg-transparent font-bold text-[#172B25] focus:outline-hidden cursor-pointer"
+            className="min-w-0 max-w-full bg-transparent font-bold text-foreground focus:outline-hidden cursor-pointer"
           >
             <option value="ALL">All Outlets (Consolidated)</option>
             {outlets.map((o) => (
@@ -132,13 +132,13 @@ export function ReportsHeaderBar({
         </div>
 
         {/* Order Type */}
-        <div className="flex items-center gap-1.5 bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-2.5 py-1">
-          <Utensils className="h-3.5 w-3.5 text-amber-600" />
-          <span className="text-[11px] font-bold text-[#718078]">Service:</span>
+        <div className="flex min-w-0 max-w-full items-center gap-1.5 bg-surface-secondary border border-border rounded-xl px-2.5 py-1">
+          <Utensils className="h-3.5 w-3.5 text-warning" />
+          <span className="text-[11px] font-bold text-muted-foreground">Service:</span>
           <select
             value={filters.orderType || "ALL"}
             onChange={(e) => onFilterChange({ orderType: e.target.value })}
-            className="bg-transparent font-bold text-[#172B25] focus:outline-hidden cursor-pointer"
+            className="min-w-0 max-w-full bg-transparent font-bold text-foreground focus:outline-hidden cursor-pointer"
           >
             <option value="ALL">All Services</option>
             <option value="DINE_IN">Dine-In</option>
@@ -149,20 +149,20 @@ export function ReportsHeaderBar({
 
         {/* Custom Date Inputs if Custom selected */}
         {isCustom && (
-          <div className="flex items-center gap-2 bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-1">
-            <span className="text-[11px] font-bold text-amber-900">Custom Range:</span>
+          <div className="flex items-center gap-2 bg-warning/7 border border-warning/30 rounded-xl px-3 py-1">
+            <span className="text-[11px] font-bold text-warning">Custom Range:</span>
             <input
               type="date"
               value={filters.startDate || ""}
               onChange={(e) => onFilterChange({ startDate: e.target.value })}
-              className="bg-white border border-amber-200 text-xs rounded-lg px-2 py-0.5 font-bold text-[#172B25]"
+              className="bg-surface-secondary border border-warning/30 text-xs rounded-lg px-2 py-0.5 font-bold text-foreground"
             />
-            <span className="text-[11px] text-amber-800 font-bold">to</span>
+            <span className="text-[11px] text-warning font-bold">to</span>
             <input
               type="date"
               value={filters.endDate || ""}
               onChange={(e) => onFilterChange({ endDate: e.target.value })}
-              className="bg-white border border-amber-200 text-xs rounded-lg px-2 py-0.5 font-bold text-[#172B25]"
+              className="bg-surface-secondary border border-warning/30 text-xs rounded-lg px-2 py-0.5 font-bold text-foreground"
             />
           </div>
         )}

@@ -95,23 +95,23 @@ export function ExportCenterTab({ filters, dateRangeLabel }: ExportCenterTabProp
   return (
     <div className="space-y-6">
       {/* 1. Header Banner & Safety Protocol */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white p-5 shadow-xs space-y-3">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#E5EBE7] pb-3">
+      <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-border pb-3">
           <div>
-            <h3 className="text-base font-black text-[#172B25] flex items-center gap-2">
-              <Download className="h-5 w-5 text-[#16845B]" />
+            <h3 className="text-base font-black text-foreground flex items-center gap-2">
+              <Download className="h-5 w-5 text-primary" />
               Enterprise Report Export Center
             </h3>
-            <p className="text-xs text-[#718078]">
+            <p className="text-xs text-muted-foreground">
               Generate and stream certified CSV reports reflecting active filter scope: <b>{dateRangeLabel}</b>
             </p>
           </div>
-          <div className="flex items-center gap-1.5 rounded-full bg-[#E8F5EE] border border-[#16845B]/30 px-3 py-1 text-xs font-bold text-[#16845B]">
+          <div className="flex items-center gap-1.5 rounded-full bg-success/12 border border-success/30 px-3 py-1 text-xs font-bold text-success">
             <ShieldCheck className="h-4 w-4" /> Formula Injection Shield Active
           </div>
         </div>
 
-        <div className="text-[11px] text-[#718078] leading-relaxed bg-[#F8FAF9] p-3 rounded-xl border border-[#E5EBE7]">
+        <div className="text-[11px] text-muted-foreground leading-relaxed bg-surface-secondary p-3 rounded-xl border border-border">
           RestroNex enforces enterprise export sanitization. All spreadsheet cells starting with formula symbols (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>) are automatically neutralized to prevent remote DDE/CSV injection attacks.
         </div>
       </div>
@@ -123,28 +123,28 @@ export function ExportCenterTab({ filters, dateRangeLabel }: ExportCenterTabProp
           return (
             <div
               key={report.id}
-              className="rounded-2xl border border-[#E5EBE7] bg-white p-5 shadow-xs hover:shadow-sm transition flex flex-col justify-between space-y-4"
+              className="rounded-2xl border border-border bg-surface p-5 shadow-xs hover:shadow-sm transition flex flex-col justify-between space-y-4"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F5EE] text-[#16845B]">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/12 text-primary shrink-0">
                     <Icon className="h-5 w-5" />
                   </div>
-                  <span className="rounded-full bg-slate-100 text-slate-700 font-bold text-[10px] px-2.5 py-0.5 uppercase tracking-wide">
+                  <span className="rounded-full bg-surface-secondary text-foreground font-bold text-[11px] px-2.5 py-0.5 uppercase tracking-wide">
                     {report.badge}
                   </span>
                 </div>
 
-                <h4 className="text-sm font-black text-[#172B25]">{report.title}</h4>
-                <p className="text-xs text-[#718078] leading-relaxed">{report.description}</p>
+                <h4 className="text-sm font-black text-foreground">{report.title}</h4>
+                <p className="text-xs text-muted-foreground leading-relaxed">{report.description}</p>
               </div>
 
-              <div className="pt-3 border-t border-[#E5EBE7] flex items-center justify-between">
-                <span className="font-mono text-[10px] text-[#718078]">{report.filename}</span>
+              <div className="pt-3 border-t border-border flex items-center justify-between">
+                <span className="font-mono text-[11px] text-muted-foreground">{report.filename}</span>
                 <a
                   href={getExportUrl(report.id)}
                   download
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold px-3.5 py-2 shadow-xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-3.5 py-2 shadow-xs transition cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" /> Download CSV
                 </a>

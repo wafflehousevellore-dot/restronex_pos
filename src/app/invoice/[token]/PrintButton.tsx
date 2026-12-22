@@ -8,9 +8,9 @@ export default function PrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#172B25] bg-white border border-[#E5EBE7] hover:bg-[#F8FAF9] rounded-xl transition cursor-pointer"
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-foreground bg-surface-elevated border border-border hover:bg-surface-hover rounded-xl transition cursor-pointer"
     >
-      <Printer className="h-3.5 w-3.5 text-[#718078]" />
+      <Printer className="h-3.5 w-3.5 text-muted-foreground" />
       <span>Print</span>
     </button>
   );

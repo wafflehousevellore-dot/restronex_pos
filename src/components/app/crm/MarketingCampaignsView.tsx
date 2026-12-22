@@ -136,66 +136,66 @@ export function MarketingCampaignsView({
     <div className="space-y-6">
       {/* WhatsApp Connection Health Banner */}
       {!isWhatsAppConnected ? (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="rounded-2xl border border-warning/30 bg-warning/10 p-4 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-200/80 text-amber-900">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning/25 text-warning">
               <AlertTriangle className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-black text-amber-950">
+              <div className="text-xs font-black text-warning">
                 Setup Required: WhatsApp Business Cloud API Not Connected
               </div>
-              <p className="text-[11px] text-amber-800 mt-0.5">
+              <p className="text-[11px] text-warning mt-0.5">
                 Automated promotional marketing campaigns and WhatsApp broadcasts require a connected Meta WhatsApp Business account.
               </p>
             </div>
           </div>
           <Link
             href="/app/settings"
-            className="rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-bold px-4 py-2 shrink-0 transition"
+            className="rounded-xl bg-warning/20 hover:bg-warning/85 text-warning-foreground text-xs font-bold px-4 py-2 shrink-0 transition"
           >
             Connect WhatsApp API
           </Link>
         </div>
       ) : (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-xs flex items-center justify-between">
+        <div className="rounded-2xl border border-success/30 bg-success/7 p-4 shadow-xs flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-200 text-emerald-900">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success/25 text-success">
               <CheckCircle2 className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+              <div className="text-xs font-black text-success flex items-center gap-1.5">
                 <span>WhatsApp Business Cloud API Connected</span>
-                <span className="rounded-full bg-emerald-200 px-2 py-0.5 text-[9px] font-bold text-emerald-900">
+                <span className="rounded-full bg-success/25 px-2 py-0.5 text-[11px] font-bold text-success">
                   LIVE
                 </span>
               </div>
-              <p className="text-[11px] text-emerald-800 mt-0.5">
+              <p className="text-[11px] text-success mt-0.5">
                 Sender Phone: <b>{displayPhoneNumber || "RestroNex Official Gateway"}</b> • Marketing Broadcasts Ready
               </p>
             </div>
           </div>
-          <div className="text-right text-xs font-bold text-emerald-900">
+          <div className="text-right text-xs font-bold text-success">
             {segmentCounts.ALL?.optedIn || 0} Opted-In Diners
           </div>
         </div>
       )}
 
       {dispatchError && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-bold text-rose-800 flex items-center justify-between">
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-xs font-bold text-destructive flex items-center justify-between">
           <span>{dispatchError}</span>
-          <button onClick={() => setDispatchError(null)} className="text-rose-500">
+          <button onClick={() => setDispatchError(null)} className="text-destructive">
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
       {/* Preset Marketing Automations Grid */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white shadow-xs overflow-hidden">
-        <div className="border-b border-[#E5EBE7] px-6 py-4 bg-[#F8FAF9] flex items-center justify-between">
+      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
+        <div className="border-b border-border px-6 py-4 bg-surface-secondary flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#16845B]" />
-            <h3 className="text-sm font-black text-[#172B25]">
+            <Sparkles className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-black text-foreground">
               RestroNex Automated Campaign Recipes
             </h3>
           </div>
@@ -211,7 +211,7 @@ export function MarketingCampaignsView({
               });
               setModalOpen(true);
             }}
-            className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold px-4 shadow-xs cursor-pointer gap-1.5"
+            className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-4 shadow-xs cursor-pointer gap-1.5"
           >
             <Plus className="h-4 w-4" /> Custom Campaign
           </Button>
@@ -221,32 +221,32 @@ export function MarketingCampaignsView({
           {CAMPAIGN_PRESETS.map((p) => (
             <div
               key={p.type}
-              className="rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9] p-4 hover:bg-white hover:shadow-xs transition space-y-3 flex flex-col justify-between"
+              className="rounded-2xl border border-border bg-surface-secondary p-4 hover:bg-surface-elevated hover:shadow-xs transition space-y-3 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-emerald-100 text-[#16845B] px-2 py-0.5 text-[9px] font-black uppercase">
+                  <span className="rounded-full bg-success/15 text-primary px-2 py-0.5 text-[11px] font-black uppercase">
                     {p.type}
                   </span>
-                  <span className="text-[10px] text-[#718078] font-bold">
+                  <span className="text-[11px] text-muted-foreground font-bold">
                     Target: {p.segment}
                   </span>
                 </div>
-                <h4 className="text-xs font-black text-[#172B25] mt-2">{p.title}</h4>
-                <p className="text-[11px] text-[#718078] mt-1 line-clamp-3 leading-relaxed">
+                <h4 className="text-xs font-black text-foreground mt-2">{p.title}</h4>
+                <p className="text-[11px] text-muted-foreground mt-1 line-clamp-3 leading-relaxed">
                   &quot;{p.template}&quot;
                 </p>
               </div>
 
-              <div className="pt-2 border-t border-[#E5EBE7] flex items-center justify-between">
-                <span className="font-mono text-[10px] font-bold text-[#16845B]">
+              <div className="pt-2 border-t border-border flex items-center justify-between">
+                <span className="font-mono text-[11px] font-bold text-primary">
                   {p.couponCode}
                 </span>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => handleApplyPreset(p)}
-                  className="h-7 text-[11px] rounded-lg border-[#E5EBE7] font-bold text-[#172B25] hover:bg-[#E8F5EE] hover:text-[#16845B]"
+                  className="h-7 text-[11px] rounded-lg border-border font-bold text-foreground hover:bg-primary/20 hover:text-primary"
                 >
                   Use Template
                 </Button>
@@ -257,22 +257,22 @@ export function MarketingCampaignsView({
       </div>
 
       {/* Campaigns History Roster */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white shadow-xs overflow-hidden">
-        <div className="border-b border-[#E5EBE7] px-6 py-4 bg-[#F8FAF9] flex items-center justify-between">
+      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
+        <div className="border-b border-border px-6 py-4 bg-surface-secondary flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Send className="h-4 w-4 text-[#16845B]" />
-            <h3 className="text-sm font-black text-[#172B25]">
+            <Send className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-black text-foreground">
               Campaign Broadcast History & Scheduled Dispatches ({campaigns.length})
             </h3>
           </div>
-          <span className="text-[11px] text-[#718078] font-semibold">
+          <span className="text-[11px] text-muted-foreground font-semibold">
             Strictly respects CustomerConsent.marketingOptIn
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAF9] border-b border-[#E5EBE7] text-[#718078] font-bold uppercase text-[10px] tracking-wider">
+            <thead className="bg-surface-secondary border-b border-border text-muted-foreground font-bold uppercase text-[11px] tracking-wider">
               <tr>
                 <th className="py-3 px-4">Campaign Title & Type</th>
                 <th className="py-3 px-3">Target Segment</th>
@@ -282,48 +282,48 @@ export function MarketingCampaignsView({
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5EBE7] text-[#172B25]">
+            <tbody className="divide-y divide-border text-foreground">
               {campaigns.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-14 text-center text-xs text-[#718078]">
+                  <td colSpan={6} className="py-14 text-center text-xs text-muted-foreground">
                     No campaigns created yet. Choose a template above or click Custom Campaign.
                   </td>
                 </tr>
               ) : (
                 campaigns.map((c) => (
-                  <tr key={c.id} className="hover:bg-[#F8FAF9]/70 transition-colors">
+                  <tr key={c.id} className="hover:bg-surface-elevated transition-colors">
                     <td className="py-3 px-4">
-                      <div className="font-bold text-[#172B25]">{c.title}</div>
-                      <div className="text-[11px] text-[#718078] truncate max-w-[280px]">
+                      <div className="font-bold text-foreground">{c.title}</div>
+                      <div className="text-[11px] text-muted-foreground truncate max-w-[280px]">
                         {c.messageTemplate}
                       </div>
                     </td>
                     <td className="py-3 px-3">
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-700">
+                      <span className="rounded-full bg-surface-secondary px-2.5 py-0.5 text-[11px] font-bold text-foreground">
                         {c.segment}
                       </span>
                     </td>
                     <td className="py-3 px-3">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-black uppercase ${
                           c.status === "COMPLETED"
-                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            ? "bg-success/10 text-success border border-success/30"
                             : c.status === "SCHEDULED"
-                            ? "bg-blue-50 text-blue-800 border border-blue-200"
-                            : "bg-gray-100 text-gray-700 border border-gray-200"
+                            ? "bg-info/10 text-info border border-info/30"
+                            : "bg-surface-secondary text-foreground border border-border"
                         }`}
                       >
                         {c.status}
                       </span>
                     </td>
-                    <td className="py-3 px-3 font-bold text-[#172B25]">
+                    <td className="py-3 px-3 font-bold text-foreground">
                       {c.targetAudienceCount} diners
                     </td>
                     <td className="py-3 px-3">
-                      <div className="font-bold text-emerald-700">
+                      <div className="font-bold text-success">
                         {c.deliveredCount} delivered
                       </div>
-                      <div className="text-[10px] text-[#718078]">
+                      <div className="text-[11px] text-muted-foreground">
                         {c.readCount} read (~{c.deliveredCount > 0 ? Math.round((c.readCount / c.deliveredCount) * 100) : 0}%)
                       </div>
                     </td>
@@ -333,13 +333,13 @@ export function MarketingCampaignsView({
                           size="sm"
                           onClick={() => handleDispatch(c.id)}
                           disabled={dispatchingId === c.id}
-                          className="h-8 rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold gap-1 cursor-pointer"
+                          className="h-8 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold gap-1 cursor-pointer"
                         >
                           <Play className="h-3 w-3 fill-white" />
                           {dispatchingId === c.id ? "Sending..." : "Dispatch"}
                         </Button>
                       ) : (
-                        <span className="text-[11px] font-semibold text-[#718078]">
+                        <span className="text-[11px] font-semibold text-muted-foreground">
                           Sent {c.sentAt ? new Date(c.sentAt).toLocaleDateString() : ""}
                         </span>
                       )}
@@ -354,13 +354,13 @@ export function MarketingCampaignsView({
 
       {/* Create / Edit Campaign Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white border border-[#E5EBE7] shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-[#E5EBE7] px-6 py-4 bg-[#F8FAF9]">
-              <h3 className="text-sm font-black text-[#172B25]">Composer: WhatsApp Campaign Broadcast</h3>
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-surface border border-border shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-border px-6 py-4 bg-surface-secondary">
+              <h3 className="text-sm font-black text-foreground">Composer: WhatsApp Campaign Broadcast</h3>
               <button
                 onClick={() => setModalOpen(false)}
-                className="rounded-full p-1 text-[#718078] hover:bg-[#E5EBE7]"
+                className="rounded-full p-1 text-muted-foreground hover:bg-surface-hover"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -368,23 +368,23 @@ export function MarketingCampaignsView({
 
             <form onSubmit={handleFormSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
               <div>
-                <Label className="text-xs font-bold text-[#172B25]">Campaign Title</Label>
+                <Label className="text-xs font-bold text-foreground">Campaign Title</Label>
                 <Input
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   placeholder="e.g. Weekend Biryani Festival Offer"
-                  className="mt-1 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9 rounded-xl font-medium"
+                  className="mt-1 bg-surface-secondary border-border text-xs h-9 rounded-xl font-medium"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Campaign Type</Label>
+                  <Label className="text-xs font-bold text-foreground">Campaign Type</Label>
                   <select
                     value={form.type}
                     onChange={(e) => setForm({ ...form, type: e.target.value })}
-                    className="mt-1 w-full bg-[#F8FAF9] border border-[#E5EBE7] text-xs h-9 rounded-xl px-3 font-bold"
+                    className="mt-1 w-full bg-surface-secondary border border-border text-xs h-9 rounded-xl px-3 font-bold"
                   >
                     <option value="ANNOUNCEMENT">Announcement</option>
                     <option value="BIRTHDAY">Birthday Greeting</option>
@@ -395,11 +395,11 @@ export function MarketingCampaignsView({
                 </div>
 
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Target Audience Segment</Label>
+                  <Label className="text-xs font-bold text-foreground">Target Audience Segment</Label>
                   <select
                     value={form.segment}
                     onChange={(e) => setForm({ ...form, segment: e.target.value })}
-                    className="mt-1 w-full bg-[#F8FAF9] border border-[#E5EBE7] text-xs h-9 rounded-xl px-3 font-bold"
+                    className="mt-1 w-full bg-surface-secondary border border-border text-xs h-9 rounded-xl px-3 font-bold"
                   >
                     <option value="ALL">All Opted-In Diners</option>
                     <option value="VIP">VIP Diners Only</option>
@@ -413,58 +413,58 @@ export function MarketingCampaignsView({
               </div>
 
               {/* Dynamic Audience Preview Card */}
-              <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3.5 space-y-1 text-xs">
-                <div className="font-bold text-teal-950 flex items-center justify-between">
+              <div className="rounded-xl border border-success/30 bg-success/7 p-3.5 space-y-1 text-xs">
+                <div className="font-bold text-success flex items-center justify-between">
                   <span>Target Segment Breakdown:</span>
-                  <span className="font-black text-teal-800">
+                  <span className="font-black text-success">
                     {selectedSegmentAudience.optedIn} Opted-In Diners
                   </span>
                 </div>
-                <div className="text-[11px] text-teal-800">
+                <div className="text-[11px] text-success">
                   Total in segment: {selectedSegmentAudience.total} • Excluded (No marketing opt-in):{" "}
                   {selectedSegmentAudience.total - selectedSegmentAudience.optedIn}
                 </div>
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-[#172B25]">Attach Promo Code (Optional)</Label>
+                <Label className="text-xs font-bold text-foreground">Attach Promo Code (Optional)</Label>
                 <Input
                   value={form.couponCode}
                   onChange={(e) => setForm({ ...form, couponCode: e.target.value.toUpperCase() })}
                   placeholder="e.g. FESTIVE20"
-                  className="mt-1 bg-[#F8FAF9] border-[#E5EBE7] text-xs h-9 rounded-xl font-mono uppercase font-black"
+                  className="mt-1 bg-surface-secondary border-border text-xs h-9 rounded-xl font-mono uppercase font-black"
                 />
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-[#172B25]">WhatsApp Message Text</Label>
+                <Label className="text-xs font-bold text-foreground">WhatsApp Message Text</Label>
                 <textarea
                   value={form.messageTemplate}
                   onChange={(e) => setForm({ ...form, messageTemplate: e.target.value })}
                   placeholder="Hi {{name}}, enjoy an exclusive offer at RestroNex..."
                   rows={4}
-                  className="mt-1 w-full rounded-xl bg-[#F8FAF9] border border-[#E5EBE7] p-2.5 text-xs text-[#172B25] focus:outline-hidden"
+                  className="mt-1 w-full rounded-xl bg-surface-secondary border border-border p-2.5 text-xs text-foreground focus:outline-hidden"
                   required
                 />
-                <p className="text-[10px] text-[#718078] mt-1">
+                <p className="text-[11px] text-muted-foreground mt-1">
                   Supported tokens: <code>{"{{name}}"}</code>, <code>{"{{points}}"}</code>, <code>{"{{expiry}}"}</code>
                 </p>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#E5EBE7]">
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-xl border-[#E5EBE7] text-xs"
+                  className="rounded-xl border-border text-xs"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   size="sm"
-                  className="rounded-xl bg-[#16845B] hover:bg-[#116B49] text-white text-xs font-bold px-5"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-5"
                 >
                   Save Campaign
                 </Button>

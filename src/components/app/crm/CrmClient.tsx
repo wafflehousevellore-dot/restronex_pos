@@ -300,14 +300,14 @@ export function CrmClient() {
   };
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       {/* Toast */}
       {toast && (
         <div
           className={`fixed bottom-6 right-6 z-50 rounded-2xl p-4 shadow-xl text-xs font-bold transition-all animate-in slide-in-from-bottom duration-200 ${
             toast.type === "success"
-              ? "bg-[#172B25] text-white border border-[#16845B]"
-              : "bg-red-900 text-white border border-red-700"
+              ? "bg-surface-elevated text-foreground border border-success"
+              : "bg-destructive/20 text-destructive-foreground border border-destructive/30"
           }`}
         >
           {toast.message}
@@ -317,15 +317,15 @@ export function CrmClient() {
       {/* Page Title & Subtitle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-[#172B25]">
+          <h1 className="text-2xl font-black tracking-tight text-foreground">
             Customer Loyalty, CRM & Engagement
           </h1>
-          <p className="text-sm text-[#718078]">
+          <p className="text-sm text-muted-foreground">
             Enterprise diner directory, points rewards engine, memberships, feedback & WhatsApp campaigns
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-white border border-[#E5EBE7] px-3.5 py-1 text-xs text-[#718078] font-bold shadow-2xs">
+          <span className="rounded-full bg-surface border border-border px-3.5 py-1 text-xs text-muted-foreground font-bold shadow-2xs">
             {customers.length} Registered Diners
           </span>
         </div>

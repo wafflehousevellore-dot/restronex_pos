@@ -14,7 +14,7 @@ interface ThemeToggleProps {
 
 export function ThemeToggle({ className, compact = false, onSelect }: ThemeToggleProps) {
   const { theme, toggleTheme, mounted } = useTheme();
-  const isDark = mounted ? theme === "dark" : false;
+  const isDark = mounted ? theme === "dark" : true;
 
   return (
     <button
@@ -26,7 +26,7 @@ export function ThemeToggle({ className, compact = false, onSelect }: ThemeToggl
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       title={isDark ? "Switch to light theme" : "Switch to dark theme"}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface text-foreground hover:bg-surface-secondary transition-all duration-150 shadow-3d-sm active:translate-y-px cursor-pointer focus-ring",
+        "inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface text-foreground hover:bg-surface-hover transition-all duration-150 shadow-3d-sm active:translate-y-px cursor-pointer focus-ring",
         compact ? "h-9 w-9 p-0" : "h-9 px-3 text-xs font-semibold",
         className
       )}

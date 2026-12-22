@@ -23,20 +23,20 @@ export default async function StaffPOSPage() {
   } catch (err: any) {
     if (err.status === 402) {
       return (
-        <div className="max-w-2xl mx-auto py-12 text-center bg-white rounded-3xl p-8 border border-[#E3EBE6]">
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4">
+        <div className="max-w-2xl mx-auto py-12 text-center bg-surface rounded-2xl p-8 border border-border">
+          <div className="w-12 h-12 rounded-2xl bg-warning/10 text-warning flex items-center justify-center mx-auto mb-4 shrink-0">
             <Lock className="w-6 h-6" />
           </div>
-          <h2 className="text-xl font-bold text-[#0F1E19]">
+          <h2 className="text-xl font-bold text-foreground">
             Restaurant Subscription Inactive
           </h2>
-          <p className="mt-2 text-sm text-[#4A5D55]">
+          <p className="mt-2 text-sm text-muted-foreground">
             Live POS billing requires an active restaurant subscription. Please notify your restaurant administrator to renew the plan.
           </p>
           <div className="mt-6">
             <Link
               href="/staff/dashboard"
-              className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#16845B] text-white text-xs font-semibold"
+              className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
             >
               Back to Dashboard
             </Link>
@@ -46,10 +46,10 @@ export default async function StaffPOSPage() {
     }
     if (err.status === 403) {
       return (
-        <div className="max-w-md mx-auto py-12 text-center bg-white rounded-3xl p-8 border border-red-200">
-          <AlertCircle className="w-10 h-10 text-red-500 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-gray-900">Access Restricted</h2>
-          <p className="mt-1 text-xs text-gray-600">
+        <div className="max-w-md mx-auto py-12 text-center bg-surface rounded-2xl p-8 border border-destructive/30">
+          <AlertCircle className="w-10 h-10 text-destructive mx-auto mb-3" />
+          <h2 className="text-lg font-bold text-foreground">Access Restricted</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
             You do not have permission to access the POS Billing Terminal. Please contact your manager.
           </p>
         </div>

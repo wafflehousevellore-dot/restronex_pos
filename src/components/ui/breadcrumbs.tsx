@@ -27,7 +27,7 @@ export function Breadcrumbs({
   return (
     <nav
       aria-label="Breadcrumb"
-      className={cn("flex items-center text-xs text-[#718078]", className)}
+      className={cn("flex items-center text-xs text-muted-foreground", className)}
       {...props}
     >
       <ol className="flex items-center gap-1.5 flex-wrap">
@@ -35,7 +35,7 @@ export function Breadcrumbs({
           <li className="inline-flex items-center">
             <Link
               href={homeHref}
-              className="inline-flex items-center gap-1 text-[#718078] hover:text-[#16845B] transition-colors font-medium"
+              className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors font-medium"
               title="Dashboard Home"
             >
               <Home className="h-3.5 w-3.5" />
@@ -50,12 +50,12 @@ export function Breadcrumbs({
 
           return (
             <li key={`${item.label}-${index}`} className="inline-flex items-center gap-1.5">
-              <ChevronRight className="h-3 w-3 text-[#A0ACA5] shrink-0" />
+              <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />
               {isLast || !item.href ? (
                 <span
                   className={cn(
                     "font-semibold truncate max-w-[200px] sm:max-w-[320px]",
-                    isLast ? "text-[#172B25]" : "text-[#718078]"
+                    isLast ? "text-foreground" : "text-muted-foreground"
                   )}
                   aria-current={isLast ? "page" : undefined}
                 >
@@ -65,7 +65,7 @@ export function Breadcrumbs({
               ) : (
                 <Link
                   href={item.href}
-                  className="font-medium text-[#718078] hover:text-[#16845B] transition-colors truncate max-w-[160px]"
+                  className="font-medium text-muted-foreground hover:text-primary transition-colors truncate max-w-[160px]"
                 >
                   {Icon && <Icon className="h-3.5 w-3.5 inline mr-1" />}
                   {item.label}

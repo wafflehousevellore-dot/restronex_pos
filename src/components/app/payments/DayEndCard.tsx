@@ -73,9 +73,9 @@ export function DayEndCard({ onClosed }: { onClosed?: () => void }) {
     : [];
 
   return (
-    <Card className="bg-white border-[#E5EBE7] shadow-xs">
+    <Card className="bg-surface border-border shadow-xs">
       <CardHeader>
-        <CardTitle className="text-base font-bold text-[#172B25]">Close the day</CardTitle>
+        <CardTitle className="text-base font-bold text-foreground">Close the day</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <form
@@ -91,7 +91,7 @@ export function DayEndCard({ onClosed }: { onClosed?: () => void }) {
               id="day-end-outlet"
               value={outletId}
               onChange={(e) => setOutletId(e.target.value)}
-              className="mt-1 h-11 w-full rounded-xl border border-[#E5EBE7] bg-white px-3 text-sm text-[#172B25]"
+              className="mt-1 h-11 w-full rounded-xl border border-border bg-surface-secondary px-3 text-sm text-foreground"
               required
             >
               {outlets.map((o) => (
@@ -115,7 +115,7 @@ export function DayEndCard({ onClosed }: { onClosed?: () => void }) {
         </form>
 
         {error && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             <span>{error.text}</span>
             {error.canForce && (
               <Button type="button" variant="outline" disabled={busy} onClick={() => closeDay(true)}>
@@ -127,14 +127,14 @@ export function DayEndCard({ onClosed }: { onClosed?: () => void }) {
 
         {report && (
           <div role="status" className="space-y-2">
-            <p className="text-sm font-bold text-[#172B25]">
+            <p className="text-sm font-bold text-foreground">
               {report.outletName} is closed for {report.date}. {report.ordersCount} bills.
             </p>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
               {rows.map(([label, paise]) => (
                 <div key={label} className="flex justify-between gap-2">
-                  <dt className="text-[#718078]">{label}</dt>
-                  <dd className="font-semibold text-[#172B25]">{formatINR(paise)}</dd>
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="font-semibold text-foreground">{formatINR(paise)}</dd>
                 </div>
               ))}
             </dl>

@@ -51,100 +51,100 @@ export default function OrganizationClient({ initialOrgs }: { initialOrgs: any[]
   }
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       <div>
-        <h1 className="text-2xl font-black text-[#172B25]">Your Restaurants</h1>
-        <p className="text-sm text-[#718078]">Tenant isolated • Switch restaurant context anytime</p>
+        <h1 className="text-2xl font-black text-foreground">Your Restaurants</h1>
+        <p className="text-sm text-muted-foreground">Tenant isolated • Switch restaurant context anytime</p>
       </div>
 
       {msg && (
-        <div className="rounded-xl bg-[#E8F5EE] border border-[#16845B]/30 text-[#16845B] p-3 text-sm font-semibold">
+        <div className="rounded-xl bg-primary/12 border border-primary/30 text-primary p-3 text-sm font-semibold">
           {msg}
         </div>
       )}
 
       <div className="grid md:grid-cols-2 gap-6">
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardHeader>
-            <CardTitle className="text-[#172B25] flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-[#16845B]" /> Your Restaurants
+            <CardTitle className="text-foreground flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-primary" /> Your Restaurants
             </CardTitle>
-            <p className="text-xs text-[#718078]">Select an outlet to enter its workspace</p>
+            <p className="text-xs text-muted-foreground">Select an outlet to enter its workspace</p>
           </CardHeader>
           <CardContent className="space-y-2.5">
             {orgs.length===0 ? (
-              <div className="text-sm text-[#718078] py-8 border border-dashed border-[#E5EBE7] rounded-xl text-center bg-[#F8FAF9]">
+              <div className="text-sm text-muted-foreground py-8 border border-dashed border-border rounded-xl text-center bg-surface-secondary">
                 No restaurant businesses found. Create your first restaurant in the form to the right.
               </div>
             ) : (
               orgs.map((m:any)=> (
-                <div key={m.tenant?.id || m.id} className="flex items-center justify-between rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] px-4 py-3 hover:bg-white hover:shadow-xs transition">
+                <div key={m.tenant?.id || m.id} className="flex items-center justify-between rounded-xl border border-border bg-surface-secondary px-4 py-3 hover:bg-surface-elevated hover:shadow-xs transition">
                   <div>
-                    <div className="text-sm font-bold text-[#172B25]">{m.tenant?.name || m.name}</div>
-                    <div className="text-xs text-[#718078]">{m.tenant?.businessType || m.businessType} • {m.role} • {m.tenant?.slug || m.slug}</div>
+                    <div className="text-sm font-bold text-foreground">{m.tenant?.name || m.name}</div>
+                    <div className="text-xs text-muted-foreground">{m.tenant?.businessType || m.businessType} • {m.role} • {m.tenant?.slug || m.slug}</div>
                   </div>
                   <Button
                     onClick={()=>selectOrg(m.tenant?.id || m.tenantId)}
-                    className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white text-xs px-4 py-1.5 h-8 shadow-xs"
+                    className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs px-4 py-1.5 h-8 shadow-xs"
                   >
                     Select <ChevronRight className="h-3 w-3 ml-1" />
                   </Button>
                 </div>
               ))
             )}
-            <div className="text-xs text-[#718078] pt-2">Multi-tenant architecture enforces strict data isolation between restaurants.</div>
+            <div className="text-xs text-muted-foreground pt-2">Multi-tenant architecture enforces strict data isolation between restaurants.</div>
           </CardContent>
         </Card>
 
-        <Card className="bg-white border-[#E5EBE7] shadow-xs">
+        <Card className="bg-surface border-border shadow-xs">
           <CardHeader>
-            <CardTitle className="text-[#172B25] flex items-center gap-2">
-              <Users className="h-4 w-4 text-[#16845B]" /> Create New Restaurant
+            <CardTitle className="text-foreground flex items-center gap-2">
+              <Users className="h-4 w-4 text-primary" /> Create New Restaurant
             </CardTitle>
-            <p className="text-xs text-[#718078]">Initializes Tenant + Owner Membership + GST defaults</p>
+            <p className="text-xs text-muted-foreground">Initializes Tenant + Owner Membership + GST defaults</p>
           </CardHeader>
           <CardContent>
             <form onSubmit={createOrg} className="space-y-3">
               <div>
-                <Label className="text-[#718078] text-xs font-semibold">Restaurant Name *</Label>
-                <Input name="name" required placeholder="e.g. Spice Route" className="mt-1 bg-white border-[#E5EBE7] text-[#172B25] text-sm" />
+                <Label className="text-muted-foreground text-xs font-semibold">Restaurant Name *</Label>
+                <Input name="name" required placeholder="e.g. Spice Route" className="mt-1 bg-surface border-border text-foreground text-sm" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-[#718078] text-xs font-semibold">Business Type</Label>
-                  <Input name="businessType" defaultValue="Casual Dining" className="mt-1 bg-white border-[#E5EBE7] text-[#172B25] text-sm" />
+                  <Label className="text-muted-foreground text-xs font-semibold">Business Type</Label>
+                  <Input name="businessType" defaultValue="Casual Dining" className="mt-1 bg-surface border-border text-foreground text-sm" />
                 </div>
                 <div>
-                  <Label className="text-[#718078] text-xs font-semibold">Phone</Label>
-                  <Input name="phone" defaultValue="+91 98765 43210" className="mt-1 bg-white border-[#E5EBE7] text-[#172B25] text-sm" />
+                  <Label className="text-muted-foreground text-xs font-semibold">Phone</Label>
+                  <Input name="phone" defaultValue="+91 98765 43210" className="mt-1 bg-surface border-border text-foreground text-sm" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-[#718078] text-xs font-semibold">Email</Label>
-                  <Input name="email" placeholder="owner@restaurant.com" className="mt-1 bg-white border-[#E5EBE7] text-[#172B25] text-sm" />
+                  <Label className="text-muted-foreground text-xs font-semibold">Email</Label>
+                  <Input name="email" placeholder="owner@restaurant.com" className="mt-1 bg-surface border-border text-foreground text-sm" />
                 </div>
                 <div>
-                  <Label className="text-[#718078] text-xs font-semibold">City</Label>
-                  <Input name="city" defaultValue="Bengaluru" className="mt-1 bg-white border-[#E5EBE7] text-[#172B25] text-sm" />
+                  <Label className="text-muted-foreground text-xs font-semibold">City</Label>
+                  <Input name="city" defaultValue="Bengaluru" className="mt-1 bg-surface border-border text-foreground text-sm" />
                 </div>
               </div>
               <div>
-                <Label className="text-[#718078] text-xs font-semibold">Address</Label>
-                <Input name="address" defaultValue="Koramangala, Bengaluru" className="mt-1 bg-white border-[#E5EBE7] text-[#172B25] text-sm" />
+                <Label className="text-muted-foreground text-xs font-semibold">Address</Label>
+                <Input name="address" defaultValue="Koramangala, Bengaluru" className="mt-1 bg-surface border-border text-foreground text-sm" />
               </div>
               <div>
-                <Label className="text-[#718078] text-xs font-semibold">GSTIN (Optional)</Label>
+                <Label className="text-muted-foreground text-xs font-semibold">GSTIN (Optional)</Label>
                 <Input
                   name="gstNumber"
                   placeholder="Optional (15-character GSTIN)"
-                  className="mt-1 bg-white border-[#E5EBE7] text-[#172B25] text-sm"
+                  className="mt-1 bg-surface border-border text-foreground text-sm"
                 />
               </div>
               <Button
                 type="submit"
                 disabled={creating}
-                className="w-full rounded-full bg-[#16845B] hover:bg-[#116B49] text-white font-bold py-2.5 shadow-xs transition"
+                className="w-full rounded-full bg-primary hover:bg-primary-hover text-primary-foreground font-bold py-2.5 shadow-xs transition"
               >
                 {creating ? "Creating..." : "Create Restaurant →"}
               </Button>

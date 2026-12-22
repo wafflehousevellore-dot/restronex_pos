@@ -64,7 +64,7 @@ export function InventoryTabsNav({
   ];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#292E3A] pb-2">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2">
       {/* Horizontal Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
         {tabs.map((t) => {
@@ -78,16 +78,16 @@ export function InventoryTabsNav({
               onClick={() => onTabChange(t.id)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? "bg-[#F97316] text-white shadow-xs"
-                  : "text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#232836]"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground hover:bg-surface-hover"
               }`}
             >
               <Icon className="h-4 w-4" />
               <span>{t.label}</span>
               {t.count !== undefined && (
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    isActive ? "bg-black/20 text-white" : "bg-[#1F2430] text-[#D1D5DB]"
+                  className={`text-[11px] px-1.5 py-0.2 rounded-full ${
+                    isActive ? "bg-white/30 text-primary-foreground" : "bg-surface-secondary text-muted-foreground"
                   }`}
                 >
                   {t.count}
@@ -103,27 +103,27 @@ export function InventoryTabsNav({
         <button
           type="button"
           onClick={onOpenTransfer}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-[#12141C] border border-[#292E3A] hover:border-[#292E3A] rounded-xl text-xs font-bold text-[#F3F4F6] shadow-2xs transition cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border hover:border-border rounded-xl text-xs font-bold text-foreground shadow-2xs transition cursor-pointer"
           title="Transfer Stock to another outlet branch"
         >
-          <ArrowRightLeft className="h-3.5 w-3.5 text-blue-600" />
+          <ArrowRightLeft className="h-3.5 w-3.5 text-info" />
           <span>Branch Transfer</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenAdjustment}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-[#12141C] border border-[#292E3A] hover:border-[#292E3A] rounded-xl text-xs font-bold text-[#F3F4F6] shadow-2xs transition cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border hover:border-border rounded-xl text-xs font-bold text-foreground shadow-2xs transition cursor-pointer"
           title="Record Spoilage, Damage, Expiry or Physical Count"
         >
-          <SlidersHorizontal className="h-3.5 w-3.5 text-amber-600" />
+          <SlidersHorizontal className="h-3.5 w-3.5 text-warning" />
           <span>Adjust Stock</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenAddIngredient}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>New Ingredient</span>

@@ -27,37 +27,37 @@ const SYSTEM_ROLES_METADATA: Record<string, { label: string; desc: string; color
   OWNER: {
     label: "Owner / Head Office",
     desc: "Complete administrative control over all outlets, financial accounts, subscriptions, and security policies.",
-    color: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    color: "bg-success/10 text-success border-success/30",
   },
   MANAGER: {
     label: "Outlet Manager",
     desc: "Operations oversight, floor management, staff shift scheduling, and order overrides.",
-    color: "bg-indigo-50 text-indigo-800 border-indigo-200",
+    color: "bg-info/10 text-info border-info/30",
   },
   CASHIER: {
     label: "Cashier Terminal",
     desc: "POS register billing, customer payment collection, bill settlement, and thermal receipts.",
-    color: "bg-amber-50 text-amber-800 border-amber-200",
+    color: "bg-warning/10 text-warning border-warning/30",
   },
   WAITER: {
     label: "Floor Waiter",
     desc: "Tableside order taking, table assignment, sending KOT to kitchen, and guest assistance.",
-    color: "bg-teal-50 text-teal-800 border-teal-200",
+    color: "bg-success/10 text-success border-success/30",
   },
   KITCHEN_STAFF: {
     label: "Kitchen Chef (KDS)",
     desc: "KDS screen access, prep status updates, station routing, and ticket bump workflows.",
-    color: "bg-rose-50 text-rose-800 border-rose-200",
+    color: "bg-destructive/10 text-destructive border-destructive/30",
   },
   INVENTORY_MANAGER: {
     label: "Inventory & Stores",
     desc: "Stock tracking, raw ingredients receipt, supplier purchase orders, and wastage adjustments.",
-    color: "bg-purple-50 text-purple-800 border-purple-200",
+    color: "bg-violet/10 text-violet border-violet/30",
   },
   ACCOUNTANT: {
     label: "Finance & Accounts",
     desc: "Sales reports, tax invoices, profit & loss analytics, and shift reconciliation.",
-    color: "bg-sky-50 text-sky-800 border-sky-200",
+    color: "bg-info/10 text-info border-info/30",
   },
 };
 
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
     name: roleKey,
     label: SYSTEM_ROLES_METADATA[roleKey]?.label || roleKey,
     description: SYSTEM_ROLES_METADATA[roleKey]?.desc || "",
-    color: SYSTEM_ROLES_METADATA[roleKey]?.color || "bg-[#191D27] text-[#F3F4F6] border-[#292E3A]",
+    color: SYSTEM_ROLES_METADATA[roleKey]?.color || "bg-surface-secondary text-foreground border-border",
     isSystemRole: true,
     permissions: DEFAULT_ROLE_PERMISSIONS[roleKey] || [],
   }));
@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
         name: normalizedName,
         label: label.trim(),
         description: description?.trim() || "",
-        color: color || "bg-violet-50 text-violet-800 border-violet-200",
+        color: color || "bg-violet/10 text-violet border-violet/30",
         isSystemRole: false,
         permissions: validPermissions,
         updatedAt: new Date().toISOString(),

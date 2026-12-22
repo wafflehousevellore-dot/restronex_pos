@@ -207,8 +207,8 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
         <div
           className={`p-3 rounded-2xl flex items-center justify-between text-xs font-bold ${
             toast.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-              : "bg-red-50 text-red-800 border border-red-200"
+              ? "bg-success/10 text-success border border-success/30"
+              : "bg-destructive/10 text-destructive border border-destructive/30"
           }`}
         >
           <span>{toast.text}</span>
@@ -219,13 +219,13 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
       )}
 
       {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#12141C] p-3 rounded-2xl border border-[#292E3A] shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-3 rounded-2xl border border-border shadow-xs">
         {/* Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
             { id: "ALL", label: "All Dishes", count: combinedItems.length },
-            { id: "CONFIGURED", label: "Recipe Configured", count: combinedItems.filter((i) => i.hasRecipe).length, color: "text-emerald-700 bg-emerald-50" },
-            { id: "MISSING", label: "Recipe Missing", count: combinedItems.filter((i) => !i.hasRecipe).length, color: "text-amber-700 bg-amber-50" },
+            { id: "CONFIGURED", label: "Recipe Configured", count: combinedItems.filter((i) => i.hasRecipe).length, color: "text-success bg-success/10" },
+            { id: "MISSING", label: "Recipe Missing", count: combinedItems.filter((i) => !i.hasRecipe).length, color: "text-warning bg-warning/10" },
           ].map((st) => (
             <button
               key={st.id}
@@ -233,14 +233,14 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
               onClick={() => setFilter(st.id as any)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 filter === st.id
-                  ? "bg-[#172B25] text-white shadow-xs"
-                  : "bg-[#191D27] text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#232836]"
+                  ? "bg-surface-elevated text-foreground shadow-xs"
+                  : "bg-surface-secondary text-muted-foreground hover:text-foreground hover:bg-surface-hover"
               }`}
             >
               <span>{st.label}</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                  filter === st.id ? "bg-[#12141C]/20 text-white" : st.color || "bg-gray-200 text-[#D1D5DB]"
+                className={`text-[11px] px-1.5 py-0.2 rounded-full ${
+                  filter === st.id ? "bg-surface/20 text-foreground" : st.color || "bg-surface-elevated text-muted-foreground"
                 }`}
               >
                 {st.count}
@@ -251,33 +251,33 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
 
         {/* Search Input */}
         <div className="relative min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#9CA3AF]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search dish or category..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-[#191D27] border border-[#292E3A] text-[#F3F4F6] placeholder-[#718078] focus:outline-none focus:border-[#F97316]"
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-surface-secondary border border-border text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary"
           />
         </div>
       </div>
 
       {/* Recipes Table */}
       {loading ? (
-        <div className="text-center py-12 text-xs text-[#9CA3AF]">Loading recipes...</div>
+        <div className="text-center py-12 text-xs text-muted-foreground">Loading recipes...</div>
       ) : filteredDishes.length === 0 ? (
-        <div className="bg-[#12141C] rounded-3xl p-12 text-center border border-[#292E3A] shadow-xs max-w-md mx-auto">
-          <UtensilsCrossed className="h-10 w-10 text-[#9CA3AF] opacity-30 mx-auto mb-2" />
-          <h3 className="text-sm font-bold text-[#F3F4F6]">No Dishes Found</h3>
-          <p className="text-xs text-[#9CA3AF] mt-1">
+        <div className="bg-surface rounded-2xl p-12 text-center border border-border shadow-xs max-w-md mx-auto">
+          <UtensilsCrossed className="h-10 w-10 text-muted-foreground opacity-30 mx-auto mb-2" />
+          <h3 className="text-sm font-bold text-foreground">No Dishes Found</h3>
+          <p className="text-xs text-muted-foreground mt-1">
             No dishes match your filter. Make sure products are added to your menu.
           </p>
         </div>
       ) : (
-        <div className="bg-[#12141C] rounded-2xl border border-[#292E3A] overflow-hidden shadow-xs">
+        <div className="bg-surface rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#191D27] border-b border-[#292E3A] text-[#9CA3AF] uppercase text-[10px] font-black tracking-wider">
+              <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase text-[11px] font-black tracking-wider">
                 <tr>
                   <th className="py-3 px-4">Menu Dish</th>
                   <th className="py-3 px-4">Selling Price</th>
@@ -288,28 +288,28 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5EBE7]">
+              <tbody className="divide-y divide-border">
                 {filteredDishes.map((dish) => {
                   const hasRecipe = dish.hasRecipe;
                   const ingredients = dish.recipe?.ingredients || [];
                   const costPct = dish.foodCostPct;
 
                   // Benchmark color
-                  let costBadge = "bg-emerald-100 text-emerald-800";
-                  if (costPct > 40) costBadge = "bg-rose-100 text-rose-800";
-                  else if (costPct > 30) costBadge = "bg-amber-100 text-amber-800";
+                  let costBadge = "bg-success/15 text-success";
+                  if (costPct > 40) costBadge = "bg-destructive/15 text-destructive";
+                  else if (costPct > 30) costBadge = "bg-warning/15 text-warning";
 
                   return (
-                    <tr key={dish.id} className="hover:bg-[#191D27]/70 transition">
+                    <tr key={dish.id} className="hover:bg-surface-elevated transition">
                       <td className="py-3.5 px-4">
-                        <div className="font-extrabold text-[#F3F4F6] text-sm">{dish.name}</div>
-                        <div className="text-[11px] text-[#9CA3AF]">
+                        <div className="font-extrabold text-foreground text-sm">{dish.name}</div>
+                        <div className="text-[11px] text-muted-foreground">
                           {dish.category?.name || "General Menu"}
                         </div>
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span className="font-extrabold text-[#F3F4F6]">
+                        <span className="font-extrabold text-foreground">
                           {formatINR(dish.pricePaise || 0)}
                         </span>
                       </td>
@@ -320,14 +320,14 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
                             {ingredients.map((ing: any, idx: number) => (
                               <span
                                 key={idx}
-                                className="text-[10px] font-semibold bg-[#191D27] text-[#F3F4F6] px-1.5 py-0.5 rounded"
+                                className="text-[11px] font-semibold bg-surface-secondary text-foreground px-1.5 py-0.5 rounded"
                               >
                                 {ing.inventoryItem?.name || "Ingredient"}: {ing.quantity} {ing.inventoryItem?.unit || ""}
                               </span>
                             ))}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-amber-700 italic font-semibold">
+                          <span className="text-[11px] text-warning italic font-semibold">
                             ⚠️ No recipe linked (Stock not deducted)
                           </span>
                         )}
@@ -335,31 +335,31 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
 
                       <td className="py-3.5 px-4">
                         {hasRecipe ? (
-                          <span className="font-black text-[#F97316]">
+                          <span className="font-black text-foreground">
                             {formatINR(dish.recipeCostPaise)}
                           </span>
                         ) : (
-                          <span className="text-gray-400">—</span>
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </td>
 
                       <td className="py-3.5 px-4">
                         {hasRecipe ? (
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${costBadge}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${costBadge}`}>
                             {costPct}%
                           </span>
                         ) : (
-                          <span className="text-gray-400">—</span>
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </td>
 
                       <td className="py-3.5 px-4">
                         {hasRecipe ? (
-                          <span className="font-extrabold text-[#F3F4F6]">
+                          <span className="font-extrabold text-foreground">
                             {dish.grossMarginPct}%
                           </span>
                         ) : (
-                          <span className="text-gray-400">—</span>
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </td>
 
@@ -367,7 +367,7 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
                         <button
                           type="button"
                           onClick={() => handleOpenEditor(dish)}
-                          className="px-3 py-1.5 bg-[#172B25] hover:bg-black text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-2xs inline-flex items-center gap-1.5"
+                          className="px-3 py-1.5 bg-surface-elevated hover:bg-surface-hover text-foreground rounded-xl text-xs font-bold transition cursor-pointer shadow-2xs inline-flex items-center gap-1.5"
                         >
                           <Edit2 className="h-3 w-3" />
                           <span>{hasRecipe ? "Edit Recipe" : "Build Recipe"}</span>
@@ -384,19 +384,19 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
 
       {/* Recipe Builder Modal */}
       {editingMenuItem && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#12141C] rounded-3xl shadow-2xl border border-[#292E3A] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-surface rounded-2xl shadow-2xl border border-border overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Header */}
-            <div className="p-4 border-b border-[#292E3A] flex items-center justify-between bg-[#191D27]">
+            <div className="p-4 border-b border-border flex items-center justify-between bg-surface-secondary">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-[#F97316]/10 text-[#F97316]">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary">
                   <UtensilsCrossed className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-[#F3F4F6]">
+                  <h3 className="text-sm font-black text-foreground">
                     Recipe BOM: {editingMenuItem.name}
                   </h3>
-                  <p className="text-xs text-[#9CA3AF]">
+                  <p className="text-xs text-muted-foreground">
                     Selling Price: {formatINR(editingMenuItem.pricePaise || 0)}
                   </p>
                 </div>
@@ -404,7 +404,7 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
               <button
                 type="button"
                 onClick={() => setEditingMenuItem(null)}
-                className="p-1.5 rounded-full hover:bg-[#292E3A] text-[#9CA3AF] cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-surface-hover text-muted-foreground cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -412,16 +412,16 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
 
             <form onSubmit={handleSaveRecipe} className="p-5 space-y-4">
               {/* Cost Summary Banner */}
-              <div className="bg-[#191D27] p-3 rounded-2xl border border-[#292E3A] flex items-center justify-between">
+              <div className="bg-surface-secondary p-3 rounded-2xl border border-border flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-[#9CA3AF]">Portion Cost</span>
-                  <div className="text-base font-black text-[#F97316]">
+                  <span className="text-[11px] uppercase font-bold text-muted-foreground">Portion Cost</span>
+                  <div className="text-base font-black text-foreground">
                     {formatINR(calculatedEditorCostPaise)}
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] uppercase font-bold text-[#9CA3AF]">Food Cost %</span>
-                  <div className={`text-base font-black ${editorFoodCostPct > 40 ? "text-rose-600" : "text-[#F3F4F6]"}`}>
+                  <span className="text-[11px] uppercase font-bold text-muted-foreground">Food Cost %</span>
+                  <div className={`text-base font-black ${editorFoodCostPct > 40 ? "text-destructive" : "text-foreground"}`}>
                     {editorFoodCostPct}%
                   </div>
                 </div>
@@ -430,11 +430,11 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
               {/* Ingredients List */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-[#F3F4F6]">Ingredients & Quantities</label>
+                  <label className="text-xs font-bold text-foreground">Ingredients & Quantities</label>
                   <button
                     type="button"
                     onClick={handleAddRow}
-                    className="text-xs font-bold text-[#F97316] hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add Ingredient</span>
@@ -442,7 +442,7 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
                 </div>
 
                 {ingredientRows.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-[#9CA3AF] bg-[#191D27] rounded-xl border border-dashed border-[#292E3A]">
+                  <div className="text-center py-6 text-xs text-muted-foreground bg-surface-secondary rounded-xl border border-dashed border-border">
                     Click &quot;+ Add Ingredient&quot; to link raw materials to this dish.
                   </div>
                 ) : (
@@ -453,13 +453,13 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
                       return (
                         <div
                           key={idx}
-                          className="flex items-center gap-2 bg-[#191D27] p-2 rounded-xl border border-[#292E3A]"
+                          className="flex items-center gap-2 bg-surface-secondary p-2 rounded-xl border border-border"
                         >
                           {/* Material select */}
                           <select
                             value={row.inventoryItemId}
                             onChange={(e) => handleUpdateRow(idx, "inventoryItemId", e.target.value)}
-                            className="flex-1 px-2.5 py-1.5 bg-[#12141C] border border-[#292E3A] rounded-lg text-xs font-semibold text-[#F3F4F6]"
+                            className="flex-1 px-2.5 py-1.5 bg-surface-secondary border border-border rounded-lg text-xs font-semibold text-foreground"
                           >
                             {inventoryItems.map((inv) => (
                               <option key={inv.id} value={inv.id}>
@@ -477,9 +477,9 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
                               value={row.quantity}
                               onChange={(e) => handleUpdateRow(idx, "quantity", e.target.value)}
                               placeholder="Qty"
-                              className="w-full px-2 py-1.5 bg-[#12141C] border border-[#292E3A] rounded-lg text-xs font-bold text-[#F3F4F6]"
+                              className="w-full px-2 py-1.5 bg-surface-secondary border border-border rounded-lg text-xs font-bold text-foreground"
                             />
-                            <span className="text-xs font-bold text-[#9CA3AF]">
+                            <span className="text-xs font-bold text-muted-foreground">
                               {selectedInv?.unit || ""}
                             </span>
                           </div>
@@ -488,7 +488,7 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
                           <button
                             type="button"
                             onClick={() => handleRemoveRow(idx)}
-                            className="p-1.5 hover:bg-red-50 text-gray-400 hover:text-red-600 rounded-lg transition cursor-pointer"
+                            className="p-1.5 hover:bg-destructive/18 text-muted-foreground hover:text-destructive rounded-lg transition cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -500,18 +500,18 @@ export function RecipeManager({ inventoryItems }: RecipeManagerProps) {
               </div>
 
               {/* Footer Actions */}
-              <div className="flex items-center gap-2 pt-2 border-t border-[#292E3A]">
+              <div className="flex items-center gap-2 pt-2 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setEditingMenuItem(null)}
-                  className="flex-1 py-2.5 bg-[#191D27] hover:bg-[#292E3A] text-[#F3F4F6] rounded-xl text-xs font-bold transition cursor-pointer"
+                  className="flex-1 py-2.5 bg-surface-secondary hover:bg-surface-hover text-foreground rounded-xl text-xs font-bold transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingRecipe || ingredientRows.length === 0}
-                  className="flex-1 py-2.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                  className="flex-1 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   {savingRecipe ? (
                     <span>Saving...</span>

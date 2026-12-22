@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useTheme } from "@/components/theme/ThemeProvider";
-import { APP_APPEARANCE_KEY, hasChosenAppearance, resolveAppMode } from "@/lib/app-theme";
+import { APP_APPEARANCE_KEY, THEME_VERSION, hasChosenAppearance, resolveAppMode } from "@/lib/app-theme";
 export type {
   AccentPreset,
   AppearanceMode,
@@ -37,8 +37,10 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+type StoredPreferences = UserAppearancePreferences & { themeVersion?: number };
+
 /** Preferences the user never saved (server or browser defaults) fall back to the dark app theme. */
-function normalizePreferences(raw: Partial<UserAppearancePreferences>): UserAppearancePreferences {
+function normalizePreferences(raw: Partial<StoredPreferences>): StoredPreferences {
   return { ...DEFAULT_APPEARANCE, ...raw, mode: resolveAppMode(raw) };
 }
 
@@ -53,7 +55,7 @@ function applyDomPreferences(prefs: UserAppearancePreferences) {
 export function RestroNexThemeProvider({ children }: { children: React.ReactNode }) {
   const { isSignedIn } = useAuth();
   const { theme: resolvedTheme, setAppMode } = useTheme();
-  const [preferences, setPreferences] = useState<UserAppearancePreferences>(() => {
+  const [preferences, setPreferences] = useState<StoredPreferences>(() => {
     if (typeof window === "undefined") return DEFAULT_APPEARANCE;
     try {
       const raw = window.localStorage.getItem(APP_APPEARANCE_KEY);
@@ -107,9 +109,10 @@ export function RestroNexThemeProvider({ children }: { children: React.ReactNode
 
   const updatePreferences = useCallback(
     async (patch: Partial<Omit<UserAppearancePreferences, "updatedAt">>) => {
-      const next: UserAppearancePreferences = {
+      const next: StoredPreferences = {
         ...preferences,
         ...patch,
+        themeVersion: THEME_VERSION,
         updatedAt: new Date().toISOString(),
       };
       setPreferences(next);
@@ -125,7 +128,7 @@ export function RestroNexThemeProvider({ children }: { children: React.ReactNode
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           // Always send the mode: the server would otherwise fill in its own light default.
-          body: JSON.stringify({ mode: next.mode, ...patch }),
+          body: JSON.stringify({ mode: next.mode, themeVersion: THEME_VERSION, ...patch }),
         });
         if (res.ok) {
           const data = await res.json();

@@ -344,16 +344,16 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
   return (
     <div className="space-y-6">
       {/* Top Banner & Header */}
-      <div className="rounded-3xl border border-[#292E3A] bg-[#12141C] p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl border border-border bg-surface p-5 sm:p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-orange-100 text-orange-800">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-warning/15 text-warning">
               Direct Inventory Sales
             </span>
-            <span className="text-xs text-[#9CA3AF]">• B2B &amp; Direct Stock Orders</span>
+            <span className="text-xs text-muted-foreground">• B2B &amp; Direct Stock Orders</span>
           </div>
-          <h2 className="text-xl font-black text-[#F3F4F6] tracking-tight">Bulk Stock Sales</h2>
-          <p className="text-xs text-[#9CA3AF] max-w-xl">
+          <h2 className="text-xl font-black text-foreground tracking-tight">Bulk Stock Sales</h2>
+          <p className="text-xs text-muted-foreground max-w-xl">
             Sell available raw inventory products directly in bulk with instant unit conversions, automatic stock ledger deduction, and tax invoices.
           </p>
         </div>
@@ -362,7 +362,7 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             New Bulk Sale
@@ -371,15 +371,15 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#12141C] p-3 rounded-2xl border border-[#292E3A]">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-3 rounded-2xl border border-border">
         <div className="flex items-center gap-2 flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-gray-400 ml-1" />
+          <Search className="w-4 h-4 text-muted-foreground ml-1" />
           <input
             type="text"
             placeholder="Search by Invoice #, Customer name, or Phone..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full text-xs text-[#F3F4F6] placeholder-gray-400 bg-transparent outline-none"
+            className="w-full text-xs text-foreground placeholder-muted-foreground bg-transparent outline-none"
           />
         </div>
 
@@ -387,7 +387,7 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="text-xs font-bold text-[#D1D5DB] bg-[#191D27] border border-[#292E3A] rounded-xl px-3 py-1.5 outline-none"
+            className="text-xs font-bold text-muted-foreground bg-surface-secondary border border-border rounded-xl px-3 py-1.5 outline-none"
           >
             <option value="ALL">All Statuses</option>
             <option value="CONFIRMED">Confirmed</option>
@@ -398,7 +398,7 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
 
           <button
             onClick={loadData}
-            className="p-1.5 text-gray-400 hover:text-[#D1D5DB] rounded-lg hover:bg-[#232836] transition"
+            className="p-1.5 text-muted-foreground hover:text-muted-foreground rounded-lg hover:bg-surface-hover transition"
             title="Refresh"
           >
             <RefreshCw className="w-4 h-4" />
@@ -407,11 +407,11 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
       </div>
 
       {/* Bulk Sales Table */}
-      <div className="rounded-3xl border border-[#292E3A] bg-[#12141C] overflow-hidden shadow-xs">
+      <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#292E3A] bg-[#191D27]/70 text-[#9CA3AF] font-bold uppercase text-[10px] tracking-wider">
+              <tr className="border-b border-border bg-surface-secondary text-muted-foreground font-bold uppercase text-[11px] tracking-wider">
                 <th className="py-3 px-4">Invoice #</th>
                 <th className="py-3 px-4">Date</th>
                 <th className="py-3 px-4">Customer</th>
@@ -422,36 +422,36 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-border">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-gray-400">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#F97316]" />
+                  <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-primary" />
                     Loading bulk sales records...
                   </td>
                 </tr>
               ) : filteredSales.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-gray-400">
-                    <Store className="w-8 h-8 mx-auto mb-2 text-gray-300" />
-                    <p className="font-bold text-[#D1D5DB]">No bulk sales recorded yet</p>
-                    <p className="text-[11px] text-gray-400 mt-0.5">
+                  <td colSpan={8} className="py-12 text-center text-muted-foreground">
+                    <Store className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
+                    <p className="font-bold text-muted-foreground">No bulk sales recorded yet</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
                       Click &ldquo;+ New Bulk Sale&rdquo; to create your first direct stock invoice.
                     </p>
                   </td>
                 </tr>
               ) : (
                 filteredSales.map((sale) => (
-                  <tr key={sale.id} className="hover:bg-[#191D27]/50 transition">
-                    <td className="py-3.5 px-4 font-mono font-bold text-[#F3F4F6]">
+                  <tr key={sale.id} className="hover:bg-surface-elevated transition">
+                    <td className="py-3.5 px-4 font-mono font-bold text-foreground">
                       <button
                         onClick={() => setSelectedSaleForInvoice(sale)}
-                        className="text-orange-600 hover:underline cursor-pointer"
+                        className="text-warning hover:underline cursor-pointer"
                       >
                         {sale.invoiceNumber}
                       </button>
                     </td>
-                    <td className="py-3.5 px-4 text-[#9CA3AF] whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
                       {new Date(sale.saleDate || sale.createdAt).toLocaleDateString("en-IN", {
                         day: "2-digit",
                         month: "short",
@@ -459,30 +459,30 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
                       })}
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-bold text-[#F3F4F6]">{sale.customerName || "Walk-in"}</div>
+                      <div className="font-bold text-foreground">{sale.customerName || "Walk-in"}</div>
                       {sale.customerPhone && (
-                        <div className="text-[11px] text-[#9CA3AF] font-mono">{sale.customerPhone}</div>
+                        <div className="text-[11px] text-muted-foreground font-mono">{sale.customerPhone}</div>
                       )}
                     </td>
                     <td className="py-3.5 px-4 max-w-xs truncate">
                       {sale.items?.map((it: any) => `${it.productName} (${it.quantity}${it.sellingUnit})`).join(", ") || "-"}
                     </td>
-                    <td className="py-3.5 px-4 text-right font-mono font-black text-[#F3F4F6]">
+                    <td className="py-3.5 px-4 text-right font-mono font-black text-foreground">
                       {formatINR(sale.totalPaise)}
                     </td>
                     <td className="py-3.5 px-4 text-center">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-info/10 text-info">
                         {sale.paymentMethod || "CASH"}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase ${
                           sale.status === "CONFIRMED"
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "bg-success/15 text-success"
                             : sale.status === "DRAFT"
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-red-100 text-red-800"
+                            ? "bg-warning/15 text-warning"
+                            : "bg-destructive/15 text-destructive"
                         }`}
                       >
                         {sale.status}
@@ -492,17 +492,17 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => setSelectedSaleForInvoice(sale)}
-                          className="p-1.5 rounded-lg text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#232836] transition cursor-pointer"
+                          className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-hover transition cursor-pointer"
                           title="View & Print Invoice"
                         >
-                          <Printer className="w-4 h-4 text-orange-600" />
+                          <Printer className="w-4 h-4 text-warning" />
                         </button>
 
                         {sale.status === "CONFIRMED" && (
                           <button
                             onClick={() => handleRefundOrCancel(sale.id, "REFUND")}
                             disabled={actionLoadingId === sale.id}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-red-700 hover:bg-red-50 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/18 transition cursor-pointer"
                             title="Refund & Restore Stock"
                           >
                             <RotateCcw className="w-4 h-4" />
@@ -520,75 +520,75 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
 
       {/* CREATE BULK SALE MODAL */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in overflow-y-auto">
-          <div className="bg-[#12141C] rounded-3xl shadow-2xl max-w-3xl w-full border border-[#292E3A] overflow-hidden flex flex-col my-auto max-h-[92vh]">
-            <div className="p-5 border-b border-[#292E3A] flex items-center justify-between bg-gradient-to-r from-[#F97316]/10 to-[#090A0F]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+          <div className="bg-surface rounded-2xl shadow-2xl max-w-3xl w-full border border-border overflow-hidden flex flex-col my-auto max-h-[92vh]">
+            <div className="p-5 border-b border-border flex items-center justify-between bg-gradient-to-r from-primary/10 to-background">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-xl bg-warning/15 text-warning flex items-center justify-center font-bold shrink-0">
                   <Store className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-[#F3F4F6]">Create Direct Bulk Inventory Sale</h3>
-                  <p className="text-xs text-[#9CA3AF]">Atomic stock deduction with itemized GST invoice</p>
+                  <h3 className="text-lg font-black text-foreground">Create Direct Bulk Inventory Sale</h3>
+                  <p className="text-xs text-muted-foreground">Atomic stock deduction with itemized GST invoice</p>
                 </div>
               </div>
               <button
                 onClick={() => setShowCreateModal(false)}
-                className="p-2 rounded-xl text-gray-400 hover:text-[#D1D5DB] hover:bg-[#232836] transition cursor-pointer"
+                className="p-2 rounded-xl text-muted-foreground hover:text-muted-foreground hover:bg-surface-hover transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {errorMsg && (
-              <div className="px-5 py-3 bg-red-50 border-b border-red-200 text-xs font-semibold text-red-800 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <div className="px-5 py-3 bg-destructive/10 border-b border-destructive/30 text-xs font-semibold text-destructive flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-destructive shrink-0" />
                 <span>{errorMsg}</span>
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs text-[#D1D5DB]">
+            <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs text-muted-foreground">
               {/* Customer & Branch Details */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 rounded-2xl bg-[#191D27]/70 border border-[#292E3A]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 rounded-2xl bg-surface-secondary border border-border">
                 <div className="space-y-1">
-                  <label className="font-bold text-[#D1D5DB]">Customer Name</label>
+                  <label className="font-bold text-muted-foreground">Customer Name</label>
                   <input
                     type="text"
                     placeholder="Customer / Business Name (Walk-in)"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#292E3A] bg-[#12141C]"
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-surface-secondary"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-bold text-[#D1D5DB]">Customer Phone</label>
+                  <label className="font-bold text-muted-foreground">Customer Phone</label>
                   <input
                     type="tel"
                     placeholder="Customer Mobile (e.g. 9876543210)"
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#292E3A] bg-[#12141C] font-mono"
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-surface-secondary font-mono"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-bold text-[#D1D5DB]">Customer GSTIN (Optional B2B)</label>
+                  <label className="font-bold text-muted-foreground">Customer GSTIN (Optional B2B)</label>
                   <input
                     type="text"
                     placeholder="22AAAAA0000A1Z5"
                     value={customerGstin}
                     onChange={(e) => setCustomerGstin(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 rounded-xl border border-[#292E3A] bg-[#12141C] font-mono uppercase"
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-surface-secondary font-mono uppercase"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-bold text-[#D1D5DB]">Fulfilling Outlet Branch</label>
+                  <label className="font-bold text-muted-foreground">Fulfilling Outlet Branch</label>
                   <select
                     value={formOutletId}
                     onChange={(e) => setFormOutletId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#292E3A] bg-[#12141C] font-bold"
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-surface-secondary font-bold"
                   >
                     {outlets.length === 0 ? (
                       <option value="">No outlets configured</option>
@@ -606,23 +606,23 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
               {/* Products to Sell */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="font-extrabold text-sm text-[#F3F4F6] flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-orange-600" />
+                  <div className="font-extrabold text-sm text-foreground flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-warning" />
                     Products to Sell ({lineItems.length})
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setShowScanner(true)}
-                      className="px-3 py-1.5 rounded-lg border border-[#292E3A] bg-[#12141C] hover:bg-[#191D27] text-[11px] font-bold text-[#D1D5DB] flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                      className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-hover text-[11px] font-bold text-muted-foreground flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     >
-                      <Barcode className="w-3.5 h-3.5 text-emerald-600" />
+                      <Barcode className="w-3.5 h-3.5 text-success" />
                       Scan Barcode
                     </button>
                     <button
                       type="button"
                       onClick={handleAddLineItem}
-                      className="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-2xs"
+                      className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-2xs"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Add Item
@@ -634,20 +634,20 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
                   {lineItems.map((row, idx) => (
                     <div
                       key={idx}
-                      className="p-3 rounded-2xl border border-[#292E3A] bg-[#12141C] shadow-2xs grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+                      className="p-3 rounded-2xl border border-border bg-surface shadow-2xs grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
                     >
                       {/* Product select */}
                       <div className="sm:col-span-4 space-y-1">
                         <div className="flex items-center justify-between">
-                          <label className="text-[10px] font-bold uppercase text-[#9CA3AF]">Inventory Item</label>
-                          <span className="text-[10px] text-emerald-700 font-bold">
+                          <label className="text-[11px] font-bold uppercase text-muted-foreground">Inventory Item</label>
+                          <span className="text-[11px] text-success font-bold">
                             Stock: {row.availableStock}
                           </span>
                         </div>
                         <select
                           value={row.inventoryItemId}
                           onChange={(e) => handleItemSelectChange(idx, e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#292E3A] font-bold text-xs"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-border font-bold text-xs"
                         >
                           {inventoryItems.map((it) => (
                             <option key={it.id} value={it.id}>
@@ -659,31 +659,31 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
 
                       {/* Quantity */}
                       <div className="sm:col-span-2 space-y-1">
-                        <label className="text-[10px] font-bold uppercase text-[#9CA3AF]">Quantity</label>
+                        <label className="text-[11px] font-bold uppercase text-muted-foreground">Quantity</label>
                         <input
                           type="number"
                           step="0.01"
                           min="0.01"
                           value={row.quantity}
                           onChange={(e) => handleLineFieldChange(idx, "quantity", parseFloat(e.target.value) || 0)}
-                          className="w-full px-2 py-1.5 rounded-lg border border-[#292E3A] font-mono font-bold text-xs"
+                          className="w-full px-2 py-1.5 rounded-lg border border-border font-mono font-bold text-xs"
                         />
                       </div>
 
                       {/* Unit */}
                       <div className="sm:col-span-2 space-y-1">
-                        <label className="text-[10px] font-bold uppercase text-[#9CA3AF]">Unit</label>
+                        <label className="text-[11px] font-bold uppercase text-muted-foreground">Unit</label>
                         <input
                           type="text"
                           value={row.sellingUnit}
                           onChange={(e) => handleLineFieldChange(idx, "sellingUnit", e.target.value.toUpperCase())}
-                          className="w-full px-2 py-1.5 rounded-lg border border-[#292E3A] font-mono text-xs uppercase"
+                          className="w-full px-2 py-1.5 rounded-lg border border-border font-mono text-xs uppercase"
                         />
                       </div>
 
                       {/* Unit Price (₹) */}
                       <div className="sm:col-span-2 space-y-1">
-                        <label className="text-[10px] font-bold uppercase text-[#9CA3AF]">Price (₹)</label>
+                        <label className="text-[11px] font-bold uppercase text-muted-foreground">Price (₹)</label>
                         <input
                           type="number"
                           step="1"
@@ -692,22 +692,22 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
                           onChange={(e) =>
                             handleLineFieldChange(idx, "unitPricePaise", Math.round(parseFloat(e.target.value || "0") * 100))
                           }
-                          className="w-full px-2 py-1.5 rounded-lg border border-[#292E3A] font-mono text-xs"
+                          className="w-full px-2 py-1.5 rounded-lg border border-border font-mono text-xs"
                         />
                       </div>
 
                       {/* Line Total & Remove */}
                       <div className="sm:col-span-2 flex items-center justify-between sm:justify-end gap-2 pb-1">
                         <div className="text-right">
-                          <span className="text-[10px] text-gray-400 block font-normal">Line Total</span>
-                          <span className="font-mono font-black text-[#F3F4F6] text-xs">
+                          <span className="text-[11px] text-muted-foreground block font-normal">Line Total</span>
+                          <span className="font-mono font-black text-foreground text-xs">
                             {formatINR(Math.round(row.quantity * row.unitPricePaise))}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleRemoveLineItem(idx)}
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                          className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/18 transition cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -718,14 +718,14 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
               </div>
 
               {/* Payment Details & Summary */}
-              <div className="p-4 rounded-2xl bg-[#191D27] border border-[#292E3A] grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="p-4 rounded-2xl bg-surface-secondary border border-border grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-3">
                   <div className="space-y-1">
-                    <label className="font-bold text-[#D1D5DB]">Payment Tender</label>
+                    <label className="font-bold text-muted-foreground">Payment Tender</label>
                     <select
                       value={paymentMethod}
                       onChange={(e) => setPaymentMethod(e.target.value as any)}
-                      className="w-full px-3 py-1.5 rounded-xl border border-[#292E3A] bg-[#12141C] font-bold"
+                      className="w-full px-3 py-1.5 rounded-xl border border-border bg-surface-secondary font-bold"
                     >
                       <option value="CASH">Cash Payment</option>
                       <option value="UPI">UPI / QR Transfer</option>
@@ -736,11 +736,11 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
                   </div>
 
                   <div className="space-y-1">
-                    <label className="font-bold text-[#D1D5DB]">Payment Status</label>
+                    <label className="font-bold text-muted-foreground">Payment Status</label>
                     <select
                       value={paymentStatus}
                       onChange={(e) => setPaymentStatus(e.target.value as any)}
-                      className="w-full px-3 py-1.5 rounded-xl border border-[#292E3A] bg-[#12141C] font-bold"
+                      className="w-full px-3 py-1.5 rounded-xl border border-border bg-surface-secondary font-bold"
                     >
                       <option value="PAID">Full Payment Received</option>
                       <option value="PARTIAL">Partial Payment Received</option>
@@ -750,37 +750,37 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
                 </div>
 
                 <div className="space-y-1.5 text-right font-medium">
-                  <div className="flex justify-between text-[#9CA3AF]">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>Subtotal:</span>
                     <span className="font-mono font-bold">{formatINR(subtotalPaise)}</span>
                   </div>
                   {totalDiscountPaise > 0 && (
-                    <div className="flex justify-between text-emerald-700">
+                    <div className="flex justify-between text-success">
                       <span>Discount:</span>
                       <span className="font-mono font-bold">-{formatINR(totalDiscountPaise)}</span>
                     </div>
                   )}
                   {totalTaxPaise > 0 && (
-                    <div className="flex justify-between text-[#9CA3AF]">
+                    <div className="flex justify-between text-muted-foreground">
                       <span>Taxes:</span>
                       <span className="font-mono font-bold">{formatINR(totalTaxPaise)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-base font-black text-[#F3F4F6] pt-2 border-t border-[#292E3A]">
+                  <div className="flex justify-between text-base font-black text-foreground pt-2 border-t border-border">
                     <span>Grand Total:</span>
-                    <span className="font-mono text-orange-600 text-lg">{formatINR(grandTotalPaise)}</span>
+                    <span className="font-mono text-warning text-lg">{formatINR(grandTotalPaise)}</span>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Footer Buttons */}
-            <div className="p-4 border-t border-[#292E3A] bg-[#191D27] flex items-center justify-between">
+            <div className="p-4 border-t border-border bg-surface-secondary flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => handleSubmitBulkSale(true)}
                 disabled={submitting || lineItems.length === 0}
-                className="px-4 py-2 rounded-xl border border-[#292E3A] bg-[#12141C] hover:bg-[#191D27] text-xs font-bold text-[#D1D5DB] transition cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-hover text-xs font-bold text-muted-foreground transition cursor-pointer disabled:opacity-50"
               >
                 Save as Draft
               </button>
@@ -789,7 +789,7 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
                 type="button"
                 onClick={() => handleSubmitBulkSale(false)}
                 disabled={submitting || lineItems.length === 0}
-                className="px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {submitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                 Confirm Sale &amp; Deduct Stock

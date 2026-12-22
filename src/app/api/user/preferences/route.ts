@@ -10,6 +10,8 @@ const appearanceSchema = z.object({
   accent: z.enum(["EMERALD", "TEAL", "FOREST", "AMBER"]).default("EMERALD"),
   density: z.enum(["COMFORTABLE", "COMPACT"]).default("COMFORTABLE"),
   textScale: z.enum(["DEFAULT", "LARGE"]).default("DEFAULT"),
+  // Which design the light/dark choice was made for (see THEME_VERSION in lib/app-theme.ts).
+  themeVersion: z.number().int().positive().optional(),
 });
 
 export type AppearancePreferences = z.infer<typeof appearanceSchema> & {
@@ -113,6 +115,7 @@ export async function PATCH(req: NextRequest) {
       accent: body.accent ?? existing.accent,
       density: body.density ?? existing.density,
       textScale: body.textScale ?? existing.textScale,
+      themeVersion: body.themeVersion ?? existing.themeVersion,
     });
 
     if (!merged.success) {

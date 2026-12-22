@@ -47,16 +47,16 @@ export default function FeaturesIndex() {
             <Link
               key={f.href}
               href={f.href}
-              className="group rounded-2xl border border-[#E5EBE7] bg-white p-5 hover:border-[#16845B] hover:shadow-sm transition-all flex flex-col justify-between"
+              className="group rounded-2xl border border-border bg-surface p-5 hover:border-primary hover:shadow-sm transition-all flex flex-col justify-between"
             >
               <div>
-                <div className="h-10 w-10 rounded-xl bg-[#E8F5EE] border border-[#E5EBE7] grid place-items-center text-[#16845B] group-hover:bg-[#16845B] group-hover:text-white transition-colors">
+                <div className="h-10 w-10 rounded-xl bg-primary/12 border border-border grid place-items-center text-primary group-hover:bg-primary group-hover:text-foreground transition-colors shrink-0">
                   <Icon className="h-5 w-5" />
                 </div>
-                <div className="mt-4 text-base font-bold text-[#172B25] group-hover:text-[#16845B] transition-colors">{f.title}</div>
-                <p className="mt-1.5 text-xs leading-5 text-[#718078]">{f.desc}</p>
+                <div className="mt-4 text-base font-bold text-foreground group-hover:text-primary transition-colors">{f.title}</div>
+                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{f.desc}</p>
               </div>
-              <div className="mt-5 flex items-center gap-1 text-xs font-bold text-[#16845B] group-hover:translate-x-1 transition-transform">
+              <div className="mt-5 flex items-center gap-1 text-xs font-bold text-primary group-hover:translate-x-1 transition-transform">
                 <span>Explore Suite</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </div>
@@ -64,7 +64,7 @@ export default function FeaturesIndex() {
           );
         })}
       </div>
-      <div className="mt-8 rounded-2xl border border-[#E5EBE7] bg-white p-5 text-sm text-[#718078] shadow-xs">
+      <div className="mt-8 rounded-2xl border border-border bg-surface p-5 text-sm text-muted-foreground shadow-xs">
         All suites share one authoritative menu, inventory, and order data model — no disconnected duplicate systems. Multi-tenant, outlet-aware, and audit-logged from day one.
       </div>
       <SoftwareShowcaseSection embedded />

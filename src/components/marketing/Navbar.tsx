@@ -54,7 +54,7 @@ export default function Navbar() {
                             <Link
                               key={c.href}
                               href={c.href}
-                              className="rounded-xl px-4 py-2.5 hover:bg-background transition-colors group"
+                              className="rounded-xl px-4 py-2.5 hover:bg-surface-hover transition-colors group"
                             >
                               <div className="text-[13px] font-semibold text-foreground group-hover:text-primary">{c.label}</div>
                               <div className="text-[11px] text-muted-foreground mt-0.5">Explore capability & workflows</div>
@@ -99,7 +99,7 @@ export default function Navbar() {
             >
               <Link
                 href="/owner/login"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-3.5 py-2 text-[13px] font-semibold text-foreground hover:bg-background hover:border-primary transition-colors shadow-xs"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface px-3.5 py-2 text-[13px] font-semibold text-foreground hover:bg-surface-hover hover:border-primary transition-colors shadow-xs"
               >
                 <Building2 className="w-3.5 h-3.5 text-primary" />
                 <span>Owner Login</span>
@@ -115,7 +115,7 @@ export default function Navbar() {
                     <div className="space-y-1">
                       <Link
                         href="/owner/login"
-                        className="flex items-start gap-3 rounded-xl p-2.5 hover:bg-background transition-colors group"
+                        className="flex items-start gap-3 rounded-xl p-2.5 hover:bg-surface-hover transition-colors group"
                       >
                         <div className="w-8 h-8 rounded-lg bg-primary/15 border border-primary/20 flex items-center justify-center shrink-0 text-primary">
                           <Building2 className="w-4 h-4" />
@@ -123,7 +123,7 @@ export default function Navbar() {
                         <div className="flex-1 min-w-0">
                           <div className="text-[13px] font-semibold text-foreground group-hover:text-primary flex items-center justify-between">
                             <span>Restaurant Owner</span>
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary">Admin</span>
+                            <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary">Admin</span>
                           </div>
                           <div className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
                             Billing, menu, outlets, staff &amp; reports
@@ -133,7 +133,7 @@ export default function Navbar() {
 
                       <Link
                         href="/staff/login"
-                        className="flex items-start gap-3 rounded-xl p-2.5 hover:bg-background transition-colors group"
+                        className="flex items-start gap-3 rounded-xl p-2.5 hover:bg-surface-hover transition-colors group"
                       >
                         <div className="w-8 h-8 rounded-lg bg-primary/15 border border-primary/20 flex items-center justify-center shrink-0 text-primary">
                           <UtensilsCrossed className="w-4 h-4" />
@@ -141,7 +141,7 @@ export default function Navbar() {
                         <div className="flex-1 min-w-0">
                           <div className="text-[13px] font-semibold text-foreground group-hover:text-primary flex items-center justify-between">
                             <span>Staff Member</span>
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary">POS / KDS</span>
+                            <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary/15 text-primary">POS / KDS</span>
                           </div>
                           <div className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
                             Fast POS billing, kitchen display &amp; tables
@@ -155,7 +155,7 @@ export default function Navbar() {
             </div>
 
             <Link href="/get-started">
-              <Button size="sm" className="rounded-full bg-primary hover:bg-primary-hover text-white border-0 text-[13px] font-bold h-9 px-5 shadow-sm">
+              <Button size="sm" className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground border-0 text-[13px] font-bold h-9 px-5 shadow-sm">
                 Get Started
               </Button>
             </Link>
@@ -169,7 +169,7 @@ export default function Navbar() {
             </div>
             <InstallAppButton variant="mobile-bar" />
             <button
-              className="rounded-xl p-2.5 text-foreground hover:bg-background transition-colors"
+              className="rounded-xl p-2.5 text-foreground hover:bg-surface-hover transition-colors"
               onClick={() => setOpen(!open)}
               aria-label="Toggle menu"
             >
@@ -206,7 +206,7 @@ export default function Navbar() {
                 className="w-full flex items-center justify-between rounded-2xl border border-border bg-surface p-3.5 text-[14px] font-semibold text-foreground hover:border-primary transition shadow-xs"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-primary/15 border border-primary/20 flex items-center justify-center text-primary">
+                  <div className="w-8 h-8 rounded-lg bg-primary/15 border border-primary/20 flex items-center justify-center text-primary shrink-0">
                     <Building2 className="w-4 h-4" />
                   </div>
                   <div className="text-left">
@@ -222,7 +222,7 @@ export default function Navbar() {
                 className="w-full flex items-center justify-between rounded-2xl border border-border bg-background p-3.5 text-[14px] font-semibold text-foreground hover:border-primary transition shadow-xs"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-primary/15 border border-primary/20 flex items-center justify-center text-primary">
+                  <div className="w-8 h-8 rounded-lg bg-primary/15 border border-primary/20 flex items-center justify-center text-primary shrink-0">
                     <UtensilsCrossed className="w-4 h-4" />
                   </div>
                   <div className="text-left">
@@ -235,7 +235,7 @@ export default function Navbar() {
               <Link
                 href="/get-started"
                 onClick={() => setOpen(false)}
-                className="w-full text-center rounded-full bg-primary py-3 text-[14px] font-bold text-white shadow-sm mt-1"
+                className="w-full text-center rounded-full bg-primary py-3 text-[14px] font-bold text-primary-foreground shadow-sm mt-1"
               >
                 Get Started Free
               </Link>

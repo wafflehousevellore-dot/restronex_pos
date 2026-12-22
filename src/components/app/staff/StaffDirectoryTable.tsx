@@ -90,14 +90,14 @@ interface StaffDirectoryProps {
 }
 
 const ROLE_CONFIG: Record<string, { label: string; icon: any; color: string }> = {
-  OWNER: { label: "Owner", icon: Crown, color: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  HEAD_OFFICE: { label: "Head Office", icon: Crown, color: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  MANAGER: { label: "Manager", icon: Shield, color: "bg-indigo-50 text-indigo-800 border-indigo-200" },
-  CASHIER: { label: "Cashier", icon: CreditCard, color: "bg-amber-50 text-amber-800 border-amber-200" },
-  WAITER: { label: "Waiter", icon: Utensils, color: "bg-teal-50 text-teal-800 border-teal-200" },
-  KITCHEN_STAFF: { label: "Kitchen Chef", icon: ChefHat, color: "bg-rose-50 text-rose-800 border-rose-200" },
-  INVENTORY_MANAGER: { label: "Inventory Mgr", icon: Boxes, color: "bg-purple-50 text-purple-800 border-purple-200" },
-  ACCOUNTANT: { label: "Accountant", icon: CreditCard, color: "bg-sky-50 text-sky-800 border-sky-200" },
+  OWNER: { label: "Owner", icon: Crown, color: "bg-success/10 text-success border-success/30" },
+  HEAD_OFFICE: { label: "Head Office", icon: Crown, color: "bg-success/10 text-success border-success/30" },
+  MANAGER: { label: "Manager", icon: Shield, color: "bg-info/10 text-info border-info/30" },
+  CASHIER: { label: "Cashier", icon: CreditCard, color: "bg-warning/10 text-warning border-warning/30" },
+  WAITER: { label: "Waiter", icon: Utensils, color: "bg-success/10 text-success border-success/30" },
+  KITCHEN_STAFF: { label: "Kitchen Chef", icon: ChefHat, color: "bg-destructive/10 text-destructive border-destructive/30" },
+  INVENTORY_MANAGER: { label: "Inventory Mgr", icon: Boxes, color: "bg-violet/10 text-violet border-violet/30" },
+  ACCOUNTANT: { label: "Accountant", icon: CreditCard, color: "bg-info/10 text-info border-info/30" },
 };
 
 export function StaffDirectoryTable({
@@ -183,29 +183,29 @@ export function StaffDirectoryTable({
   return (
     <div className="space-y-4">
       {/* Search and Filters Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[#E5EBE7] bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#718078]" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <input
             type="text"
             placeholder="Search by name, email, code or phone..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] py-2 pl-9 pr-3 text-xs text-[#172B25] placeholder-[#718078] outline-none transition focus:border-[#16845B] focus:bg-white"
+            className="w-full rounded-lg border border-border bg-surface-secondary py-2 pl-9 pr-3 text-xs text-foreground placeholder-muted-foreground outline-none transition focus:border-primary focus:bg-surface-elevated"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Status Tabs */}
-          <div className="flex items-center rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] p-0.5 text-xs font-semibold">
+          <div className="flex items-center rounded-lg border border-border bg-surface-secondary p-0.5 text-xs font-semibold">
             {(["ALL", "ACTIVE", "SUSPENDED", "INVITED"] as const).map((s) => (
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}
                 className={`rounded-md px-2.5 py-1 text-[11px] transition ${
                   statusFilter === s
-                    ? "bg-white text-[#172B25] shadow-xs"
-                    : "text-[#718078] hover:text-[#172B25]"
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {s === "ALL" && `All (${members.length})`}
@@ -220,7 +220,7 @@ export function StaffDirectoryTable({
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172B25] outline-none hover:bg-[#F2F5F3]"
+            className="rounded-lg border border-border bg-surface-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground outline-none hover:bg-surface-elevated"
           >
             <option value="ALL">All Roles</option>
             <option value="OWNER">Owner</option>
@@ -236,7 +236,7 @@ export function StaffDirectoryTable({
           <select
             value={outletFilter}
             onChange={(e) => setOutletFilter(e.target.value)}
-            className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172B25] outline-none hover:bg-[#F2F5F3]"
+            className="rounded-lg border border-border bg-surface-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground outline-none hover:bg-surface-elevated"
           >
             <option value="ALL">All Outlets</option>
             {outlets.map((o) => (
@@ -250,11 +250,11 @@ export function StaffDirectoryTable({
 
       {/* Main Staff Directory Table */}
       {statusFilter !== "INVITED" && (
-        <div className="overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-xs">
+        <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E5EBE7] bg-[#F8FAF9] text-[11px] font-bold uppercase tracking-wider text-[#718078]">
+                <tr className="border-b border-border bg-surface-secondary text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   <th className="py-3 px-4">Employee</th>
                   <th className="py-3 px-4">Designation & Role</th>
                   <th className="py-3 px-4">Assigned Outlets</th>
@@ -263,10 +263,10 @@ export function StaffDirectoryTable({
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5EBE7] text-xs">
+              <tbody className="divide-y divide-border text-xs">
                 {filteredMembers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-[#718078]">
+                    <td colSpan={6} className="py-12 text-center text-muted-foreground">
                       No staff members match the selected criteria.
                     </td>
                   </tr>
@@ -280,7 +280,7 @@ export function StaffDirectoryTable({
                     const roleInfo = ROLE_CONFIG[member.role] || {
                       label: member.role,
                       icon: Shield,
-                      color: "bg-gray-50 text-gray-800 border-gray-200",
+                      color: "bg-surface-secondary text-foreground border-border",
                     };
                     const RoleIcon = roleInfo.icon;
                     const isSelf = member.userId === currentUserId;
@@ -291,29 +291,29 @@ export function StaffDirectoryTable({
                     const primaryOutletName = member.outlet?.name;
 
                     return (
-                      <tr key={member.id} className="transition hover:bg-[#F8FAF9]">
+                      <tr key={member.id} className="transition hover:bg-surface-elevated">
                         {/* Employee Info */}
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#16845B]/10 font-bold text-[#16845B]">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-bold text-primary">
                               {displayName.slice(0, 2).toUpperCase()}
                             </div>
                             <div>
                               <div className="flex items-center gap-2">
-                                <span className="font-bold text-[#172B25]">{displayName}</span>
+                                <span className="font-bold text-foreground">{displayName}</span>
                                 {isSelf && (
-                                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                                  <span className="rounded bg-success/15 px-1.5 py-0.5 text-[11px] font-bold text-success">
                                     You
                                   </span>
                                 )}
                               </div>
-                              <div className="flex items-center gap-2 text-[11px] text-[#718078]">
+                              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                                 <span className="flex items-center gap-1">
                                   <Mail className="h-3 w-3" />
                                   {member.user.email}
                                 </span>
                                 {displayPhone && (
-                                  <span className="flex items-center gap-1 border-l border-[#E5EBE7] pl-2">
+                                  <span className="flex items-center gap-1 border-l border-border pl-2">
                                     <Phone className="h-3 w-3" />
                                     {displayPhone}
                                   </span>
@@ -327,7 +327,7 @@ export function StaffDirectoryTable({
                         <td className="py-3.5 px-4">
                           <div className="space-y-1">
                             {displayJobTitle ? (
-                              <div className="font-semibold text-[#172B25]">{displayJobTitle}</div>
+                              <div className="font-semibold text-foreground">{displayJobTitle}</div>
                             ) : null}
                             <span
                               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${roleInfo.color}`}
@@ -336,7 +336,7 @@ export function StaffDirectoryTable({
                               {roleInfo.label}
                             </span>
                             {displayCode && (
-                              <div className="text-[10px] font-mono text-[#718078]">ID: {displayCode}</div>
+                              <div className="text-[11px] font-mono text-muted-foreground">ID: {displayCode}</div>
                             )}
                           </div>
                         </td>
@@ -345,14 +345,14 @@ export function StaffDirectoryTable({
                         <td className="py-3.5 px-4">
                           <div className="space-y-1">
                             {isOwnerRole ? (
-                              <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                              <span className="inline-flex items-center gap-1 rounded bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
                                 <Building2 className="h-3 w-3" /> All Outlets
                               </span>
                             ) : (
                               <div className="flex flex-wrap gap-1">
                                 {primaryOutletName && (
-                                  <span className="inline-flex items-center gap-1 rounded border border-[#E5EBE7] bg-[#F8FAF9] px-2 py-0.5 text-[11px] font-semibold text-[#172B25]">
-                                    <Building2 className="h-3 w-3 text-[#16845B]" />
+                                  <span className="inline-flex items-center gap-1 rounded border border-border bg-surface-secondary px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                                    <Building2 className="h-3 w-3 text-primary" />
                                     {primaryOutletName} (Primary)
                                   </span>
                                 )}
@@ -361,13 +361,13 @@ export function StaffDirectoryTable({
                                   .map((name, i) => (
                                     <span
                                       key={i}
-                                      className="rounded border border-[#E5EBE7] bg-white px-1.5 py-0.5 text-[10px] text-[#55655D]"
+                                      className="rounded border border-border bg-surface px-1.5 py-0.5 text-[11px] text-muted-foreground"
                                     >
                                       {name}
                                     </span>
                                   ))}
                                 {!primaryOutletName && multiOutlets.length === 0 && (
-                                  <span className="text-[11px] text-[#718078] italic">Unassigned</span>
+                                  <span className="text-[11px] text-muted-foreground italic">Unassigned</span>
                                 )}
                               </div>
                             )}
@@ -377,18 +377,18 @@ export function StaffDirectoryTable({
                         {/* Status */}
                         <td className="py-3.5 px-4">
                           {member.status === "ACTIVE" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-[11px] font-bold text-success border border-success/30">
                               <CheckCircle2 className="h-3 w-3" /> Active
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 border border-rose-200">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-0.5 text-[11px] font-bold text-destructive border border-destructive/30">
                               <Ban className="h-3 w-3" /> Suspended
                             </span>
                           )}
                         </td>
 
                         {/* Joined Date */}
-                        <td className="py-3.5 px-4 text-[#718078]">
+                        <td className="py-3.5 px-4 text-muted-foreground">
                           {new Date(member.createdAt).toLocaleDateString("en-IN", {
                             day: "numeric",
                             month: "short",
@@ -401,7 +401,7 @@ export function StaffDirectoryTable({
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => onViewProfile(member)}
-                              className="rounded-lg p-1.5 text-[#718078] hover:bg-[#F2F5F3] hover:text-[#172B25]"
+                              className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground"
                               title="View Full Profile"
                             >
                               <Eye className="h-4 w-4" />
@@ -410,7 +410,7 @@ export function StaffDirectoryTable({
                             {isOwnerOrManager && (
                               <button
                                 onClick={() => onEditMember(member)}
-                                className="rounded-lg p-1.5 text-[#718078] hover:bg-[#F2F5F3] hover:text-[#172B25]"
+                                className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground"
                                 title="Edit Assignments & Permissions"
                               >
                                 <Edit2 className="h-4 w-4" />
@@ -422,8 +422,8 @@ export function StaffDirectoryTable({
                                 onClick={() => onToggleStatus(member.id, member.status, displayName)}
                                 className={`rounded-lg p-1.5 ${
                                   member.status === "ACTIVE"
-                                    ? "text-amber-600 hover:bg-amber-50"
-                                    : "text-emerald-600 hover:bg-emerald-50"
+                                    ? "text-warning hover:bg-warning/18"
+                                    : "text-success hover:bg-success/18"
                                 }`}
                                 title={member.status === "ACTIVE" ? "Suspend Access" : "Reactivate Access"}
                               >
@@ -438,7 +438,7 @@ export function StaffDirectoryTable({
                             {isOwnerOrManager && !isSelf && !isOwnerRole && (
                               <button
                                 onClick={() => onRemoveMember(member.id, displayName)}
-                                className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                                className="rounded-lg p-1.5 text-destructive hover:bg-destructive/18"
                                 title="Remove Staff Member"
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -458,15 +458,15 @@ export function StaffDirectoryTable({
 
       {/* Pending Invitations Section */}
       {(statusFilter === "ALL" || statusFilter === "INVITED") && (
-        <div className="overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-xs">
-          <div className="flex items-center justify-between border-b border-[#E5EBE7] bg-[#F8FAF9] px-4 py-3">
+        <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
+          <div className="flex items-center justify-between border-b border-border bg-surface-secondary px-4 py-3">
             <div className="flex items-center gap-2">
-              <Mail className="h-4 w-4 text-[#16845B]" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#172B25]">
+              <Mail className="h-4 w-4 text-primary" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
                 Pending Staff Invitations ({filteredInvitations.length})
               </h3>
             </div>
-            <span className="text-[11px] text-[#718078]">
+            <span className="text-[11px] text-muted-foreground">
               Invitations expire automatically after 7 days
             </span>
           </div>
@@ -474,7 +474,7 @@ export function StaffDirectoryTable({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E5EBE7] bg-[#F8FAF9]/50 text-[11px] font-bold uppercase tracking-wider text-[#718078]">
+                <tr className="border-b border-border bg-surface-secondary text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   <th className="py-2.5 px-4">Invited Email</th>
                   <th className="py-2.5 px-4">Assigned Role</th>
                   <th className="py-2.5 px-4">Assigned Outlet</th>
@@ -482,10 +482,10 @@ export function StaffDirectoryTable({
                   <th className="py-2.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5EBE7] text-xs">
+              <tbody className="divide-y divide-border text-xs">
                 {filteredInvitations.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-[#718078]">
+                    <td colSpan={5} className="py-6 text-center text-muted-foreground">
                       No pending invitations currently active.
                     </td>
                   </tr>
@@ -493,7 +493,7 @@ export function StaffDirectoryTable({
                   filteredInvitations.map((inv) => {
                     const roleInfo = ROLE_CONFIG[inv.role] || {
                       label: inv.role,
-                      color: "bg-gray-50 text-gray-800 border-gray-200",
+                      color: "bg-surface-secondary text-foreground border-border",
                     };
                     const expiryDate = new Date(inv.expiresAt);
                     const daysRemaining = Math.max(
@@ -502,28 +502,28 @@ export function StaffDirectoryTable({
                     );
 
                     return (
-                      <tr key={inv.id} className="transition hover:bg-[#F8FAF9]">
-                        <td className="py-3 px-4 font-semibold text-[#172B25]">
+                      <tr key={inv.id} className="transition hover:bg-surface-elevated">
+                        <td className="py-3 px-4 font-semibold text-foreground">
                           <div className="flex items-center gap-2">
                             <span>{inv.email}</span>
                             {inv.fullName && (
-                              <span className="text-[#718078] text-[11px]">({inv.fullName})</span>
+                              <span className="text-muted-foreground text-[11px]">({inv.fullName})</span>
                             )}
                           </div>
                         </td>
                         <td className="py-3 px-4">
                           <span
-                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${roleInfo.color}`}
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold ${roleInfo.color}`}
                           >
                             {roleInfo.label}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-[#718078]">
+                        <td className="py-3 px-4 text-muted-foreground">
                           {inv.outlet?.name || "All Outlets"}
                         </td>
-                        <td className="py-3 px-4 text-[#718078]">
+                        <td className="py-3 px-4 text-muted-foreground">
                           <span className="inline-flex items-center gap-1 font-mono text-[11px]">
-                            <Clock className="h-3 w-3 text-amber-600" />
+                            <Clock className="h-3 w-3 text-warning" />
                             {daysRemaining} day{daysRemaining !== 1 ? "s" : ""} left
                           </span>
                         </td>
@@ -534,17 +534,17 @@ export function StaffDirectoryTable({
                                 type="button"
                                 onClick={() => void copyInviteLink(inv)}
                                 disabled={copyingId === inv.id}
-                                className="flex items-center gap-1 rounded border border-[#E5EBE7] bg-white px-2 py-1 text-[11px] font-semibold text-[#172B25] hover:bg-[#F2F5F3] disabled:opacity-50"
+                                className="flex items-center gap-1 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-surface-hover disabled:opacity-50"
                                 title="Copy invitation link"
                               >
                                 {copiedId === inv.id ? (
                                   <>
-                                    <Check className="h-3 w-3 text-emerald-600" />
-                                    <span className="text-emerald-700">Copied!</span>
+                                    <Check className="h-3 w-3 text-success" />
+                                    <span className="text-success">Copied!</span>
                                   </>
                                 ) : (
                                   <>
-                                    <Copy className="h-3 w-3 text-[#718078]" />
+                                    <Copy className="h-3 w-3 text-muted-foreground" />
                                     <span>{copyingId === inv.id ? "Copying..." : "Copy Link"}</span>
                                   </>
                                 )}
@@ -554,16 +554,16 @@ export function StaffDirectoryTable({
                             <button
                               onClick={() => onResendInvite(inv.id, inv.email)}
                               disabled={resendingId === inv.id}
-                              className="flex items-center gap-1 rounded border border-[#E5EBE7] bg-white px-2 py-1 text-[11px] font-semibold text-[#172B25] hover:bg-[#F2F5F3] disabled:opacity-50"
+                              className="flex items-center gap-1 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-surface-hover disabled:opacity-50"
                               title="Resend invitation email"
                             >
-                              <RotateCw className={`h-3 w-3 text-[#16845B] ${resendingId === inv.id ? "animate-spin" : ""}`} />
+                              <RotateCw className={`h-3 w-3 text-primary ${resendingId === inv.id ? "animate-spin" : ""}`} />
                               <span>Resend</span>
                             </button>
 
                             <button
                               onClick={() => onRevokeInvite(inv.id, inv.email)}
-                              className="rounded p-1 text-rose-600 hover:bg-rose-50"
+                              className="rounded p-1 text-destructive hover:bg-destructive/18"
                               title="Revoke invitation"
                             >
                               <Trash2 className="h-3.5 w-3.5" />

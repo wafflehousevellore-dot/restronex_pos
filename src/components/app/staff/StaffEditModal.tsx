@@ -136,19 +136,19 @@ export function StaffEditModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-      <div className="relative flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border border-[#E5EBE7] bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+      <div className="relative flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border border-border bg-surface shadow-2xl">
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-[#E5EBE7] px-6 py-4">
+        <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <div className="flex items-center gap-2">
-            <Edit2 className="h-5 w-5 text-[#16845B]" />
-            <h2 className="text-base font-bold text-[#172B25]">
+            <Edit2 className="h-5 w-5 text-primary" />
+            <h2 className="text-base font-bold text-foreground">
               Edit Staff Profile & Assignments
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#718078] hover:bg-[#F2F5F3] hover:text-[#172B25]"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground"
           >
             <X className="h-5 w-5" />
           </button>
@@ -158,7 +158,7 @@ export function StaffEditModal({
         <div className="flex-1 overflow-y-auto p-6">
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             {errorMsg && (
-              <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-rose-700 font-semibold">
+              <div className="rounded-lg bg-destructive/10 border border-destructive/30 p-3 text-destructive font-semibold">
                 {errorMsg}
               </div>
             )}
@@ -166,65 +166,65 @@ export function StaffEditModal({
             {/* Basic Info */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">Full Name</label>
+                <label className="font-semibold text-foreground">Full Name</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 outline-none focus:border-primary"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">Email (Clerk Account)</label>
+                <label className="font-semibold text-foreground">Email (Clerk Account)</label>
                 <input
                   type="email"
                   disabled
                   value={member.user.email}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] p-2.5 text-[#718078] cursor-not-allowed"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 text-muted-foreground cursor-not-allowed"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">Phone Number</label>
+                <label className="font-semibold text-foreground">Phone Number</label>
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 outline-none focus:border-primary"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">Employee Code</label>
+                <label className="font-semibold text-foreground">Employee Code</label>
                 <input
                   type="text"
                   value={employeeCode}
                   onChange={(e) => setEmployeeCode(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 outline-none focus:border-primary"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-[#172B25]">Designation / Title</label>
+                <label className="font-semibold text-foreground">Designation / Title</label>
                 <input
                   type="text"
                   value={jobTitle}
                   onChange={(e) => setJobTitle(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 outline-none focus:border-[#16845B]"
+                  className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 outline-none focus:border-primary"
                 />
               </div>
             </div>
 
             {/* Role Selection */}
             <div className="space-y-1">
-              <label className="font-semibold text-[#172B25]">Staff Role</label>
+              <label className="font-semibold text-foreground">Staff Role</label>
               <select
                 value={role}
                 onChange={(e) => handleRoleChange(e.target.value)}
-                className="w-full rounded-lg border border-[#E5EBE7] bg-white p-2.5 font-semibold text-[#172B25] outline-none focus:border-[#16845B]"
+                className="w-full rounded-lg border border-border bg-surface-secondary p-2.5 font-semibold text-foreground outline-none focus:border-primary"
               >
                 <option value="CASHIER">Cashier (POS Register & Billing)</option>
                 <option value="WAITER">Waiter (Tableside Order Taking & KOT)</option>
@@ -237,19 +237,19 @@ export function StaffEditModal({
             </div>
 
             {/* Outlet Assignments */}
-            <div className="space-y-2 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] p-3">
-              <div className="font-semibold text-[#172B25] flex items-center gap-1.5">
-                <Building2 className="h-4 w-4 text-[#16845B]" />
+            <div className="space-y-2 rounded-xl border border-border bg-surface-secondary p-3">
+              <div className="font-semibold text-foreground flex items-center gap-1.5">
+                <Building2 className="h-4 w-4 text-primary" />
                 <span>Outlet Assignments</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label className="text-[11px] text-[#718078]">Primary Outlet</label>
+                  <label className="text-[11px] text-muted-foreground">Primary Outlet</label>
                   <select
                     value={primaryOutletId}
                     onChange={(e) => setPrimaryOutletId(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#E5EBE7] bg-white p-2 text-xs text-[#172B25]"
+                    className="mt-1 w-full rounded-lg border border-border bg-surface-secondary p-2 text-xs text-foreground"
                   >
                     <option value="">All Outlets / Unassigned</option>
                     {outlets.map((o) => (
@@ -261,18 +261,18 @@ export function StaffEditModal({
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-[#718078]">Multi-Outlet Workspaces</label>
+                  <label className="text-[11px] text-muted-foreground">Multi-Outlet Workspaces</label>
                   <div className="mt-1 flex flex-wrap gap-2 max-h-24 overflow-y-auto">
                     {outlets.map((o) => (
                       <label
                         key={o.id}
-                        className="flex items-center gap-1.5 rounded border border-[#E5EBE7] bg-white px-2 py-1 text-[11px] cursor-pointer"
+                        className="flex items-center gap-1.5 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px] cursor-pointer"
                       >
                         <input
                           type="checkbox"
                           checked={selectedOutletIds.includes(o.id)}
                           onChange={() => handleOutletToggle(o.id)}
-                          className="h-3 w-3 text-[#16845B]"
+                          className="h-3 w-3 text-primary"
                         />
                         <span>{o.name}</span>
                       </label>
@@ -283,19 +283,19 @@ export function StaffEditModal({
             </div>
 
             {/* Custom Permissions Accordion */}
-            <div className="rounded-xl border border-[#E5EBE7] p-3 space-y-2">
-              <label className="flex items-center gap-2 font-semibold text-[#172B25] cursor-pointer">
+            <div className="rounded-xl border border-border p-3 space-y-2">
+              <label className="flex items-center gap-2 font-semibold text-foreground cursor-pointer">
                 <input
                   type="checkbox"
                   checked={customizePermissions}
                   onChange={(e) => setCustomizePermissions(e.target.checked)}
-                  className="h-3.5 w-3.5 text-[#16845B]"
+                  className="h-3.5 w-3.5 text-primary"
                 />
                 <span>Override & Customize Granular Permissions</span>
               </label>
 
               {customizePermissions && (
-                <div className="pt-2 space-y-2 divide-y divide-[#E5EBE7]">
+                <div className="pt-2 space-y-2 divide-y divide-border">
                   {Object.entries(PERMISSION_GROUPS).map(([groupKey, group]) => {
                     const isExpanded = expandedGroup === groupKey;
                     const countGranted = group.permissions.filter((p) =>
@@ -307,18 +307,18 @@ export function StaffEditModal({
                         <button
                           type="button"
                           onClick={() => setExpandedGroup(isExpanded ? null : groupKey)}
-                          className="flex w-full items-center justify-between text-left font-semibold text-[#172B25]"
+                          className="flex w-full items-center justify-between text-left font-semibold text-foreground"
                         >
                           <span>
                             {group.label}{" "}
-                            <span className="text-[11px] text-[#718078] font-normal">
+                            <span className="text-[11px] text-muted-foreground font-normal">
                               ({countGranted}/{group.permissions.length} granted)
                             </span>
                           </span>
                           {isExpanded ? (
-                            <ChevronUp className="h-3.5 w-3.5 text-[#718078]" />
+                            <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
                           ) : (
-                            <ChevronDown className="h-3.5 w-3.5 text-[#718078]" />
+                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                           )}
                         </button>
 
@@ -329,19 +329,19 @@ export function StaffEditModal({
                               return (
                                 <label
                                   key={p.key}
-                                  className="flex items-start gap-2 p-1 rounded hover:bg-[#F8FAF9] cursor-pointer"
+                                  className="flex items-start gap-2 p-1 rounded hover:bg-surface-hover cursor-pointer"
                                 >
                                   <input
                                     type="checkbox"
                                     checked={isChecked}
                                     onChange={() => togglePermission(p.key)}
-                                    className="mt-0.5 h-3 w-3 text-[#16845B]"
+                                    className="mt-0.5 h-3 w-3 text-primary"
                                   />
                                   <div>
-                                    <div className="font-semibold text-[#172B25] text-[11px]">
+                                    <div className="font-semibold text-foreground text-[11px]">
                                       {p.label}
                                     </div>
-                                    <div className="text-[10px] text-[#718078]">
+                                    <div className="text-[11px] text-muted-foreground">
                                       {p.description}
                                     </div>
                                   </div>
@@ -362,7 +362,7 @@ export function StaffEditModal({
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-[#16845B] py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#116B49] disabled:opacity-50"
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary-hover disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>{submitting ? "Saving..." : "Save Staff Changes"}</span>
@@ -370,7 +370,7 @@ export function StaffEditModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-[#E5EBE7] bg-white px-4 py-2.5 font-semibold text-[#172B25] hover:bg-[#F2F5F3]"
+                className="rounded-lg border border-border bg-surface-elevated px-4 py-2.5 font-semibold text-foreground hover:bg-surface-hover"
               >
                 Cancel
               </button>

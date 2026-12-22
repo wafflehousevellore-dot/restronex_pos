@@ -60,8 +60,8 @@ export function IngredientsTable({
           {[
             { id: "ALL", label: "All Items", count: items.length },
             { id: "HEALTHY", label: "Healthy Stock", count: items.filter((i) => !i.isLowStock && !i.isOutOfStock).length },
-            { id: "LOW", label: "Low Stock Alert", count: items.filter((i) => i.isLowStock).length, color: "text-amber-600 dark:text-amber-400 bg-amber-500/12" },
-            { id: "OUT", label: "Out of Stock", count: items.filter((i) => i.isOutOfStock).length, color: "text-red-600 dark:text-red-400 bg-red-500/12" },
+            { id: "LOW", label: "Low Stock Alert", count: items.filter((i) => i.isLowStock).length, color: "text-warning bg-warning/12" },
+            { id: "OUT", label: "Out of Stock", count: items.filter((i) => i.isOutOfStock).length, color: "text-destructive bg-destructive/12" },
           ].map((st) => (
             <button
               key={st.id}
@@ -75,8 +75,8 @@ export function IngredientsTable({
             >
               <span>{st.label}</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                  statusFilter === st.id ? "bg-surface/20 text-white" : st.color || "bg-surface-secondary text-foreground"
+                className={`text-[11px] px-1.5 py-0.2 rounded-full ${
+                  statusFilter === st.id ? "bg-surface/20 text-foreground" : st.color || "bg-surface-secondary text-foreground"
                 }`}
               >
                 {st.count}
@@ -93,14 +93,14 @@ export function IngredientsTable({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search raw material or unit..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-surface-secondary border border-border text-foreground placeholder-[#718078] focus:outline-none focus:border-primary transition"
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-surface-secondary border border-border text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary transition"
           />
         </div>
       </div>
 
       {/* Table */}
       {filteredItems.length === 0 ? (
-        <div className="bg-surface rounded-3xl p-12 text-center border border-border shadow-xs max-w-md mx-auto">
+        <div className="bg-surface rounded-2xl p-12 text-center border border-border shadow-xs max-w-md mx-auto">
           <Boxes className="h-10 w-10 text-muted-foreground opacity-30 mx-auto mb-2" />
           <h3 className="text-sm font-bold text-foreground">No Ingredients Found</h3>
           <p className="text-xs text-muted-foreground mt-1">
@@ -110,7 +110,7 @@ export function IngredientsTable({
       ) : (
         <div className="bg-surface rounded-2xl border border-border overflow-hidden shadow-xs">
           {/* Mobile Card View (<md) */}
-          <div className="md:hidden divide-y divide-[#E5EBE7]">
+          <div className="md:hidden divide-y divide-border">
             {filteredItems.map((item) => {
               const stock = item.currentStock;
               const threshold = item.lowStockThreshold || 5;
@@ -129,15 +129,15 @@ export function IngredientsTable({
                       </div>
                     </div>
                     {isOut ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-[var(--destructive-text)] bg-destructive/12 border border-destructive/25 px-2.5 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase text-[var(--destructive-text)] bg-destructive/12 border border-destructive/25 px-2.5 py-0.5 rounded-full">
                         Out of Stock
                       </span>
                     ) : isLow ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-[var(--warning-text)] bg-warning/14 border border-warning/30 px-2.5 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase text-[var(--warning-text)] bg-warning/14 border border-warning/30 px-2.5 py-0.5 rounded-full">
                         Low Stock
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-[var(--success-text)] bg-success/12 border border-success/25 px-2.5 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase text-[var(--success-text)] bg-success/12 border border-success/25 px-2.5 py-0.5 rounded-full">
                         Optimal
                       </span>
                     )}
@@ -156,7 +156,7 @@ export function IngredientsTable({
                     <div className="w-full bg-surface-secondary rounded-full h-1.5 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
-                          isOut ? "bg-red-500" : isLow ? "bg-amber-500" : "bg-primary"
+                          isOut ? "bg-destructive" : isLow ? "bg-warning" : "bg-success"
                         }`}
                         style={{ width: `${Math.max(5, pct)}%` }}
                       />
@@ -179,14 +179,14 @@ export function IngredientsTable({
                       <button
                         type="button"
                         onClick={() => onQuickWaste(item)}
-                        className="px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400 hover:bg-amber-100 transition shadow-2xs"
+                        className="px-2.5 py-1 text-xs font-bold rounded-lg bg-warning/12 text-warning hover:bg-warning/23 transition shadow-2xs"
                       >
                         Waste
                       </button>
                       <button
                         type="button"
                         onClick={() => onEditItem(item)}
-                        className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-surface-secondary transition shadow-2xs"
+                        className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-surface-hover transition shadow-2xs"
                         title="Edit Ingredient"
                       >
                         <Edit2 className="h-3.5 w-3.5" />
@@ -201,7 +201,7 @@ export function IngredientsTable({
           {/* Desktop Table View */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase text-[10px] font-black tracking-wider">
+              <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase text-[11px] font-black tracking-wider">
                 <tr>
                   <th className="py-3 px-4">Raw Ingredient</th>
                   <th className="py-3 px-4">Stock Level</th>
@@ -213,7 +213,7 @@ export function IngredientsTable({
                   <th className="py-3 px-4 text-right">Quick Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5EBE7]">
+              <tbody className="divide-y divide-border">
                 {filteredItems.map((item) => {
                   const stock = item.currentStock;
                   const threshold = item.lowStockThreshold || 5;
@@ -242,7 +242,7 @@ export function IngredientsTable({
                         <div className="w-full bg-surface-secondary rounded-full h-1.5 overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-300 ${
-                              isOut ? "bg-red-500" : isLow ? "bg-amber-500" : "bg-primary"
+                              isOut ? "bg-destructive" : isLow ? "bg-warning" : "bg-success"
                             }`}
                             style={{ width: `${Math.max(5, pct)}%` }}
                           />
@@ -251,18 +251,18 @@ export function IngredientsTable({
 
                       <td className="py-3.5 px-4">
                         {isOut ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-red-600 dark:text-red-400 bg-red-100 px-2.5 py-0.5 rounded-full">
-                            <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
+                          <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-destructive bg-destructive/15 px-2.5 py-0.5 rounded-full">
+                            <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
                             Out of Stock
                           </span>
                         ) : isLow ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400 bg-amber-100 px-2.5 py-0.5 rounded-full">
-                            <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse" />
+                          <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-warning bg-warning/15 px-2.5 py-0.5 rounded-full">
+                            <span className="h-1.5 w-1.5 rounded-full bg-warning animate-pulse" />
                             Low Stock
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-100 px-2.5 py-0.5 rounded-full">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                          <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-success bg-success/15 px-2.5 py-0.5 rounded-full">
+                            <span className="h-1.5 w-1.5 rounded-full bg-success" />
                             Optimal
                           </span>
                         )}
@@ -281,7 +281,7 @@ export function IngredientsTable({
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span className="font-black text-primary">{formatINR(assetValue)}</span>
+                        <span className="font-black text-foreground">{formatINR(assetValue)}</span>
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -327,7 +327,7 @@ export function IngredientsTable({
                           <button
                             type="button"
                             onClick={() => onDeleteItem(item.id)}
-                            className="p-1.5 hover:bg-red-500/12 text-gray-400 hover:text-red-600 rounded-lg transition cursor-pointer"
+                            className="p-1.5 hover:bg-destructive/12 text-muted-foreground hover:text-destructive rounded-lg transition cursor-pointer"
                             title="Delete Ingredient"
                           >
                             <Trash2 className="h-3.5 w-3.5" />

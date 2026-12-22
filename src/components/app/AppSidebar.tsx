@@ -165,15 +165,16 @@ export function AppSidebar({
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs lg:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-xs lg:hidden transition-opacity"
           onClick={onCloseMobile}
         />
       )}
 
       {/* Sidebar Aside */}
       <aside
+        data-rail
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex flex-col border-r border-white/10 bg-sidebar text-sidebar-foreground transition-all duration-300 shadow-3d-md",
+          "fixed inset-y-0 left-0 z-40 flex flex-col border-r border-white/10 bg-sidebar text-sidebar-foreground transition-[width,transform] duration-200",
           collapsed ? "w-[72px]" : "w-[260px]",
           mobileOpen ? "translate-x-0 !w-[280px]" : "-translate-x-full lg:translate-x-0"
         )}
@@ -214,13 +215,13 @@ export function AppSidebar({
 
         {/* Outlet & Business Info Badge (When Expanded) */}
         {!collapsed && tenant && (
-          <div className="p-3 border-b border-white/10 bg-black/15 shrink-0">
-            <div className="rounded-xl bg-white/8 border border-white/10 p-2.5 shadow-3d-sm">
+          <div className="p-3 border-b border-white/10 shrink-0">
+            <div className="rounded-xl bg-white/8 border border-white/10 p-2.5">
               <div className="flex items-center justify-between gap-1">
                 <span className="text-xs font-bold text-sidebar-foreground truncate">
                   {tenant.name}
                 </span>
-                <span className="rounded-full bg-accent/20 border border-accent/35 px-2 py-0.5 text-[9px] font-bold text-accent">
+                <span className="rounded-full bg-accent/20 border border-accent/35 px-2 py-0.5 text-[11px] font-bold text-accent">
                   LIVE
                 </span>
               </div>
@@ -246,7 +247,7 @@ export function AppSidebar({
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.id)}
-                    className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold tracking-wider uppercase text-sidebar-foreground/55 hover:text-sidebar-foreground transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+                    className="w-full flex items-center justify-between px-2.5 py-1 text-xs font-semibold text-sidebar-foreground/60 hover:text-sidebar-foreground transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
                   >
                     <span>{group.title}</span>
                     <span className="text-sidebar-foreground/55">
@@ -273,13 +274,13 @@ export function AppSidebar({
                           onClick={onCloseMobile}
                           title={collapsed ? item.label : undefined}
                           className={cn(
-                            "flex items-center rounded-xl text-xs font-semibold transition-all group relative min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                            "flex items-center rounded-xl text-[13px] font-medium transition-colors group relative min-h-[42px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                             collapsed
                               ? "justify-center p-2.5"
                               : "gap-2.5 px-3 py-2",
                             active
-                              ? "bg-white/12 text-white font-bold border border-white/15 shadow-3d-sm"
-                              : "text-sidebar-foreground/75 hover:bg-white/8 hover:text-white"
+                              ? "bg-primary/16 text-white font-bold before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-primary"
+                              : "text-sidebar-foreground/75 hover:bg-white/8 hover:text-foreground"
                           )}
                         >
                           <Icon
@@ -287,7 +288,7 @@ export function AppSidebar({
                               "h-4 w-4 shrink-0 transition-colors",
                               active
                                 ? "text-primary"
-                                : "text-sidebar-foreground/65 group-hover:text-white"
+                                : "text-sidebar-foreground/65 group-hover:text-foreground"
                             )}
                           />
 
@@ -295,7 +296,7 @@ export function AppSidebar({
                             <>
                               <span className="truncate flex-1">{item.label}</span>
                               {item.badge && (
-                                <span className="rounded-full bg-primary/20 border border-primary/30 px-1.5 py-0.5 text-[9px] font-bold text-primary">
+                                <span className="rounded-md bg-white/8 px-1.5 py-0.5 text-[11px] font-semibold text-sidebar-foreground/75">
                                   {item.badge}
                                 </span>
                               )}

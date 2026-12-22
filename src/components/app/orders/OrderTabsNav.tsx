@@ -18,17 +18,17 @@ export function OrderTabsNav({
 }: OrderTabsNavProps) {
   const tabs = [
     { id: "ALL", label: "All Orders", count: metrics.total },
-    { id: "NEW", label: "New", count: metrics.new, badgeColor: "bg-amber-100 text-amber-800" },
-    { id: "ACCEPTED", label: "Accepted", count: metrics.accepted, badgeColor: "bg-blue-100 text-blue-800" },
-    { id: "PREPARING", label: "Preparing", count: metrics.preparing, badgeColor: "bg-purple-100 text-purple-800" },
-    { id: "READY", label: "Ready", count: metrics.ready, badgeColor: "bg-emerald-100 text-emerald-800" },
-    { id: "COMPLETED", label: "Completed", count: metrics.completed, badgeColor: "bg-slate-100 text-slate-700" },
-    { id: "CANCELLED", label: "Cancelled", count: metrics.cancelled, badgeColor: "bg-rose-100 text-rose-800" },
-    { id: "HELD", label: "Held Orders", count: heldOrdersCount, badgeColor: "bg-amber-100 text-amber-900 border border-amber-300" },
+    { id: "NEW", label: "New", count: metrics.new, badgeColor: "bg-warning/15 text-warning" },
+    { id: "ACCEPTED", label: "Accepted", count: metrics.accepted, badgeColor: "bg-info/15 text-info" },
+    { id: "PREPARING", label: "Preparing", count: metrics.preparing, badgeColor: "bg-violet/15 text-violet" },
+    { id: "READY", label: "Ready", count: metrics.ready, badgeColor: "bg-success/15 text-success" },
+    { id: "COMPLETED", label: "Completed", count: metrics.completed, badgeColor: "bg-surface-secondary text-foreground" },
+    { id: "CANCELLED", label: "Cancelled", count: metrics.cancelled, badgeColor: "bg-destructive/15 text-destructive" },
+    { id: "HELD", label: "Held Orders", count: heldOrdersCount, badgeColor: "bg-warning/15 text-warning border border-warning/30" },
   ];
 
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-slate-200 pb-2">
+    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-border pb-2">
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
 
@@ -39,16 +39,16 @@ export function OrderTabsNav({
             onClick={() => onTabChange(tab.id)}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
               isActive
-                ? "bg-[#16845B] text-white shadow-xs"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground hover:bg-surface-elevated"
             }`}
           >
             <span>{tab.label}</span>
             <span
-              className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+              className={`text-[11px] font-bold px-1.5 py-0.2 rounded-full ${
                 isActive
-                  ? "bg-white/25 text-white"
-                  : tab.badgeColor || "bg-slate-200 text-slate-700"
+                  ? "bg-white/30 text-primary-foreground"
+                  : tab.badgeColor || "bg-surface-elevated text-foreground"
               }`}
             >
               {tab.count}

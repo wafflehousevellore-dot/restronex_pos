@@ -237,30 +237,30 @@ export function ProductFormModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4">
       <div
-        className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-2xl bg-surface rounded-2xl shadow-2xl border border-border overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50">
+        <div className="p-4 border-b border-border flex items-center justify-between shrink-0 bg-surface-secondary">
           <div className="flex items-center gap-2">
-            <Utensils className="w-5 h-5 text-[#16845B]" />
-            <span className="font-black text-sm text-slate-900">
+            <Utensils className="w-5 h-5 text-primary" />
+            <span className="font-black text-sm text-foreground">
               {product ? `Edit Product: ${product.name}` : "Create New Menu Product"}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/50"
+            className="p-1 rounded-lg text-muted-foreground hover:text-muted-foreground hover:bg-surface-hover"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-1 px-4 pt-2 border-b border-slate-200 bg-white shrink-0 overflow-x-auto">
+        <div className="flex items-center gap-1 px-4 pt-2 border-b border-border bg-surface shrink-0 overflow-x-auto">
           {[
             { id: "GENERAL", label: "General Info", icon: Tag },
             { id: "PRICING", label: "Pricing & Variants", icon: DollarSign },
@@ -276,8 +276,8 @@ export function ProductFormModal({
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 whitespace-nowrap transition cursor-pointer ${
                   isCurrent
-                    ? "border-[#16845B] text-[#16845B]"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -290,8 +290,8 @@ export function ProductFormModal({
         {/* Scrollable Form Content */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-destructive" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -301,8 +301,8 @@ export function ProductFormModal({
             <div className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="font-bold text-slate-700 block mb-1">
-                    Product Name <span className="text-rose-500">*</span>
+                  <label className="font-bold text-foreground block mb-1">
+                    Product Name <span className="text-destructive">*</span>
                   </label>
                   <input
                     type="text"
@@ -310,18 +310,18 @@ export function ProductFormModal({
                     placeholder="e.g. Paneer Butter Masala, Belgian Waffle..."
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full p-2 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#16845B]"
+                    className="w-full p-2 border border-border rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    Category <span className="text-rose-500">*</span>
+                  <label className="font-bold text-foreground block mb-1">
+                    Category <span className="text-destructive">*</span>
                   </label>
                   <select
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full p-2 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#16845B] bg-white cursor-pointer"
+                    className="w-full p-2 border border-border rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary bg-surface-secondary cursor-pointer"
                   >
                     <option value="">Select a category...</option>
                     {categories.map((c) => (
@@ -333,18 +333,18 @@ export function ProductFormModal({
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Food Classification</label>
+                  <label className="font-bold text-foreground block mb-1">Food Classification</label>
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => setIsVeg(true)}
                       className={`flex-1 flex items-center justify-center gap-1.5 p-2 rounded-lg border font-bold text-xs transition ${
                         isVeg
-                          ? "bg-emerald-50 border-emerald-500 text-emerald-800"
-                          : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                          ? "bg-success/10 border-success text-success"
+                          : "border-border text-muted-foreground hover:bg-surface-elevated"
                       }`}
                     >
-                      <Leaf className="w-3.5 h-3.5 text-emerald-600" />
+                      <Leaf className="w-3.5 h-3.5 text-success" />
                       Pure Veg
                     </button>
                     <button
@@ -352,53 +352,53 @@ export function ProductFormModal({
                       onClick={() => setIsVeg(false)}
                       className={`flex-1 flex items-center justify-center gap-1.5 p-2 rounded-lg border font-bold text-xs transition ${
                         !isVeg
-                          ? "bg-rose-50 border-rose-500 text-rose-800"
-                          : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                          ? "bg-destructive/10 border-destructive text-destructive"
+                          : "border-border text-muted-foreground hover:bg-surface-elevated"
                       }`}
                     >
-                      <Beef className="w-3.5 h-3.5 text-rose-600" />
+                      <Beef className="w-3.5 h-3.5 text-destructive" />
                       Non-Veg
                     </button>
                   </div>
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">SKU / Barcode</label>
+                  <label className="font-bold text-foreground block mb-1">SKU / Barcode</label>
                   <input
                     type="text"
                     placeholder="e.g. BEV-001, PIZ-MED-04"
                     value={sku}
                     onChange={(e) => setSku(e.target.value)}
-                    className="w-full p-2 border border-slate-200 rounded-lg text-xs font-mono focus:outline-none focus:ring-1 focus:ring-[#16845B]"
+                    className="w-full p-2 border border-border rounded-lg text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Est. Prep Time (mins)</label>
+                  <label className="font-bold text-foreground block mb-1">Est. Prep Time (mins)</label>
                   <input
                     type="number"
                     min="1"
                     value={prepTimeMin}
                     onChange={(e) => setPrepTimeMin(e.target.value)}
-                    className="w-full p-2 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#16845B]"
+                    className="w-full p-2 border border-border rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Product Description</label>
+                <label className="font-bold text-foreground block mb-1">Product Description</label>
                 <textarea
                   rows={2}
                   placeholder="Ingredients, flavour profile, serving size..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full p-2 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#16845B]"
+                  className="w-full p-2 border border-border rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </div>
 
               {/* Product Image Upload */}
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Product Image</label>
+                <label className="font-bold text-foreground block mb-1">Product Image</label>
                 <MenuImageUpload
                   value={imageUrl}
                   onChange={(url) => setImageUrl(url)}
@@ -407,25 +407,25 @@ export function ProductFormModal({
               </div>
 
               {/* Status Toggles */}
-              <div className="flex items-center gap-6 pt-2 border-t border-slate-100">
-                <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+              <div className="flex items-center gap-6 pt-2 border-t border-border">
+                <label className="flex items-center gap-2 cursor-pointer font-semibold text-foreground">
                   <input
                     type="checkbox"
                     checked={isActive}
                     onChange={(e) => setIsActive(e.target.checked)}
-                    className="accent-[#16845B] w-4 h-4 rounded"
+                    className="accent-primary w-4 h-4 rounded"
                   />
                   <span>Active in POS & Menu</span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                <label className="flex items-center gap-2 cursor-pointer font-semibold text-foreground">
                   <input
                     type="checkbox"
                     checked={isSoldOut}
                     onChange={(e) => setIsSoldOut(e.target.checked)}
-                    className="accent-rose-600 w-4 h-4 rounded"
+                    className="accent-destructive w-4 h-4 rounded"
                   />
-                  <span className={isSoldOut ? "text-rose-600 font-bold" : ""}>
+                  <span className={isSoldOut ? "text-destructive font-bold" : ""}>
                     Mark Out-of-Stock
                   </span>
                 </label>
@@ -437,11 +437,11 @@ export function ProductFormModal({
           {activeTab === "PRICING" && (
             <div className="space-y-4">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">
-                  Base Selling Price (₹) <span className="text-rose-500">*</span>
+                <label className="font-bold text-foreground block mb-1">
+                  Base Selling Price (₹) <span className="text-destructive">*</span>
                 </label>
                 <div className="relative max-w-xs">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-muted-foreground">
                     ₹
                   </span>
                   <input
@@ -451,37 +451,37 @@ export function ProductFormModal({
                     placeholder="250"
                     value={priceRupees}
                     onChange={(e) => setPriceRupees(e.target.value)}
-                    className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-lg text-sm font-black text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#16845B]"
+                    className="w-full pl-7 pr-3 py-2 border border-border rounded-lg text-sm font-black text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-[11px] text-muted-foreground mt-1">
                   GST rate (5%) will be calculated automatically at checkout based on restaurant settings.
                 </p>
               </div>
 
               {/* Variants Section */}
-              <div className="border border-slate-200 rounded-xl p-3 bg-slate-50/60 space-y-2.5">
+              <div className="border border-border rounded-xl p-3 bg-surface-secondary space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="font-bold text-slate-900 block text-xs">
+                    <span className="font-bold text-foreground block text-xs">
                       Product Variants / Portions
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-muted-foreground">
                       e.g. Half / Full, Regular / Large, 250ml / 500ml
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={handleAddVariant}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs shadow-2xs"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-elevated border border-border text-foreground hover:bg-surface-hover font-bold text-xs shadow-2xs"
                   >
-                    <Plus className="w-3.5 h-3.5 text-[#16845B]" />
+                    <Plus className="w-3.5 h-3.5 text-primary" />
                     Add Variant
                   </button>
                 </div>
 
                 {variants.length === 0 ? (
-                  <p className="text-[11px] text-slate-400 italic py-2 text-center">
+                  <p className="text-[11px] text-muted-foreground italic py-2 text-center">
                     No variants added. The product will sell at base price.
                   </p>
                 ) : (
@@ -489,7 +489,7 @@ export function ProductFormModal({
                     {variants.map((v, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center gap-2 bg-white p-2 rounded-lg border border-slate-200"
+                        className="flex items-center gap-2 bg-surface p-2 rounded-lg border border-border"
                       >
                         <input
                           type="text"
@@ -497,10 +497,10 @@ export function ProductFormModal({
                           placeholder="Variant Name (e.g. Large)"
                           value={v.name}
                           onChange={(e) => handleVariantChange(idx, "name", e.target.value)}
-                          className="flex-1 p-1.5 border border-slate-200 rounded text-xs font-semibold focus:outline-none"
+                          className="flex-1 p-1.5 border border-border rounded text-xs font-semibold focus:outline-none"
                         />
                         <div className="relative w-28">
-                          <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 font-bold">
+                          <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">
                             ₹
                           </span>
                           <input
@@ -509,13 +509,13 @@ export function ProductFormModal({
                             placeholder="Price"
                             value={v.priceRupees}
                             onChange={(e) => handleVariantChange(idx, "priceRupees", e.target.value)}
-                            className="w-full pl-5 pr-2 py-1.5 border border-slate-200 rounded text-xs font-bold focus:outline-none"
+                            className="w-full pl-5 pr-2 py-1.5 border border-border rounded text-xs font-bold focus:outline-none"
                           />
                         </div>
                         <button
                           type="button"
                           onClick={() => handleRemoveVariant(idx)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded"
+                          className="p-1.5 text-muted-foreground hover:text-destructive rounded"
                           title="Remove variant"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -531,7 +531,7 @@ export function ProductFormModal({
           {/* TAB 3: MODIFIERS & ADD-ONS */}
           {activeTab === "MODIFIERS" && (
             <div className="space-y-3">
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-muted-foreground">
                 Link reusable modifier groups (e.g. Extra Toppings, Dips, Crusts) to this product.
                 Modifiers selected here will appear on POS and QR ordering.
               </p>
@@ -548,11 +548,11 @@ export function ProductFormModal({
           {activeTab === "INVENTORY" && (
             <div className="space-y-3">
               {product?.recipe ? (
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                  <span className="font-bold text-slate-900 block">
+                <div className="p-3 bg-surface-secondary border border-border rounded-xl space-y-2">
+                  <span className="font-bold text-foreground block">
                     Linked Recipe (Yield: {product.recipe.yieldQty} portion)
                   </span>
-                  <div className="divide-y divide-slate-200">
+                  <div className="divide-y divide-border">
                     {product.recipe.ingredients?.map((ing) => (
                       <div key={ing.id} className="py-1 flex justify-between">
                         <span>{ing.inventoryItem?.name}</span>
@@ -564,10 +564,10 @@ export function ProductFormModal({
                   </div>
                 </div>
               ) : (
-                <div className="p-6 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50">
-                  <ChefHat className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="font-semibold text-slate-700">No Recipe Linked</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                <div className="p-6 text-center border border-dashed border-border rounded-xl bg-surface-secondary">
+                  <ChefHat className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                  <p className="font-semibold text-foreground">No Recipe Linked</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
                     Configure raw material recipe deductions under Inventory → Recipes.
                   </p>
                 </div>
@@ -576,22 +576,22 @@ export function ProductFormModal({
           )}
 
           {/* Footer Submit */}
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between shrink-0">
-            <span className="text-[11px] text-slate-400">
+          <div className="pt-3 border-t border-border flex items-center justify-between shrink-0">
+            <span className="text-[11px] text-muted-foreground">
               Changes preserve historical invoice records.
             </span>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50"
+                className="px-3 py-1.5 rounded-lg border border-border text-muted-foreground font-semibold hover:bg-surface-hover"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-4 py-1.5 rounded-lg bg-[#16845B] hover:bg-[#13734f] text-white font-bold transition shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-bold transition shadow-xs flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Check className="w-3.5 h-3.5" />
                 {isSubmitting ? "Saving..." : product ? "Update Product" : "Create Product"}

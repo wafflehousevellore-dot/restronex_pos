@@ -89,18 +89,18 @@ export default async function StaffDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E3EBE6] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-surface rounded-2xl p-6 sm:p-8 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#E8F5EE] text-[#16845B]">
+            <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-primary/12 text-primary">
               {role} WORKSPACE
             </span>
-            <span className="text-xs text-[#6F8279]">• {membership.tenant.name}</span>
+            <span className="text-xs text-muted-foreground">• {membership.tenant.name}</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0F1E19] mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground mt-1">
             Hello, {user.name} 👋
           </h1>
-          <p className="text-sm text-[#4A5D55] mt-0.5">
+          <p className="text-sm text-muted-foreground mt-0.5">
             Here is your live station overview for today.
           </p>
         </div>
@@ -110,7 +110,7 @@ export default async function StaffDashboardPage() {
           {(isOwner || permissions.includes("pos.view")) && (
             <Link
               href="/staff/pos"
-              className="inline-flex items-center gap-2 bg-[#16845B] hover:bg-[#126B49] text-white font-semibold px-4 py-2.5 rounded-xl transition shadow-xs text-sm"
+              className="inline-flex items-center gap-2 bg-primary hover:bg-primary-hover text-primary-foreground font-semibold px-4 py-2.5 rounded-xl transition shadow-xs text-sm"
             >
               <ShoppingCart className="w-4 h-4" />
               Open POS
@@ -120,7 +120,7 @@ export default async function StaffDashboardPage() {
           {(isOwner || permissions.includes("kitchen.view")) && (
             <Link
               href="/staff/kitchen"
-              className="inline-flex items-center gap-2 bg-[#0F1E19] hover:bg-black text-white font-semibold px-4 py-2.5 rounded-xl transition shadow-xs text-sm"
+              className="inline-flex items-center gap-2 bg-surface-elevated hover:bg-surface-hover text-foreground font-semibold px-4 py-2.5 rounded-xl transition shadow-xs text-sm"
             >
               <ChefHat className="w-4 h-4" />
               Kitchen Display
@@ -132,46 +132,46 @@ export default async function StaffDashboardPage() {
       {/* Role-Specific Metric Overview Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {(isOwner || permissions.includes("orders.view")) && (
-          <div className="bg-white p-5 rounded-2xl border border-[#E3EBE6] shadow-xs">
-            <div className="flex items-center justify-between text-[#6F8279] mb-2">
+          <div className="bg-surface p-5 rounded-2xl border border-border shadow-xs">
+            <div className="flex items-center justify-between text-muted-foreground mb-2">
               <span className="text-xs font-semibold">Today&apos;s Orders</span>
-              <FileText className="w-4 h-4 text-[#16845B]" />
+              <FileText className="w-4 h-4 text-primary" />
             </div>
-            <p className="text-2xl font-black text-[#0F1E19]">{ordersTodayCount}</p>
-            <p className="text-[11px] text-[#6F8279] mt-1">Total placed today</p>
+            <p className="text-2xl font-black text-foreground">{ordersTodayCount}</p>
+            <p className="text-[11px] text-muted-foreground mt-1">Total placed today</p>
           </div>
         )}
 
         {(isOwner || permissions.includes("tables.view")) && (
-          <div className="bg-white p-5 rounded-2xl border border-[#E3EBE6] shadow-xs">
-            <div className="flex items-center justify-between text-[#6F8279] mb-2">
+          <div className="bg-surface p-5 rounded-2xl border border-border shadow-xs">
+            <div className="flex items-center justify-between text-muted-foreground mb-2">
               <span className="text-xs font-semibold">Active Tables</span>
-              <Table2 className="w-4 h-4 text-blue-600" />
+              <Table2 className="w-4 h-4 text-info" />
             </div>
-            <p className="text-2xl font-black text-[#0F1E19]">{openTablesCount}</p>
-            <p className="text-[11px] text-[#6F8279] mt-1">Currently dining</p>
+            <p className="text-2xl font-black text-foreground">{openTablesCount}</p>
+            <p className="text-[11px] text-muted-foreground mt-1">Currently dining</p>
           </div>
         )}
 
         {(isOwner || permissions.includes("kitchen.view")) && (
-          <div className="bg-white p-5 rounded-2xl border border-[#E3EBE6] shadow-xs">
-            <div className="flex items-center justify-between text-[#6F8279] mb-2">
+          <div className="bg-surface p-5 rounded-2xl border border-border shadow-xs">
+            <div className="flex items-center justify-between text-muted-foreground mb-2">
               <span className="text-xs font-semibold">Active Kitchen KOTs</span>
-              <ChefHat className="w-4 h-4 text-amber-600" />
+              <ChefHat className="w-4 h-4 text-warning" />
             </div>
-            <p className="text-2xl font-black text-[#0F1E19]">{activeTicketsCount}</p>
-            <p className="text-[11px] text-[#6F8279] mt-1">In prep or cooking</p>
+            <p className="text-2xl font-black text-foreground">{activeTicketsCount}</p>
+            <p className="text-[11px] text-muted-foreground mt-1">In prep or cooking</p>
           </div>
         )}
 
         {(isOwner || permissions.includes("inventory.view")) && (
-          <div className="bg-white p-5 rounded-2xl border border-[#E3EBE6] shadow-xs">
-            <div className="flex items-center justify-between text-[#6F8279] mb-2">
+          <div className="bg-surface p-5 rounded-2xl border border-border shadow-xs">
+            <div className="flex items-center justify-between text-muted-foreground mb-2">
               <span className="text-xs font-semibold">Low Stock Warnings</span>
-              <AlertTriangle className="w-4 h-4 text-red-600" />
+              <AlertTriangle className="w-4 h-4 text-destructive" />
             </div>
-            <p className="text-2xl font-black text-red-600">{lowStockCount}</p>
-            <p className="text-[11px] text-[#6F8279] mt-1">Needs reordering</p>
+            <p className="text-2xl font-black text-destructive">{lowStockCount}</p>
+            <p className="text-[11px] text-muted-foreground mt-1">Needs reordering</p>
           </div>
         )}
       </div>
@@ -180,20 +180,20 @@ export default async function StaffDashboardPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {/* CASHIER & BILLING MODULE */}
         {(isOwner || role === "CASHIER" || role === "MANAGER" || permissions.includes("pos.view")) && (
-          <div className="bg-white p-6 rounded-3xl border border-[#E3EBE6] shadow-xs flex flex-col justify-between">
+          <div className="bg-surface p-6 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-2xl bg-[#E8F5EE] flex items-center justify-center text-[#16845B] mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-primary/12 flex items-center justify-center text-primary mb-4 shrink-0">
                 <ShoppingCart className="w-5 h-5" />
               </div>
-              <h2 className="text-lg font-bold text-[#0F1E19]">POS & Billing Terminal</h2>
-              <p className="text-xs text-[#4A5D55] mt-1">
+              <h2 className="text-lg font-bold text-foreground">POS & Billing Terminal</h2>
+              <p className="text-xs text-muted-foreground mt-1">
                 Enter orders, apply discounts, collect Cash / UPI / Card payments, and issue tax invoices.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-[#EEF3F0]">
+            <div className="mt-6 pt-4 border-t border-border">
               <Link
                 href="/staff/pos"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#16845B] hover:text-[#126B49]"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary"
               >
                 Launch POS Terminal <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -203,20 +203,20 @@ export default async function StaffDashboardPage() {
 
         {/* KITCHEN KDS MODULE */}
         {(isOwner || role === "KITCHEN_STAFF" || role === "MANAGER" || permissions.includes("kitchen.view")) && (
-          <div className="bg-white p-6 rounded-3xl border border-[#E3EBE6] shadow-xs flex flex-col justify-between">
+          <div className="bg-surface p-6 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-700 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-warning/10 flex items-center justify-center text-warning mb-4 shrink-0">
                 <ChefHat className="w-5 h-5" />
               </div>
-              <h2 className="text-lg font-bold text-[#0F1E19]">Kitchen Display System</h2>
-              <p className="text-xs text-[#4A5D55] mt-1">
+              <h2 className="text-lg font-bold text-foreground">Kitchen Display System</h2>
+              <p className="text-xs text-muted-foreground mt-1">
                 Live aggregator & POS ticket lanes, audio alerts, preparation timers, and ready dispatch.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-[#EEF3F0]">
+            <div className="mt-6 pt-4 border-t border-border">
               <Link
                 href="/staff/kitchen"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-800"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-warning hover:text-warning"
               >
                 Launch Kitchen Display <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -226,20 +226,20 @@ export default async function StaffDashboardPage() {
 
         {/* WAITER & TABLES MODULE */}
         {(isOwner || role === "WAITER" || role === "MANAGER" || permissions.includes("tables.view")) && (
-          <div className="bg-white p-6 rounded-3xl border border-[#E3EBE6] shadow-xs flex flex-col justify-between">
+          <div className="bg-surface p-6 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-700 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-info/10 flex items-center justify-center text-info mb-4 shrink-0">
                 <Table2 className="w-5 h-5" />
               </div>
-              <h2 className="text-lg font-bold text-[#0F1E19]">Dining Floor & Tables</h2>
-              <p className="text-xs text-[#4A5D55] mt-1">
+              <h2 className="text-lg font-bold text-foreground">Dining Floor & Tables</h2>
+              <p className="text-xs text-muted-foreground mt-1">
                 Seat guests, view occupancy, transfer tables, and fire dine-in orders directly to kitchen.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-[#EEF3F0]">
+            <div className="mt-6 pt-4 border-t border-border">
               <Link
                 href="/staff/tables"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-800"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-info hover:text-info"
               >
                 Manage Dining Floor <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -249,20 +249,20 @@ export default async function StaffDashboardPage() {
 
         {/* INVENTORY MANAGER MODULE */}
         {(isOwner || role === "INVENTORY_MANAGER" || role === "MANAGER" || permissions.includes("inventory.view")) && (
-          <div className="bg-white p-6 rounded-3xl border border-[#E3EBE6] shadow-xs flex flex-col justify-between">
+          <div className="bg-surface p-6 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-700 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-violet/10 flex items-center justify-center text-violet mb-4 shrink-0">
                 <Box className="w-5 h-5" />
               </div>
-              <h2 className="text-lg font-bold text-[#0F1E19]">Stock & Inventory</h2>
-              <p className="text-xs text-[#4A5D55] mt-1">
+              <h2 className="text-lg font-bold text-foreground">Stock & Inventory</h2>
+              <p className="text-xs text-muted-foreground mt-1">
                 Track ingredient stock levels, log manual adjustments, and monitor automated recipe depletion.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-[#EEF3F0]">
+            <div className="mt-6 pt-4 border-t border-border">
               <Link
                 href="/staff/inventory"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-purple-700 hover:text-purple-800"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-violet hover:text-violet"
               >
                 View Inventory Catalog <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -272,20 +272,20 @@ export default async function StaffDashboardPage() {
 
         {/* ORDERS MONITORING MODULE */}
         {(isOwner || permissions.includes("orders.view")) && (
-          <div className="bg-white p-6 rounded-3xl border border-[#E3EBE6] shadow-xs flex flex-col justify-between">
+          <div className="bg-surface p-6 rounded-2xl border border-border shadow-xs flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-700 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-success/10 flex items-center justify-center text-success mb-4 shrink-0">
                 <FileText className="w-5 h-5" />
               </div>
-              <h2 className="text-lg font-bold text-[#0F1E19]">Order Activity Log</h2>
-              <p className="text-xs text-[#4A5D55] mt-1">
+              <h2 className="text-lg font-bold text-foreground">Order Activity Log</h2>
+              <p className="text-xs text-muted-foreground mt-1">
                 Real-time stream of all orders across Dine-in, Takeaway, Delivery, and QR orders.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-[#EEF3F0]">
+            <div className="mt-6 pt-4 border-t border-border">
               <Link
                 href="/staff/orders"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-success hover:text-success"
               >
                 View Order History <ArrowRight className="w-3.5 h-3.5" />
               </Link>

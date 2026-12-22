@@ -222,9 +222,9 @@ export function DataTable<T extends Record<string, any>>({
               <button
                 type="button"
                 onClick={handleExportCSV}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5EBE7] bg-white hover:bg-[#F8FAF9] hover:border-[#16845B]/40 px-3.5 py-2 text-xs font-semibold text-[#172B25] shadow-2xs transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover hover:border-primary/40 px-3.5 py-2 text-xs font-semibold text-foreground shadow-2xs transition"
               >
-                <Download className="h-3.5 w-3.5 text-[#718078]" />
+                <Download className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>Export CSV</span>
               </button>
             )}
@@ -234,10 +234,10 @@ export function DataTable<T extends Record<string, any>>({
       )}
 
       {/* Table Container */}
-      <div className="w-full overflow-hidden rounded-2xl border border-[#E5EBE7] bg-white shadow-2xs">
+      <div className="w-full overflow-hidden rounded-2xl border border-border bg-surface shadow-2xs">
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full caption-bottom text-left border-collapse">
-            <thead className="bg-[#F8FAF9] border-b border-[#E5EBE7]">
+            <thead className="bg-surface-secondary border-b border-border">
               <tr>
                 {selectable && (
                   <th className="w-10 px-4 py-3 align-middle">
@@ -245,7 +245,7 @@ export function DataTable<T extends Record<string, any>>({
                       type="checkbox"
                       checked={allOnPageSelected}
                       onChange={(e) => handleSelectAll(e.target.checked)}
-                      className="rounded border-[#E5EBE7] text-[#16845B] focus:ring-[#16845B]/30 h-4 w-4"
+                      className="rounded border-border text-primary focus:ring-primary/30 h-4 w-4"
                     />
                   </th>
                 )}
@@ -264,9 +264,9 @@ export function DataTable<T extends Record<string, any>>({
                       key={col.key}
                       style={{ width: col.width }}
                       className={cn(
-                        "px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#718078] whitespace-nowrap",
+                        "px-4 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground whitespace-nowrap",
                         alignClass,
-                        col.sortable && "cursor-pointer select-none hover:text-[#172B25]",
+                        col.sortable && "cursor-pointer select-none hover:text-foreground",
                         col.className
                       )}
                       onClick={() => col.sortable && handleSort(col.key)}
@@ -280,12 +280,12 @@ export function DataTable<T extends Record<string, any>>({
                       >
                         <span>{col.header}</span>
                         {col.sortable && (
-                          <span className="text-[#A0ACA5]">
+                          <span className="text-muted-foreground">
                             {isSorted ? (
                               sortOrder === "asc" ? (
-                                <ArrowUp className="h-3 w-3 text-[#16845B]" />
+                                <ArrowUp className="h-3 w-3 text-primary" />
                               ) : (
-                                <ArrowDown className="h-3 w-3 text-[#16845B]" />
+                                <ArrowDown className="h-3 w-3 text-primary" />
                               )
                             ) : (
                               <ArrowUpDown className="h-3 w-3" />
@@ -299,18 +299,18 @@ export function DataTable<T extends Record<string, any>>({
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-[#E5EBE7]">
+            <tbody className="divide-y divide-border">
               {loading ? (
                 Array.from({ length: pageSize }).map((_, rIdx) => (
                   <tr key={rIdx} className="animate-pulse">
                     {selectable && (
                       <td className="px-4 py-3.5">
-                        <div className="h-4 w-4 bg-[#F0F4F2] rounded" />
+                        <div className="h-4 w-4 bg-surface-secondary rounded" />
                       </td>
                     )}
                     {columns.map((col, cIdx) => (
                       <td key={cIdx} className="px-4 py-3.5">
-                        <div className="h-4 bg-[#F0F4F2] rounded w-3/4" />
+                        <div className="h-4 bg-surface-secondary rounded w-3/4" />
                       </td>
                     ))}
                   </tr>
@@ -322,11 +322,11 @@ export function DataTable<T extends Record<string, any>>({
                     className="p-12 text-center"
                   >
                     <div className="flex flex-col items-center justify-center">
-                      <div className="h-10 w-10 rounded-2xl bg-[#E8F5EE] border border-[#16845B]/15 flex items-center justify-center text-[#16845B] mb-2.5">
+                      <div className="h-10 w-10 rounded-2xl bg-primary/12 border border-primary/30 flex items-center justify-center text-primary mb-2.5 shrink-0">
                         <Inbox className="h-5 w-5" />
                       </div>
-                      <div className="text-sm font-bold text-[#172B25]">{emptyTitle}</div>
-                      <div className="text-xs text-[#718078] max-w-sm mt-0.5">
+                      <div className="text-sm font-bold text-foreground">{emptyTitle}</div>
+                      <div className="text-xs text-muted-foreground max-w-sm mt-0.5">
                         {emptyDescription}
                       </div>
                     </div>
@@ -342,10 +342,10 @@ export function DataTable<T extends Record<string, any>>({
                       key={rowId}
                       onClick={() => onRowClick?.(item)}
                       className={cn(
-                        "transition-colors hover:bg-[#F8FAF9]/80",
+                        "transition-colors hover:bg-surface-elevated",
                         dense ? "py-2" : "py-3",
                         onRowClick && "cursor-pointer",
-                        isSelected && "bg-[#E8F5EE]/40"
+                        isSelected && "bg-primary/12"
                       )}
                     >
                       {selectable && (
@@ -357,7 +357,7 @@ export function DataTable<T extends Record<string, any>>({
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => handleSelectRow(rowId)}
-                            className="rounded border-[#E5EBE7] text-[#16845B] focus:ring-[#16845B]/30 h-4 w-4"
+                            className="rounded border-border text-primary focus:ring-primary/30 h-4 w-4"
                           />
                         </td>
                       )}
@@ -380,7 +380,7 @@ export function DataTable<T extends Record<string, any>>({
                           <td
                             key={col.key}
                             className={cn(
-                              "px-4 align-middle text-sm text-[#172B25]",
+                              "px-4 align-middle text-sm text-foreground",
                               dense ? "py-2 text-[13px]" : "py-3",
                               alignClass,
                               col.className
@@ -389,7 +389,7 @@ export function DataTable<T extends Record<string, any>>({
                             {cellContent !== null && cellContent !== undefined ? (
                               cellContent
                             ) : (
-                              <span className="text-[#A0ACA5]">—</span>
+                              <span className="text-muted-foreground">—</span>
                             )}
                           </td>
                         );
@@ -404,7 +404,7 @@ export function DataTable<T extends Record<string, any>>({
 
         {/* Pagination Bar */}
         {showPagination && totalItems > 0 && (
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 border-t border-[#E5EBE7] bg-[#F8FAF9]/60 text-xs text-[#718078]">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 border-t border-border bg-surface-secondary text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <span>Rows per page:</span>
               <select
@@ -413,7 +413,7 @@ export function DataTable<T extends Record<string, any>>({
                   setPageSize(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="rounded-lg border border-[#E5EBE7] bg-white px-2 py-1 text-xs text-[#172B25] font-semibold focus:outline-none focus:border-[#16845B]"
+                className="rounded-lg border border-border bg-surface-secondary px-2 py-1 text-xs text-foreground font-semibold focus:outline-none focus:border-primary"
               >
                 {pageSizeOptions.map((opt) => (
                   <option key={opt} value={opt}>
@@ -432,7 +432,7 @@ export function DataTable<T extends Record<string, any>>({
                 type="button"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage(1)}
-                className="p-1 rounded-lg border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="p-1 rounded-lg border border-border bg-surface-elevated text-muted-foreground hover:text-foreground hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed transition"
                 title="First Page"
               >
                 <ChevronsLeft className="h-4 w-4" />
@@ -441,13 +441,13 @@ export function DataTable<T extends Record<string, any>>({
                 type="button"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="p-1 rounded-lg border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="p-1 rounded-lg border border-border bg-surface-elevated text-muted-foreground hover:text-foreground hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed transition"
                 title="Previous Page"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
 
-              <span className="px-2 font-semibold text-[#172B25]">
+              <span className="px-2 font-semibold text-foreground">
                 Page {currentPage} of {totalPages}
               </span>
 
@@ -455,7 +455,7 @@ export function DataTable<T extends Record<string, any>>({
                 type="button"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="p-1 rounded-lg border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="p-1 rounded-lg border border-border bg-surface-elevated text-muted-foreground hover:text-foreground hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed transition"
                 title="Next Page"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -464,7 +464,7 @@ export function DataTable<T extends Record<string, any>>({
                 type="button"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage(totalPages)}
-                className="p-1 rounded-lg border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="p-1 rounded-lg border border-border bg-surface-elevated text-muted-foreground hover:text-foreground hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed transition"
                 title="Last Page"
               >
                 <ChevronsRight className="h-4 w-4" />

@@ -3,7 +3,9 @@
 import { useSearchParams, useRouter } from "next/navigation";
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { Utensils, CheckCircle, AlertCircle, ArrowRight, ShieldCheck, Building2, User } from "lucide-react";
+import { ArrowRight, Building2, User } from "lucide-react";
+import { AuthLoading, AuthNotice, AuthScreen, ClerkFormCard, authAppearance } from "@/components/auth/AuthScreen";
+import { authInput, authPrimaryButton } from "@/components/auth/auth-styles";
 import { useUser, useAuth, SignIn } from "@clerk/nextjs";
 
 function AcceptInvitationContent({ initialToken }: { initialToken?: string }) {
@@ -158,161 +160,116 @@ function AcceptInvitationContent({ initialToken }: { initialToken?: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAF9] flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#E8F5EE] border border-[#16845B]/20 mb-4 shadow-sm">
-          <Utensils className="w-7 h-7 text-[#16845B]" />
-        </div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-[#0F1E19]">
-          Accept Team Invitation
-        </h1>
-        <p className="mt-2 text-sm text-[#4A5D55]">
-          Join your restaurant team on RestroNex.
-        </p>
-      </div>
+    <AuthScreen
+      title="Accept Team Invitation"
+      subtitle="Join your restaurant team on RestroNex."
+      footer={
+        <Link href="/staff/login" className="font-semibold text-primary hover:underline">
+          Already have an active staff account? Sign In
+        </Link>
+      }
+    >
+      {error && (
+        <AuthNotice tone="error" title="Unable to Process Invitation">
+          {error}
+        </AuthNotice>
+      )}
+      {success && (
+        <AuthNotice tone="success" title="Invitation Accepted!">
+          {success}
+        </AuthNotice>
+      )}
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow-xl shadow-black/5 sm:rounded-3xl sm:px-10 border border-[#E3EBE6]">
-          {error && (
-            <div className="mb-6 rounded-2xl bg-red-50 border border-red-200 p-4 text-sm text-red-900 flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">Unable to Process Invitation</p>
-                <p className="mt-0.5 text-xs text-red-800">{error}</p>
-              </div>
-            </div>
-          )}
-
-          {success && (
-            <div className="mb-6 rounded-2xl bg-[#E8F5EE] border border-[#16845B]/30 p-4 text-sm text-[#172B25] flex items-start gap-3">
-              <CheckCircle className="w-5 h-5 text-[#16845B] shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">Invitation Accepted!</p>
-                <p className="mt-0.5 text-xs text-[#2D5A47]">{success}</p>
-              </div>
-            </div>
-          )}
-
-          {!invitation && !loading && !urlToken && !tokenInput && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                verifyToken(tokenInput);
-              }}
-              className="space-y-4"
-            >
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#4A5D55] mb-1">
-                  Invitation Token
-                </label>
-                <input
-                  type="text"
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="Paste your 64-character invite token..."
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#D2DFD8] text-sm focus:border-[#16845B] focus:ring-2 focus:ring-[#16845B]/20 outline-none"
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full bg-[#16845B] hover:bg-[#126B49] text-white font-semibold py-2.5 px-4 rounded-xl transition duration-150 text-sm flex items-center justify-center gap-2"
-              >
-                Verify Invitation Token
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </form>
-          )}
-
-          {loading && (
-            <div className="py-8 text-center text-sm text-[#4A5D55]">
-              Verifying invitation credentials...
-            </div>
-          )}
-
-          {invitation && (
-            <div className="space-y-5">
-              <div className="rounded-2xl bg-[#F8FAF9] p-4 border border-[#E3EBE6] space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-white border border-[#D2DFD8] flex items-center justify-center font-bold text-[#16845B]">
-                    <Building2 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-[#0F1E19] text-base">
-                      {invitation.tenantName}
-                    </h3>
-                    <p className="text-xs text-[#6F8279]">
-                      Invited as <span className="font-semibold text-[#16845B]">{invitation.role}</span>
-                    </p>
-                  </div>
-                </div>
-
-                {invitation.outlets && invitation.outlets.length > 0 && (
-                  <div className="pt-2 border-t border-[#E3EBE6] text-xs text-[#4A5D55]">
-                    <span className="font-medium">Assigned Outlets: </span>
-                    {invitation.outlets.join(", ")}
-                  </div>
-                )}
-              </div>
-
-              {isLoaded && !isSignedIn && (
-                <div className="space-y-4">
-                  <p className="text-xs text-[#4A5D55] text-center">
-                    Please sign in or authenticate with Clerk to complete workspace activation:
-                  </p>
-                  <SignIn
-                    routing="hash"
-                    appearance={{
-                      elements: {
-                        card: "shadow-none border-0 p-0 w-full",
-                      },
-                    }}
-                  />
-                </div>
-              )}
-
-              {isLoaded && isSignedIn && (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-xs text-[#4A5D55] bg-gray-50 p-2.5 rounded-xl border border-gray-200">
-                    <User className="w-4 h-4 text-[#16845B]" />
-                    <span>Signed in as <b className="text-gray-900">{user?.primaryEmailAddress?.emailAddress}</b></span>
-                  </div>
-
-                  <button
-                    onClick={handleAccept}
-                    disabled={accepting}
-                    className="w-full bg-[#16845B] hover:bg-[#126B49] text-white font-semibold py-3 px-4 rounded-xl transition duration-150 text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
-                  >
-                    {accepting ? "Activating Workspace..." : "Accept & Enter Staff Workspace"}
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="mt-6 pt-4 border-t border-[#EEF3F0] text-center">
-            <Link
-              href="/staff/login"
-              className="text-xs font-semibold text-[#16845B] hover:underline"
-            >
-              Already have an active staff account? Sign In
-            </Link>
+      {!invitation && !loading && !urlToken && !tokenInput && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            verifyToken(tokenInput);
+          }}
+          className="space-y-5 rounded-2xl border border-border bg-surface p-5 sm:p-6"
+        >
+          <div>
+            <label htmlFor="invite-token" className="mb-2 block text-sm font-semibold">
+              Invitation Token
+            </label>
+            <input
+              id="invite-token"
+              type="text"
+              value={tokenInput}
+              onChange={(e) => setTokenInput(e.target.value)}
+              placeholder="Paste your 64-character invite token..."
+              className={authInput}
+              autoComplete="off"
+              required
+            />
+            <p className="mt-2 text-sm text-muted-foreground">It is the last part of the link in your invitation.</p>
           </div>
-        </div>
+          <button type="submit" className={authPrimaryButton}>
+            Verify Invitation Token
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </form>
+      )}
 
-        <div className="mt-6 flex items-center justify-center gap-2 text-xs text-[#6F8279]">
-          <ShieldCheck className="w-4 h-4 text-[#16845B]" />
-          <span>RestroNex Cryptographic Single-Use Invitation System</span>
+      {loading && (
+        <div role="status" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted-foreground">
+          Verifying invitation credentials...
         </div>
-      </div>
-    </div>
+      )}
+
+      {invitation && (
+        <>
+          <div className="flex items-start gap-4 rounded-2xl border border-border bg-surface p-5">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+              <Building2 className="h-6 w-6" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold">{invitation.tenantName}</h2>
+              <p className="text-sm text-muted-foreground">
+                Invited as <span className="font-semibold text-foreground">{invitation.role}</span>
+              </p>
+              {invitation.outlets && invitation.outlets.length > 0 && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Assigned Outlets: <span className="text-foreground">{invitation.outlets.join(", ")}</span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          {isLoaded && !isSignedIn && (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Please sign in or authenticate with Clerk to complete workspace activation:
+              </p>
+              <ClerkFormCard>
+                <SignIn routing="hash" appearance={authAppearance} />
+              </ClerkFormCard>
+            </>
+          )}
+
+          {isLoaded && isSignedIn && (
+            <>
+              <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                <User className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 break-words">
+                  Signed in as <b className="text-foreground">{user?.primaryEmailAddress?.emailAddress}</b>
+                </span>
+              </p>
+              <button type="button" onClick={handleAccept} disabled={accepting} className={authPrimaryButton}>
+                {accepting ? "Activating Workspace..." : "Accept & Enter Staff Workspace"}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </>
+          )}
+        </>
+      )}
+    </AuthScreen>
   );
 }
 
 export default function AcceptInvitationPage({ initialToken }: { initialToken?: string } = {}) {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#F8FAF9] flex items-center justify-center text-sm text-[#4A5D55]">Loading invitation...</div>}>
+    <Suspense fallback={<AuthLoading title="Loading invitation..." />}>
       <AcceptInvitationContent initialToken={initialToken} />
     </Suspense>
   );

@@ -8,9 +8,8 @@ import path from "node:path";
 import vm from "node:vm";
 import sharp from "sharp";
 import manifest from "../src/app/manifest";
-import { generate } from "./generate-app-dark-css";
 import { detectInstallGuide } from "../src/lib/pwa-install";
-import { THEME_INIT_SCRIPT, getScreenKind, resolveAppMode } from "../src/lib/app-theme";
+import { APP_THEME_COLOR, THEME_INIT_SCRIPT, THEME_VERSION, getScreenKind, resolveAppMode } from "../src/lib/app-theme";
 import { stockLevel } from "../src/components/app/phone/PhoneStock";
 import { shortOrderNumber } from "../src/components/app/phone/PhoneOrderList";
 import { timeAgo } from "../src/components/app/phone/PhoneUI";
@@ -94,7 +93,8 @@ async function main() {
     assert.equal(m.display, "standalone");
     assert.equal(m.id, "/app/pos", "identity of already-installed copies must not change");
     assert.equal(m.start_url, "/app/launch");
-    assert.equal(m.background_color, "#0F1014");
+    assert.equal(m.background_color, "#111318");
+    assert.equal(m.theme_color, "#111318");
     for (const size of ["192x192", "512x512"]) {
       for (const purpose of ["any", "maskable"]) {
         assert.ok(m.icons!.some((i) => i.sizes === size && i.purpose === purpose), `${size} ${purpose}`);
@@ -158,12 +158,17 @@ async function main() {
     assert.equal(detectInstallGuide("Mozilla/5.0 (Linux; Android 16; Pixel 9)"), "android");
   });
 
-  await test("app is dark unless the user chose otherwise; the website is separate", () => {
+  await test("everything is dark unless the user chose otherwise since the redesign; the website is separate", () => {
     assert.equal(resolveAppMode(null), "DARK");
     assert.equal(resolveAppMode({ mode: "LIGHT", updatedAt: new Date(0).toISOString() }), "DARK");
-    assert.equal(resolveAppMode({ mode: "LIGHT", updatedAt: "2026-12-01T00:00:00Z" }), "LIGHT");
+    const saved = { mode: "LIGHT", updatedAt: "2026-12-01T00:00:00Z" };
+    assert.equal(resolveAppMode(saved), "DARK", "a light choice from the old design no longer counts");
+    assert.equal(resolveAppMode({ ...saved, themeVersion: THEME_VERSION - 1 }), "DARK");
+    assert.equal(resolveAppMode({ ...saved, themeVersion: THEME_VERSION }), "LIGHT");
     assert.equal(getScreenKind("/app/pos"), "app");
-    assert.equal(getScreenKind("/owner/login"), "app");
+    for (const p of ["/owner/login", "/staff/login", "/sign-in", "/sign-up", "/platform/tenants"]) {
+      assert.equal(getScreenKind(p), "app", p);
+    }
     for (const p of ["/", "/pricing", "/apple", "/application"]) assert.equal(getScreenKind(p), "site");
   });
 
@@ -179,29 +184,45 @@ async function main() {
       });
       return `${root.dataset.screen}:${root.dataset.theme}`;
     };
-    const chosen = (mode: string) => ({ restronex_appearance: JSON.stringify({ mode, updatedAt: "2026-12-01T00:00:00Z" }) });
+    const chosen = (mode: string, themeVersion?: number) => ({
+      restronex_appearance: JSON.stringify({ mode, updatedAt: "2026-12-01T00:00:00Z", themeVersion }),
+    });
     assert.equal(run("/app/pos", {}, false), "app:dark");
     assert.equal(run("/app/pos", { restronex_appearance: "{broken" }, false), "app:dark");
-    assert.equal(run("/app/pos", chosen("LIGHT"), true), "app:light");
-    assert.equal(run("/app/pos", chosen("SYSTEM"), false), "app:light");
-    assert.equal(run("/", {}, false), "site:light");
-    assert.equal(run("/", chosen("DARK"), false), "site:light");
-    assert.equal(run("/", { "restronex-theme": "dark" }, false), "site:dark");
+    assert.equal(run("/app/pos", chosen("LIGHT"), false), "app:dark", "old light choice");
+    assert.equal(run("/app/pos", chosen("LIGHT", THEME_VERSION), true), "app:light");
+    assert.equal(run("/app/pos", chosen("SYSTEM", THEME_VERSION), false), "app:light");
+    assert.equal(run("/", {}, false), "site:dark");
+    assert.equal(run("/", chosen("LIGHT", THEME_VERSION), false), "site:dark");
+    assert.equal(run("/", { "restronex-theme": "light" }, false), "site:dark", "old light choice");
+    assert.equal(run("/", { "restronex-theme-v2": "light" }, false), "site:light");
   });
 
-  await test("every fixed colour in the app screens has a dark equivalent", () => {
-    const { css, unmapped } = generate();
-    assert.deepEqual(unmapped, []);
-    assert.equal(read("src/app/app-dark.css"), css, "run npx tsx scripts/generate-app-dark-css.ts");
+  await test("no component brings its own colours", () => {
+    const files = fs
+      .readdirSync(path.join(ROOT, "src"), { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.tsx?$/.test(f) && !f.startsWith("generated"));
+    assert.ok(files.length > 200);
+    // Tailwind's own palette (bg-green-600), arbitrary hex classes (text-[#16845B]) and plain white cards
+    const fixed =
+      /\b(?:bg|text|border|ring|from|via|to|fill|stroke|divide|outline|shadow|accent)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}|\[#[0-9A-Fa-f]{3,8}\])|\bbg-white(?![/\w-])/g;
+    const found: string[] = [];
+    for (const f of files) {
+      read(path.join("src", f)).split("\n").forEach((line, i) => {
+        // Codes are scanned from white paper; the logo tile matches the logo picture
+        if (line.includes("data-paper") || f === path.join("components", "Logo.tsx")) return;
+        for (const hit of line.match(fixed) ?? []) found.push(`${f}:${i + 1} ${hit}`);
+      });
+    }
+    assert.deepEqual(found, []);
   });
 
-  await test("app buttons use the website's red, and button and red text are readable", () => {
+  await test("the palette is the one in the design brief, and every text shade is readable in both themes", () => {
     const css = read("src/app/globals.css");
     const palette = (selector: string) => {
       const block = css.slice(css.indexOf(`\n${selector} {`)).split("\n}")[0];
-      return (name: string) => new RegExp(`--${name}: (#[0-9A-Fa-f]{6});`).exec(block)![1];
+      return (name: string) => (new RegExp(`--${name}: (#[0-9A-Fa-f]{6});`).exec(block) ?? new RegExp(`--${name}: (#[0-9A-Fa-f]{6});`).exec(css))![1];
     };
-    const app = palette('.dark[data-screen="app"]');
     const light = (hex: string) =>
       [1, 3, 5]
         .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -211,12 +232,22 @@ async function main() {
       const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
       return (hi + 0.05) / (lo + 0.05);
     };
-    assert.equal(app("primary"), palette(":root")("primary"));
-    for (const button of ["primary", "primary-hover"]) {
-      assert.ok(contrast(app("primary-foreground"), app(button)) >= 4.5, `text on ${button}`);
-    }
-    for (const card of ["background", "surface", "surface-secondary", "surface-elevated"]) {
-      assert.ok(contrast(app("primary-text"), app(card)) >= 4.5, `red text on ${card}`);
+    const dark = palette(":root");
+    const brief = {
+      background: "#111318", "surface-secondary": "#181B22", surface: "#20232B", "surface-elevated": "#272B35",
+      primary: "#FF574F", "primary-hover": "#E84943", foreground: "#FFFFFF", "muted-foreground": "#A1A1AA",
+    };
+    for (const [name, hex] of Object.entries(brief)) assert.equal(dark(name).toUpperCase(), hex, name);
+    assert.equal(APP_THEME_COLOR, dark("background"));
+    for (const theme of [dark, palette('html[data-theme="light"]')]) {
+      for (const button of ["primary", "primary-hover"]) {
+        assert.ok(contrast(theme("primary-foreground"), theme(button)) >= 4.5, `text on ${button}`);
+      }
+      for (const card of ["background", "surface", "surface-secondary", "surface-elevated"]) {
+        for (const text of ["foreground", "muted-foreground", "primary-text", "success-text", "warning-text", "destructive-text", "info-text", "violet-text"]) {
+          assert.ok(contrast(theme(text), theme(card)) >= 4.5, `${text} on ${card}`);
+        }
+      }
     }
   });
 

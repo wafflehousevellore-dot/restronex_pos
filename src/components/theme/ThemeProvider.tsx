@@ -6,6 +6,7 @@ import {
   APP_APPEARANCE_KEY,
   APP_THEME_COLOR,
   SITE_THEME_KEY,
+  THEME_VERSION,
   getScreenKind,
   resolveAppMode,
   type AppThemeMode,
@@ -24,7 +25,7 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = React.createContext<ThemeContextValue>({
-  theme: "light",
+  theme: "dark",
   setTheme: () => {},
   toggleTheme: () => {},
   setAppMode: () => {},
@@ -50,27 +51,24 @@ function applyThemeToDom(mode: ThemeMode, screen: ScreenKind) {
 
   // The page's theme-color wins over the manifest's, so the installed app's title bar follows it.
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
-    meta.dataset.site ??= meta.content;
-    meta.content =
-      screen === "app" ? (mode === "dark" ? APP_THEME_COLOR : "#F5F6F7") : meta.dataset.site;
+    meta.content = mode === "dark" ? APP_THEME_COLOR : "#F4F4F6";
   });
 }
 
 /** The only writer of the theme on <html>: one choice for the website, a separate one for the app. */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const screen = getScreenKind(usePathname());
-  const [siteTheme, setSiteTheme] = React.useState<ThemeMode>("light");
+  const [siteTheme, setSiteTheme] = React.useState<ThemeMode>("dark");
   const [appMode, setAppMode] = React.useState<AppThemeMode>("DARK");
   const [systemDark, setSystemDark] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
 
   useIsomorphicLayoutEffect(() => {
     const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
-    const prefersDark = Boolean(mq?.matches);
-    setSystemDark(prefersDark);
+    setSystemDark(Boolean(mq?.matches));
     try {
       const stored = localStorage.getItem(SITE_THEME_KEY);
-      setSiteTheme(stored === "dark" || (stored !== "light" && prefersDark) ? "dark" : "light");
+      setSiteTheme(stored === "light" ? "light" : "dark");
     } catch {
       // Ignore storage errors in restricted environments
     }
@@ -100,6 +98,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
               ...readAppearance(),
               mode: next === "dark" ? "DARK" : "LIGHT",
               updatedAt: new Date().toISOString(),
+              themeVersion: THEME_VERSION,
             })
           );
         } else {

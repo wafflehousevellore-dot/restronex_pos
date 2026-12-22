@@ -59,24 +59,24 @@ export function OrderFilterBar({
     filters.paymentStatus !== "ALL";
 
   return (
-    <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+    <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 bg-surface p-3 rounded-xl border border-border shadow-2xs">
       {/* Left: Search & Filter Dropdowns */}
       <div className="flex flex-wrap items-center gap-2 flex-1">
         {/* Search Input */}
         <div className="relative min-w-[200px] flex-1 max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
           <input
             type="text"
             placeholder="Search Order #, Customer, Phone..."
             value={filters.search}
             onChange={(e) => onFilterChange({ search: e.target.value })}
-            className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#16845B] focus:border-[#16845B] transition"
+            className="w-full pl-8 pr-7 py-1.5 text-xs bg-surface-secondary border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition"
           />
           {filters.search && (
             <button
               type="button"
               onClick={() => onFilterChange({ search: "" })}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -86,11 +86,11 @@ export function OrderFilterBar({
         {/* Outlet Selector */}
         {outlets.length > 1 && (
           <div className="relative flex items-center">
-            <Building2 className="absolute left-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+            <Building2 className="absolute left-2.5 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
             <select
               value={filters.outletId}
               onChange={(e) => onFilterChange({ outletId: e.target.value })}
-              className="pl-7 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#16845B] focus:border-[#16845B] cursor-pointer appearance-none"
+              className="pl-7 pr-7 py-1.5 text-xs bg-surface-secondary border border-border rounded-lg text-foreground font-medium focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary cursor-pointer appearance-none"
             >
               <option value="ALL">All Outlets</option>
               {outlets.map((o) => (
@@ -104,11 +104,11 @@ export function OrderFilterBar({
 
         {/* Source / Channel Filter */}
         <div className="relative flex items-center">
-          <Filter className="absolute left-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+          <Filter className="absolute left-2.5 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
           <select
             value={filters.source}
             onChange={(e) => onFilterChange({ source: e.target.value })}
-            className="pl-7 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#16845B] focus:border-[#16845B] cursor-pointer appearance-none"
+            className="pl-7 pr-7 py-1.5 text-xs bg-surface-secondary border border-border rounded-lg text-foreground font-medium focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary cursor-pointer appearance-none"
           >
             <option value="ALL">All Channels</option>
             <option value="POS">POS Terminal</option>
@@ -124,11 +124,11 @@ export function OrderFilterBar({
 
         {/* Date Range Selector */}
         <div className="relative flex items-center">
-          <Calendar className="absolute left-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+          <Calendar className="absolute left-2.5 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
           <select
             value={filters.dateRange}
             onChange={(e) => onFilterChange({ dateRange: e.target.value as any })}
-            className="pl-7 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#16845B] focus:border-[#16845B] cursor-pointer appearance-none"
+            className="pl-7 pr-7 py-1.5 text-xs bg-surface-secondary border border-border rounded-lg text-foreground font-medium focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary cursor-pointer appearance-none"
           >
             <option value="TODAY">Today</option>
             <option value="YESTERDAY">Yesterday</option>
@@ -142,7 +142,7 @@ export function OrderFilterBar({
         <select
           value={filters.paymentStatus}
           onChange={(e) => onFilterChange({ paymentStatus: e.target.value as any })}
-          className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#16845B] focus:border-[#16845B] cursor-pointer appearance-none"
+          className="px-2.5 py-1.5 text-xs bg-surface-secondary border border-border rounded-lg text-foreground font-medium focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary cursor-pointer appearance-none"
         >
           <option value="ALL">All Payments</option>
           <option value="PAID">Paid Only</option>
@@ -154,7 +154,7 @@ export function OrderFilterBar({
           <button
             type="button"
             onClick={onResetFilters}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition"
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-destructive hover:text-destructive hover:bg-destructive/18 rounded-lg transition"
           >
             <X className="w-3.5 h-3.5" />
             Reset
@@ -164,7 +164,7 @@ export function OrderFilterBar({
 
       {/* Right: Sound Alert Toggle, Refresh & Export Buttons */}
       <div className="flex items-center gap-2 self-end lg:self-auto shrink-0">
-        <span className="text-[11px] font-semibold text-slate-500 mr-1 hidden sm:inline">
+        <span className="text-[11px] font-semibold text-muted-foreground mr-1 hidden sm:inline">
           {totalFilteredCount} {totalFilteredCount === 1 ? "order" : "orders"}
         </span>
 
@@ -175,14 +175,14 @@ export function OrderFilterBar({
           title={soundEnabled ? "Order chime enabled" : "Order chime muted"}
           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition ${
             soundEnabled
-              ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
-              : "bg-slate-100 border-slate-200 text-slate-500"
+              ? "bg-primary/12 border-primary/30 text-primary"
+              : "bg-surface-secondary border-border text-muted-foreground"
           }`}
         >
           {soundEnabled ? (
-            <Volume2 className="w-3.5 h-3.5 text-[#16845B]" />
+            <Volume2 className="w-3.5 h-3.5 text-primary" />
           ) : (
-            <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+            <VolumeX className="w-3.5 h-3.5 text-muted-foreground" />
           )}
           <span className="hidden md:inline">{soundEnabled ? "Sound ON" : "Muted"}</span>
         </button>
@@ -193,9 +193,9 @@ export function OrderFilterBar({
           onClick={onRefresh}
           disabled={isRefreshing}
           title="Refresh orders list"
-          className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition disabled:opacity-50"
+          className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-surface-hover transition disabled:opacity-50"
         >
-          <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#16845B]" : ""}`} />
+          <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-primary" : ""}`} />
         </button>
 
         {/* Export CSV Button */}
@@ -203,9 +203,9 @@ export function OrderFilterBar({
           type="button"
           onClick={onExportCsv}
           title="Export orders to CSV"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 text-xs font-semibold transition"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-foreground hover:text-foreground hover:bg-surface-hover text-xs font-semibold transition"
         >
-          <Download className="w-3.5 h-3.5 text-slate-500" />
+          <Download className="w-3.5 h-3.5 text-muted-foreground" />
           <span className="hidden sm:inline">Export</span>
         </button>
       </div>

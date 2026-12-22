@@ -328,99 +328,99 @@ export function statusLabel(s: IntegrationStatus | string): {
     case "CONNECTED":
       return {
         text: "Connected ✓",
-        color: "#16845B",
-        badgeClass: "bg-[#F97316]/15 text-[#F97316] border-[#F97316]/30",
+        color: "var(--success)",
+        badgeClass: "bg-success/15 text-success border-success/30",
         description: "Official integration active and verified. Live synchronization running.",
       };
     case "SETUP_IN_PROGRESS":
       return {
         text: "Setup In Progress",
-        color: "#2563EB",
-        badgeClass: "bg-blue-50 text-blue-800 border-blue-200",
+        color: "var(--info)",
+        badgeClass: "bg-info/10 text-info border-info/30",
         description: "Integration onboarding underway. Complete pending configuration steps.",
       };
     case "PROVIDER_APPROVAL_REQUIRED":
       return {
         text: "Partner Approval Required",
-        color: "#D97706",
-        badgeClass: "bg-amber-50 text-amber-800 border-amber-300",
+        color: "var(--warning)",
+        badgeClass: "bg-warning/10 text-warning border-warning/30",
         description: "Official partner merchant agreement and API approval required from aggregator.",
       };
     case "CREDENTIALS_PENDING":
       return {
         text: "Credentials Pending",
-        color: "#D97706",
-        badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+        color: "var(--warning)",
+        badgeClass: "bg-warning/10 text-warning border-warning/30",
         description: "Awaiting official provider API authentication details and secrets.",
       };
     case "CREDENTIALS_CONFIGURED":
       return {
         text: "Credentials Configured",
-        color: "#2563EB",
-        badgeClass: "bg-blue-50 text-blue-800 border-blue-200",
+        color: "var(--info)",
+        badgeClass: "bg-info/10 text-info border-info/30",
         description: "API authentication secured in AES-256 vault. Complete outlet mappings.",
       };
     case "OUTLET_MAPPING_PENDING":
       return {
         text: "Outlet Mapping Pending",
-        color: "#7C3AED",
-        badgeClass: "bg-purple-50 text-purple-800 border-purple-200",
+        color: "var(--violet)",
+        badgeClass: "bg-violet/10 text-violet border-violet/30",
         description: "Assign external store/restaurant IDs to RestroNex physical outlets.",
       };
     case "WEBHOOK_CONFIGURATION_PENDING":
       return {
         text: "Webhook Config Pending",
-        color: "#D97706",
-        badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+        color: "var(--warning)",
+        badgeClass: "bg-warning/10 text-warning border-warning/30",
         description: "Register webhook URL and secret in provider developer portal.",
       };
     case "VERIFICATION_FAILED":
       return {
         text: "Verification Failed",
-        color: "#DC2626",
-        badgeClass: "bg-red-50 text-red-700 border-red-200",
+        color: "var(--destructive)",
+        badgeClass: "bg-destructive/10 text-destructive border-destructive/30",
         description: "Cryptographic signature or provider identity check failed.",
       };
     case "DISABLED":
       return {
         text: "Disabled",
-        color: "#718078",
-        badgeClass: "bg-[#191D27] text-[#D1D5DB] border-[#292E3A]",
+        color: "var(--muted-foreground)",
+        badgeClass: "bg-surface-secondary text-muted-foreground border-border",
         description: "Integration temporarily disabled by restaurant administrator.",
       };
     case "NOT_CONNECTED":
       return {
         text: "Not Connected",
-        color: "#718078",
-        badgeClass: "bg-[#090A0F] text-[#9CA3AF] border-[#292E3A]",
+        color: "var(--muted-foreground)",
+        badgeClass: "bg-background text-muted-foreground border-border",
         description: "No connection established. Click connect to link your restaurant.",
       };
     case "CONFIGURED":
       return {
         text: "Configured (Awaiting Test)",
-        color: "#D97706",
-        badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+        color: "var(--warning)",
+        badgeClass: "bg-warning/10 text-warning border-warning/30",
         description: "Connection parameters saved. Run verification test to connect.",
       };
     case "ERROR":
       return {
         text: "Connection Error",
-        color: "#B91C1C",
-        badgeClass: "bg-red-50 text-red-700 border-red-200",
+        color: "var(--destructive)",
+        badgeClass: "bg-destructive/10 text-destructive border-destructive/30",
         description: "Verification failed or token expired. Check provider dashboard status.",
       };
     case "DISCONNECTED":
       return {
         text: "Disconnected",
-        color: "#718078",
-        badgeClass: "bg-[#090A0F] text-[#9CA3AF] border-[#292E3A]",
+        color: "var(--muted-foreground)",
+        badgeClass: "bg-background text-muted-foreground border-border",
         description: "Integration disconnected by restaurant owner.",
       };
     default:
       return {
         text: "Not connected",
-        color: "#718078",
-        badgeClass: "bg-[#090A0F] text-[#9CA3AF] border-[#292E3A]",
+        color: "var(--muted-foreground)",
+        badgeClass: "bg-background text-muted-foreground border-border",
         description: "No connection established. Click connect to link your restaurant.",
       };
   }

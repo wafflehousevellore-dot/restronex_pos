@@ -254,35 +254,35 @@ export default function MarketplaceClient() {
   }, [services]);
 
   return (
-    <div className="space-y-6 text-[#172B25]">
+    <div className="space-y-6 text-foreground">
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5EE] text-[#16845B] border border-[#E5EBE7] mb-2">
-            <Plug className="h-3.5 w-3.5 text-[#16845B]" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/12 text-primary border border-border mb-2">
+            <Plug className="h-3.5 w-3.5 text-primary" />
             <span>Centralized Restaurant Module Activation Engine</span>
           </div>
-          <h1 className="text-2xl md:text-3xl font-black tracking-tight text-[#172B25]">
+          <h1 className="text-2xl md:text-3xl font-black tracking-tight text-foreground">
             RestroNex Marketplace &amp; Add-on Hub
           </h1>
-          <p className="text-sm text-[#718078] mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Activate POS extensions, automated marketing, hardware drivers, and analytics modules in real time.
           </p>
         </div>
 
         {data && (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="rounded-xl bg-white border border-[#E5EBE7] p-3 shadow-2xs text-right">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#718078]">
+            <div className="rounded-xl bg-surface border border-border p-3 shadow-2xs text-right">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 Subscription Tier
               </div>
               <div className="flex items-center gap-1.5 justify-end mt-0.5">
-                <span className="text-sm font-black text-[#172B25]">{data.planName}</span>
-                <span className="rounded-full bg-[#E8F5EE] border border-[#16845B]/20 px-2 py-0.5 text-[10px] font-bold text-[#16845B]">
+                <span className="text-sm font-black text-foreground">{data.planName}</span>
+                <span className="rounded-full bg-primary/12 border border-primary/30 px-2 py-0.5 text-[11px] font-bold text-primary">
                   {data.planTier}
                 </span>
               </div>
-              <div className="text-[11px] text-[#718078] mt-0.5">
+              <div className="text-[11px] text-muted-foreground mt-0.5">
                 {data.planTier === "SCALE"
                   ? "All 40+ modules included"
                   : data.planTier === "GROWTH"
@@ -293,7 +293,7 @@ export default function MarketplaceClient() {
 
             <Link
               href="/app/subscription"
-              className="rounded-xl border border-[#E5EBE7] bg-white hover:bg-[#F8FAF9] px-4 py-2 text-xs font-bold text-[#16845B] shadow-2xs transition"
+              className="rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover px-4 py-2 text-xs font-bold text-primary shadow-2xs transition"
             >
               Manage Plan →
             </Link>
@@ -306,8 +306,8 @@ export default function MarketplaceClient() {
         <div
           className={`rounded-xl p-4 text-xs font-semibold flex items-center justify-between border ${
             feedback.type === "success"
-              ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
-              : "bg-red-50 border-red-200 text-red-700"
+              ? "bg-success/12 border-success/30 text-success"
+              : "bg-destructive/10 border-destructive/30 text-destructive"
           }`}
         >
           <div className="flex items-center gap-2">
@@ -325,16 +325,16 @@ export default function MarketplaceClient() {
       )}
 
       {/* Search & Category Filter Controls */}
-      <Card className="bg-white border-[#E5EBE7] shadow-xs">
+      <Card className="bg-surface border-border shadow-xs">
         <CardContent className="pt-5 pb-5 space-y-4">
           <div className="flex flex-col md:flex-row gap-3">
             <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#718078]" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search services by name, category, or capability (e.g. KDS, Loyalty, Thermal, UPI, QR Menus)..."
-                className="pl-10 bg-[#F8FAF9] border-[#E5EBE7] text-sm text-[#172B25] rounded-xl focus:bg-white"
+                className="pl-10 bg-surface-secondary border-border text-sm text-foreground rounded-xl focus:bg-surface-elevated"
               />
             </div>
 
@@ -350,10 +350,10 @@ export default function MarketplaceClient() {
                 <button
                   key={c.id}
                   onClick={() => setSelectedCategory(c.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                     selectedCategory === c.id
-                      ? "bg-[#16845B] text-white shadow-xs"
-                      : "bg-[#F8FAF9] text-[#718078] hover:bg-[#E8F5EE] hover:text-[#172B25] border border-[#E5EBE7]"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "bg-surface-secondary text-muted-foreground hover:bg-primary/20 hover:text-foreground border border-border"
                   }`}
                 >
                   {c.label}
@@ -363,14 +363,14 @@ export default function MarketplaceClient() {
           </div>
 
           {/* Status Filter Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5EBE7]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
             <div className="flex flex-wrap gap-2 text-xs">
               <button
                 onClick={() => setSelectedStatus("ALL")}
                 className={`font-semibold px-2.5 py-1 rounded-md transition ${
                   selectedStatus === "ALL"
-                    ? "bg-[#E8F5EE] text-[#16845B]"
-                    : "text-[#718078] hover:text-[#172B25]"
+                    ? "bg-primary/12 text-primary"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 All ({counts.all})
@@ -379,8 +379,8 @@ export default function MarketplaceClient() {
                 onClick={() => setSelectedStatus("ACTIVE")}
                 className={`font-semibold px-2.5 py-1 rounded-md transition ${
                   selectedStatus === "ACTIVE"
-                    ? "bg-[#E8F5EE] text-[#16845B]"
-                    : "text-[#718078] hover:text-[#172B25]"
+                    ? "bg-primary/12 text-primary"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Active ({counts.active})
@@ -389,8 +389,8 @@ export default function MarketplaceClient() {
                 onClick={() => setSelectedStatus("CONFIG_REQUIRED")}
                 className={`font-semibold px-2.5 py-1 rounded-md transition ${
                   selectedStatus === "CONFIG_REQUIRED"
-                    ? "bg-amber-100 text-amber-900"
-                    : "text-[#718078] hover:text-[#172B25]"
+                    ? "bg-warning/15 text-warning"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Requires Setup ({counts.config})
@@ -399,8 +399,8 @@ export default function MarketplaceClient() {
                 onClick={() => setSelectedStatus("AVAILABLE")}
                 className={`font-semibold px-2.5 py-1 rounded-md transition ${
                   selectedStatus === "AVAILABLE"
-                    ? "bg-[#E8F5EE] text-[#16845B]"
-                    : "text-[#718078] hover:text-[#172B25]"
+                    ? "bg-primary/12 text-primary"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Available to Add ({counts.available})
@@ -409,8 +409,8 @@ export default function MarketplaceClient() {
                 onClick={() => setSelectedStatus("PLANNED")}
                 className={`font-semibold px-2.5 py-1 rounded-md transition ${
                   selectedStatus === "PLANNED"
-                    ? "bg-slate-100 text-slate-800"
-                    : "text-[#718078] hover:text-[#172B25]"
+                    ? "bg-surface-secondary text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Roadmap / Planned ({counts.planned})
@@ -420,7 +420,7 @@ export default function MarketplaceClient() {
             <button
               onClick={loadCatalog}
               title="Refresh Catalog"
-              className="p-1.5 rounded-lg border border-[#E5EBE7] bg-white text-[#718078] hover:text-[#172B25] hover:bg-[#F8FAF9] transition"
+              className="p-1.5 rounded-lg border border-border bg-surface-elevated text-muted-foreground hover:text-foreground hover:bg-surface-hover transition"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             </button>
@@ -430,12 +430,12 @@ export default function MarketplaceClient() {
 
       {/* Services Grid */}
       {loading && !data ? (
-        <div className="py-24 text-center text-sm text-[#718078] border border-dashed border-[#E5EBE7] rounded-2xl bg-white">
-          <RefreshCw className="h-6 w-6 animate-spin mx-auto text-[#16845B] mb-2" />
+        <div className="py-24 text-center text-sm text-muted-foreground border border-dashed border-border rounded-2xl bg-surface">
+          <RefreshCw className="h-6 w-6 animate-spin mx-auto text-primary mb-2" />
           Loading verified marketplace services...
         </div>
       ) : filteredServices.length === 0 ? (
-        <div className="py-20 text-center text-sm text-[#718078] border border-dashed border-[#E5EBE7] rounded-2xl bg-white">
+        <div className="py-20 text-center text-sm text-muted-foreground border border-dashed border-border rounded-2xl bg-surface">
           No services matching your search criteria. Try adjusting the category or search keywords.
         </div>
       ) : (
@@ -448,14 +448,14 @@ export default function MarketplaceClient() {
             return (
               <div
                 key={svc.id}
-                className={`rounded-2xl border bg-white p-5 flex flex-col justify-between shadow-2xs hover:shadow-xs transition relative ${
+                className={`rounded-2xl border bg-surface p-5 flex flex-col justify-between shadow-2xs hover:shadow-xs transition relative ${
                   svc.lifecycleStatus === "ACTIVE"
-                    ? "border-[#16845B]/30 ring-1 ring-[#16845B]/10"
+                    ? "border-success/30 ring-1 ring-success/30"
                     : svc.lifecycleStatus === "CONFIGURATION_REQUIRED"
-                    ? "border-amber-300"
+                    ? "border-warning/30"
                     : svc.lifecycleStatus === "PLANNED"
-                    ? "border-dashed border-slate-300 bg-slate-50/40"
-                    : "border-[#E5EBE7]"
+                    ? "border-dashed border-border bg-surface-secondary"
+                    : "border-border"
                 }`}
               >
                 <div>
@@ -464,12 +464,12 @@ export default function MarketplaceClient() {
                     <div
                       className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 border ${
                         svc.lifecycleStatus === "ACTIVE"
-                          ? "bg-[#E8F5EE] border-[#16845B]/20 text-[#16845B]"
+                          ? "bg-success/12 border-success/30 text-success"
                           : svc.lifecycleStatus === "CONFIGURATION_REQUIRED"
-                          ? "bg-amber-50 border-amber-200 text-amber-700"
+                          ? "bg-warning/10 border-warning/30 text-warning"
                           : svc.lifecycleStatus === "PLANNED"
-                          ? "bg-slate-100 border-slate-200 text-slate-500"
-                          : "bg-[#F8FAF9] border-[#E5EBE7] text-[#172B25]"
+                          ? "bg-surface-secondary border-border text-muted-foreground"
+                          : "bg-surface-secondary border-border text-foreground"
                       }`}
                     >
                       <IconComponent className="h-5 w-5" />
@@ -477,32 +477,32 @@ export default function MarketplaceClient() {
 
                     <div className="flex flex-col items-end gap-1">
                       {svc.lifecycleStatus === "ACTIVE" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5EE] border border-[#16845B]/30 px-2.5 py-0.5 text-[10px] font-bold text-[#16845B]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-success/12 border border-success/30 px-2.5 py-0.5 text-[11px] font-bold text-success">
                           <CheckCircle2 className="h-3 w-3" />
                           <span>ACTIVE</span>
                         </span>
                       ) : svc.lifecycleStatus === "CONFIGURATION_REQUIRED" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-300 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-warning/10 border border-warning/30 px-2.5 py-0.5 text-[11px] font-bold text-warning">
                           <Settings className="h-3 w-3" />
                           <span>SETUP REQUIRED</span>
                         </span>
                       ) : svc.lifecycleStatus === "PLANNED" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-300 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-surface-secondary border border-border px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
                           <span>ROADMAP</span>
                         </span>
                       ) : svc.isRestricted ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-[10px] font-bold text-red-700">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 border border-destructive/30 px-2.5 py-0.5 text-[11px] font-bold text-destructive">
                           <Lock className="h-3 w-3" />
                           <span>{svc.requiredPlanTier} PLAN</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#F8FAF9] border border-[#E5EBE7] px-2.5 py-0.5 text-[10px] font-semibold text-[#718078]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-surface-secondary border border-border px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                           AVAILABLE
                         </span>
                       )}
 
                       {svc.badge && (
-                        <span className="text-[10px] font-semibold text-[#718078]">
+                        <span className="text-[11px] font-semibold text-muted-foreground">
                           {svc.badge}
                         </span>
                       )}
@@ -510,15 +510,15 @@ export default function MarketplaceClient() {
                   </div>
 
                   {/* Title & Description */}
-                  <h3 className="text-base font-bold text-[#172B25] tracking-tight">{svc.name}</h3>
-                  <p className="text-xs text-[#718078] mt-1.5 leading-relaxed line-clamp-3">
+                  <h3 className="text-base font-bold text-foreground tracking-tight">{svc.name}</h3>
+                  <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed line-clamp-3">
                     {svc.description}
                   </p>
                 </div>
 
                 {/* Bottom Actions */}
-                <div className="pt-4 mt-4 border-t border-[#E5EBE7] flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#718078]">
+                <div className="pt-4 mt-4 border-t border-border flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     {svc.category}
                   </span>
 
@@ -531,7 +531,7 @@ export default function MarketplaceClient() {
                             onClick={() => handleDeactivate(svc.id)}
                             disabled={isDeactivating}
                             title="Deactivate Add-on"
-                            className="p-2 rounded-xl text-[#718078] hover:text-red-600 hover:bg-red-50 transition border border-[#E5EBE7]"
+                            className="p-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/18 transition border border-border"
                           >
                             <PowerOff className="h-3.5 w-3.5" />
                           </button>
@@ -540,7 +540,7 @@ export default function MarketplaceClient() {
                         {svc.targetRoute && (
                           <Link
                             href={svc.targetRoute}
-                            className="rounded-xl bg-[#16845B] hover:bg-[#116B49] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition flex items-center gap-1"
+                            className="rounded-xl bg-primary hover:bg-primary-hover px-3.5 py-1.5 text-xs font-bold text-primary-foreground shadow-2xs transition flex items-center gap-1"
                           >
                             <span>Open</span>
                             <ArrowRight className="h-3.5 w-3.5" />
@@ -553,7 +553,7 @@ export default function MarketplaceClient() {
                     {svc.lifecycleStatus === "CONFIGURATION_REQUIRED" && (
                       <Link
                         href={svc.configRoute || svc.targetRoute || "/app/settings"}
-                        className="rounded-xl bg-amber-600 hover:bg-amber-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition flex items-center gap-1"
+                        className="rounded-xl bg-warning hover:bg-warning/85 px-3.5 py-1.5 text-xs font-bold text-warning-foreground shadow-2xs transition flex items-center gap-1"
                       >
                         <Settings className="h-3.5 w-3.5" />
                         <span>Setup →</span>
@@ -565,7 +565,7 @@ export default function MarketplaceClient() {
                       <button
                         onClick={() => handleActivate(svc.id)}
                         disabled={isActivating}
-                        className="rounded-xl bg-white hover:bg-[#E8F5EE] hover:text-[#16845B] border border-[#E5EBE7] px-4 py-1.5 text-xs font-bold text-[#172B25] shadow-2xs transition disabled:opacity-50 flex items-center gap-1"
+                        className="rounded-xl bg-surface-elevated hover:bg-primary/20 hover:text-primary border border-border px-4 py-1.5 text-xs font-bold text-foreground shadow-2xs transition disabled:opacity-50 flex items-center gap-1"
                       >
                         {isActivating ? (
                           <>
@@ -582,7 +582,7 @@ export default function MarketplaceClient() {
                     {svc.lifecycleStatus === "RESTRICTED" && (
                       <Link
                         href="/app/subscription"
-                        className="rounded-xl bg-[#F8FAF9] hover:bg-[#E8F5EE] border border-[#E5EBE7] px-3 py-1.5 text-xs font-semibold text-[#16845B] transition flex items-center gap-1"
+                        className="rounded-xl bg-surface-elevated hover:bg-primary/20 border border-border px-3 py-1.5 text-xs font-semibold text-primary transition flex items-center gap-1"
                       >
                         <Lock className="h-3 w-3" />
                         <span>Upgrade</span>
@@ -595,7 +595,7 @@ export default function MarketplaceClient() {
                         onClick={() =>
                           alert(`Thank you for your interest in ${svc.name}! Our engineering team has logged your interest for early beta access.`)
                         }
-                        className="rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
+                        className="rounded-xl bg-surface-elevated hover:bg-surface-hover border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition"
                       >
                         Notify Me
                       </button>
@@ -609,14 +609,14 @@ export default function MarketplaceClient() {
       )}
 
       {/* Info Callout */}
-      <Card className="bg-white border-[#E5EBE7]">
-        <CardContent className="pt-5 pb-5 text-xs text-[#718078] leading-relaxed flex flex-col md:flex-row items-center justify-between gap-4">
+      <Card className="bg-surface border-border">
+        <CardContent className="pt-5 pb-5 text-xs text-muted-foreground leading-relaxed flex flex-col md:flex-row items-center justify-between gap-4">
           <div>
-            <strong className="text-[#172B25]">RestroNex Module Entitlement Policy:</strong> Core POS, floor tables, day-end reconciliation, and basic reporting are active by default on all plans. Growth tier grants any 5 advanced add-ons free. Scale tier unlocks all 40+ POS add-ons with zero individual connector fees.
+            <strong className="text-foreground">RestroNex Module Entitlement Policy:</strong> Core POS, floor tables, day-end reconciliation, and basic reporting are active by default on all plans. Growth tier grants any 5 advanced add-ons free. Scale tier unlocks all 40+ POS add-ons with zero individual connector fees.
           </div>
           <Link
             href="/app/subscription"
-            className="rounded-full bg-[#E8F5EE] text-[#16845B] border border-[#E5EBE7] px-4 py-1.5 font-bold hover:bg-[#16845B] hover:text-white transition whitespace-nowrap"
+            className="rounded-xl bg-primary/12 text-primary border border-border px-4 py-1.5 font-bold hover:bg-primary hover:text-foreground transition whitespace-nowrap"
           >
             Review Subscription Plan →
           </Link>

@@ -122,31 +122,31 @@ export function MenuProductTable({
     paginatedItems.length > 0 && paginatedItems.every((it) => selectedItemIds.includes(it.id));
 
   return (
-    <div className="flex-1 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col">
+    <div className="min-w-0 flex-1 bg-surface rounded-xl border border-border shadow-2xs overflow-hidden flex flex-col">
       {/* Top Filter and Actions Toolbar */}
-      <div className="p-3 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-white">
+      <div className="p-3 border-b border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-surface">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           {/* Search Box */}
           <div className="relative min-w-[200px] flex-1 max-w-xs">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
             <input
               type="text"
               placeholder="Search products by name, SKU..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#16845B]"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-surface-secondary border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
 
           {/* Food Type Toggle */}
-          <div className="flex items-center rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
+          <div className="flex items-center rounded-lg border border-border p-0.5 bg-surface-secondary text-xs">
             <button
               type="button"
               onClick={() => setFoodTypeFilter("ALL")}
               className={`px-2 py-1 font-semibold rounded ${
                 foodTypeFilter === "ALL"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-surface text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               All
@@ -156,11 +156,11 @@ export function MenuProductTable({
               onClick={() => setFoodTypeFilter("VEG")}
               className={`px-2 py-1 font-semibold rounded flex items-center gap-1 ${
                 foodTypeFilter === "VEG"
-                  ? "bg-white text-emerald-800 shadow-2xs"
-                  : "text-slate-600 hover:text-emerald-700"
+                  ? "bg-surface text-success shadow-2xs"
+                  : "text-muted-foreground hover:text-success"
               }`}
             >
-              <Leaf className="w-3 h-3 text-emerald-600" />
+              <Leaf className="w-3 h-3 text-success" />
               Veg
             </button>
             <button
@@ -168,11 +168,11 @@ export function MenuProductTable({
               onClick={() => setFoodTypeFilter("NON_VEG")}
               className={`px-2 py-1 font-semibold rounded flex items-center gap-1 ${
                 foodTypeFilter === "NON_VEG"
-                  ? "bg-white text-rose-800 shadow-2xs"
-                  : "text-slate-600 hover:text-rose-700"
+                  ? "bg-surface text-destructive shadow-2xs"
+                  : "text-muted-foreground hover:text-destructive"
               }`}
             >
-              <Beef className="w-3 h-3 text-rose-600" />
+              <Beef className="w-3 h-3 text-destructive" />
               Non-Veg
             </button>
           </div>
@@ -181,7 +181,7 @@ export function MenuProductTable({
           <select
             value={stockFilter}
             onChange={(e) => setStockFilter(e.target.value as any)}
-            className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:outline-none focus:ring-1 focus:ring-[#16845B]"
+            className="px-2.5 py-1.5 text-xs bg-surface-secondary border border-border rounded-lg text-foreground font-medium focus:outline-none focus:ring-1 focus:ring-primary"
           >
             <option value="ALL">All Stock States</option>
             <option value="IN_STOCK">In-Stock Only</option>
@@ -194,24 +194,24 @@ export function MenuProductTable({
           <button
             type="button"
             onClick={onExportCsv}
-            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition"
+            className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-surface-hover transition"
             title="Export Menu to CSV"
           >
-            <Download className="w-4 h-4 text-slate-500" />
+            <Download className="w-4 h-4 text-muted-foreground" />
           </button>
           <button
             type="button"
             onClick={onImportCsv}
-            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition"
+            className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-surface-hover transition"
             title="Import Menu from CSV"
           >
-            <Upload className="w-4 h-4 text-slate-500" />
+            <Upload className="w-4 h-4 text-muted-foreground" />
           </button>
 
           <button
             type="button"
             onClick={onOpenCreateProduct}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16845B] hover:bg-[#13734f] text-white text-xs font-bold shadow-xs transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs transition"
           >
             <Plus className="w-4 h-4" />
             <span>Add Product</span>
@@ -222,19 +222,19 @@ export function MenuProductTable({
       {/* Main Table */}
       <div className="overflow-x-auto flex-1">
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+          <thead className="bg-surface-secondary border-b border-border text-muted-foreground font-semibold uppercase tracking-wider text-[11px]">
             <tr>
               <th className="py-2.5 px-3 w-8">
                 <input
                   type="checkbox"
                   checked={allOnPageSelected}
                   onChange={onToggleSelectAll}
-                  className="accent-[#16845B] w-3.5 h-3.5 rounded cursor-pointer"
+                  className="accent-primary w-3.5 h-3.5 rounded cursor-pointer"
                 />
               </th>
               <th className="py-2.5 px-2 w-12">Image</th>
               <th
-                className="py-2.5 px-3 cursor-pointer hover:text-slate-800"
+                className="py-2.5 px-3 cursor-pointer hover:text-foreground"
                 onClick={() => handleSort("name")}
               >
                 <div className="flex items-center gap-1">
@@ -243,7 +243,7 @@ export function MenuProductTable({
                 </div>
               </th>
               <th
-                className="py-2.5 px-3 cursor-pointer hover:text-slate-800"
+                className="py-2.5 px-3 cursor-pointer hover:text-foreground"
                 onClick={() => handleSort("category")}
               >
                 <div className="flex items-center gap-1">
@@ -252,7 +252,7 @@ export function MenuProductTable({
                 </div>
               </th>
               <th
-                className="py-2.5 px-3 text-right cursor-pointer hover:text-slate-800"
+                className="py-2.5 px-3 text-right cursor-pointer hover:text-foreground"
                 onClick={() => handleSort("pricePaise")}
               >
                 <div className="flex items-center justify-end gap-1">
@@ -266,21 +266,21 @@ export function MenuProductTable({
               <th className="py-2.5 px-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-slate-800">
+          <tbody className="divide-y divide-border text-foreground">
             {isLoading ? (
               Array.from({ length: 6 }).map((_, idx) => (
                 <tr key={idx} className="animate-pulse">
                   <td colSpan={9} className="py-3 px-3">
-                    <div className="h-5 bg-slate-100 rounded w-full" />
+                    <div className="h-5 bg-surface-secondary rounded w-full" />
                   </td>
                 </tr>
               ))
             ) : paginatedItems.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-slate-500">
-                  <Utensils className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm font-semibold text-slate-700">No products found</p>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                <td colSpan={9} className="py-12 text-center text-muted-foreground">
+                  <Utensils className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                  <p className="text-sm font-semibold text-foreground">No products found</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     Adjust your search query or add a new product to your menu.
                   </p>
                 </td>
@@ -294,8 +294,8 @@ export function MenuProductTable({
                 return (
                   <tr
                     key={item.id}
-                    className={`hover:bg-slate-50/80 transition ${
-                      isSelected ? "bg-[#E8F5EE]/40" : ""
+                    className={`hover:bg-surface-elevated transition ${
+                      isSelected ? "bg-primary/12" : ""
                     }`}
                   >
                     {/* Checkbox */}
@@ -304,13 +304,13 @@ export function MenuProductTable({
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => onToggleSelectItem(item.id)}
-                        className="accent-[#16845B] w-3.5 h-3.5 rounded cursor-pointer"
+                        className="accent-primary w-3.5 h-3.5 rounded cursor-pointer"
                       />
                     </td>
 
                     {/* Image Thumbnail */}
                     <td className="py-2.5 px-2">
-                      <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0 relative">
+                      <div className="w-9 h-9 rounded-lg bg-surface-secondary border border-border overflow-hidden flex items-center justify-center shrink-0 relative">
                         {item.imageUrl ? (
                           <img
                             src={item.imageUrl}
@@ -321,11 +321,11 @@ export function MenuProductTable({
                             }}
                           />
                         ) : (
-                          <ImageIcon className="w-4 h-4 text-slate-400 opacity-60" />
+                          <ImageIcon className="w-4 h-4 text-muted-foreground opacity-60" />
                         )}
                         <span
-                          className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-white ${
-                            item.isVeg ? "bg-emerald-600" : "bg-rose-600"
+                          className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-surface ${
+                            item.isVeg ? "bg-success" : "bg-destructive"
                           }`}
                         />
                       </div>
@@ -334,11 +334,11 @@ export function MenuProductTable({
                     {/* Product Name & SKU */}
                     <td className="py-2.5 px-3">
                       <div className="flex flex-col">
-                        <span className="font-bold text-slate-900 hover:text-[#16845B] cursor-pointer" onClick={() => onOpenEditProduct(item)}>
+                        <span className="font-bold text-foreground hover:text-primary cursor-pointer" onClick={() => onOpenEditProduct(item)}>
                           {item.name}
                         </span>
                         {item.sku && (
-                          <span className="text-[10px] text-slate-400 font-mono">
+                          <span className="text-[11px] text-muted-foreground font-mono">
                             SKU: {item.sku}
                           </span>
                         )}
@@ -347,7 +347,7 @@ export function MenuProductTable({
 
                     {/* Category */}
                     <td className="py-2.5 px-3 whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-surface-secondary text-foreground border border-border">
                         {item.category?.name || "General"}
                       </span>
                     </td>
@@ -355,11 +355,11 @@ export function MenuProductTable({
                     {/* Price & Variants */}
                     <td className="py-2.5 px-3 text-right whitespace-nowrap">
                       <div className="flex flex-col items-end">
-                        <span className="font-black text-slate-900">
+                        <span className="font-black text-foreground">
                           {formatINR(item.pricePaise)}
                         </span>
                         {variantCount > 0 && (
-                          <span className="text-[10px] text-[#16845B] font-bold">
+                          <span className="text-[11px] text-primary font-bold">
                             +{variantCount} variants
                           </span>
                         )}
@@ -369,12 +369,12 @@ export function MenuProductTable({
                     {/* Addon / Modifier groups */}
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
                       {addonCount > 0 ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet/10 text-violet border border-violet/30">
                           <Layers className="w-2.5 h-2.5" />
                           {addonCount} {addonCount === 1 ? "group" : "groups"}
                         </span>
                       ) : (
-                        <span className="text-[10px] text-slate-400">—</span>
+                        <span className="text-[11px] text-muted-foreground">—</span>
                       )}
                     </td>
 
@@ -383,21 +383,21 @@ export function MenuProductTable({
                       <button
                         type="button"
                         onClick={() => onToggleStock(item)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold transition cursor-pointer ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
                           !item.isSoldOut
-                            ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                            : "bg-rose-100 text-rose-800 hover:bg-rose-200"
+                            ? "bg-success/15 text-success hover:bg-success/33"
+                            : "bg-destructive/15 text-destructive hover:bg-destructive/33"
                         }`}
                         title="Click to toggle in-stock / sold out"
                       >
                         {!item.isSoldOut ? (
                           <>
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-success" />
                             In Stock
                           </>
                         ) : (
                           <>
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-destructive" />
                             Sold Out
                           </>
                         )}
@@ -407,10 +407,10 @@ export function MenuProductTable({
                     {/* Active Status */}
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                           item.isActive
-                            ? "bg-slate-100 text-slate-700"
-                            : "bg-slate-200 text-slate-500 line-through"
+                            ? "bg-surface-secondary text-foreground"
+                            : "bg-surface-elevated text-muted-foreground line-through"
                         }`}
                       >
                         {item.isActive ? "Active" : "Archived"}
@@ -423,7 +423,7 @@ export function MenuProductTable({
                         <button
                           type="button"
                           onClick={() => onOpenEditProduct(item)}
-                          className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition"
+                          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-surface-hover transition"
                           title="Edit product"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -431,7 +431,7 @@ export function MenuProductTable({
                         <button
                           type="button"
                           onClick={() => onDuplicateProduct(item)}
-                          className="p-1 rounded text-slate-500 hover:text-blue-700 hover:bg-slate-100 transition"
+                          className="p-1 rounded text-muted-foreground hover:text-info hover:bg-surface-hover transition"
                           title="Duplicate product"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -439,7 +439,7 @@ export function MenuProductTable({
                         <button
                           type="button"
                           onClick={() => onDeleteProduct(item)}
-                          className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                          className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/18 transition"
                           title="Delete product"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -456,7 +456,7 @@ export function MenuProductTable({
 
       {/* Pagination Footer */}
       {!isLoading && sortedItems.length > pageSize && (
-        <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-200 bg-slate-50 text-xs text-slate-600">
+        <div className="flex items-center justify-between px-4 py-2.5 border-t border-border bg-surface-secondary text-xs text-muted-foreground">
           <span>
             Showing {(currentPage - 1) * pageSize + 1}–
             {Math.min(currentPage * pageSize, sortedItems.length)} of {sortedItems.length}
@@ -466,18 +466,18 @@ export function MenuProductTable({
               type="button"
               disabled={currentPage === 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-700 font-semibold disabled:opacity-40 hover:bg-slate-50 transition"
+              className="px-2.5 py-1 rounded border border-border bg-surface-elevated text-foreground font-semibold disabled:opacity-40 hover:bg-surface-hover transition"
             >
               Previous
             </button>
-            <span className="px-2 font-bold text-slate-700">
+            <span className="px-2 font-bold text-foreground">
               Page {currentPage} of {totalPages}
             </span>
             <button
               type="button"
               disabled={currentPage === totalPages}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-700 font-semibold disabled:opacity-40 hover:bg-slate-50 transition"
+              className="px-2.5 py-1 rounded border border-border bg-surface-elevated text-foreground font-semibold disabled:opacity-40 hover:bg-surface-hover transition"
             >
               Next
             </button>

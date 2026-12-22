@@ -39,7 +39,7 @@ export function CrmTabsNav({
       label: "Feedback & Complaints",
       icon: Star,
       badge: unresolvedCount > 0 ? `${unresolvedCount} Open` : undefined,
-      badgeColor: "bg-red-500 text-white",
+      badgeColor: "bg-destructive text-destructive-foreground",
     },
     {
       key: "CAMPAIGNS" as CrmTabKey,
@@ -55,7 +55,7 @@ export function CrmTabsNav({
   ];
 
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#E5EBE7] pb-2 scrollbar-none">
+    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border pb-2 scrollbar-none">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.key;
@@ -65,21 +65,21 @@ export function CrmTabsNav({
             onClick={() => onTabChange(tab.key)}
             className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
               isActive
-                ? "bg-[#16845B] text-white shadow-xs"
-                : "bg-white text-[#718078] hover:bg-[#F8FAF9] hover:text-[#172B25] border border-[#E5EBE7]"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "bg-surface text-muted-foreground hover:bg-surface-elevated hover:text-foreground border border-border"
             }`}
           >
-            <Icon className={`h-4 w-4 ${isActive ? "text-white" : "text-[#718078]"}`} />
+            <Icon className={`h-4 w-4 ${isActive ? "text-foreground" : "text-muted-foreground"}`} />
             <span>{tab.label}</span>
 
             {tab.badge && (
-              <span className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${tab.badgeColor}`}>
+              <span className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold ${tab.badgeColor}`}>
                 {tab.badge}
               </span>
             )}
 
             {tab.alert && (
-              <AlertCircle className="h-3.5 w-3.5 text-amber-500 animate-pulse" />
+              <AlertCircle className="h-3.5 w-3.5 text-warning animate-pulse" />
             )}
           </button>
         );

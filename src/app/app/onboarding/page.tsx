@@ -358,8 +358,8 @@ export default function OnboardingPage() {
   if (loading) {
     return (
       <div className="min-h-[400px] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3 text-sm text-[#718078]">
-          <Loader2 className="h-6 w-6 animate-spin text-[#16845B]" />
+        <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
           <span>Loading restaurant onboarding progress...</span>
         </div>
       </div>
@@ -367,37 +367,37 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 text-[#172B25] pb-12">
+    <div className="max-w-5xl mx-auto space-y-6 text-foreground pb-12">
       {/* Top Banner: Active Paid Plan info */}
-      <div className="rounded-2xl border border-[#E5EBE7] bg-white p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+      <div className="rounded-2xl border border-border bg-surface p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-[#E8F5EE] border border-[#16845B]/20 grid place-items-center text-[#16845B]">
+          <div className="h-10 w-10 rounded-xl bg-primary/12 border border-primary/30 grid place-items-center text-primary shrink-0">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-xs uppercase tracking-wider font-bold text-[#718078]">Subscription Status</div>
-            <div className="text-sm font-black text-[#172B25] flex items-center gap-2">
+            <div className="text-xs uppercase tracking-wider font-bold text-muted-foreground">Subscription Status</div>
+            <div className="text-sm font-black text-foreground flex items-center gap-2">
               <span>{subscription?.plan?.name || "Starter"} Plan</span>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#E8F5EE] text-[#16845B] border border-[#16845B]/20">
+              <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-success/12 text-success border border-success/30">
                 Verified Active
               </span>
             </div>
           </div>
         </div>
 
-        <div className="text-xs text-[#718078] flex items-center gap-2">
+        <div className="text-xs text-muted-foreground flex items-center gap-2">
           <span>Outlets limit: <b>{subscription?.plan?.maxOutlets || 1}</b></span>
           <span>•</span>
           <span>Staff limit: <b>{subscription?.plan?.maxUsers || 5}</b></span>
           <span>•</span>
-          <Link href="/app/subscription" className="text-[#16845B] font-semibold underline">
+          <Link href="/app/subscription" className="text-primary font-semibold underline">
             Manage Subscription
           </Link>
         </div>
       </div>
 
       {/* 8-Step Tracker */}
-      <div className="bg-white border border-[#E5EBE7] rounded-2xl p-4 shadow-xs overflow-x-auto">
+      <div className="bg-surface border border-border rounded-2xl p-4 shadow-xs overflow-x-auto">
         <div className="flex items-center justify-between min-w-[700px] gap-2">
           {ONBOARDING_STEPS.map((s) => {
             const isCompleted = currentStep > s.id;
@@ -410,23 +410,23 @@ export default function OnboardingPage() {
                 onClick={() => setCurrentStep(s.id)}
                 className={`flex-1 flex flex-col items-center gap-1.5 p-2 rounded-xl transition text-center cursor-pointer ${
                   isCurrent
-                    ? "bg-[#E8F5EE] border border-[#16845B]/30"
-                    : "hover:bg-[#F8FAF9] border border-transparent"
+                    ? "bg-primary/12 border border-primary/30"
+                    : "hover:bg-surface-elevated border border-transparent"
                 }`}
               >
                 <div
                   className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold transition ${
                     isCompleted
-                      ? "bg-[#16845B] text-white"
+                      ? "bg-success text-primary-foreground"
                       : isCurrent
-                      ? "bg-[#16845B] text-white ring-4 ring-[#16845B]/15"
-                      : "bg-[#F0F4F2] text-[#718078]"
+                      ? "bg-success text-primary-foreground ring-4 ring-success/30"
+                      : "bg-surface-secondary text-muted-foreground"
                   }`}
                 >
                   {isCompleted ? <Check className="h-4 w-4" /> : s.id}
                 </div>
-                <div className="text-xs font-bold text-[#172B25]">{s.name}</div>
-                <div className="text-[10px] text-[#718078] truncate max-w-[90px]">{s.desc}</div>
+                <div className="text-xs font-bold text-foreground">{s.name}</div>
+                <div className="text-[11px] text-muted-foreground truncate max-w-[90px]">{s.desc}</div>
               </button>
             );
           })}
@@ -435,29 +435,29 @@ export default function OnboardingPage() {
 
       {/* Notifications */}
       {errorMsg && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 font-medium">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive font-medium">
           {errorMsg}
         </div>
       )}
       {successMsg && (
-        <div className="rounded-xl border border-[#16845B]/30 bg-[#E8F5EE] p-3 text-xs text-[#16845B] font-semibold">
+        <div className="rounded-xl border border-success/30 bg-success/12 p-3 text-xs text-success font-semibold">
           {successMsg}
         </div>
       )}
 
       {/* Step Contents */}
-      <Card className="bg-white border-[#E5EBE7] shadow-sm">
-        <CardHeader className="border-b border-[#E5EBE7] pb-4">
+      <Card className="bg-surface border-border shadow-sm">
+        <CardHeader className="border-b border-border pb-4">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-xl font-black text-[#172B25] flex items-center gap-2">
+              <CardTitle className="text-xl font-black text-foreground flex items-center gap-2">
                 <span>Step {currentStep} of 10: {ONBOARDING_STEPS[currentStep - 1].title}</span>
               </CardTitle>
-              <CardDescription className="text-xs text-[#718078] mt-1">
+              <CardDescription className="text-xs text-muted-foreground mt-1">
                 {ONBOARDING_STEPS[currentStep - 1].desc}
               </CardDescription>
             </div>
-            <span className="text-xs font-bold text-[#16845B] bg-[#E8F5EE] px-3 py-1 rounded-full border border-[#16845B]/20">
+            <span className="text-xs font-bold text-primary bg-primary/12 px-3 py-1 rounded-full border border-primary/30">
               {ONBOARDING_STEPS[currentStep - 1].optional ? "Optional Step" : "Mandatory Setup"}
             </span>
           </div>
@@ -468,22 +468,22 @@ export default function OnboardingPage() {
           {currentStep === 1 && (
             <div className="space-y-4 max-w-2xl">
               <div>
-                <Label className="text-xs font-bold text-[#172B25]">Restaurant / Business Name *</Label>
+                <Label className="text-xs font-bold text-foreground">Restaurant / Business Name *</Label>
                 <Input
                   value={step1.name}
                   onChange={(e) => setStep1({ ...step1, name: e.target.value })}
                   placeholder="e.g. Spice Route Kitchen"
-                  className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                  className="mt-1.5 bg-surface-secondary border-border text-sm"
                 />
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Business Type *</Label>
+                  <Label className="text-xs font-bold text-foreground">Business Type *</Label>
                   <select
                     value={step1.businessType}
                     onChange={(e) => setStep1({ ...step1, businessType: e.target.value })}
-                    className="mt-1.5 w-full bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-3 py-2 text-sm text-[#172B25] focus:outline-none focus:border-[#16845B]"
+                    className="mt-1.5 w-full bg-surface-secondary border border-border rounded-xl px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary"
                   >
                     <option value="Casual Dine">Casual Dining</option>
                     <option value="Fine Dine">Fine Dining</option>
@@ -496,24 +496,24 @@ export default function OnboardingPage() {
                 </div>
 
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Contact Phone *</Label>
+                  <Label className="text-xs font-bold text-foreground">Contact Phone *</Label>
                   <Input
                     value={step1.phone}
                     onChange={(e) => setStep1({ ...step1, phone: e.target.value })}
                     placeholder="+91 98765 43210"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-[#172B25]">Owner Contact Email</Label>
+                <Label className="text-xs font-bold text-foreground">Owner Contact Email</Label>
                 <Input
                   type="email"
                   value={step1.email}
                   onChange={(e) => setStep1({ ...step1, email: e.target.value })}
                   placeholder="owner@restaurant.com"
-                  className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                  className="mt-1.5 bg-surface-secondary border-border text-sm"
                 />
               </div>
 
@@ -521,7 +521,7 @@ export default function OnboardingPage() {
                 <Button
                   onClick={() => handleSaveStep(1, step1)}
                   disabled={saving || !step1.name}
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 font-bold cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 font-bold cursor-pointer"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
                   Save & Continue to Address →
@@ -534,54 +534,54 @@ export default function OnboardingPage() {
           {currentStep === 2 && (
             <div className="space-y-4 max-w-2xl">
               <div>
-                <Label className="text-xs font-bold text-[#172B25]">Street Address *</Label>
+                <Label className="text-xs font-bold text-foreground">Street Address *</Label>
                 <Input
                   value={step2.address}
                   onChange={(e) => setStep2({ ...step2, address: e.target.value })}
                   placeholder="e.g. 142, 100 Feet Road, Indiranagar"
-                  className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                  className="mt-1.5 bg-surface-secondary border-border text-sm"
                 />
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">City *</Label>
+                  <Label className="text-xs font-bold text-foreground">City *</Label>
                   <Input
                     value={step2.city}
                     onChange={(e) => setStep2({ ...step2, city: e.target.value })}
                     placeholder="e.g. Bengaluru"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
 
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">State *</Label>
+                  <Label className="text-xs font-bold text-foreground">State *</Label>
                   <Input
                     value={step2.state}
                     onChange={(e) => setStep2({ ...step2, state: e.target.value })}
                     placeholder="e.g. Karnataka"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">PIN Code *</Label>
+                  <Label className="text-xs font-bold text-foreground">PIN Code *</Label>
                   <Input
                     value={step2.pincode}
                     onChange={(e) => setStep2({ ...step2, pincode: e.target.value })}
                     placeholder="e.g. 560038"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
 
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Country</Label>
+                  <Label className="text-xs font-bold text-foreground">Country</Label>
                   <Input
                     disabled
                     value="India (IN)"
-                    className="mt-1.5 bg-[#F0F4F2] border-[#E5EBE7] text-sm text-[#718078]"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm text-muted-foreground"
                   />
                 </div>
               </div>
@@ -590,14 +590,14 @@ export default function OnboardingPage() {
                 <Button
                   variant="outline"
                   onClick={() => setCurrentStep(1)}
-                  className="rounded-full border-[#E5EBE7] text-[#172B25]"
+                  className="rounded-full border-border text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 mr-1" /> Back
                 </Button>
                 <Button
                   onClick={() => handleSaveStep(2, step2)}
                   disabled={saving || !step2.address || !step2.city}
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 font-bold cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 font-bold cursor-pointer"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
                   Save & Continue to Outlet Setup →
@@ -610,43 +610,43 @@ export default function OnboardingPage() {
           {currentStep === 3 && (
             <div className="space-y-4 max-w-2xl">
               <div>
-                <Label className="text-xs font-bold text-[#172B25]">Primary Outlet Name *</Label>
+                <Label className="text-xs font-bold text-foreground">Primary Outlet Name *</Label>
                 <Input
                   value={step3.outletName}
                   onChange={(e) => setStep3({ ...step3, outletName: e.target.value })}
                   placeholder="e.g. Main Branch — Indiranagar"
-                  className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                  className="mt-1.5 bg-surface-secondary border-border text-sm"
                 />
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Outlet Phone</Label>
+                  <Label className="text-xs font-bold text-foreground">Outlet Phone</Label>
                   <Input
                     value={step3.outletPhone}
                     onChange={(e) => setStep3({ ...step3, outletPhone: e.target.value })}
                     placeholder="+91 98765 00000"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Operating Hours</Label>
+                  <Label className="text-xs font-bold text-foreground">Operating Hours</Label>
                   <Input
                     value={step3.openingHours}
                     onChange={(e) => setStep3({ ...step3, openingHours: e.target.value })}
                     placeholder="10:00 AM - 11:00 PM"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-[#172B25]">Supported Service Modes</Label>
+                <Label className="text-xs font-bold text-foreground">Supported Service Modes</Label>
                 <div className="mt-2 flex flex-wrap gap-3">
                   {["DINE_IN", "TAKEAWAY", "DELIVERY"].map((mode) => (
                     <label
                       key={mode}
-                      className="flex items-center gap-2 p-3 border border-[#E5EBE7] rounded-xl bg-[#F8FAF9] text-xs font-bold cursor-pointer hover:bg-white"
+                      className="flex items-center gap-2 p-3 border border-border rounded-xl bg-surface-secondary text-xs font-bold cursor-pointer hover:bg-surface-elevated"
                     >
                       <input
                         type="checkbox"
@@ -661,7 +661,7 @@ export default function OnboardingPage() {
                             });
                           }
                         }}
-                        className="rounded border-[#E5EBE7] text-[#16845B] focus:ring-[#16845B]"
+                        className="rounded border-border text-primary focus:ring-primary"
                       />
                       <span>{mode.replace("_", " ")}</span>
                     </label>
@@ -673,14 +673,14 @@ export default function OnboardingPage() {
                 <Button
                   variant="outline"
                   onClick={() => setCurrentStep(2)}
-                  className="rounded-full border-[#E5EBE7] text-[#172B25]"
+                  className="rounded-full border-border text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 mr-1" /> Back
                 </Button>
                 <Button
                   onClick={() => handleSaveStep(3, step3)}
                   disabled={saving}
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 font-bold cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 font-bold cursor-pointer"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
                   Save & Continue to Tax Settings →
@@ -694,60 +694,60 @@ export default function OnboardingPage() {
             <div className="space-y-4 max-w-2xl">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">GSTIN (Goods & Services Tax)</Label>
+                  <Label className="text-xs font-bold text-foreground">GSTIN (Goods & Services Tax)</Label>
                   <Input
                     value={step4.gstNumber}
                     onChange={(e) => setStep4({ ...step4, gstNumber: e.target.value.toUpperCase() })}
                     placeholder="e.g. 29ABCDE1234F1Z5"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm uppercase font-mono"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm uppercase font-mono"
                   />
-                  <span className="text-[10px] text-[#718078] mt-1 block">Optional for non-GST registered outlets</span>
+                  <span className="text-[11px] text-muted-foreground mt-1 block">Optional for non-GST registered outlets</span>
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">FSSAI License Number</Label>
+                  <Label className="text-xs font-bold text-foreground">FSSAI License Number</Label>
                   <Input
                     value={step4.fssaiNumber}
                     onChange={(e) => setStep4({ ...step4, fssaiNumber: e.target.value })}
                     placeholder="14-digit FSSAI Number"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm font-mono"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Receipt Header (Store Title)</Label>
+                  <Label className="text-xs font-bold text-foreground">Receipt Header (Store Title)</Label>
                   <Input
                     value={step4.receiptHeader}
                     onChange={(e) => setStep4({ ...step4, receiptHeader: e.target.value })}
                     placeholder="e.g. Spice Route — Indiranagar"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Optional Service Charge %</Label>
+                  <Label className="text-xs font-bold text-foreground">Optional Service Charge %</Label>
                   <Input
                     type="number"
                     min="0"
                     max="20"
                     value={step4.serviceChargePct}
                     onChange={(e) => setStep4({ ...step4, serviceChargePct: Number(e.target.value) })}
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-[#172B25]">Receipt Footer Message</Label>
+                <Label className="text-xs font-bold text-foreground">Receipt Footer Message</Label>
                 <Input
                   value={step4.receiptFooter}
                   onChange={(e) => setStep4({ ...step4, receiptFooter: e.target.value })}
                   placeholder="Thank you for visiting! For feedback call 9876543210"
-                  className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                  className="mt-1.5 bg-surface-secondary border-border text-sm"
                 />
               </div>
 
-              <div className="p-3 bg-[#E8F5EE] border border-[#16845B]/20 rounded-xl text-xs text-[#16845B] font-medium flex items-center gap-2">
+              <div className="p-3 bg-success/12 border border-success/30 rounded-xl text-xs text-success font-medium flex items-center gap-2">
                 <Check className="h-4 w-4 shrink-0" />
                 <span>Default GST 18% (CGST 9% + SGST 9%) is pre-configured and calculated server-side.</span>
               </div>
@@ -756,14 +756,14 @@ export default function OnboardingPage() {
                 <Button
                   variant="outline"
                   onClick={() => setCurrentStep(3)}
-                  className="rounded-full border-[#E5EBE7] text-[#172B25]"
+                  className="rounded-full border-border text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 mr-1" /> Back
                 </Button>
                 <Button
                   onClick={() => handleSaveStep(4, step4)}
                   disabled={saving}
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 font-bold cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 font-bold cursor-pointer"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
                   Save & Continue to Menu Setup →
@@ -775,13 +775,13 @@ export default function OnboardingPage() {
           {/* STEP 5: Menu Setup */}
           {currentStep === 5 && (
             <div className="space-y-4 max-w-2xl">
-              <div className="text-xs text-[#718078]">
+              <div className="text-xs text-muted-foreground">
                 Configure initial categories and items. You can add unlimited items later from the Menu Catalog.
               </div>
 
               <div className="space-y-3">
                 {step5Categories.map((cat, idx) => (
-                  <div key={idx} className="rounded-xl border border-[#E5EBE7] p-3.5 bg-[#F8FAF9] space-y-2.5">
+                  <div key={idx} className="rounded-xl border border-border p-3.5 bg-surface-secondary space-y-2.5">
                     <div className="flex justify-between items-center">
                       <Input
                         value={cat.name}
@@ -790,15 +790,15 @@ export default function OnboardingPage() {
                           updated[idx].name = e.target.value;
                           setStep5Categories(updated);
                         }}
-                        className="bg-white border-[#E5EBE7] text-xs font-bold h-8 max-w-[200px]"
+                        className="bg-surface border-border text-xs font-bold h-8 max-w-[200px]"
                         placeholder="Category Name"
                       />
-                      <span className="text-[11px] text-[#718078]">{cat.items.length} product(s)</span>
+                      <span className="text-[11px] text-muted-foreground">{cat.items.length} product(s)</span>
                     </div>
 
                     <div className="space-y-2">
                       {cat.items.map((it, itemIdx) => (
-                        <div key={itemIdx} className="flex items-center gap-2 bg-white p-2 border border-[#E5EBE7] rounded-lg text-xs">
+                        <div key={itemIdx} className="flex items-center gap-2 bg-surface p-2 border border-border rounded-lg text-xs">
                           <Input
                             value={it.name}
                             onChange={(e) => {
@@ -806,11 +806,11 @@ export default function OnboardingPage() {
                               updated[idx].items[itemIdx].name = e.target.value;
                               setStep5Categories(updated);
                             }}
-                            className="flex-1 h-7 text-xs border-[#E5EBE7]"
+                            className="flex-1 h-7 text-xs border-border"
                             placeholder="Dish name"
                           />
                           <div className="relative w-24">
-                            <span className="absolute left-2 top-1.5 text-[10px] text-[#718078] font-bold">₹</span>
+                            <span className="absolute left-2 top-1.5 text-[11px] text-muted-foreground font-bold">₹</span>
                             <Input
                               type="number"
                               value={it.price}
@@ -819,7 +819,7 @@ export default function OnboardingPage() {
                                 updated[idx].items[itemIdx].price = Number(e.target.value);
                                 setStep5Categories(updated);
                               }}
-                              className="h-7 text-xs pl-5 border-[#E5EBE7]"
+                              className="h-7 text-xs pl-5 border-border"
                             />
                           </div>
                           <button
@@ -829,8 +829,8 @@ export default function OnboardingPage() {
                               updated[idx].items[itemIdx].isVeg = !updated[idx].items[itemIdx].isVeg;
                               setStep5Categories(updated);
                             }}
-                            className={`px-2 py-1 rounded text-[10px] font-bold border ${
-                              it.isVeg ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"
+                            className={`px-2 py-1 rounded text-[11px] font-bold border ${
+                              it.isVeg ? "bg-success/10 text-success border-success/30" : "bg-destructive/10 text-destructive border-destructive/30"
                             }`}
                           >
                             {it.isVeg ? "Veg" : "Non-Veg"}
@@ -846,14 +846,14 @@ export default function OnboardingPage() {
                 <Button
                   variant="outline"
                   onClick={() => setCurrentStep(4)}
-                  className="rounded-full border-[#E5EBE7] text-[#172B25]"
+                  className="rounded-full border-border text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 mr-1" /> Back
                 </Button>
                 <Button
                   onClick={() => handleSaveStep(5, { categories: step5Categories })}
                   disabled={saving}
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 font-bold cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 font-bold cursor-pointer"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
                   Save & Continue to Staff Setup →
@@ -865,13 +865,13 @@ export default function OnboardingPage() {
           {/* STEP 6: Staff Setup */}
           {currentStep === 6 && (
             <div className="space-y-4 max-w-2xl">
-              <div className="text-xs text-[#718078]">
+              <div className="text-xs text-muted-foreground">
                 Add your front-of-house team and assign their initial POS operating roles.
               </div>
 
               <div className="space-y-3">
                 {step6Staff.map((st, i) => (
-                  <div key={i} className="flex flex-wrap items-center gap-2 p-3 border border-[#E5EBE7] rounded-xl bg-[#F8FAF9]">
+                  <div key={i} className="flex flex-wrap items-center gap-2 p-3 border border-border rounded-xl bg-surface-secondary">
                     <Input
                       value={st.name}
                       onChange={(e) => {
@@ -880,7 +880,7 @@ export default function OnboardingPage() {
                         setStep6Staff(copy);
                       }}
                       placeholder="Staff Name"
-                      className="flex-1 min-w-[140px] bg-white border-[#E5EBE7] text-xs h-9"
+                      className="flex-1 min-w-[140px] bg-surface border-border text-xs h-9"
                     />
                     <Input
                       type="email"
@@ -891,7 +891,7 @@ export default function OnboardingPage() {
                         setStep6Staff(copy);
                       }}
                       placeholder="email@example.com"
-                      className="flex-1 min-w-[180px] bg-white border-[#E5EBE7] text-xs h-9"
+                      className="flex-1 min-w-[180px] bg-surface border-border text-xs h-9"
                     />
                     <select
                       value={st.role}
@@ -900,7 +900,7 @@ export default function OnboardingPage() {
                         copy[i].role = e.target.value;
                         setStep6Staff(copy);
                       }}
-                      className="bg-white border border-[#E5EBE7] rounded-xl px-2.5 py-1.5 text-xs text-[#172B25] h-9"
+                      className="bg-surface-secondary border border-border rounded-xl px-2.5 py-1.5 text-xs text-foreground h-9"
                     >
                       <option value="CASHIER">Cashier</option>
                       <option value="MANAGER">Manager</option>
@@ -921,7 +921,7 @@ export default function OnboardingPage() {
                     { name: "", email: "", role: "WAITER" },
                   ])
                 }
-                className="rounded-xl border-[#E5EBE7] text-xs text-[#16845B]"
+                className="rounded-xl border-border text-xs text-primary"
               >
                 + Add Another Staff Member
               </Button>
@@ -930,14 +930,14 @@ export default function OnboardingPage() {
                 <Button
                   variant="outline"
                   onClick={() => setCurrentStep(5)}
-                  className="rounded-full border-[#E5EBE7] text-[#172B25]"
+                  className="rounded-full border-border text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 mr-1" /> Back
                 </Button>
                 <Button
                   onClick={() => handleSaveStep(6, { staffList: step6Staff })}
                   disabled={saving}
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 font-bold cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 font-bold cursor-pointer"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
                   Save & Continue to WhatsApp →
@@ -963,8 +963,8 @@ export default function OnboardingPage() {
               />
 
               {step7WhatsApp.status === "CONNECTED" && (
-                <div className="rounded-xl border border-[#E5EBE7] bg-white p-4 space-y-2">
-                  <Label className="text-xs font-bold text-[#172B25]">
+                <div className="rounded-xl border border-border bg-surface p-4 space-y-2">
+                  <Label className="text-xs font-bold text-foreground">
                     Send Test WhatsApp Message (Optional)
                   </Label>
                   <div className="flex gap-2">
@@ -972,14 +972,14 @@ export default function OnboardingPage() {
                       value={testWaPhone}
                       onChange={(e) => setTestWaPhone(e.target.value)}
                       placeholder="+91 9XXXXXXXXX"
-                      className="bg-[#F8FAF9] border-[#E5EBE7] text-xs font-mono"
+                      className="bg-surface-secondary border-border text-xs font-mono"
                     />
                     <Button
                       type="button"
                       variant="outline"
                       onClick={handleSendTestWhatsApp}
                       disabled={sendingTestWa}
-                      className="rounded-xl border-[#E5EBE7] text-xs font-bold text-[#16845B] shrink-0 cursor-pointer"
+                      className="rounded-xl border-border text-xs font-bold text-primary shrink-0 cursor-pointer"
                     >
                       {sendingTestWa ? "Sending..." : "Send Test Message"}
                     </Button>
@@ -991,7 +991,7 @@ export default function OnboardingPage() {
                 <Button
                   variant="outline"
                   onClick={() => setCurrentStep(6)}
-                  className="rounded-full border-[#E5EBE7] text-[#172B25]"
+                  className="rounded-full border-border text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 mr-1" /> Back
                 </Button>
@@ -1004,7 +1004,7 @@ export default function OnboardingPage() {
                       setStep7WhatsApp((prev) => ({ ...prev, skipped: true }));
                       handleSaveStep(7, { skip: true });
                     }}
-                    className="rounded-full border-[#E5EBE7] text-[#718078] hover:text-[#172B25] px-5 font-semibold cursor-pointer"
+                    className="rounded-xl border-border text-muted-foreground hover:text-foreground px-5 font-semibold cursor-pointer"
                   >
                     Skip for Now
                   </Button>
@@ -1023,7 +1023,7 @@ export default function OnboardingPage() {
                           waConfigMeta?.deliverySettings?.sendOrderConfirmation ?? false,
                       });
                     }}
-                    className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 font-bold cursor-pointer"
+                    className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 font-bold cursor-pointer"
                   >
                     {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
                     Continue to Receipt Printer →
@@ -1038,11 +1038,11 @@ export default function OnboardingPage() {
             <div className="space-y-5 max-w-2xl">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Connection Method</Label>
+                  <Label className="text-xs font-bold text-foreground">Connection Method</Label>
                   <select
                     value={step8Printer.printerType}
                     onChange={(e) => setStep8Printer({ ...step8Printer, printerType: e.target.value })}
-                    className="mt-1.5 w-full bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-3 py-2 text-sm text-[#172B25]"
+                    className="mt-1.5 w-full bg-surface-secondary border border-border rounded-xl px-3 py-2 text-sm text-foreground"
                   >
                     <option value="USB_THERMAL">USB Thermal Printer (WebUSB)</option>
                     <option value="NETWORK_LAN">Network / LAN Thermal Printer (Port 9100)</option>
@@ -1052,11 +1052,11 @@ export default function OnboardingPage() {
                   </select>
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Paper Width</Label>
+                  <Label className="text-xs font-bold text-foreground">Paper Width</Label>
                   <select
                     value={step8Printer.paperWidth}
                     onChange={(e) => setStep8Printer({ ...step8Printer, paperWidth: e.target.value })}
-                    className="mt-1.5 w-full bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-3 py-2 text-sm text-[#172B25]"
+                    className="mt-1.5 w-full bg-surface-secondary border border-border rounded-xl px-3 py-2 text-sm text-foreground"
                   >
                     <option value="80mm">80mm (Standard Full Width)</option>
                     <option value="58mm">58mm (Compact Roll)</option>
@@ -1065,8 +1065,8 @@ export default function OnboardingPage() {
               </div>
 
               {(step8Printer.printerType === "USB_THERMAL" || step8Printer.printerType === "BLUETOOTH_THERMAL") && (
-                <div className="rounded-xl border border-[#16845B]/25 bg-[#E8F5EE]/50 p-3.5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs text-[#172B25]">
+                <div className="rounded-xl border border-primary/30 bg-primary/12 p-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-foreground">
                     <b>Hardware Discovery:</b> Discover a paired{" "}
                     {step8Printer.printerType === "USB_THERMAL" ? "USB thermal printer (Chrome/Edge)" : "BLE Bluetooth printer"}.
                   </div>
@@ -1075,7 +1075,7 @@ export default function OnboardingPage() {
                     size="sm"
                     variant="outline"
                     onClick={handleOnboardingDiscoverPrinter}
-                    className="rounded-full bg-white border-[#E5EBE7] text-xs font-bold text-[#16845B] cursor-pointer"
+                    className="rounded-full bg-surface border-border text-xs font-bold text-primary cursor-pointer"
                   >
                     {step8Printer.printerType === "USB_THERMAL" ? (
                       <><Usb className="h-3.5 w-3.5 mr-1" /> Discover USB Printer</>
@@ -1088,16 +1088,16 @@ export default function OnboardingPage() {
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Printer Name</Label>
+                  <Label className="text-xs font-bold text-foreground">Printer Name</Label>
                   <Input
                     value={step8Printer.printerName}
                     onChange={(e) => setStep8Printer({ ...step8Printer, printerName: e.target.value })}
                     placeholder="e.g. Main Billing Thermal Printer"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">
+                  <Label className="text-xs font-bold text-foreground">
                     {step8Printer.printerType === "NETWORK_LAN"
                       ? "Printer IP:Port"
                       : step8Printer.printerType === "LOCAL_BRIDGE"
@@ -1122,18 +1122,18 @@ export default function OnboardingPage() {
                         ? "http://127.0.0.1:9111"
                         : "Auto-filled via discovery or OS printer name"
                     }
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm font-mono"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm font-mono"
                   />
                 </div>
               </div>
 
               {outletsList.length > 0 && (
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Default Outlet Selection</Label>
+                  <Label className="text-xs font-bold text-foreground">Default Outlet Selection</Label>
                   <select
                     value={step8Printer.outletId}
                     onChange={(e) => setStep8Printer({ ...step8Printer, outletId: e.target.value })}
-                    className="mt-1.5 w-full bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl px-3 py-2 text-sm text-[#172B25]"
+                    className="mt-1.5 w-full bg-surface-secondary border border-border rounded-xl px-3 py-2 text-sm text-foreground"
                   >
                     {outletsList.map((o) => (
                       <option key={o.id} value={o.id}>{o.name}</option>
@@ -1142,28 +1142,28 @@ export default function OnboardingPage() {
                 </div>
               )}
 
-              <label className="p-3 bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl flex items-center justify-between cursor-pointer">
+              <label className="p-3 bg-surface-secondary border border-border rounded-xl flex items-center justify-between cursor-pointer">
                 <div>
-                  <div className="text-xs font-bold text-[#172B25]">Automatic Receipt Printing Upon Bill Close</div>
-                  <div className="text-[11px] text-[#718078]">Silently dispatch thermal receipt when payment settles</div>
+                  <div className="text-xs font-bold text-foreground">Automatic Receipt Printing Upon Bill Close</div>
+                  <div className="text-[11px] text-muted-foreground">Silently dispatch thermal receipt when payment settles</div>
                 </div>
                 <input
                   type="checkbox"
                   checked={step8Printer.autoPrintBill}
                   onChange={(e) => setStep8Printer({ ...step8Printer, autoPrintBill: e.target.checked })}
-                  className="h-4 w-4 rounded border-[#E5EBE7] text-[#16845B]"
+                  className="h-4 w-4 rounded border-border text-primary"
                 />
               </label>
 
-              <div className="flex items-center justify-between rounded-xl border border-[#E5EBE7] bg-white p-3.5 text-xs">
-                <span className="text-[#718078]">Verify printer connectivity with a 58mm/80mm diagnostic slip:</span>
+              <div className="flex items-center justify-between rounded-xl border border-border bg-surface p-3.5 text-xs">
+                <span className="text-muted-foreground">Verify printer connectivity with a 58mm/80mm diagnostic slip:</span>
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
                   onClick={handleOnboardingTestPrint}
                   disabled={testingPrint}
-                  className="rounded-full border-[#E5EBE7] text-[#16845B] font-bold cursor-pointer"
+                  className="rounded-full border-border text-primary font-bold cursor-pointer"
                 >
                   <Play className="h-3.5 w-3.5 mr-1" /> {testingPrint ? "Testing..." : "Test Print"}
                 </Button>
@@ -1173,7 +1173,7 @@ export default function OnboardingPage() {
                 <Button
                   variant="outline"
                   onClick={() => setCurrentStep(7)}
-                  className="rounded-full border-[#E5EBE7] text-[#172B25]"
+                  className="rounded-full border-border text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 mr-1" /> Back
                 </Button>
@@ -1186,7 +1186,7 @@ export default function OnboardingPage() {
                       setStep8Printer((prev) => ({ ...prev, skipped: true }));
                       handleSaveStep(8, { skip: true });
                     }}
-                    className="rounded-full border-[#E5EBE7] text-[#718078] hover:text-[#172B25] px-5 font-semibold cursor-pointer"
+                    className="rounded-xl border-border text-muted-foreground hover:text-foreground px-5 font-semibold cursor-pointer"
                   >
                     Skip for Now
                   </Button>
@@ -1197,7 +1197,7 @@ export default function OnboardingPage() {
                       setStep8Printer((prev) => ({ ...prev, skipped: false }));
                       handleSaveStep(8, { skip: false, ...step8Printer });
                     }}
-                    className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 font-bold cursor-pointer"
+                    className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 font-bold cursor-pointer"
                   >
                     {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
                     Connect Printer →
@@ -1212,37 +1212,37 @@ export default function OnboardingPage() {
             <div className="space-y-4 max-w-2xl">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Primary Dining Area Name</Label>
+                  <Label className="text-xs font-bold text-foreground">Primary Dining Area Name</Label>
                   <Input
                     value={step9Tables.areaName}
                     onChange={(e) => setStep9Tables({ ...step9Tables, areaName: e.target.value })}
                     placeholder="e.g. Main Hall"
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-[#172B25]">Seating Capacity: Table Count</Label>
+                  <Label className="text-xs font-bold text-foreground">Seating Capacity: Table Count</Label>
                   <Input
                     type="number"
                     min="1"
                     max="50"
                     value={step9Tables.tableCount}
                     onChange={(e) => setStep9Tables({ ...step9Tables, tableCount: Number(e.target.value) })}
-                    className="mt-1.5 bg-[#F8FAF9] border-[#E5EBE7] text-sm"
+                    className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
                 </div>
               </div>
 
-              <div className="p-3 bg-[#F8FAF9] border border-[#E5EBE7] rounded-xl flex items-center justify-between">
+              <div className="p-3 bg-surface-secondary border border-border rounded-xl flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-bold text-[#172B25]">Enable Kitchen Order Ticket (KOT)</div>
-                  <div className="text-[11px] text-[#718078]">Direct orders to kitchen stations upon billing</div>
+                  <div className="text-xs font-bold text-foreground">Enable Kitchen Order Ticket (KOT)</div>
+                  <div className="text-[11px] text-muted-foreground">Direct orders to kitchen stations upon billing</div>
                 </div>
                 <input
                   type="checkbox"
                   checked={step9Tables.enableKOT}
                   onChange={(e) => setStep9Tables({ ...step9Tables, enableKOT: e.target.checked })}
-                  className="h-4 w-4 rounded border-[#E5EBE7] text-[#16845B]"
+                  className="h-4 w-4 rounded border-border text-primary"
                 />
               </div>
 
@@ -1250,14 +1250,14 @@ export default function OnboardingPage() {
                 <Button
                   variant="outline"
                   onClick={() => setCurrentStep(8)}
-                  className="rounded-full border-[#E5EBE7] text-[#172B25]"
+                  className="rounded-full border-border text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 mr-1" /> Back
                 </Button>
                 <Button
                   onClick={() => handleSaveStep(9, step9Tables)}
                   disabled={saving}
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-6 font-bold cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-6 font-bold cursor-pointer"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
                   Save & Go to Final Review →
@@ -1269,25 +1269,25 @@ export default function OnboardingPage() {
           {/* STEP 10: Final Review & Launch Confirmation */}
           {currentStep === 10 && (
             <div className="space-y-5 max-w-3xl">
-              <div className="rounded-2xl border border-[#16845B]/30 bg-[#E8F5EE] p-5 flex items-start gap-4">
-                <div className="h-10 w-10 rounded-full bg-[#16845B] text-white grid place-items-center font-bold text-lg shrink-0">
+              <div className="rounded-2xl border border-primary/30 bg-primary/12 p-5 flex items-start gap-4">
+                <div className="h-10 w-10 rounded-full bg-primary text-primary-foreground grid place-items-center font-bold text-lg shrink-0">
                   <FileCheck className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="text-base font-black text-[#172B25]">Onboarding Review & System Readiness</h4>
-                  <p className="text-xs text-[#718078] mt-0.5">
+                  <h4 className="text-base font-black text-foreground">Onboarding Review & System Readiness</h4>
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     All mandatory modules are ready. Optional WhatsApp Business &amp; Thermal Printer integrations can be updated anytime in Settings → Integrations.
                   </p>
                 </div>
               </div>
 
               <div className="grid md:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] p-4 space-y-2">
-                  <div className="text-xs font-bold text-[#172B25] uppercase tracking-wider flex items-center justify-between">
+                <div className="rounded-xl border border-border bg-surface-secondary p-4 space-y-2">
+                  <div className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center justify-between">
                     <span>1. Business & Location</span>
-                    <button onClick={() => setCurrentStep(1)} className="text-[#16845B] text-[11px] underline">Edit</button>
+                    <button onClick={() => setCurrentStep(1)} className="text-primary text-[11px] underline">Edit</button>
                   </div>
-                  <div className="text-xs text-[#718078]">
+                  <div className="text-xs text-muted-foreground">
                     <div><b>Name:</b> {step1.name || tenantData?.name}</div>
                     <div><b>Type:</b> {step1.businessType}</div>
                     <div><b>City:</b> {step2.city || "Configured"}</div>
@@ -1295,24 +1295,24 @@ export default function OnboardingPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] p-4 space-y-2">
-                  <div className="text-xs font-bold text-[#172B25] uppercase tracking-wider flex items-center justify-between">
+                <div className="rounded-xl border border-border bg-surface-secondary p-4 space-y-2">
+                  <div className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center justify-between">
                     <span>2. Tax & Billing</span>
-                    <button onClick={() => setCurrentStep(4)} className="text-[#16845B] text-[11px] underline">Edit</button>
+                    <button onClick={() => setCurrentStep(4)} className="text-primary text-[11px] underline">Edit</button>
                   </div>
-                  <div className="text-xs text-[#718078]">
+                  <div className="text-xs text-muted-foreground">
                     <div><b>GSTIN:</b> {step4.gstNumber || "Not registered"}</div>
                     <div><b>Tax System:</b> GST 18% (CGST 9% + SGST 9%)</div>
                     <div><b>Receipt Header:</b> {step4.receiptHeader || step1.name}</div>
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] p-4 space-y-2">
-                  <div className="text-xs font-bold text-[#172B25] uppercase tracking-wider flex items-center justify-between">
+                <div className="rounded-xl border border-border bg-surface-secondary p-4 space-y-2">
+                  <div className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center justify-between">
                     <span>3. WhatsApp Business</span>
-                    <button onClick={() => setCurrentStep(7)} className="text-[#16845B] text-[11px] underline">Edit</button>
+                    <button onClick={() => setCurrentStep(7)} className="text-primary text-[11px] underline">Edit</button>
                   </div>
-                  <div className="text-xs text-[#718078]">
+                  <div className="text-xs text-muted-foreground">
                     <div>
                       <b>Status:</b>{" "}
                       {step7WhatsApp.status === "CONNECTED"
@@ -1325,12 +1325,12 @@ export default function OnboardingPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] p-4 space-y-2">
-                  <div className="text-xs font-bold text-[#172B25] uppercase tracking-wider flex items-center justify-between">
+                <div className="rounded-xl border border-border bg-surface-secondary p-4 space-y-2">
+                  <div className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center justify-between">
                     <span>4. Receipt Printer &amp; Tables</span>
-                    <button onClick={() => setCurrentStep(8)} className="text-[#16845B] text-[11px] underline">Edit</button>
+                    <button onClick={() => setCurrentStep(8)} className="text-primary text-[11px] underline">Edit</button>
                   </div>
-                  <div className="text-xs text-[#718078]">
+                  <div className="text-xs text-muted-foreground">
                     <div>
                       <b>Printer:</b>{" "}
                       {step8Printer.skipped
@@ -1343,11 +1343,11 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              <div className="pt-4 flex justify-between items-center border-t border-[#E5EBE7]">
+              <div className="pt-4 flex flex-wrap gap-3 justify-between items-center border-t border-border">
                 <Button
                   variant="outline"
                   onClick={() => setCurrentStep(9)}
-                  className="rounded-full border-[#E5EBE7] text-[#172B25]"
+                  className="rounded-full border-border text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 mr-1" /> Back
                 </Button>
@@ -1355,7 +1355,7 @@ export default function OnboardingPage() {
                 <Button
                   onClick={() => handleSaveStep(10, { confirmLaunch: true })}
                   disabled={saving}
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-8 py-3 text-sm font-black shadow-md cursor-pointer transition transform hover:scale-[1.02]"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground h-auto min-h-12 whitespace-normal px-4 sm:px-8 py-3 text-sm font-black cursor-pointer transition"
                 >
                   {saving ? (
                     <>

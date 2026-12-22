@@ -32,21 +32,21 @@ export default function Page() {
   return (
     <PageShell title="Menu Management" subtitle="One menu, single source of truth across dining and aggregators" badge="Feature • RestroNex">
       <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-6">
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 sm:p-8 shadow-xs">
-          <div className="text-base font-bold text-[#172B25]">What&apos;s included</div>
-          <ul className="mt-4 space-y-3 text-sm text-[#718078]">
+        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xs">
+          <div className="text-base font-bold text-foreground">What&apos;s included</div>
+          <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
             {bullets.map((b) => (
               <li key={b} className="flex items-center gap-3">
-                <span className="text-[#16845B] font-bold">✓</span>
+                <span className="text-primary font-bold">✓</span>
                 <span>{b}</span>
               </li>
             ))}
           </ul>
         </div>
-        <div className="rounded-2xl border border-[#E5EBE7] bg-white p-6 sm:p-8 shadow-xs flex flex-col justify-between">
+        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-xs flex flex-col justify-between">
           <div>
-            <div className="text-base font-bold text-[#172B25]">How it works</div>
-            <ol className="mt-4 list-decimal pl-5 space-y-2 text-sm text-[#718078]">
+            <div className="text-base font-bold text-foreground">How it works</div>
+            <ol className="mt-4 list-decimal pl-5 space-y-2 text-sm text-muted-foreground">
               {flows.map((s, i) => (
                 <li key={i}>{s}</li>
               ))}
@@ -55,20 +55,20 @@ export default function Page() {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href="/sign-up"
-              className="rounded-full bg-[#16845B] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#116B49] transition shadow-xs"
+              className="rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover transition shadow-xs"
             >
               Get started
             </Link>
             <Link
               href="/book-demo"
-              className="rounded-full border border-[#E5EBE7] bg-white px-6 py-2.5 text-sm font-semibold text-[#172B25] hover:bg-[#F8FAF9] transition shadow-xs"
+              className="rounded-xl border border-border bg-surface-elevated px-6 py-2.5 text-sm font-semibold text-foreground hover:bg-surface-hover transition shadow-xs"
             >
               Book demo
             </Link>
           </div>
         </div>
       </div>
-      <div className="mt-6 rounded-2xl border border-[#E5EBE7] bg-white p-5 text-sm text-[#718078] shadow-xs">
+      <div className="mt-6 rounded-2xl border border-border bg-surface p-5 text-sm text-muted-foreground shadow-xs">
         Menu changes sync instantly to POS terminals, QR digital menus, and third-party delivery partners without restarting apps.
       </div>
     </PageShell>

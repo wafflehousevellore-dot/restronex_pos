@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     siteName: "RestroNex",
     images: [
       {
-        url: "/images/screenshots/pos-desktop-light.png",
+        url: "/images/screenshots/pos-desktop-dark.png",
         width: 1440,
         height: 900,
         alt: "RestroNex Restaurant POS Billing Terminal",
@@ -164,14 +164,14 @@ export default function HomePage() {
                 <div className="mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
                   <Link
                     href="/get-started"
-                    className="w-full sm:w-auto rounded-full bg-primary px-8 py-3.5 text-sm font-bold text-white hover:bg-primary-hover transition shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full sm:w-auto rounded-xl bg-primary px-8 py-3.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover transition shadow-xs flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <span>Start Now from ₹{starterPlan.priceMonthly}/mo</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <Link
                     href="/book-demo"
-                    className="w-full sm:w-auto rounded-full border border-border bg-surface px-7 py-3.5 text-sm font-semibold text-foreground hover:border-primary hover:text-primary shadow-2xs transition inline-flex items-center justify-center cursor-pointer"
+                    className="w-full sm:w-auto rounded-xl border border-border bg-surface px-7 py-3.5 text-sm font-semibold text-foreground hover:border-primary hover:text-primary shadow-2xs transition inline-flex items-center justify-center cursor-pointer"
                   >
                     Book Live Demo
                   </Link>
@@ -200,18 +200,18 @@ export default function HomePage() {
 
               {/* Real RestroNex Desktop + Mobile Product Showcase */}
               <div className="relative lg:pl-4">
-                <div className="rounded-2xl border border-border bg-[#17191D] p-2 sm:p-2.5 shadow-xl">
+                <div className="rounded-2xl border border-border bg-surface-elevated p-2 sm:p-2.5 shadow-xl">
                   <div className="flex items-center gap-1.5 px-2 pb-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#D94242]/80" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#D99527]/80" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#269B62]/80" />
-                    <span className="ml-2 text-[10px] font-medium text-[#D5D8DD]/70 truncate">
+                    <span className="h-2.5 w-2.5 rounded-full bg-destructive" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-warning" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-success" />
+                    <span className="ml-2 text-[11px] font-medium text-muted-foreground truncate">
                       RestroNex POS — Live Billing Terminal
                     </span>
                   </div>
                   <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-surface">
                     <Image
-                      src="/images/screenshots/pos-desktop-light.png"
+                      src="/images/screenshots/pos-desktop-dark.png"
                       alt="RestroNex POS billing terminal showing categories, items, and GST cart calculation"
                       fill
                       priority
@@ -222,10 +222,10 @@ export default function HomePage() {
                 </div>
 
                 {/* Floating Mobile POS Preview */}
-                <div className="hidden sm:block absolute -bottom-4 right-2 lg:-right-4 w-[148px] rounded-2xl border-2 border-[#17191D] bg-[#17191D] p-1.5 shadow-2xl">
+                <div className="hidden sm:block absolute -bottom-4 right-2 lg:-right-4 w-[148px] rounded-2xl border-2 border-border bg-surface-elevated p-1.5 shadow-2xl">
                   <div className="relative aspect-[9/19] w-full overflow-hidden rounded-xl bg-surface">
                     <Image
-                      src="/images/screenshots/pos-mobile-light.png"
+                      src="/images/screenshots/pos-mobile-dark.png"
                       alt="RestroNex Mobile POS terminal view on smartphone"
                       fill
                       sizes="160px"
@@ -338,19 +338,19 @@ export default function HomePage() {
 
                 <div className="mt-8 flex gap-3">
                   <Link href="/features/table-management">
-                    <button className="rounded-full bg-primary px-6 py-2.5 text-xs font-bold text-white hover:bg-primary-hover transition shadow-xs cursor-pointer">
+                    <button className="rounded-xl bg-primary px-6 py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary-hover transition shadow-xs cursor-pointer">
                       Explore Tables →
                     </button>
                   </Link>
                   <Link href="/features/qr-ordering">
-                    <button className="rounded-full border border-border bg-surface px-5 py-2.5 text-xs font-bold text-foreground hover:bg-background cursor-pointer">
+                    <button className="rounded-xl border border-border bg-surface px-5 py-2.5 text-xs font-bold text-foreground hover:bg-surface-hover cursor-pointer">
                       QR Ordering Flow
                     </button>
                   </Link>
                 </div>
               </div>
 
-              <div className="p-5 rounded-3xl bg-background border border-border space-y-4 shadow-sm">
+              <div className="p-5 rounded-2xl bg-background border border-border space-y-4 shadow-sm">
                 <div className="flex items-center justify-between border-b border-border pb-3">
                   <div className="text-xs font-bold text-foreground">Main Dining Floor (8 Tables)</div>
                   <span className="text-[11px] font-bold text-primary bg-primary/15 px-2.5 py-0.5 rounded-full">
@@ -360,12 +360,12 @@ export default function HomePage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {[
                     { num: "01", status: "Available", seats: "2 Seats", bg: "bg-surface border-border text-muted-foreground" },
-                    { num: "02", status: "Occupied", seats: "4 Seats", bg: "bg-primary text-white border-primary" },
-                    { num: "03", status: "KOT Sent", seats: "4 Seats", bg: "bg-amber-50 text-amber-900 border-amber-300" },
+                    { num: "02", status: "Occupied", seats: "4 Seats", bg: "bg-primary text-primary-foreground border-primary" },
+                    { num: "03", status: "KOT Sent", seats: "4 Seats", bg: "bg-warning/10 text-warning border-warning/30" },
                     { num: "04", status: "Bill Out", seats: "6 Seats", bg: "bg-primary/15 text-primary border-primary/30" },
-                    { num: "05", status: "Occupied", seats: "2 Seats", bg: "bg-primary text-white border-primary" },
+                    { num: "05", status: "Occupied", seats: "2 Seats", bg: "bg-primary text-primary-foreground border-primary" },
                     { num: "06", status: "Available", seats: "4 Seats", bg: "bg-surface border-border text-muted-foreground" },
-                    { num: "07", status: "KOT Sent", seats: "6 Seats", bg: "bg-amber-50 text-amber-900 border-amber-300" },
+                    { num: "07", status: "KOT Sent", seats: "6 Seats", bg: "bg-warning/10 text-warning border-warning/30" },
                     { num: "08", status: "Available", seats: "8 Seats", bg: "bg-surface border-border text-muted-foreground" },
                   ].map((tb) => (
                     <div key={tb.num} className={`p-3 rounded-2xl border text-center ${tb.bg}`}>
@@ -386,13 +386,13 @@ export default function HomePage() {
         <section className="py-16 bg-background border-b border-border">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
             <div className="grid lg:grid-cols-2 gap-10 items-center">
-              <div className="p-5 rounded-3xl bg-surface border border-border space-y-4 shadow-sm order-2 lg:order-1">
+              <div className="p-5 rounded-2xl bg-surface border border-border space-y-4 shadow-sm order-2 lg:order-1">
                 <div className="flex items-center justify-between border-b border-border pb-3">
                   <div className="flex items-center gap-2">
                     <ChefHat className="h-4 w-4 text-primary" />
                     <span className="text-xs font-bold text-foreground">Kitchen Station Display</span>
                   </div>
-                  <span className="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                  <span className="text-[11px] font-bold text-warning bg-warning/10 px-2 py-0.5 rounded-full">
                     3 Active Tickets
                   </span>
                 </div>
@@ -400,14 +400,14 @@ export default function HomePage() {
                   <div className="p-3.5 rounded-2xl bg-background border-2 border-primary space-y-2">
                     <div className="flex justify-between items-center text-xs font-bold">
                       <span className="text-foreground">KOT #102 • Table 04</span>
-                      <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full text-[10px]">PREPARING</span>
+                      <span className="text-warning bg-warning/10 px-2 py-0.5 rounded-full text-[11px]">PREPARING</span>
                     </div>
                     <div className="text-xs font-mono text-foreground space-y-1">
                       <div>2x Tandoori Chicken Half (Extra crispy)</div>
                       <div>1x Garlic Butter Roti (No butter on 1)</div>
                     </div>
                     <div className="pt-2 border-t border-border flex justify-between items-center text-[11px]">
-                      <span className="text-amber-700 font-bold">⏱ 04:32</span>
+                      <span className="text-warning font-bold">⏱ 04:32</span>
                       <span className="text-primary font-bold">Mark Ready →</span>
                     </div>
                   </div>
@@ -415,14 +415,14 @@ export default function HomePage() {
                   <div className="p-3.5 rounded-2xl bg-background border border-border space-y-2">
                     <div className="flex justify-between items-center text-xs font-bold">
                       <span className="text-foreground">KOT #103 • Table 02</span>
-                      <span className="text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full text-[10px]">NEW TICKET</span>
+                      <span className="text-info bg-info/10 px-2 py-0.5 rounded-full text-[11px]">NEW TICKET</span>
                     </div>
                     <div className="text-xs font-mono text-foreground space-y-1">
                       <div>1x Veg Hakka Noodles</div>
                       <div>1x Chilli Paneer Dry</div>
                     </div>
                     <div className="pt-2 border-t border-border flex justify-between items-center text-[11px]">
-                      <span className="text-blue-700 font-bold">⏱ 00:45</span>
+                      <span className="text-info font-bold">⏱ 00:45</span>
                       <span className="text-primary font-bold">Accept Ticket →</span>
                     </div>
                   </div>
@@ -453,7 +453,7 @@ export default function HomePage() {
                 </div>
                 <div className="mt-8">
                   <Link href="/features/kitchen-display">
-                    <button className="rounded-full bg-primary px-6 py-2.5 text-xs font-bold text-white hover:bg-primary-hover transition shadow-xs cursor-pointer">
+                    <button className="rounded-xl bg-primary px-6 py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary-hover transition shadow-xs cursor-pointer">
                       Learn More About KDS →
                     </button>
                   </Link>
@@ -479,8 +479,8 @@ export default function HomePage() {
             </div>
 
             <div className="mt-12 grid md:grid-cols-3 gap-6">
-              <div className="p-6 rounded-3xl bg-background border border-border space-y-3">
-                <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary grid place-items-center">
+              <div className="p-6 rounded-2xl bg-background border border-border space-y-3">
+                <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary grid place-items-center shrink-0">
                   <Truck className="h-5 w-5" />
                 </div>
                 <h3 className="text-base font-bold text-foreground">Recipe Bill-of-Materials (BOM)</h3>
@@ -489,8 +489,8 @@ export default function HomePage() {
                 </p>
               </div>
 
-              <div className="p-6 rounded-3xl bg-background border border-border space-y-3">
-                <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary grid place-items-center">
+              <div className="p-6 rounded-2xl bg-background border border-border space-y-3">
+                <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary grid place-items-center shrink-0">
                   <Clock className="h-5 w-5" />
                 </div>
                 <h3 className="text-base font-bold text-foreground">Low Stock Threshold Alerts</h3>
@@ -499,8 +499,8 @@ export default function HomePage() {
                 </p>
               </div>
 
-              <div className="p-6 rounded-3xl bg-background border border-border space-y-3">
-                <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary grid place-items-center">
+              <div className="p-6 rounded-2xl bg-background border border-border space-y-3">
+                <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary grid place-items-center shrink-0">
                   <Receipt className="h-5 w-5" />
                 </div>
                 <h3 className="text-base font-bold text-foreground">Supplier Purchase Orders (PO)</h3>
@@ -519,9 +519,9 @@ export default function HomePage() {
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
             <div className="grid lg:grid-cols-2 gap-8">
               {/* Card 1: Printers */}
-              <div className="p-7 rounded-3xl bg-surface border border-border space-y-4 shadow-sm">
+              <div className="p-7 rounded-2xl bg-surface border border-border space-y-4 shadow-sm">
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary grid place-items-center">
+                  <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary grid place-items-center shrink-0">
                     <Printer className="h-5 w-5" />
                   </div>
                   <div>
@@ -536,23 +536,23 @@ export default function HomePage() {
                 <div className="grid grid-cols-3 gap-2 pt-2 text-center text-xs font-bold text-foreground">
                   <div className="p-2.5 rounded-xl bg-background border border-border">
                     <div>80mm & 58mm</div>
-                    <div className="text-[10px] text-muted-foreground font-normal">Paper Roll Support</div>
+                    <div className="text-[11px] text-muted-foreground font-normal">Paper Roll Support</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-background border border-border">
                     <div>Port 9100</div>
-                    <div className="text-[10px] text-muted-foreground font-normal">LAN Direct Socket</div>
+                    <div className="text-[11px] text-muted-foreground font-normal">LAN Direct Socket</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-background border border-border">
                     <div>Web Bluetooth</div>
-                    <div className="text-[10px] text-muted-foreground font-normal">Mobile SPP Pairing</div>
+                    <div className="text-[11px] text-muted-foreground font-normal">Mobile SPP Pairing</div>
                   </div>
                 </div>
               </div>
 
               {/* Card 2: WhatsApp */}
-              <div className="p-7 rounded-3xl bg-surface border border-border space-y-4 shadow-sm">
+              <div className="p-7 rounded-2xl bg-surface border border-border space-y-4 shadow-sm">
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary grid place-items-center">
+                  <div className="h-10 w-10 rounded-2xl bg-primary/15 text-primary grid place-items-center shrink-0">
                     <MessageSquare className="h-5 w-5" />
                   </div>
                   <div>
@@ -567,15 +567,15 @@ export default function HomePage() {
                 <div className="grid grid-cols-3 gap-2 pt-2 text-center text-xs font-bold text-foreground">
                   <div className="p-2.5 rounded-xl bg-background border border-border">
                     <div>100% Paperless</div>
-                    <div className="text-[10px] text-muted-foreground font-normal">Eco & Cost Efficient</div>
+                    <div className="text-[11px] text-muted-foreground font-normal">Eco & Cost Efficient</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-background border border-border">
                     <div>Meta Verified</div>
-                    <div className="text-[10px] text-muted-foreground font-normal">Cloud API Gateway</div>
+                    <div className="text-[11px] text-muted-foreground font-normal">Cloud API Gateway</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-background border border-border">
                     <div>wa.me Fallback</div>
-                    <div className="text-[10px] text-muted-foreground font-normal">1-Click Direct Link</div>
+                    <div className="text-[11px] text-muted-foreground font-normal">1-Click Direct Link</div>
                   </div>
                 </div>
               </div>
@@ -614,7 +614,7 @@ export default function HomePage() {
                   }`}
                 >
                   {plan.highlighted && (
-                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3.5 py-0.5 text-[10px] font-black uppercase text-white tracking-wider shadow-2xs">
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3.5 py-0.5 text-[11px] font-black uppercase text-primary-foreground tracking-wider shadow-2xs">
                       Recommended
                     </div>
                   )}
@@ -646,7 +646,7 @@ export default function HomePage() {
                       <button
                         className={`w-full py-3 rounded-full text-xs font-bold transition shadow-2xs cursor-pointer ${
                           plan.highlighted
-                            ? "bg-primary hover:bg-primary-hover text-white"
+                            ? "bg-primary hover:bg-primary-hover text-primary-foreground"
                             : "border border-border bg-background text-foreground hover:bg-primary/15 hover:text-primary"
                         }`}
                       >
@@ -659,7 +659,7 @@ export default function HomePage() {
             </div>
 
             {/* Feature Comparison Table */}
-            <div className="mt-12 rounded-3xl border border-border bg-surface overflow-hidden shadow-2xs">
+            <div className="mt-12 rounded-2xl border border-border bg-surface overflow-hidden shadow-2xs">
               <div className="p-5 border-b border-border bg-background">
                 <h3 className="font-extrabold text-sm text-foreground">Detailed Feature Comparison</h3>
               </div>
@@ -733,7 +733,7 @@ export default function HomePage() {
         {/* ========================================================= */}
         <section className="py-12 bg-background border-b border-border">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
-            <div className="p-8 rounded-3xl bg-surface border border-border grid sm:grid-cols-4 gap-6 text-center">
+            <div className="p-8 rounded-2xl bg-surface border border-border grid sm:grid-cols-4 gap-6 text-center">
               <div>
                 <ShieldCheck className="h-8 w-8 text-primary mx-auto mb-2" />
                 <h3 className="text-xs font-bold text-foreground">Tenant Isolation</h3>
@@ -759,25 +759,25 @@ export default function HomePage() {
         </section>
 
         {/* CTA & Public Contact Banner */}
-        <section className="py-16 bg-primary text-white" id="contact">
+        <section className="py-16 border-t border-border bg-surface-secondary text-foreground" id="contact">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 text-center space-y-5">
             <h2 className="text-2xl sm:text-3xl font-black">Ready to Modernize Your Restaurant Operations?</h2>
-            <p className="max-w-xl mx-auto text-xs sm:text-sm text-white/85 leading-relaxed">
+            <p className="max-w-xl mx-auto text-xs sm:text-sm text-muted-foreground leading-relaxed">
               Join modern restaurants, cafes, and QSRs running high-speed billing, tableside QR ordering, and paperless WhatsApp invoices.
             </p>
             <div className="pt-1 flex flex-wrap justify-center gap-3">
               <Link href="/get-started">
-                <button className="rounded-full bg-white text-[#D93627] px-8 py-3 text-xs font-black hover:bg-white/95 shadow-sm transition cursor-pointer">
+                <button className="rounded-xl bg-primary text-primary-foreground px-8 py-3 text-xs font-black hover:bg-primary-hover shadow-sm transition cursor-pointer">
                   Create Restaurant Workspace →
                 </button>
               </Link>
               <Link href="/contact">
-                <button className="rounded-full border border-white/30 bg-surface/10 text-white px-7 py-3 text-xs font-bold hover:bg-surface/20 transition cursor-pointer">
+                <button className="rounded-xl border border-border bg-surface-elevated text-foreground px-7 py-3 text-xs font-bold hover:bg-surface-hover transition cursor-pointer">
                   Contact Sales
                 </button>
               </Link>
             </div>
-            <div className="pt-4 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-white/95">
+            <div className="pt-4 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-muted-foreground">
               <a
                 href={brand.contact.telUrl}
                 className="inline-flex items-center gap-1.5 hover:underline font-semibold"
@@ -785,7 +785,7 @@ export default function HomePage() {
                 <Phone className="h-3.5 w-3.5" />
                 <span>{brand.contact.phone}</span>
               </a>
-              <span className="text-white/40">•</span>
+              <span className="text-border">•</span>
               <a
                 href={brand.contact.whatsappUrl}
                 target="_blank"
@@ -795,7 +795,7 @@ export default function HomePage() {
                 <MessageSquare className="h-3.5 w-3.5" />
                 <span>WhatsApp: {brand.contact.whatsapp}</span>
               </a>
-              <span className="text-white/40">•</span>
+              <span className="text-border">•</span>
               <a
                 href={brand.contact.mailtoUrl}
                 className="inline-flex items-center gap-1.5 hover:underline font-semibold"

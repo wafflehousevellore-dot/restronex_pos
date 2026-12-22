@@ -53,8 +53,8 @@ export default function Footer() {
           <div>
             <div className="text-sm font-bold text-foreground">Subscribe Newsletter</div>
             <div className="mt-3 flex flex-col xl:flex-row gap-2">
-              <input placeholder="Enter Your Email..." className="min-w-0 w-full flex-1 rounded-full border border-border bg-background px-4 py-2.5 text-sm placeholder:text-muted-foreground text-foreground outline-none focus:border-primary focus:bg-surface" />
-              <button className="shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-hover transition-colors shadow-xs">Subscribe</button>
+              <input placeholder="Enter Your Email..." className="min-w-0 w-full flex-1 rounded-xl border border-border bg-background px-4 py-2.5 text-sm placeholder:text-muted-foreground text-foreground outline-none focus:border-primary focus:bg-surface" />
+              <button className="shrink-0 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover transition-colors shadow-xs">Subscribe</button>
             </div>
             <div className="mt-4 text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>Support:</span>
@@ -80,19 +80,19 @@ export default function Footer() {
                 href={brand.contact.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-background text-xs font-semibold text-primary hover:bg-primary/15 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-semibold text-primary hover:bg-primary/15 transition-colors"
               >
                 💬 WhatsApp Chat
               </a>
               <a
                 href={brand.contact.telUrl}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-background text-xs font-semibold text-foreground hover:bg-surface transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-semibold text-foreground hover:bg-surface transition-colors"
               >
                 📞 Direct Call
               </a>
               <a
                 href={brand.contact.mailtoUrl}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-background text-xs font-semibold text-foreground hover:bg-surface transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-semibold text-foreground hover:bg-surface transition-colors"
               >
                 ✉ Email Desk
               </a>
@@ -106,14 +106,14 @@ export default function Footer() {
             <Link href="/privacy" className="hover:text-primary transition-colors">Privacy Policy</Link>
             <Link href="/refund-policy" className="hover:text-primary transition-colors">Refund Policy</Link>
             <Link href="/faq" className="hover:text-primary transition-colors">FAQ</Link>
-            <span className="text-[#E5EBE7]" aria-hidden="true">|</span>
+            <span className="text-foreground" aria-hidden="true">|</span>
             <Link href="/owner/login" className="text-muted-foreground hover:text-primary transition-colors font-medium">
               Owner Login
             </Link>
             <Link href="/staff/login" className="text-muted-foreground hover:text-primary transition-colors font-medium">
               Staff Login
             </Link>
-            <Link href="/platform" className="text-muted-foreground/80 hover:text-primary transition-colors font-medium">
+            <Link href="/platform" className="text-muted-foreground hover:text-primary transition-colors font-medium">
               Platform Admin
             </Link>
           </div>

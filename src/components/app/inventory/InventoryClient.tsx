@@ -22,8 +22,8 @@ import { PhoneChips, PhoneHeader, PhoneSelect, phoneIconButton } from "@/compone
 import { PhoneStockList, StockMovementList } from "@/components/app/phone/PhoneStock";
 
 const TabLoadingSkeleton = () => (
-  <div className="rounded-3xl border border-[#292E3A] bg-[#12141C] p-8 text-center min-h-[300px] flex items-center justify-center animate-pulse">
-    <div className="text-xs font-semibold text-[#9CA3AF]">Loading inventory module...</div>
+  <div className="rounded-2xl border border-border bg-surface p-8 text-center min-h-[300px] flex items-center justify-center animate-pulse">
+    <div className="text-xs font-semibold text-muted-foreground">Loading inventory module...</div>
   </div>
 );
 
@@ -351,16 +351,16 @@ export function InventoryClient() {
   };
 
   return (
-    <div className="space-y-4 md:space-y-6 text-[#F3F4F6] pb-12">
+    <div className="space-y-4 md:space-y-6 text-foreground pb-12">
       {/* Toast Notification */}
       {toast && (
         <div
           className={`fixed top-4 right-4 z-50 p-3.5 rounded-2xl shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-top-2 duration-150 ${toast.type === "success"
-            ? "bg-[#172B25] text-white border border-emerald-500/30"
-            : "bg-red-600 text-white border border-red-400"
+            ? "bg-surface-elevated text-foreground border border-success/30"
+            : "bg-destructive text-destructive-foreground border border-destructive"
             }`}
         >
-          {toast.type === "success" ? <Check className="h-4 w-4 text-emerald-400" /> : <X className="h-4 w-4" />}
+          {toast.type === "success" ? <Check className="h-4 w-4 text-success" /> : <X className="h-4 w-4" />}
           <span>{toast.text}</span>
         </div>
       )}
@@ -396,14 +396,14 @@ export function InventoryClient() {
       <div className="max-md:hidden flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-black tracking-tight text-[#F3F4F6]">
+            <h1 className="text-2xl font-black tracking-tight text-foreground">
               Inventory & Recipe Management
             </h1>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#F97316]/10 text-[#F97316]">
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
               RestroNex Operations
             </span>
           </div>
-          <p className="text-xs text-[#9CA3AF] mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Real-time stock valuation • Automatic POS recipe consumption • Purchase orders • Food costing & waste control
           </p>
         </div>
@@ -414,7 +414,7 @@ export function InventoryClient() {
             <select
               value={selectedOutlet}
               onChange={(e) => setSelectedOutlet(e.target.value)}
-              className="rounded-full border border-[#292E3A] bg-[#12141C] px-4 py-2 text-xs font-bold text-[#F3F4F6] focus:outline-none focus:border-[#F97316] shadow-xs cursor-pointer"
+              className="rounded-xl border border-border bg-surface-secondary px-4 py-2 text-xs font-bold text-foreground focus:outline-none focus:border-primary shadow-xs cursor-pointer"
             >
               <option value="ALL">All Branch Outlets</option>
               {outlets.map((o) => (
@@ -429,7 +429,7 @@ export function InventoryClient() {
           <button
             type="button"
             onClick={loadData}
-            className="p-2 rounded-full border border-[#292E3A] bg-[#12141C] text-[#9CA3AF] hover:text-[#F3F4F6] shadow-xs transition cursor-pointer"
+            className="p-2 rounded-full border border-border bg-surface text-muted-foreground hover:text-foreground shadow-xs transition cursor-pointer"
             title="Refresh stock levels"
           >
             <RefreshCw className="h-4 w-4" />

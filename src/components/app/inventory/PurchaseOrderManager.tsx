@@ -272,11 +272,11 @@ export function PurchaseOrderManager({
         <head>
           <title>Purchase Order ${escapeHtml(po.poNumber)}</title>
           <style>
-            body { font-family: monospace; padding: 20px; color: #172B25; }
+            body { font-family: monospace; padding: 20px; color: #111318; }
             h2 { margin-bottom: 4px; }
             table { width: 100%; border-collapse: collapse; margin-top: 16px; }
             th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 12px; }
-            th { background: #f4f6f5; }
+            th { background: #f4f4f6; }
             .total { font-weight: bold; font-size: 14px; text-align: right; margin-top: 16px; }
           </style>
         </head>
@@ -329,8 +329,8 @@ export function PurchaseOrderManager({
         <div
           className={`p-3 rounded-2xl flex items-center justify-between text-xs font-bold ${
             toast.type === "success"
-              ? "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 border border-emerald-500/25"
-              : "bg-red-500/12 text-red-800 dark:text-red-300 border border-red-500/25"
+              ? "bg-success/12 text-success border border-success/25"
+              : "bg-destructive/12 text-destructive border border-destructive/25"
           }`}
         >
           <span>{toast.text}</span>
@@ -361,7 +361,7 @@ export function PurchaseOrderManager({
         </div>
 
         {/* Search & New PO Button */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <input
@@ -369,14 +369,14 @@ export function PurchaseOrderManager({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search PO # or vendor..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-surface-secondary border border-border text-foreground placeholder-[#718078] focus:outline-none focus:border-primary"
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-surface-secondary border border-border text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary"
             />
           </div>
 
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="flex items-center gap-1.5 bg-primary hover:bg-primary-hover text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+            className="flex items-center gap-1.5 bg-primary hover:bg-primary-hover text-primary-foreground px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>Create Purchase Order</span>
@@ -388,7 +388,7 @@ export function PurchaseOrderManager({
       {loading ? (
         <div className="text-center py-12 text-xs text-muted-foreground">Loading purchase orders...</div>
       ) : filteredOrders.length === 0 ? (
-        <div className="bg-surface rounded-3xl p-12 text-center border border-border shadow-xs max-w-md mx-auto">
+        <div className="bg-surface rounded-2xl p-12 text-center border border-border shadow-xs max-w-md mx-auto">
           <ShoppingBag className="h-10 w-10 text-muted-foreground opacity-30 mx-auto mb-2" />
           <h3 className="text-sm font-bold text-foreground">No Purchase Orders</h3>
           <p className="text-xs text-muted-foreground mt-1">
@@ -399,7 +399,7 @@ export function PurchaseOrderManager({
         <div className="bg-surface rounded-2xl border border-border overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase text-[10px] font-black tracking-wider">
+              <thead className="bg-surface-secondary border-b border-border text-muted-foreground uppercase text-[11px] font-black tracking-wider">
                 <tr>
                   <th className="py-3 px-4">PO Number</th>
                   <th className="py-3 px-4">Supplier / Vendor</th>
@@ -410,7 +410,7 @@ export function PurchaseOrderManager({
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5EBE7]">
+              <tbody className="divide-y divide-border">
                 {filteredOrders.map((po) => {
                   const isSubmitted = po.status === "SUBMITTED";
                   const isReceived = po.status === "RECEIVED";
@@ -434,13 +434,13 @@ export function PurchaseOrderManager({
 
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
                             isSubmitted
-                              ? "bg-blue-100 text-blue-800 dark:text-blue-300"
+                              ? "bg-info/15 text-info "
                               : isReceived
-                              ? "bg-emerald-100 text-emerald-800 dark:text-emerald-300"
+                              ? "bg-success/15 text-success "
                               : po.status === "CANCELLED"
-                              ? "bg-rose-100 text-rose-800 dark:text-rose-300"
+                              ? "bg-destructive/15 text-destructive "
                               : "bg-surface-secondary text-foreground"
                           }`}
                         >
@@ -463,7 +463,7 @@ export function PurchaseOrderManager({
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span className="font-black text-primary text-sm">
+                        <span className="font-black text-foreground text-sm">
                           {formatINR(po.totalPaise)}
                         </span>
                       </td>
@@ -479,7 +479,7 @@ export function PurchaseOrderManager({
                             <button
                               type="button"
                               onClick={() => handleOpenReceive(po)}
-                              className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                              className="px-3 py-1.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs"
                             >
                               <PackageCheck className="h-3.5 w-3.5" />
                               <span>Receive Goods</span>
@@ -508,11 +508,11 @@ export function PurchaseOrderManager({
 
       {/* Receive Goods Modal */}
       {receivingPo && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-surface rounded-3xl p-5 shadow-2xl border border-border space-y-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-surface rounded-2xl p-5 shadow-2xl border border-border space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-emerald-500/12 text-primary">
+                <div className="p-2 rounded-xl bg-success/12 text-primary">
                   <PackageCheck className="h-5 w-5" />
                 </div>
                 <div>
@@ -581,7 +581,7 @@ export function PurchaseOrderManager({
                 type="button"
                 onClick={handleConfirmReceive}
                 disabled={actionLoading}
-                className="flex-1 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                className="flex-1 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
               >
                 {actionLoading ? "Receiving..." : "Confirm & Update Stock"}
               </button>
@@ -592,8 +592,8 @@ export function PurchaseOrderManager({
 
       {/* Create PO Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-surface rounded-3xl shadow-2xl border border-border overflow-hidden">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-surface rounded-2xl shadow-2xl border border-border overflow-hidden">
             <div className="p-4 border-b border-border flex items-center justify-between bg-surface-secondary">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-primary/10 text-primary">
@@ -618,7 +618,7 @@ export function PurchaseOrderManager({
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-foreground">
-                    Supplier / Vendor <span className="text-red-500">*</span>
+                    Supplier / Vendor <span className="text-destructive">*</span>
                   </label>
                   <select
                     value={poSupplierId}
@@ -707,7 +707,7 @@ export function PurchaseOrderManager({
                         <button
                           type="button"
                           onClick={() => handleRemoveLine(idx)}
-                          className="p-1 hover:bg-red-500/12 text-gray-400 hover:text-red-600 rounded-lg transition cursor-pointer"
+                          className="p-1 hover:bg-destructive/12 text-muted-foreground hover:text-destructive rounded-lg transition cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -720,7 +720,7 @@ export function PurchaseOrderManager({
               {/* Total & Notes */}
               <div className="bg-surface-secondary p-3 rounded-2xl border border-border flex items-center justify-between">
                 <span className="text-xs font-black uppercase text-foreground">Estimated Total:</span>
-                <span className="text-lg font-black text-primary">
+                <span className="text-lg font-black text-foreground">
                   {formatINR(computedPoTotalPaise)}
                 </span>
               </div>
@@ -747,7 +747,7 @@ export function PurchaseOrderManager({
                 <button
                   type="submit"
                   disabled={actionLoading || poLines.length === 0}
-                  className="flex-1 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                  className="flex-1 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   {actionLoading ? "Creating..." : "Submit PO"}
                 </button>

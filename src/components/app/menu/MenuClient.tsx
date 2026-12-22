@@ -368,20 +368,20 @@ export function MenuClient({
   };
 
   return (
-    <div className="space-y-4 text-slate-800 relative pb-16">
+    <div className="space-y-4 text-foreground relative pb-16">
       {/* Toast Notification */}
       {toast && (
         <div
           className={`fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg border text-xs font-bold animate-in slide-in-from-top-3 ${
             toast.type === "success"
-              ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
-              : "bg-rose-50 border-rose-200 text-rose-800"
+              ? "bg-success/12 border-success/30 text-success"
+              : "bg-destructive/10 border-destructive/30 text-destructive"
           }`}
         >
           {toast.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-[#16845B]" />
+            <CheckCircle2 className="w-4 h-4 text-success" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-rose-600" />
+            <AlertCircle className="w-4 h-4 text-destructive" />
           )}
           <span>{toast.text}</span>
         </div>
@@ -390,11 +390,11 @@ export function MenuClient({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
-            <Utensils className="w-5 h-5 text-[#16845B]" />
+          <h1 className="text-xl font-black tracking-tight text-foreground flex items-center gap-2">
+            <Utensils className="w-5 h-5 text-primary" />
             Restaurant Menu Management
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Enterprise master catalog control: products, variants, modifier groups, and stock availability.
           </p>
         </div>
@@ -408,7 +408,7 @@ export function MenuClient({
       />
 
       {/* 2. Main Two-Column Layout (Categories Sidebar + Products Table) */}
-      <div className="flex flex-col lg:flex-row items-start gap-4">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-4">
         {/* Left: Category Sidebar (Section 3) */}
         <MenuCategorySidebar
           categories={categories}

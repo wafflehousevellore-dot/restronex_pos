@@ -28,42 +28,42 @@ export function StaffMetricsCards({
       value: totalStaff,
       subtext: `${activeStaff} active • ${totalStaff - activeStaff} inactive`,
       icon: Users,
-      color: "text-emerald-700 bg-emerald-50 border-emerald-200",
+      color: "text-success bg-success/10 border-success/30",
     },
     {
       title: "Clocked In / On Duty",
       value: clockedInCount,
       subtext: `${attendanceRate}% current attendance rate`,
       icon: Clock,
-      color: "text-teal-700 bg-teal-50 border-teal-200",
+      color: "text-success bg-success/10 border-success/30",
     },
     {
       title: "Active Cashier Registers",
       value: openShiftsCount,
       subtext: openShiftsCount > 0 ? "Registers balanced & live" : "No open shift registers",
       icon: CheckCircle2,
-      color: "text-amber-700 bg-amber-50 border-amber-200",
+      color: "text-warning bg-warning/10 border-warning/30",
     },
     {
       title: "Pending Invitations",
       value: pendingInvitesCount,
       subtext: pendingInvitesCount > 0 ? "Awaiting employee acceptance" : "All staff onboarded",
       icon: AlertCircle,
-      color: pendingInvitesCount > 0 ? "text-indigo-700 bg-indigo-50 border-indigo-200" : "text-gray-700 bg-gray-50 border-gray-200",
+      color: pendingInvitesCount > 0 ? "text-info bg-info/10 border-info/30" : "text-foreground bg-surface-secondary border-border",
     },
     {
       title: "Outlet Coverage",
       value: `${outletsCount} Outlets`,
       subtext: "Multi-branch permissions active",
       icon: Building2,
-      color: "text-sky-700 bg-sky-50 border-sky-200",
+      color: "text-info bg-info/10 border-info/30",
     },
     {
       title: "Security & RBAC",
       value: "Enforced",
       subtext: "Server-side tenant isolation",
       icon: ShieldCheck,
-      color: "text-purple-700 bg-purple-50 border-purple-200",
+      color: "text-violet bg-violet/10 border-violet/30",
     },
   ];
 
@@ -74,17 +74,17 @@ export function StaffMetricsCards({
         return (
           <div
             key={idx}
-            className="flex flex-col justify-between rounded-xl border border-[#E5EBE7] bg-white p-4 shadow-xs transition hover:shadow-sm"
+            className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4 shadow-xs transition hover:shadow-sm"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#718078] truncate">{c.title}</span>
+              <span className="text-xs font-semibold text-muted-foreground truncate">{c.title}</span>
               <div className={`flex h-7 w-7 items-center justify-center rounded-lg border ${c.color}`}>
                 <Icon className="h-4 w-4" />
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-xl font-bold tracking-tight text-[#172B25]">{c.value}</div>
-              <div className="mt-1 text-[11px] text-[#718078] truncate">{c.subtext}</div>
+              <div className="text-xl font-bold tracking-tight text-foreground">{c.value}</div>
+              <div className="mt-1 text-[11px] text-muted-foreground truncate">{c.subtext}</div>
             </div>
           </div>
         );

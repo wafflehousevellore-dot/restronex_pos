@@ -38,112 +38,112 @@ export function InventoryMetricsCards({ metrics }: InventoryMetricsCardsProps) {
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
       {/* Total Items */}
-      <div className="bg-[#12141C] rounded-2xl p-3 border border-[#292E3A] shadow-xs flex flex-col justify-between">
-        <div className="flex items-center justify-between text-xs font-semibold text-[#9CA3AF]">
+      <div className="bg-surface rounded-2xl p-3 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span>Total Items</span>
-          <Boxes className="h-4 w-4 text-[#F97316]" />
+          <Boxes className="h-4 w-4 text-primary" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-xl font-black text-[#F3F4F6]">{metrics.totalItems}</span>
-          <span className="text-[10px] text-[#9CA3AF] font-medium">Catalog</span>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-xl font-black text-foreground">{metrics.totalItems}</span>
+          <span className="text-[11px] text-muted-foreground font-medium">Catalog</span>
         </div>
       </div>
 
       {/* Total Asset Valuation */}
-      <div className="bg-[#12141C] rounded-2xl p-3 border border-[#292E3A] shadow-xs flex flex-col justify-between bg-gradient-to-br from-[#12141C] to-[#F97316]/10">
-        <div className="flex items-center justify-between text-xs font-semibold text-emerald-800">
+      <div className="bg-surface rounded-2xl p-3 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span>Valuation</span>
-          <TrendingUp className="h-4 w-4 text-[#F97316]" />
+          <TrendingUp className="h-4 w-4 text-success" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-base font-black text-[#F97316] truncate">
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-base font-black text-foreground">
             {formatINR(metrics.totalStockValuePaise)}
           </span>
-          <span className="text-[9px] text-emerald-700 font-bold uppercase">Assets</span>
+          <span className="text-[11px] text-muted-foreground font-bold uppercase">Assets</span>
         </div>
       </div>
 
       {/* Low Stock Alert */}
-      <div className="bg-[#12141C] rounded-2xl p-3 border border-amber-100 shadow-xs flex flex-col justify-between bg-amber-50/20">
-        <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
+      <div className="bg-surface rounded-2xl p-3 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-warning" />
             Low Stock
           </span>
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
+          <AlertTriangle className="h-4 w-4 text-warning" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-xl font-black text-amber-700">{metrics.lowStockCount}</span>
-          <span className="text-[10px] text-amber-600 font-medium">Reorder</span>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-xl font-black text-warning">{metrics.lowStockCount}</span>
+          <span className="text-[11px] text-muted-foreground font-medium">Reorder</span>
         </div>
       </div>
 
       {/* Out of Stock Alert */}
-      <div className="bg-[#12141C] rounded-2xl p-3 border border-red-100 shadow-xs flex flex-col justify-between bg-red-50/20">
-        <div className="flex items-center justify-between text-xs font-semibold text-red-800">
+      <div className="bg-surface rounded-2xl p-3 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+            <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
             Stockout
           </span>
-          <AlertTriangle className="h-4 w-4 text-red-600" />
+          <AlertTriangle className="h-4 w-4 text-destructive" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-xl font-black text-red-700">{metrics.outOfStockCount}</span>
-          <span className="text-[10px] text-red-600 font-medium">Zero Stock</span>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-xl font-black text-destructive">{metrics.outOfStockCount}</span>
+          <span className="text-[11px] text-muted-foreground font-medium">Zero Stock</span>
         </div>
       </div>
 
       {/* Expiring Soon */}
-      <div className="bg-[#12141C] rounded-2xl p-3 border border-purple-100 shadow-xs flex flex-col justify-between bg-purple-50/20">
-        <div className="flex items-center justify-between text-xs font-semibold text-purple-800">
+      <div className="bg-surface rounded-2xl p-3 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span>Expiring</span>
-          <Clock className="h-4 w-4 text-purple-600" />
+          <Clock className="h-4 w-4 text-violet" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-xl font-black text-purple-700">{metrics.expiringCount || 0}</span>
-          <span className="text-[10px] text-purple-600 font-medium">&lt;30 Days</span>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-xl font-black text-foreground">{metrics.expiringCount || 0}</span>
+          <span className="text-[11px] text-muted-foreground font-medium">&lt;30 Days</span>
         </div>
       </div>
 
       {/* Bulk Sales */}
-      <div className="bg-[#12141C] rounded-2xl p-3 border border-orange-100 shadow-xs flex flex-col justify-between bg-orange-50/20">
-        <div className="flex items-center justify-between text-xs font-semibold text-orange-800">
+      <div className="bg-surface rounded-2xl p-3 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span>Bulk Sales</span>
-          <Store className="h-4 w-4 text-orange-600" />
+          <Store className="h-4 w-4 text-warning" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-base font-black text-orange-700 truncate">
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-base font-black text-foreground">
             {formatINR(metrics.totalBulkSalesValuePaise || 0)}
           </span>
-          <span className="text-[9px] text-orange-600 font-bold uppercase">{metrics.totalBulkSalesCount || 0} Orders</span>
+          <span className="text-[11px] text-muted-foreground font-bold uppercase">{metrics.totalBulkSalesCount || 0} Orders</span>
         </div>
       </div>
 
       {/* Total Purchases */}
-      <div className="bg-[#12141C] rounded-2xl p-3 border border-blue-100 shadow-xs flex flex-col justify-between bg-blue-50/20">
-        <div className="flex items-center justify-between text-xs font-semibold text-blue-800">
+      <div className="bg-surface rounded-2xl p-3 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span>Purchases</span>
-          <ShoppingBag className="h-4 w-4 text-blue-600" />
+          <ShoppingBag className="h-4 w-4 text-info" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-base font-black text-blue-700 truncate">
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-base font-black text-foreground">
             {formatINR(metrics.totalPurchasesValuePaise || 0)}
           </span>
-          <span className="text-[9px] text-blue-600 font-bold uppercase">{metrics.pendingPurchaseOrders} Inward</span>
+          <span className="text-[11px] text-muted-foreground font-bold uppercase">{metrics.pendingPurchaseOrders} Inward</span>
         </div>
       </div>
 
       {/* Wastage */}
-      <div className="bg-[#12141C] rounded-2xl p-3 border border-rose-100 shadow-xs flex flex-col justify-between bg-rose-50/20">
-        <div className="flex items-center justify-between text-xs font-semibold text-rose-800">
+      <div className="bg-surface rounded-2xl p-3 border border-border shadow-xs flex flex-col justify-between">
+        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span>Wastage</span>
-          <Trash2 className="h-4 w-4 text-rose-500" />
+          <Trash2 className="h-4 w-4 text-destructive" />
         </div>
-        <div className="mt-2 flex items-baseline justify-between">
-          <span className="text-base font-black text-rose-600 truncate">
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-base font-black text-foreground">
             {formatINR(metrics.inventoryWastagePaise || metrics.todayWastagePaise)}
           </span>
-          <span className="text-[9px] text-rose-600 font-bold uppercase">Loss</span>
+          <span className="text-[11px] text-muted-foreground font-bold uppercase">Loss</span>
         </div>
       </div>
     </div>

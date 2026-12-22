@@ -383,12 +383,12 @@ export default function MetaWhatsAppConnectCard({
   const isConnected = status === "CONNECTED";
   const statusChipClass =
     status === "CONNECTED"
-      ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
+      ? "bg-primary/12 border-primary/30 text-primary"
       : status === "DISCONNECTED" || status === "VERIFICATION_FAILED"
-      ? "bg-red-50 border-red-200 text-red-700"
+      ? "bg-destructive/10 border-destructive/30 text-destructive"
       : status === "SETUP_REQUIRED"
-      ? "bg-amber-50 border-amber-200 text-amber-800"
-      : "bg-slate-50 border-slate-200 text-slate-700";
+      ? "bg-warning/10 border-warning/30 text-warning"
+      : "bg-surface-secondary border-border text-foreground";
 
   return (
     <div className="space-y-4">
@@ -396,10 +396,10 @@ export default function MetaWhatsAppConnectCard({
         <div
           className={`p-3.5 rounded-2xl border text-xs flex items-start justify-between gap-3 ${
             banner.type === "success"
-              ? "bg-[#E8F5EE] border-[#16845B]/30 text-[#16845B]"
+              ? "bg-success/12 border-success/30 text-success"
               : banner.type === "warning"
-              ? "bg-amber-50 border-amber-200 text-amber-900"
-              : "bg-red-50 border-red-200 text-red-700"
+              ? "bg-warning/10 border-warning/30 text-warning"
+              : "bg-destructive/10 border-destructive/30 text-destructive"
           }`}
         >
           <div>
@@ -416,18 +416,18 @@ export default function MetaWhatsAppConnectCard({
         </div>
       )}
 
-      <Card className="bg-white border-[#E5EBE7] shadow-xs overflow-hidden">
-        <CardHeader className="pb-4 border-b border-[#E5EBE7] bg-gradient-to-r from-[#F8FAF9] to-[#E8F5EE]/40">
+      <Card className="bg-surface border-border shadow-xs overflow-hidden">
+        <CardHeader className="pb-4 border-b border-border bg-gradient-to-r from-background to-primary/10">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="h-11 w-11 rounded-2xl bg-[#16845B] text-white grid place-items-center shrink-0 shadow-xs">
+              <div className="h-11 w-11 rounded-2xl bg-primary text-primary-foreground grid place-items-center shrink-0 shadow-xs">
                 <MessageSquare className="h-5 w-5" />
               </div>
               <div>
-                <CardTitle className="text-lg font-black text-[#172B25]">
+                <CardTitle className="text-lg font-black text-foreground">
                   Connect Your WhatsApp Business
                 </CardTitle>
-                <CardDescription className="text-xs text-[#718078] mt-1 max-w-xl leading-relaxed">
+                <CardDescription className="text-xs text-muted-foreground mt-1 max-w-xl leading-relaxed">
                   Connect your restaurant&apos;s WhatsApp number to automatically deliver customer invoices and order notifications.
                 </CardDescription>
               </div>
@@ -441,18 +441,18 @@ export default function MetaWhatsAppConnectCard({
 
         <CardContent className="pt-5 space-y-5">
           {isConnected ? (
-            <div className="rounded-2xl border border-[#16845B]/25 bg-[#E8F5EE]/50 p-4 space-y-3">
+            <div className="rounded-2xl border border-success/30 bg-success/12 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <CheckCircle2 className="h-6 w-6 text-[#16845B] shrink-0" />
+                  <CheckCircle2 className="h-6 w-6 text-success shrink-0" />
                   <div>
-                    <div className="text-base font-black text-[#172B25]">
+                    <div className="text-base font-black text-foreground">
                       {data?.displayPhone || "Verified WhatsApp Business Number"}
                     </div>
-                    <div className="text-[11px] text-[#718078] flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
+                    <div className="text-[11px] text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
                       <span>
                         Mode:{" "}
-                        <b className="text-[#172B25]">
+                        <b className="text-foreground">
                           {data?.isCoexistence
                             ? "WhatsApp Business App Coexistence"
                             : "Meta Cloud API (Dedicated)"}
@@ -461,7 +461,7 @@ export default function MetaWhatsAppConnectCard({
                       {data?.connectedAt && (
                         <span>
                           Connected:{" "}
-                          <b className="text-[#172B25]">
+                          <b className="text-foreground">
                             {new Date(data.connectedAt).toLocaleString("en-IN")}
                           </b>
                         </span>
@@ -469,7 +469,7 @@ export default function MetaWhatsAppConnectCard({
                       {data?.lastVerifiedAt && (
                         <span>
                           Last Verified:{" "}
-                          <b className="text-[#172B25]">
+                          <b className="text-foreground">
                             {new Date(data.lastVerifiedAt).toLocaleString("en-IN")}
                           </b>
                         </span>
@@ -483,7 +483,7 @@ export default function MetaWhatsAppConnectCard({
                     type="button"
                     onClick={verifyConnectionNow}
                     disabled={verifying}
-                    className="rounded-full border border-[#E5EBE7] bg-white hover:bg-[#F8FAF9] px-3.5 py-1.5 text-xs font-bold text-[#172B25] inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    className="rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover px-3.5 py-1.5 text-xs font-bold text-foreground inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${verifying ? "animate-spin" : ""}`} />
                     {verifying ? "Verifying..." : "Verify Status"}
@@ -492,7 +492,7 @@ export default function MetaWhatsAppConnectCard({
                     type="button"
                     onClick={launchEmbeddedSignup}
                     disabled={connecting}
-                    className="rounded-full bg-[#16845B] hover:bg-[#116B49] px-4 py-1.5 text-xs font-bold text-white cursor-pointer shadow-2xs"
+                    className="rounded-xl bg-primary hover:bg-primary-hover px-4 py-1.5 text-xs font-bold text-primary-foreground cursor-pointer shadow-2xs"
                   >
                     {connecting ? "Connecting..." : "Reconnect WhatsApp"}
                   </button>
@@ -500,7 +500,7 @@ export default function MetaWhatsAppConnectCard({
                     type="button"
                     onClick={disconnectWhatsApp}
                     disabled={disconnecting}
-                    className="rounded-full border border-red-200 bg-white hover:bg-red-50 px-3.5 py-1.5 text-xs font-bold text-red-700 inline-flex items-center gap-1 cursor-pointer"
+                    className="rounded-xl border border-destructive/30 bg-surface-elevated hover:bg-destructive/18 px-3.5 py-1.5 text-xs font-bold text-destructive inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Unplug className="h-3.5 w-3.5" />
                     {disconnecting ? "Disconnecting..." : "Disconnect"}
@@ -509,36 +509,36 @@ export default function MetaWhatsAppConnectCard({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-[#E5EBE7] bg-[#F8FAF9] p-5 space-y-4">
+            <div className="rounded-2xl border border-border bg-surface-secondary p-5 space-y-4">
               {data?.verificationError && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+                <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-xs text-destructive">
                   <b>Last Verification Note:</b> {data.verificationError}
                 </div>
               )}
 
               {/* Meta Tech Provider Prerequisites Info when env vars missing on server */}
               {!data?.metaPartnerConfigured && !loading && (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-950 space-y-2">
-                  <div className="font-bold flex items-center gap-2 text-amber-900">
-                    <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
+                <div className="rounded-2xl border border-warning/30 bg-warning/7 p-4 text-xs text-warning space-y-2">
+                  <div className="font-bold flex items-center gap-2 text-warning">
+                    <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
                     Meta Embedded Signup Setup Required on Platform
                   </div>
-                  <p className="text-[11px] leading-relaxed text-amber-900">
+                  <p className="text-[11px] leading-relaxed text-warning">
                     RestroNex uses official Meta WhatsApp Embedded Signup. Restaurant owners will authenticate directly with Facebook Login for Business without entering any API tokens or IDs manually.
                   </p>
                   {data?.missingMetaPrerequisites && data.missingMetaPrerequisites.length > 0 && (
                     <div className="pt-1">
-                      <div className="font-semibold text-[11px] text-amber-950 mb-1">
+                      <div className="font-semibold text-[11px] text-warning mb-1">
                         Required Server Environment Keys:
                       </div>
-                      <ul className="list-disc pl-5 text-[11px] text-amber-900 space-y-0.5">
+                      <ul className="list-disc pl-5 text-[11px] text-warning space-y-0.5">
                         {data.missingMetaPrerequisites.map((req) => (
                           <li key={req} className="font-mono">{req}</li>
                         ))}
                       </ul>
                     </div>
                   )}
-                  <div className="pt-1 text-[10px] text-amber-800 flex items-center gap-1">
+                  <div className="pt-1 text-[11px] text-warning flex items-center gap-1">
                     <Info className="h-3.5 w-3.5 shrink-0" />
                     Strict Meta Compliance: Tokens are never stored on frontend code, and no fake connection is simulated.
                   </div>
@@ -552,15 +552,15 @@ export default function MetaWhatsAppConnectCard({
                   onClick={() => setCoexistenceRequested(true)}
                   className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
                     coexistenceRequested
-                      ? "bg-white border-[#16845B] ring-2 ring-[#16845B]/15 shadow-2xs"
-                      : "bg-white/70 border-[#E5EBE7] hover:bg-white"
+                      ? "bg-surface border-primary ring-2 ring-primary/30 shadow-2xs"
+                      : "bg-surface/70 border-border hover:bg-surface-elevated"
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#172B25]">
-                    <Smartphone className="h-4 w-4 text-[#16845B]" />
+                  <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                    <Smartphone className="h-4 w-4 text-primary" />
                     Use Existing WhatsApp Business App (Coexistence)
                   </div>
-                  <p className="text-[11px] text-[#718078] mt-1 leading-relaxed">
+                  <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
                     Keep using WhatsApp Business on your counter phone alongside RestroNex where supported by Meta. Your mobile WhatsApp app will not be disconnected.
                   </p>
                 </button>
@@ -570,15 +570,15 @@ export default function MetaWhatsAppConnectCard({
                   onClick={() => setCoexistenceRequested(false)}
                   className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
                     !coexistenceRequested
-                      ? "bg-white border-[#16845B] ring-2 ring-[#16845B]/15 shadow-2xs"
-                      : "bg-white/70 border-[#E5EBE7] hover:bg-white"
+                      ? "bg-surface border-primary ring-2 ring-primary/30 shadow-2xs"
+                      : "bg-surface/70 border-border hover:bg-surface-elevated"
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#172B25]">
-                    <MessageSquare className="h-4 w-4 text-[#16845B]" />
+                  <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                    <MessageSquare className="h-4 w-4 text-primary" />
                     Connect Dedicated Cloud Number
                   </div>
-                  <p className="text-[11px] text-[#718078] mt-1 leading-relaxed">
+                  <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
                     Select your Meta Business Portfolio &amp; register any dedicated business phone number with Meta OTP verification.
                   </p>
                 </button>
@@ -590,7 +590,7 @@ export default function MetaWhatsAppConnectCard({
                   type="button"
                   onClick={launchEmbeddedSignup}
                   disabled={connecting}
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] disabled:opacity-70 text-white px-8 py-3 text-sm font-black shadow-sm transition inline-flex items-center gap-2 cursor-pointer"
+                  className="rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-70 text-primary-foreground px-8 py-3 text-sm font-black shadow-sm transition inline-flex items-center gap-2 cursor-pointer"
                 >
                   {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />}
                   {connecting
@@ -601,24 +601,24 @@ export default function MetaWhatsAppConnectCard({
                 </button>
 
                 {!coexistenceRequested && (
-                  <span className="text-[11px] text-[#718078]">
+                  <span className="text-[11px] text-muted-foreground">
                     Coexistence unavailable? A dedicated Cloud number keeps your mobile WhatsApp untouched.
                   </span>
                 )}
               </div>
 
               {/* Standard Guarantees */}
-              <ul className="space-y-2 text-xs text-[#172B25] pt-2 border-t border-[#E5EBE7]">
+              <ul className="space-y-2 text-xs text-foreground pt-2 border-t border-border">
                 <li className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-[#16845B] shrink-0" />
+                  <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
                   <span>Secure connection powered by Meta</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#16845B] shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
                   <span>Use your existing WhatsApp Business number where supported.</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#16845B] shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
                   <span>Your restaurant retains control of its WhatsApp account.</span>
                 </li>
               </ul>
@@ -626,74 +626,74 @@ export default function MetaWhatsAppConnectCard({
           )}
 
           {/* Automatic Delivery Settings */}
-          <div className="rounded-2xl border border-[#E5EBE7] bg-white p-4 space-y-3">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#172B25]">
+          <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-foreground">
               Automatic Delivery Settings
             </div>
 
             <div className="grid sm:grid-cols-2 gap-2.5">
-              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F8FAF9] border border-[#E5EBE7] cursor-pointer">
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-surface-secondary border border-border cursor-pointer">
                 <input
                   type="checkbox"
                   checked={prefs.enabled}
                   onChange={(e) => setPrefs({ ...prefs, enabled: e.target.checked })}
-                  className="mt-0.5 h-4 w-4 rounded text-[#16845B]"
+                  className="mt-0.5 h-4 w-4 rounded text-primary"
                 />
                 <div className="text-xs">
-                  <div className="font-bold text-[#172B25]">Enable automatic WhatsApp delivery</div>
-                  <div className="text-[11px] text-[#718078]">Master toggle for transactional messages</div>
+                  <div className="font-bold text-foreground">Enable automatic WhatsApp delivery</div>
+                  <div className="text-[11px] text-muted-foreground">Master toggle for transactional messages</div>
                 </div>
               </label>
 
-              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F8FAF9] border border-[#E5EBE7] cursor-pointer">
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-surface-secondary border border-border cursor-pointer">
                 <input
                   type="checkbox"
                   checked={prefs.sendPdfTaxInvoice}
                   onChange={(e) => setPrefs({ ...prefs, sendPdfTaxInvoice: e.target.checked })}
-                  className="mt-0.5 h-4 w-4 rounded text-[#16845B]"
+                  className="mt-0.5 h-4 w-4 rounded text-primary"
                 />
                 <div className="text-xs">
-                  <div className="font-bold text-[#172B25]">Send PDF tax invoice after bill closure</div>
-                  <div className="text-[11px] text-[#718078]">Generates &amp; attaches official GST PDF bill</div>
+                  <div className="font-bold text-foreground">Send PDF tax invoice after bill closure</div>
+                  <div className="text-[11px] text-muted-foreground">Generates &amp; attaches official GST PDF bill</div>
                 </div>
               </label>
 
-              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F8FAF9] border border-[#E5EBE7] cursor-pointer">
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-surface-secondary border border-border cursor-pointer">
                 <input
                   type="checkbox"
                   checked={prefs.sendPaymentConfirmation}
                   onChange={(e) => setPrefs({ ...prefs, sendPaymentConfirmation: e.target.checked })}
-                  className="mt-0.5 h-4 w-4 rounded text-[#16845B]"
+                  className="mt-0.5 h-4 w-4 rounded text-primary"
                 />
                 <div className="text-xs">
-                  <div className="font-bold text-[#172B25]">Send payment confirmation</div>
-                  <div className="text-[11px] text-[#718078]">Includes settled UPI / Cash / Card status</div>
+                  <div className="font-bold text-foreground">Send payment confirmation</div>
+                  <div className="text-[11px] text-muted-foreground">Includes settled UPI / Cash / Card status</div>
                 </div>
               </label>
 
-              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F8FAF9] border border-[#E5EBE7] cursor-pointer">
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-surface-secondary border border-border cursor-pointer">
                 <input
                   type="checkbox"
                   checked={prefs.sendOrderConfirmation}
                   onChange={(e) => setPrefs({ ...prefs, sendOrderConfirmation: e.target.checked })}
-                  className="mt-0.5 h-4 w-4 rounded text-[#16845B]"
+                  className="mt-0.5 h-4 w-4 rounded text-primary"
                 />
                 <div className="text-xs">
-                  <div className="font-bold text-[#172B25]">Send order confirmation</div>
-                  <div className="text-[11px] text-[#718078]">Notify guest when order enters kitchen queue</div>
+                  <div className="font-bold text-foreground">Send order confirmation</div>
+                  <div className="text-[11px] text-muted-foreground">Notify guest when order enters kitchen queue</div>
                 </div>
               </label>
             </div>
 
             {data?.availableSenders && data.availableSenders.length > 1 && (
               <div className="pt-1">
-                <label className="text-xs font-bold text-[#172B25] block mb-1">
+                <label className="text-xs font-bold text-foreground block mb-1">
                   Default Outlet Sender
                 </label>
                 <select
                   value={prefs.defaultWhatsAppOutletId}
                   onChange={(e) => setPrefs({ ...prefs, defaultWhatsAppOutletId: e.target.value })}
-                  className="w-full rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2 text-xs font-semibold text-[#172B25]"
+                  className="w-full rounded-xl border border-border bg-surface-secondary px-3 py-2 text-xs font-semibold text-foreground"
                 >
                   <option value="">Organization Main Account</option>
                   {data.availableSenders
@@ -713,7 +713,7 @@ export default function MetaWhatsAppConnectCard({
                   type="button"
                   onClick={savePreferences}
                   disabled={savingPrefs}
-                  className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white px-5 py-2 text-xs font-bold cursor-pointer transition shadow-2xs"
+                  className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-5 py-2 text-xs font-bold cursor-pointer transition shadow-2xs"
                 >
                   {savingPrefs ? "Saving..." : "Save Delivery Preferences"}
                 </button>

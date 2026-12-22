@@ -37,42 +37,42 @@ export default function ContactForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <Label className="text-xs font-semibold text-[#718078] mb-1.5 block">Full Name</Label>
-        <Input name="name" required placeholder="Arjun Rao" className="bg-white border-[#E5EBE7] text-[#172B25] placeholder:text-[#718078]/50" />
+        <Label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Full Name</Label>
+        <Input name="name" required placeholder="Arjun Rao" className="bg-surface border-border text-foreground placeholder:text-muted-foreground" />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <Label className="text-xs font-semibold text-[#718078] mb-1.5 block">Email Address</Label>
-          <Input name="email" type="email" required placeholder="arjun@restaurant.com" className="bg-white border-[#E5EBE7] text-[#172B25] placeholder:text-[#718078]/50" />
+          <Label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Email Address</Label>
+          <Input name="email" type="email" required placeholder="arjun@restaurant.com" className="bg-surface border-border text-foreground placeholder:text-muted-foreground" />
         </div>
         <div>
-          <Label className="text-xs font-semibold text-[#718078] mb-1.5 block">Phone Number</Label>
-          <Input name="phone" required placeholder="+91 9XXXXXXXXX" className="bg-white border-[#E5EBE7] text-[#172B25] placeholder:text-[#718078]/50" />
+          <Label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Phone Number</Label>
+          <Input name="phone" required placeholder="+91 9XXXXXXXXX" className="bg-surface border-border text-foreground placeholder:text-muted-foreground" />
         </div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <Label className="text-xs font-semibold text-[#718078] mb-1.5 block">Restaurant Name</Label>
-          <Input name="restaurantName" required placeholder="Spice Route" className="bg-white border-[#E5EBE7] text-[#172B25] placeholder:text-[#718078]/50" />
+          <Label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Restaurant Name</Label>
+          <Input name="restaurantName" required placeholder="Spice Route" className="bg-surface border-border text-foreground placeholder:text-muted-foreground" />
         </div>
         <div>
-          <Label className="text-xs font-semibold text-[#718078] mb-1.5 block">City</Label>
-          <Input name="city" required placeholder="Vellore" className="bg-white border-[#E5EBE7] text-[#172B25] placeholder:text-[#718078]/50" />
+          <Label className="text-xs font-semibold text-muted-foreground mb-1.5 block">City</Label>
+          <Input name="city" required placeholder="Vellore" className="bg-surface border-border text-foreground placeholder:text-muted-foreground" />
         </div>
       </div>
       <div>
-        <Label className="text-xs font-semibold text-[#718078] mb-1.5 block">Message</Label>
-        <Textarea name="message" rows={4} placeholder="How can our team help your business?" className="bg-white border-[#E5EBE7] text-[#172B25] placeholder:text-[#718078]/50" />
+        <Label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Message</Label>
+        <Textarea name="message" rows={4} placeholder="How can our team help your business?" className="bg-surface border-border text-foreground placeholder:text-muted-foreground" />
       </div>
       <Button
         type="submit"
         disabled={loading}
-        className="rounded-full bg-[#16845B] hover:bg-[#116B49] text-white w-full sm:w-auto px-8 py-2.5 font-bold shadow-xs disabled:opacity-50"
+        className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground w-full sm:w-auto px-8 py-2.5 font-bold shadow-xs disabled:opacity-50"
       >
         {loading ? "Sending..." : "Send message"}
       </Button>
       {status && (
-        <div className="text-sm p-3 rounded-xl bg-[#E8F5EE] text-[#16845B] border border-[#16845B]/20 font-medium">
+        <div className="text-sm p-3 rounded-xl bg-primary/12 text-primary border border-primary/30 font-medium">
           {status}
         </div>
       )}

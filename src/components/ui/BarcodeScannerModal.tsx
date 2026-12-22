@@ -150,21 +150,21 @@ export function BarcodeScannerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-200 flex flex-col">
+      <div className="bg-surface rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-border flex flex-col">
         {/* Header */}
-        <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+        <div className="p-4 border-b border-border flex items-center justify-between bg-surface-secondary">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-100 text-[#16845B] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-success/15 text-primary flex items-center justify-center shrink-0">
               <Barcode className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-sm text-[#172B25]">{title}</h3>
-              <p className="text-[11px] text-gray-500">{description}</p>
+              <h3 className="font-extrabold text-sm text-foreground">{title}</h3>
+              <p className="text-[11px] text-muted-foreground">{description}</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-hover transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -172,7 +172,7 @@ export function BarcodeScannerModal({
 
         {/* Viewfinder / Camera View */}
         <div className="p-4 space-y-4">
-          <div className="relative aspect-video rounded-2xl bg-black overflow-hidden flex items-center justify-center border border-gray-200">
+          <div className="relative aspect-video rounded-2xl bg-black overflow-hidden flex items-center justify-center border border-border">
             {cameraActive ? (
               <>
                 <video
@@ -182,26 +182,26 @@ export function BarcodeScannerModal({
                   playsInline
                 />
                 {/* Viewfinder Target Overlay */}
-                <div className="absolute inset-0 border-2 border-emerald-400/60 rounded-xl m-6 pointer-events-none flex items-center justify-center">
-                  <div className="w-full h-0.5 bg-red-500/80 animate-pulse shadow-sm" />
+                <div className="absolute inset-0 border-2 border-success/60 rounded-xl m-6 pointer-events-none flex items-center justify-center">
+                  <div className="w-full h-0.5 bg-destructive/80 animate-pulse shadow-sm" />
                 </div>
-                <div className="absolute bottom-2 text-[10px] font-bold text-white/90 bg-black/60 px-3 py-1 rounded-full">
+                <div className="absolute bottom-2 text-[11px] font-bold text-white/90 bg-black/60 px-3 py-1 rounded-full">
                   Align Barcode / QR Inside Box
                 </div>
               </>
             ) : (
               <div className="p-6 text-center text-white/90 space-y-3">
-                <Camera className="w-10 h-10 mx-auto text-emerald-400" />
+                <Camera className="w-10 h-10 mx-auto text-success" />
                 <div>
-                  <div className="text-xs font-bold text-white">Camera Access Required</div>
-                  <div className="text-[11px] text-gray-400 mt-0.5">
+                  <div className="text-xs font-bold text-foreground">Camera Access Required</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
                     Permission is requested only when activating scanner.
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={startCamera}
-                  className="px-4 py-2 rounded-xl bg-[#16845B] hover:bg-[#126b4a] text-white text-xs font-bold shadow-md transition flex items-center gap-2 mx-auto cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-md transition flex items-center gap-2 mx-auto cursor-pointer"
                 >
                   <Camera className="w-4 h-4" />
                   Grant Permission &amp; Open Camera
@@ -211,16 +211,16 @@ export function BarcodeScannerModal({
           </div>
 
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-xs text-destructive flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {/* Manual Input Fallback */}
           <form onSubmit={handleManualSubmit} className="space-y-1.5 pt-1">
-            <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-              <Keyboard className="w-3.5 h-3.5 text-gray-500" />
+            <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+              <Keyboard className="w-3.5 h-3.5 text-muted-foreground" />
               Manual Barcode or SKU Entry
             </label>
             <div className="flex gap-2">
@@ -229,13 +229,13 @@ export function BarcodeScannerModal({
                 placeholder="Scan with hardware scanner or type SKU..."
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
-                className="flex-1 text-xs font-mono px-3 py-2 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#16845B] focus:border-transparent outline-none"
+                className="flex-1 text-xs font-mono px-3 py-2 rounded-xl border border-border focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                 autoFocus
               />
               <button
                 type="submit"
                 disabled={!manualCode.trim()}
-                className="px-4 py-2 rounded-xl bg-[#16845B] hover:bg-[#126b4a] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground text-xs font-bold transition cursor-pointer"
               >
                 Apply
               </button>
