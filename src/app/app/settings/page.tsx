@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GstRateCard } from "@/components/app/settings/GstRateCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageSquare, Printer, ArrowRight } from "lucide-react";
 
@@ -54,6 +55,8 @@ export default function Settings() {
           <p className="text-xs text-[#718078] mt-1">Configure USB, LAN, BLE, or Local Bridge receipt printers per outlet.</p>
         </Link>
       </div>
+
+      <GstRateCard />
 
       <Card className="bg-white border-[#E5EBE7] shadow-xs">
         <CardHeader>

@@ -35,6 +35,12 @@ test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
       const outlet = sandbox.outlet1Id;
       const pick = () => p.locator("main select").filter({ has: p.locator(`option[value="${outlet}"]`) }).first();
 
+      await gotoAppIdle(p, "/app/settings");
+      await p.getByLabel("GST rate (%)").fill("12");
+      p.once("dialog", (d) => d.accept());
+      await p.getByRole("button", { name: "Save rate" }).click();
+      await expect(p.getByText("Bills now charge 12%")).toBeVisible();
+
       await gotoAppIdle(p, "/app/expenses");
       await pick().selectOption(outlet);
       await p.getByPlaceholder("5000").fill("750");

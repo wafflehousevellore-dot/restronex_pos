@@ -293,7 +293,7 @@ async function main() {
     });
     execFileSync(
       findPgBin("pg_ctl"),
-      ["-D", dataDir, "-l", logFile, "-o", `-p ${PORT} -k ${dataDir} -h 127.0.0.1`, "-w", "start"],
+      ["-D", dataDir, "-l", logFile, "-o", `-p ${PORT} -k ${dataDir} -h 127.0.0.1 -c timezone=UTC`, "-w", "start"],
       { stdio: "pipe" }
     );
 
@@ -1329,6 +1329,35 @@ async function main() {
       assert.equal(records[0].date, ist.toISOString().slice(0, 10));
       const [cfg] = await q(`SELECT "configJson" AS j FROM "IntegrationConfig" WHERE "tenantId" = 'tenant_a' AND provider ILIKE '%attendance%'`);
       assert.equal(JSON.parse(cfg.j).length, 2);
+    });
+    await check("the owner can correct the GST rate; bills use it and old bills keep theirs", async () => {
+      const { GET: taxGET, POST: taxPOST } = await import("../src/app/api/tax/route");
+      const bill = async () => {
+        const r = await post(ordersPOST, "/api/orders", {
+          outletId: "outlet_a1", type: "TAKEAWAY", paymentMethod: "CASH",
+          items: [{ menuItemId: "item_a1", name: "Paneer Tikka", quantity: 1, unitPricePaise: 25000 }],
+        });
+        assert.equal(r.status, 200);
+        const { orderNumber } = await r.json();
+        const [o] = await q(`SELECT "subtotalPaise" AS sub, "taxPaise" AS tax FROM "Order" WHERE "orderNumber" = $1`, [orderNumber]);
+        return { orderNumber, pct: Math.round((1000 * o.tax) / o.sub) / 10 };
+      };
+      const old = await bill();
+      const shown = (await (await get(taxGET, "/api/tax")).json()).totalRateBps;
+      assert.equal(shown / 100, old.pct);
+      for (const bad of ["", -5, 41, "abc", null]) {
+        assert.equal((await post(taxPOST, "/api/tax", { gstPct: bad })).status, 400, String(bad));
+      }
+      assert.equal((await post(taxPOST, "/api/tax", { name: "CGST", rateBps: -900 })).status, 400);
+      assert.equal((await post(taxPOST, "/api/tax", { gstPct: "12" })).status, 200);
+      assert.equal((await bill()).pct, 12);
+      const [o] = await q(`SELECT "taxPaise" AS tax, "subtotalPaise" AS sub FROM "Order" WHERE "orderNumber" = $1`, [old.orderNumber]);
+      assert.equal(Math.round((1000 * o.tax) / o.sub) / 10, old.pct);
+      const [other] = await q(`SELECT COUNT(*)::int c FROM "AuditLog" WHERE action = 'TAX_RATE_UPDATED' AND "tenantId" <> 'tenant_a'`);
+      assert.equal(other.c, 0);
+      setAuth("clk_wait_a", "org_a");
+      assert.equal((await post(taxPOST, "/api/tax", { gstPct: 0 })).status, 403);
+      setAuth("clk_owner_a", "org_a");
     });
     console.log(`MONEY_RULES ${moneyChecks - failures.length}/${moneyChecks} passed`);
     assert.deepEqual(failures, [], "money rules failed");

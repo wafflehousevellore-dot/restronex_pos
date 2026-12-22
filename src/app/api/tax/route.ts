@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
+import { appCache } from "@/lib/cache";
+import { resolveTenantTaxRates } from "@/lib/money";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 
 const TAX_SETTINGS_PROVIDER = "restaurant_tax_policy";
@@ -78,18 +80,12 @@ export async function GET(req: NextRequest) {
       policy.gstNumber = setting.gstNumber;
     }
 
-    let finalTaxConfigs = taxConfigs;
-    if (finalTaxConfigs.length === 0) {
-      finalTaxConfigs = [
-        { id: "tax_cgst_2_5", tenantId, name: "CGST (2.5%)", rateBps: 250, isActive: true },
-        { id: "tax_sgst_2_5", tenantId, name: "SGST (2.5%)", rateBps: 250, isActive: true },
-      ] as any;
-    }
-
     return NextResponse.json({
       ok: true,
       policy,
-      taxConfigs: finalTaxConfigs,
+      taxConfigs,
+      // What bills really charge, including the default when no rate was ever saved
+      totalRateBps: resolveTenantTaxRates(taxConfigs).totalBps,
       categories,
       serviceChargePct: setting?.serviceChargePct || 0,
       fssaiNumber: setting?.fssaiNumber || null,
@@ -119,10 +115,45 @@ export async function POST(req: NextRequest) {
       accessMode: "tenant_member",
     };
 
+    // The settings form sends one GST percentage; half goes to CGST and half to SGST, saved together
+    if (body.gstPct !== undefined) {
+      const totalBps = Math.round(Number(body.gstPct) * 100);
+      if (body.gstPct === "" || body.gstPct === null || !Number.isFinite(totalBps) || totalBps < 0 || totalBps > 4000) {
+        return NextResponse.json({ error: "Enter a GST rate between 0 and 40%" }, { status: 400 });
+      }
+      const cgstBps = Math.floor(totalBps / 2);
+      await withRlsTransaction(rlsCtx, async (tx) => {
+        await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(${`tax_rates:${tenantId}`}))`;
+        const rows = await tx.taxConfig.findMany({ where: { tenantId }, orderBy: { id: "asc" } });
+        for (const [name, bps] of [["CGST", cgstBps], ["SGST", totalBps - cgstBps]] as const) {
+          const [keep, ...extra] = rows.filter((r) => r.name.trim().toUpperCase().startsWith(name));
+          if (keep) await tx.taxConfig.update({ where: { id: keep.id }, data: { name, rateBps: bps, isActive: true } });
+          else await tx.taxConfig.create({ data: { tenantId, name, rateBps: bps, isActive: true } });
+          if (extra.length > 0) {
+            await tx.taxConfig.updateMany({ where: { id: { in: extra.map((r) => r.id) }, tenantId }, data: { isActive: false } });
+          }
+        }
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId,
+            action: "TAX_RATE_UPDATED",
+            entity: "TaxConfig",
+            metadataJson: JSON.stringify({ from: resolveTenantTaxRates(rows).totalBps, to: totalBps }),
+          },
+        });
+      });
+      appCache.delPrefix("qr_table_");
+      return NextResponse.json({ ok: true, totalRateBps: totalBps });
+    }
+
     const { id, name, ratePct, rateBps, isActive } = body;
     if (!name) return NextResponse.json({ error: "Tax rate name required" }, { status: 400 });
 
     const computedBps = rateBps !== undefined ? Number(rateBps) : Math.round((Number(ratePct) || 0) * 100);
+    if (!Number.isInteger(computedBps) || computedBps < 0 || computedBps > 4000) {
+      return NextResponse.json({ error: "Enter a rate between 0 and 40%" }, { status: 400 });
+    }
 
     const taxItem = await withRlsTransaction(rlsCtx, async (tx) => {
       let item;
