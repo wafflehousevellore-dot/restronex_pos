@@ -1,6 +1,6 @@
 # Sale speed, 23 December 2026
 
-Branch `perf/sale-speed`, based on `e40db94` (release 3). Local only: not pushed, merged or deployed.
+Branch `perf/sale-speed`, based on `e40db94` (release 3). Not pushed or merged. On Staging since 09:36 IST, 23 December (`45fdadf`, `dpl_4P9eMgPNhhs735MqsB2GjC9pj7dc`, Dublin). To go back: `dpl_CLeAsQp3AWivt9sycGCLtqupuAHQ` (`2aa72eb`).
 The source change also applies cleanly to release 2 (`b88a262`).
 
 ## Cause
@@ -43,8 +43,30 @@ Median time until the cashier gets the reply:
 - 36 of 36 browser tests pass (billing, printing, stock, pricing, payments, kitchen, tables, staff, reports, dashboard). Six timed out in the first run while the Mac was overloaded (load up to 60) and passed when rerun.
 - During that overload one after-reply PDF save timed out. The error was logged and the sale was not affected.
 
+## Staging check, 23 December, about 10:05 IST
+
+| Case | Earlier versions | `45fdadf` |
+|---|---|---|
+| Cash sale | 14.3 / 14.6 / 12.8 s | 9.4 / 8.4 / 9.4 s |
+| Sale with 3 ingredients | not measured | 9.7 / 8.8 s |
+| Table sale | not measured | 9.0 s |
+| Pay a guest's bill | 15.2 s | 9.2 s |
+| Read orders (not changed) | 5.5 / 4.7 / 4.7 s | 5.1 / 4.7 s |
+
+Staging's database is in Mumbai and the app is in Dublin, so these stay slow whatever the code does.
+
+- Pass: 12 of 12 signed-out checks.
+- Pass: 10 sales (9 from the test, 1 made by the owner in the app), each with one payment of the right amount and one bill print job. All 10 PDFs were stored after the reply.
+- Pass: the invoice link opened a PDF straight after the sale.
+- Pass: the same sale sent twice was recorded once and took stock once.
+- Pass: stock 25 / 4 / 2 became 23.5 / 3.4 / 1.7 after three sales, with an unbroken ledger.
+- Pass: 18% GST shown as 9% + 9%, total Rs 352.82. All tables free afterwards. No server errors or warnings logged.
+- Left on Staging: the 10 paid test bills. The test recipe was removed.
+
+**Fault found, not caused by this change:** receipts print the time in UTC. A sale at 10:05 am printed 04:35 am. Between midnight and 5:30 am the date is a day behind too. By reading the code, the invoice PDF, web invoice (date), kitchen ticket and WhatsApp text do the same, and the live version (`ab7f8b7`) has the same receipt code. Not fixed.
+
 ## Not tested
 
-- Staging or the live site with this change.
-- Saving the PDF after the reply on Vercel with real file storage.
+- The live site with this change.
 - A real printer.
+- A sale with a phone number, because it could send a real WhatsApp message.
