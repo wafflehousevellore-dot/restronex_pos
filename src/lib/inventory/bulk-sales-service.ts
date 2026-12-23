@@ -4,6 +4,7 @@
  * unique invoice generation, and audit-compliant sales registers.
  */
 
+import { getTimeZoneDateString } from "@/lib/timezone";
 import type { Prisma } from "@/generated/prisma/client";
 import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
@@ -57,9 +58,9 @@ export interface BulkSaleFilter {
  * Generate unique, tenant-scoped and outlet-aware invoice number for bulk sales.
  * Format: BS-YYYYMMDD-XXXX (e.g. BS-20261122-8F92)
  */
-export function generateBulkSaleInvoiceNumber(): string {
+export function generateBulkSaleInvoiceNumber(timeZone?: string | null): string {
   const now = new Date();
-  const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
+  const dateStr = getTimeZoneDateString(now, timeZone).replace(/-/g, "");
   const randomSuffix =
     now.getTime().toString(36).slice(-2).toUpperCase() +
     Math.random().toString(36).slice(2, 6).toUpperCase();
@@ -185,6 +186,7 @@ export class BulkSalesService {
         // Verify outlet belongs to tenant
         const outlet = await tx.outlet.findFirst({
           where: { id: outletId, tenantId },
+          include: { tenant: { select: { timeZone: true } } },
         });
         if (!outlet) {
           throw new Error("Invalid outlet specified for tenant.");
@@ -266,7 +268,7 @@ export class BulkSalesService {
         });
 
         const grandTotalPaise = subtotalPaise - totalDiscountPaise + totalTaxPaise;
-        const invoiceNumber = deterministicInvoice || generateBulkSaleInvoiceNumber();
+        const invoiceNumber = deterministicInvoice || generateBulkSaleInvoiceNumber(outlet.tenant?.timeZone);
         const status = isDraft ? "DRAFT" : "CONFIRMED";
 
         // 1. Create BulkSale header

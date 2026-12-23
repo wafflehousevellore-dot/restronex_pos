@@ -405,6 +405,12 @@ async function main() {
         store.printJobs.push(pj);
         return pj;
       },
+      createManyAndReturn: async ({ data }: any) =>
+        data.map((row: any) => {
+          const pj = { id: `pj_${store.printJobs.length + 1}`, ...row };
+          store.printJobs.push(pj);
+          return pj;
+        }),
       update: async ({ where, data }: any) => {
         const pj = store.printJobs.find((x) => x.id === where.id);
         if (pj) Object.assign(pj, data);

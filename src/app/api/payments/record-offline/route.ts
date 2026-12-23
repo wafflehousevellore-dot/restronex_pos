@@ -1,5 +1,6 @@
 import { resolveInvoiceTaxBreakdown } from "@/lib/money";
 import { NextRequest, NextResponse } from "next/server";
+import { runAfterResponse } from "@/lib/after-response";
 import { appCache } from "@/lib/cache";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { deductQrOrderStockOnce, ensureInvoiceRecord, releaseTableAfterPayment } from "@/lib/order-settlement";
@@ -207,9 +208,13 @@ export async function POST(req: NextRequest) {
   if (result.isFullyPaid) {
     const origin = req.nextUrl.origin;
     const postCtx = { ...rlsCtx, outletId: result.order.outletId };
-    await generateAndPersistInvoicePdf(result.order.id, origin, { rlsContext: postCtx }).catch((e) =>
-      console.warn("[Record offline] PDF notice:", e)
-    );
+    // The invoice link builds the PDF on demand until it is stored, so only a customer message waits for it
+    const storePdf = () => generateAndPersistInvoicePdf(result.order.id, origin, { rlsContext: postCtx });
+    if (result.order.customerPhone) {
+      await storePdf().catch((e) => console.warn("[Record offline] PDF notice:", e));
+    } else {
+      await runAfterResponse("invoice PDF", storePdf);
+    }
     const [, print] = await Promise.allSettled([
       result.order.customerPhone
         ? queueAndSendWhatsAppInvoice(result.order.id, { baseUrl: origin, rlsContext: postCtx })

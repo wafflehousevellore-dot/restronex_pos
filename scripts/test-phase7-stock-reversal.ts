@@ -176,7 +176,6 @@ async function main() {
         ] },
       },
     });
-    void recipe;
     const lines = [{ menuItemId: dish.id, quantity: 3, name: "Dosa" }];
     const deduct = (orderNumber: string) =>
       prisma.$transaction((tx) =>
@@ -224,6 +223,43 @@ async function main() {
     assert.strictEqual(await stockOf(flour.id), 10);
     assert.strictEqual(await prisma.stockMovement.count({ where: { tenantId: H.tenant.id, reference: { startsWith: "Order #ORD-H-2:" } } }), 0);
     ok("rollback: a failure after deduction leaves stock and the ledger unchanged");
+
+    // Batched deduction: an ingredient shared by two dishes carries its running balance.
+    const dish2 = await prisma.menuItem.create({ data: { tenantId: H.tenant.id, categoryId: dish.categoryId, name: "Uttapam", pricePaise: 5000 } });
+    await prisma.recipe.create({ data: { menuItemId: dish2.id, yieldQty: 2, ingredients: { create: [{ inventoryItemId: flour.id, quantity: 1 }] } } });
+    const twoDishes = [...lines, { menuItemId: dish2.id, quantity: 2, name: "Uttapam" }];
+    const deductTwo = (orderNumber: string) =>
+      prisma.$transaction((tx) =>
+        deductRecipeStockForOrder(tx, { tenantId: H.tenant.id, outletId: H.outlet.id, orderId: "o3", orderNumber, items: twoDishes })
+      );
+    const res = await deductTwo("ORD-H-3");
+    assert.strictEqual(res.deductedCount, 3); // flour twice, oil once
+    const flourMoves = await prisma.stockMovement.findMany({
+      where: { inventoryItemId: flour.id, reference: { startsWith: "Order #ORD-H-3:" } },
+      orderBy: { newStock: "desc" },
+    });
+    assert.deepStrictEqual(flourMoves.map((x) => [x.previousStock, x.quantity, x.newStock]), [[10, -1.5, 8.5], [8.5, -1, 7.5]]);
+    assert.strictEqual(await stockOf(flour.id), 7.5);
+    assert.deepStrictEqual(new Set(res.movements.map((x) => x.movementId)).size, 3);
+    ok("batched deduction: a shared ingredient is ledgered once per dish with a running balance (10 -> 8.5 -> 7.5)");
+
+    await prisma.inventoryItem.update({ where: { id: flour.id }, data: { currentStock: 100 } });
+    await Promise.all(Array.from({ length: 10 }, (_, i) => deductTwo(`ORD-H-C${i}`)));
+    assert.strictEqual(await stockOf(flour.id), 75); // 10 orders x 2.5
+    const chain = await prisma.stockMovement.findMany({
+      where: { inventoryItemId: flour.id, reference: { startsWith: "Order #ORD-H-C" } },
+      orderBy: { newStock: "desc" },
+    });
+    assert.strictEqual(chain.length, 20);
+    chain.forEach((x, i) => assert.strictEqual(x.previousStock, i === 0 ? 100 : chain[i - 1].newStock));
+    ok("10 concurrent orders on the same ingredients: no lost update, no deadlock, unbroken before/after chain");
+
+    // Another tenant's ingredient in a recipe is never touched.
+    const foreign = await prisma.inventoryItem.create({ data: { tenantId: (await fixture("X")).tenant.id, name: "Foreign", unit: "kg", currentStock: 3 } });
+    await prisma.recipeIngredient.create({ data: { recipeId: recipe.id, inventoryItemId: foreign.id, quantity: 1 } });
+    await deduct("ORD-H-4");
+    assert.strictEqual(await stockOf(foreign.id), 3);
+    ok("tenant isolation: another restaurant's ingredient is neither deducted nor ledgered");
 
     // Ledger errors are not swallowed (the old helper caught and logged them).
     const ledgerSrc = (await import("fs")).readFileSync(

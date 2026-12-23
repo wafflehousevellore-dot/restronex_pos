@@ -5,7 +5,7 @@ import {
   requireOutletAccess,
   authErrorResponse,
 } from "@/lib/server-auth";
-import { getTimeZoneDayBoundsUtc } from "@/lib/timezone";
+import { getTimeZoneDayBoundsUtc, normalizeTimeZone } from "@/lib/timezone";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
 function httpError(status: number, message: string): Error & { status: number } {
@@ -87,10 +87,11 @@ export async function GET(req: NextRequest) {
 
     if (isExport) {
       // Generate CSV
+      const timeZone = normalizeTimeZone(membership.tenant.timeZone);
       const headers = "ID,Date,Employee Name,Employee Code,Role,Outlet,Check In,Check Out,Status,Method,Hours Worked\n";
       const rows = records.map((r) => {
-        const checkIn = r.checkInTime ? new Date(r.checkInTime).toLocaleTimeString() : "";
-        const checkOut = r.checkOutTime ? new Date(r.checkOutTime).toLocaleTimeString() : "";
+        const checkIn = r.checkInTime ? new Date(r.checkInTime).toLocaleTimeString("en-US", { timeZone }) : "";
+        const checkOut = r.checkOutTime ? new Date(r.checkOutTime).toLocaleTimeString("en-US", { timeZone }) : "";
         return `"${r.id}","${r.date}","${r.employeeName}","${r.employeeCode || ""}","${r.role}","${r.outletName || ""}","${checkIn}","${checkOut}","${r.status}","${r.checkInMethod}","${r.hoursWorked || 0}"`;
       }).join("\n");
 

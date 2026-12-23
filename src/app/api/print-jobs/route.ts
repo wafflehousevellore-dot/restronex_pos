@@ -1,3 +1,4 @@
+import { normalizeTimeZone } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import {
@@ -109,6 +110,7 @@ export async function POST(req: NextRequest) {
       (paperWidth || printer.paperWidth) === "58mm" ? "58mm" : "80mm";
 
     const now = new Date();
+    const timeZone = normalizeTimeZone(printer.tenant.timeZone);
     const formatted = await formatThermalReceiptForPrinter(
       {
         restaurantName: printer.tenant.settings?.receiptHeader || printer.tenant.name,
@@ -119,8 +121,8 @@ export async function POST(req: NextRequest) {
         gstin: printer.tenant.settings?.gstNumber,
         invoiceNumber: `TEST-${Date.now().toString().slice(-6)}`,
         orderNumber: "TEST-DIAG",
-        dateStr: now.toLocaleDateString("en-IN"),
-        timeStr: now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+        dateStr: now.toLocaleDateString("en-IN", { timeZone }),
+        timeStr: now.toLocaleTimeString("en-IN", { timeZone, hour: "2-digit", minute: "2-digit" }),
         orderType: "DIAGNOSTIC",
         items: [
           { name: "Test Thermal Item (80/58)", quantity: 1, unitPricePaise: 10000, totalPaise: 10000 },

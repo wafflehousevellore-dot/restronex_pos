@@ -1,3 +1,4 @@
+import { normalizeTimeZone } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { deductQrOrderStockOnce } from "@/lib/order-settlement";
 import crypto from "crypto";
@@ -237,7 +238,7 @@ export async function PATCH(req: NextRequest) {
             `Order: ${order.orderNumber}  Source: ${order.type}`,
             `Type:  ${order.serviceMode}  Station: ${ticket.station}`,
             `Reprint #: ${reprintCount}`,
-            `Time:  ${new Date().toLocaleTimeString("en-IN")}`,
+            `Time:  ${new Date().toLocaleTimeString("en-IN", { timeZone: normalizeTimeZone(membership.tenant.timeZone) })}`,
             ...(order.table?.number ? [`Table: ${order.table.number}`] : []),
             "----------------------------------------",
             ...order.items.map((it) => `${it.name.padEnd(28, " ")} ×${it.quantity}`),

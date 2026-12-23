@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { normalizeTimeZone } from "@/lib/timezone";
 import { prisma } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,7 @@ export default async function DemoRequestsAdmin(){
                 </Badge>
               </div>
               <div className="text-xs text-muted-foreground mt-2 pt-2 border-t border-border">
-                Requested: {new Date(d.createdAt).toLocaleString()}
+                Requested: {new Date(d.createdAt).toLocaleString("en-IN", { timeZone: normalizeTimeZone() })}
               </div>
             </CardContent>
           </Card>

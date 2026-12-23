@@ -1,3 +1,4 @@
+import { normalizeTimeZone } from "@/lib/timezone";
 import crypto from "crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
@@ -143,11 +144,13 @@ export async function loadInvoicePdfPayload(
 
   const orderDate = new Date(order.createdAt);
   const dateFormatted = orderDate.toLocaleDateString("en-IN", {
+    timeZone: normalizeTimeZone(tenant.timeZone),
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
   const timeFormatted = orderDate.toLocaleTimeString("en-IN", {
+    timeZone: normalizeTimeZone(tenant.timeZone),
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,

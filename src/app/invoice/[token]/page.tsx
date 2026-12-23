@@ -67,6 +67,7 @@ export default async function PublicDigitalInvoicePage({ params }: PageProps) {
 
   const inv = res.invoice;
   const dateFormatted = new Date(inv.createdAt).toLocaleDateString("en-IN", {
+    timeZone: inv.timeZone,
     day: "numeric",
     month: "short",
     year: "numeric",

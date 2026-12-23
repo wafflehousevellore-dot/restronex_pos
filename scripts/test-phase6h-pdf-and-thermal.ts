@@ -719,6 +719,46 @@ async function main() {
     passed++;
     console.log("[P6H-10] 58mm & 80mm thermal receipt layout, modifier/note wrap, QR raster & ESC/POS PASS");
 
+    // Bills carry the restaurant's own time, although the server's clock is UTC.
+    // 22 Dec 19:35 UTC is 23 Dec 1:05 am in India and 22 Dec 11:35 pm in Dubai.
+    const previousTz = process.env.TZ;
+    process.env.TZ = "UTC";
+    try {
+      assert.equal(new Date("2026-12-22T19:35:00Z").getHours(), 19, "this check needs a UTC clock");
+      await adminPool.query(`
+        UPDATE "Tenant" SET "timeZone" = 'Asia/Dubai' WHERE id = 't_b';
+        UPDATE "Order" SET "createdAt" = '2026-12-22 19:35:00' WHERE id IN ('ord_a1', 'ord_b1');
+        UPDATE "InvoiceRecord" SET "createdAt" = '2026-12-22 19:35:00' WHERE id IN ('inv_a1', 'inv_b1');
+      `);
+      const tokens = await import("../src/lib/messaging/invoice-token-service");
+      const invoicePage = await import("../src/app/invoice/[token]/page");
+      const { renderToStaticMarkup } = await import("react-dom/server");
+      for (const [orderId, tenantId, invoiceNumber, publicToken, day, time] of [
+        ["ord_a1", "t_a", "INV-20261218-A1", "tok_valid_alpha_6h", "23 Dec 2026", "01:05 am"],
+        ["ord_b1", "t_b", "INV-20261218-B1", "tok_valid_beta_6h", "22 Dec 2026", "11:35 pm"],
+      ]) {
+        const userId = tenantId === "t_a" ? "u_owner_a" : "u_owner_b";
+        const rlsContext = { tenantId, userId, accessMode: "tenant_member" as const };
+        const bill = await thermalMod.queueAndDispatchBillPrintJob(orderId, { rlsContext, isReprint: true });
+        const text = bill.textLines!.join("\n");
+        assert.ok(text.includes(day) && text.toLowerCase().includes(time), `receipt shows ${day} ${time}:\n${text}`);
+
+        const pdf = await storageMod.loadInvoicePdfPayload(invoiceNumber, tenantId, { rlsContext });
+        assert.equal(pdf!.pdfData.date, day);
+        assert.equal(pdf!.pdfData.time!.toLowerCase(), time);
+
+        const web = await tokens.verifyInvoicePublicToken(publicToken);
+        assert.equal(web.invoice!.timeZone, tenantId === "t_a" ? "Asia/Kolkata" : "Asia/Dubai");
+        const page = renderToStaticMarkup(await invoicePage.default({ params: Promise.resolve({ token: publicToken }) }));
+        assert.ok(page.includes(day) && page.toLowerCase().includes(time), `web invoice page shows ${day} ${time}`);
+      }
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
+    passed++;
+    console.log("[P6H-11] Receipt, PDF and web invoice show the restaurant's own date and time on a UTC server PASS");
+
     assert.equal(unexpectedErrors.length, 0, "Unexpected runtime errors: " + unexpectedErrors.join("\n"));
     console.log(`PHASE6H_PDF_AND_THERMAL_UNIT_SUITE_PASSED total=${passed}/${passed}`);
   } finally {

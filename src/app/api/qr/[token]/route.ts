@@ -1,3 +1,4 @@
+import { getTimeZoneDateString } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { calcOrderTotals, resolveTenantTaxRates } from "@/lib/money";
 import { appCache, getOrSetCache } from "@/lib/cache";
@@ -263,6 +264,7 @@ export async function POST(
   let tableId = "";
   let tableStatus = "AVAILABLE";
   let qrOrderingEnabled = true;
+  let timeZone: string | undefined;
 
   // Authorization reads the table from the database on every order, never from the per-instance
   // display cache: a rotated QR token, a table with QR ordering disabled, or a deleted table must
@@ -273,7 +275,14 @@ export async function POST(
       (tx) =>
         tx.table.findFirst({
           where: { qrToken: token },
-          select: { id: true, tenantId: true, outletId: true, qrOrderingEnabled: true, status: true },
+          select: {
+            id: true,
+            tenantId: true,
+            outletId: true,
+            qrOrderingEnabled: true,
+            status: true,
+            tenant: { select: { timeZone: true } },
+          },
         })
     );
     if (!table) return NextResponse.json({ error: "Invalid Table QR Code" }, { status: 404 });
@@ -282,6 +291,7 @@ export async function POST(
     tableId = table.id;
     tableStatus = table.status;
     qrOrderingEnabled = table.qrOrderingEnabled;
+    timeZone = table.tenant?.timeZone;
   }
 
   if (!qrOrderingEnabled) return NextResponse.json({ error: "QR Ordering disabled" }, { status: 403 });
@@ -346,7 +356,7 @@ export async function POST(
   });
 
   const now = new Date();
-  const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
+  const dateStr = getTimeZoneDateString(now, timeZone).replace(/-/g, "");
   const randCode = Math.random().toString(36).slice(2, 6).toUpperCase();
   const orderNumber = `QR-${dateStr}-${randCode}`;
 

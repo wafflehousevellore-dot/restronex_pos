@@ -441,7 +441,7 @@ async function main() {
     let passed = 0;
     const pass = (name: string) => {
       passed += 1;
-      console.log(`  [PASS ${passed}/20] ${name}`);
+      console.log(`  [PASS ${passed}/21] ${name}`);
     };
 
     // 1. Authenticated staff payment listing scoped to tenant + outlet
@@ -902,6 +902,26 @@ async function main() {
     assert.equal(res.status, 200);
     assert.equal((await res.json()).orderId, qrOrderId);
     pass("POST /api/qr/[token] creates unpaid QR order & honors idempotencyKey");
+
+    // Guest order numbers carry the restaurant's own date (UTC+14 or UTC-11 is always on another day than UTC).
+    for (const timeZone of ["Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata"]) {
+      await adminPool.query(
+        `UPDATE "Tenant" SET "timeZone" = $1 WHERE id = (SELECT "tenantId" FROM "Table" WHERE "qrToken" = 'tok_qr_alpha_1')`,
+        [timeZone]
+      );
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date()).replace(/-/g, "");
+      res = await qrPOST(
+        new NextRequest("http://localhost/api/qr/tok_qr_alpha_1", {
+          method: "POST",
+          body: JSON.stringify({ items: [{ menuItemId: "item_a1", quantity: 1 }], idempotencyKey: `qr_zone_${timeZone}` }),
+        }),
+        { params: Promise.resolve({ token: "tok_qr_alpha_1" }) }
+      );
+      data = await res.json();
+      assert.equal(res.status, 200, JSON.stringify(data));
+      assert.ok(data.orderNumber.startsWith(`QR-${day}-`), `${timeZone}: ${data.orderNumber}`);
+    }
+    pass("POST /api/qr/[token] numbers the order with the restaurant's own date");
 
     // 20. PATCH /api/qr/[token] requires verified gateway proof & settles QR bill atomically
     res = await qrPATCH(
@@ -1365,7 +1385,7 @@ async function main() {
     assert.equal(unexpectedErrors.length, 0, `Unexpected errors: ${unexpectedErrors.join("\n")}`);
     console.log(
       "PAYMENTS_CHECKOUT_QR_RLS_INTEGRATION_PASSED",
-      JSON.stringify({ passed, total: 20, unexpectedErrors: unexpectedErrors.length })
+      JSON.stringify({ passed, total: 21, unexpectedErrors: unexpectedErrors.length })
     );
   } finally {
     if (appPrisma) await appPrisma.$disconnect().catch(() => {});

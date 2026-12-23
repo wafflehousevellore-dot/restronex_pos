@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { normalizeTimeZone } from "@/lib/timezone";
 import { requireStaffContext } from "@/lib/server-auth";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { Bell, CheckCircle2, Clock, ChefHat, ShoppingCart } from "lucide-react";
@@ -81,6 +82,7 @@ export default async function StaffNotificationsPage() {
                   </div>
                   <div className="text-[11px] text-muted-foreground whitespace-nowrap">
                     {new Date(log.createdAt).toLocaleTimeString("en-IN", {
+                      timeZone: normalizeTimeZone(membership.tenant.timeZone),
                       hour: "2-digit",
                       minute: "2-digit",
                     })}

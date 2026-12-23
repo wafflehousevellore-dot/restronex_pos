@@ -1,3 +1,4 @@
+import { getTimeZoneDateString } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { orderCreateSchema } from "@/lib/validators";
 import { calcOrderTotals, calcTaxBreakdown, resolveInvoiceTaxBreakdown, resolveTenantTaxRates, type TaxConfigLike } from "@/lib/money";
@@ -10,6 +11,7 @@ import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
 import { appCache } from "@/lib/cache";
 import { broadcastKdsEvent } from "@/lib/kds-events";
 import { deductQrOrderStockOnce, releaseTableAfterPayment } from "@/lib/order-settlement";
+import { runAfterResponse } from "@/lib/after-response";
 import { deductRecipeStockForOrder, reverseOrderStockConsumption } from "@/lib/inventory/stock-ledger";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import {
@@ -289,7 +291,7 @@ export async function POST(req: NextRequest) {
     const requestedCustomerId = (body as any).customerId ? String((body as any).customerId).trim() : null;
 
     const now = new Date();
-    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
+    const dateStr = getTimeZoneDateString(now, membership.tenant.timeZone).replace(/-/g, "");
     const randCode =
       now.getTime().toString(36).slice(-2).toUpperCase() +
       Math.random().toString(36).slice(2, 6).toUpperCase();
@@ -807,9 +809,15 @@ export async function POST(req: NextRequest) {
     const origin = req.nextUrl.origin;
     const invoicePdfUrl = safeResolveInvoicePdfUrl(order.tenantId, invoiceNumber, origin, publicToken);
 
-    await generateAndPersistInvoicePdf(order.id, origin, { rlsContext: rlsCtx }).catch((pdfErr) => {
-      console.warn("[Orders] Non-fatal PDF persistence notice:", pdfErr);
-    });
+    // The invoice link builds the PDF on demand until it is stored, so only a customer message waits for it
+    const storePdf = () => generateAndPersistInvoicePdf(order.id, origin, { rlsContext: rlsCtx });
+    if (order.customerPhone) {
+      await storePdf().catch((pdfErr) => {
+        console.warn("[Orders] Non-fatal PDF persistence notice:", pdfErr);
+      });
+    } else {
+      await runAfterResponse("invoice PDF", storePdf);
+    }
 
     let messagingResult: any = {
       publicToken,

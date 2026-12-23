@@ -1,3 +1,4 @@
+import { normalizeTimeZone } from "@/lib/timezone";
 import crypto from "crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { withOptionalRlsTransaction, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
@@ -12,6 +13,7 @@ export interface PublicInvoiceVerificationResult {
     publicToken: string;
     tokenExpiresAt: Date | null;
     createdAt: Date;
+    timeZone: string;
     restaurantName: string;
     restaurantLogo: string | null;
     outletName: string;
@@ -266,6 +268,7 @@ export async function verifyInvoicePublicToken(
       publicToken: invoice.publicToken!,
       tokenExpiresAt: invoice.tokenExpiresAt,
       createdAt: invoice.createdAt,
+      timeZone: normalizeTimeZone(tenant?.timeZone),
       restaurantName: settings?.receiptHeader || tenant?.name || "RestroNex Restaurant",
       restaurantLogo: settings?.logoUrl || tenant?.logoUrl || null,
       outletName: outlet?.name || "Main Outlet",

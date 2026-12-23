@@ -208,7 +208,7 @@ export async function recordStockMovement(
 
 /**
  * Deducts recipe ingredients for all items in a POS order, through the shared ledger
- * (`recordStockMovement`): row-locked, with before/after snapshots and cost.
+ * rules (see `recordStockMovement`): row-locked, with before/after snapshots and cost.
  *
  * - Runs in the CALLER's transaction. Any failure propagates, so the order, its payment
  *   and its stock movements commit or roll back together.
@@ -249,11 +249,22 @@ export async function deductRecipeStockForOrder(
   const ingredientIds = Array.from(
     new Set(recipes.flatMap((r: any) => r.ingredients.map((g: any) => g.inventoryItemId as string)))
   ) as string[];
+  if (ingredientIds.length === 0) return { deductedCount: 0, movements: [] };
+  // Locked in id order in one statement, then read: concurrent orders queue here instead of deadlocking.
+  if (/^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "") && typeof tx.$queryRawUnsafe === "function") {
+    await tx.$queryRawUnsafe(
+      `SELECT id FROM public."InventoryItem"
+        WHERE id = ANY($1::text[]) AND "tenantId" = $2 AND ("outletId" IS NULL OR "outletId" = $3)
+        ORDER BY id COLLATE "C" FOR UPDATE`,
+      ingredientIds,
+      tenantId,
+      outletId
+    );
+  }
   const eligible = await tx.inventoryItem.findMany({
     where: { id: { in: ingredientIds }, tenantId, OR: [{ outletId: null }, { outletId }] },
-    select: { id: true },
   });
-  const eligibleIds = new Set<string>(eligible.map((e: any) => e.id));
+  const itemById = new Map<string, any>(eligible.map((e: any) => [e.id, e]));
 
   const work: Array<{ inventoryItemId: string; qty: number; reference: string }> = [];
   for (const it of lines) {
@@ -261,7 +272,7 @@ export async function deductRecipeStockForOrder(
     if (!recipe || !recipe.ingredients?.length) continue;
     const yieldQty = recipe.yieldQty > 0 ? recipe.yieldQty : 1;
     for (const ing of recipe.ingredients) {
-      if (!eligibleIds.has(ing.inventoryItemId)) continue;
+      if (!itemById.has(ing.inventoryItemId)) continue;
       work.push({
         inventoryItemId: ing.inventoryItemId,
         qty: (ing.quantity * it.quantity) / yieldQty,
@@ -271,22 +282,53 @@ export async function deductRecipeStockForOrder(
   }
   work.sort((a, b) => (a.inventoryItemId < b.inventoryItemId ? -1 : a.inventoryItemId > b.inventoryItemId ? 1 : 0));
 
-  const results: any[] = [];
-  for (const w of work) {
-    results.push(
-      await recordStockMovement(tx, {
-        tenantId,
-        outletId,
-        inventoryItemId: w.inventoryItemId,
-        type: "SALE_CONSUMPTION",
-        quantity: -w.qty,
-        reference: w.reference,
-        userId: userId ?? null,
-        allowNegativeStock: true,
-      })
-    );
+  if (work.length === 0) return { deductedCount: 0, movements: [] };
+
+  // Same arithmetic and ledger rows as recordStockMovement, written in two statements for the whole
+  // order instead of four per ingredient. An ingredient used twice carries its running balance.
+  const balance = new Map<string, number>();
+  const rows = work.map((w) => {
+    const item = itemById.get(w.inventoryItemId);
+    const previousStock = balance.get(item.id) ?? Number(item.currentStock || 0);
+    const newStock = Number((previousStock - w.qty).toFixed(4));
+    balance.set(item.id, newStock);
+    return {
+      tenantId,
+      outletId: outletId || item.outletId || null,
+      inventoryItemId: item.id as string,
+      type: "SALE_CONSUMPTION" as const,
+      quantity: -w.qty,
+      previousStock,
+      newStock,
+      unit: item.unit,
+      costPaise: item.costPerUnitPaise,
+      userId: userId || null,
+      reference: w.reference,
+    };
+  });
+
+  const updated: number = await tx.$executeRawUnsafe(
+    `UPDATE public."InventoryItem" AS i SET "currentStock" = v.stock
+       FROM unnest($1::text[], $2::float8[]) AS v(id, stock)
+      WHERE i.id = v.id AND i."tenantId" = $3`,
+    Array.from(balance.keys()),
+    Array.from(balance.values()),
+    tenantId
+  );
+  if (updated !== balance.size) {
+    throw new Error(`Stock update for order #${orderNumber} changed ${updated} of ${balance.size} ingredients`);
   }
-  return { deductedCount: results.length, movements: results };
+  const created = await tx.stockMovement.createManyAndReturn({ data: rows, select: { id: true } });
+  appCache.delPrefix(`report_${tenantId}`);
+
+  const movements = rows.map((r, i) => ({
+    success: true,
+    inventoryItemId: r.inventoryItemId,
+    previousStock: r.previousStock,
+    newStock: r.newStock,
+    movementId: created[i].id as string,
+  }));
+  return { deductedCount: movements.length, movements };
 }
 
 /**

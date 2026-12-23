@@ -39,6 +39,7 @@ export interface OrganizationMembership {
     status: string;
     onboardingComplete: boolean;
     clerkOrgId?: string | null;
+    timeZone?: string | null;
   };
   staffProfile?: {
     id: string;
@@ -200,6 +201,7 @@ const getOrganizationMembershipCached = cache(
               status: true,
               onboardingComplete: true,
               clerkOrgId: true,
+              timeZone: true,
             },
           },
           staffProfile: true,
@@ -528,14 +530,16 @@ export async function requireStaffContext(options?: {
     requirePermission(membership, options.permission);
   }
 
-  if (options?.outletId) {
-    await requireOutletAccess(membership, options.outletId);
-  }
-
-  const entitlements = await checkSubscriptionEntitlement(membership.tenantId, {
+  // Independent reads, so they run side by side. A refused outlet is still reported first.
+  const entitlementsRead = checkSubscriptionEntitlement(membership.tenantId, {
     userId: user.id,
     clerkUserId: user.clerkUserId,
   });
+  entitlementsRead.catch(() => {});
+  if (options?.outletId) {
+    await requireOutletAccess(membership, options.outletId);
+  }
+  const entitlements = await entitlementsRead;
   if (options?.requireSubscription && !entitlements.hasActiveSubscription) {
     const err: any = new Error("Payment Required: organization subscription is inactive or expired");
     err.status = 402;

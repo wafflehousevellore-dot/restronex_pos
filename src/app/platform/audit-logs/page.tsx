@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { normalizeTimeZone } from "@/lib/timezone";
 import { prisma } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -20,7 +21,7 @@ export default async function PlatformAuditLogs(){
                 <strong className="text-primary font-bold">{l.action}</strong> • {l.entity} {l.entityId?.slice(0,8)}
               </span>
               <span className="text-muted-foreground mt-1 sm:mt-0 font-mono">
-                {new Date(l.createdAt).toLocaleString()} {l.tenantId?`• tenant ${l.tenantId.slice(0,8)}`:""}
+                {new Date(l.createdAt).toLocaleString("en-IN", { timeZone: normalizeTimeZone() })} {l.tenantId?`• tenant ${l.tenantId.slice(0,8)}`:""}
               </span>
             </div>
           ))}

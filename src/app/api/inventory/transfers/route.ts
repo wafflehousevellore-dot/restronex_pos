@@ -1,3 +1,4 @@
+import { getTimeZoneDateString } from "@/lib/timezone";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
@@ -14,9 +15,9 @@ function httpError(status: number, message: string): Error & { status: number } 
   return Object.assign(new Error(message), { status });
 }
 
-function generateTransferNumber(): string {
+function generateTransferNumber(timeZone?: string | null): string {
   const now = new Date();
-  const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
+  const dateStr = getTimeZoneDateString(now, timeZone).replace(/-/g, "");
   const rand = crypto.randomBytes(3).toString("hex").toUpperCase();
   return `TR-${dateStr}-${rand}`;
 }
@@ -103,7 +104,7 @@ export async function POST(req: NextRequest) {
       accessMode: "tenant_member",
     };
 
-    const transferNumber = generateTransferNumber();
+    const transferNumber = generateTransferNumber(membership.tenant.timeZone);
 
     const transfer = await withRlsTransaction(rlsCtx, async (tx) => {
       await assertOutletOwnedByTenant(String(fromOutletId), tenantId, { tx });

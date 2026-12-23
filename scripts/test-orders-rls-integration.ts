@@ -750,6 +750,30 @@ async function main() {
         assert.equal(activePost.status, 200, "Active subscription: POST /api/orders still succeeds");
         console.log("  ✓ FRD-SUB-01: expired subscription -> 402, no order row, reads allowed; active tenant unaffected");
 
+        // Bill numbers carry the restaurant's own date. At any moment at least one of these two
+        // zones (UTC+14 and UTC-11) is on a different day from UTC.
+        for (const timeZone of ["Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata"]) {
+          await adminPool.query(`UPDATE "Tenant" SET "timeZone" = $1 WHERE id = 'tenant_a'`, [timeZone]);
+          const day = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date()).replace(/-/g, "");
+          const res = await ordersRoute.POST(
+            new NextRequest("http://localhost/api/orders", {
+              method: "POST",
+              body: JSON.stringify({
+                outletId: "outlet_a1",
+                type: "TAKEAWAY",
+                paymentMethod: "CASH",
+                idempotencyKey: `idem_zone_${timeZone}`,
+                items: [{ menuItemId: "mi_a1", name: "Belgian Waffle", quantity: 1, unitPricePaise: 20000 }],
+              }),
+            })
+          );
+          const bill = await res.json();
+          assert.equal(res.status, 200, JSON.stringify(bill));
+          assert.ok(bill.orderNumber.startsWith(`ORD-${day}-`), `${timeZone}: ${bill.orderNumber}`);
+          assert.ok(bill.invoiceNumber.startsWith(`INV-${day}-`), `${timeZone}: ${bill.invoiceNumber}`);
+        }
+        console.log("  ✓ order and invoice numbers carry the restaurant's own date");
+
         assert.equal(unexpectedErrors.length, 0, `Unexpected async/runtime errors: ${unexpectedErrors.join("; ")}`);
 
         console.log("ORDERS_RLS_INTEGRATION_SUITE_PASSED", {
