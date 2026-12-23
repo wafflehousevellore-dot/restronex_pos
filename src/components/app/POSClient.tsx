@@ -10,6 +10,8 @@ import {
   type ResolvedTaxRates,
 } from "@/lib/money";
 import { apiFetch } from "@/lib/api";
+import type { Coupon } from "@/lib/crm-service";
+import { offerDiscountPaise } from "@/lib/offers";
 import {
   dispatchClientPrintJob,
   discoverBluetoothPrinter,
@@ -58,6 +60,7 @@ import { normalizeValidUpiVpa } from "@/lib/upi";
 import { PhoneHeader, PhoneSelect, phoneIconButton } from "@/components/app/phone/PhoneUI";
 import { POSCategoryNav } from "./pos/POSCategoryNav";
 import { POSProductGrid } from "./pos/POSProductGrid";
+import { POSOfferBox } from "./pos/POSOfferBox";
 import { POSCustomiseModal } from "./pos/POSCustomiseModal";
 import { POSHoldOrdersModal, HeldOrder } from "./pos/POSHoldOrdersModal";
 import { POSSplitPaymentModal, SplitPaymentResult } from "./pos/POSSplitPaymentModal";
@@ -196,17 +199,6 @@ export type ReceiptData = {
   printerName?: string | null;
 };
 
-function calculateCouponDiscount(code: string, subtotalPaise: number): number {
-  const c = code.trim().toUpperCase();
-  if (!c) return 0;
-  if (c === "FLAT50" || c === "WELCOME50") return Math.min(5000, subtotalPaise);
-  if (c === "FLAT100" || c === "SAVE100") return Math.min(10000, subtotalPaise);
-  if (c === "FESTIVE10" || c === "DISCOUNT10") return Math.round(subtotalPaise * 0.1);
-  if (c === "FESTIVE20" || c === "DISCOUNT20" || c === "VIP20") return Math.round(subtotalPaise * 0.2);
-  if (c === "STAFF50") return Math.round(subtotalPaise * 0.5);
-  return 0;
-}
-
 const cartLines = (cart: POSCartItem[]) => cart.map((c) => `${c.cartItemId}×${c.quantity}`).join("|");
 
 export default function POSClient({
@@ -328,15 +320,12 @@ export default function POSClient({
   );
   const [showUpiFullscreen, setShowUpiFullscreen] = useState(false);
 
-  // Discount & Coupon State
-  const [couponCode, setCouponCode] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountPaise: number } | null>(null);
-  const [managerPinModal, setManagerPinModal] = useState<{
-    open: boolean;
-    pendingDiscount?: { code: string; discountPaise: number };
-  } | null>(null);
-  const [managerPinInput, setManagerPinInput] = useState("");
-  const [pinError, setPinError] = useState<string | null>(null);
+  // Offer State. The terms come from the server, which works the discount out again at checkout.
+  const [offerCode, setOfferCode] = useState("");
+  const [appliedOffer, setAppliedOffer] = useState<Coupon | null>(null);
+  const [offerError, setOfferError] = useState<string | null>(null);
+  const [checkingOffer, setCheckingOffer] = useState(false);
+  const offerInputRef = useRef<HTMLInputElement>(null);
 
   // Order Completion State
   const [posting, setPosting] = useState(false);
@@ -446,6 +435,9 @@ export default function POSClient({
         } else if (e.key === "F4") {
           e.preventDefault();
           holdOrderRef.current();
+        } else if (e.key === "F8") {
+          e.preventDefault();
+          offerInputRef.current?.focus();
         } else if (e.key === "F9") {
           e.preventDefault();
           setPaymentMethod("CASH");
@@ -462,6 +454,35 @@ export default function POSClient({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
+
+  const getSubmitPhone = () => {
+    const raw = customerPhone.trim();
+    if (!raw) return undefined;
+    return raw.startsWith("+") ? raw : `${countryCode}${raw.replace(/^0+/, "")}`;
+  };
+
+  const offerCheckRef = useRef(0);
+  const clearOffer = () => {
+    offerCheckRef.current++;
+    setOfferCode("");
+    setAppliedOffer(null);
+    setOfferError(null);
+    setCheckingOffer(false);
+  };
+
+  // An offer may only be for one outlet, or for some customers, so it must not follow the bill to another
+  useEffect(() => {
+    clearOffer();
+  }, [selectedOutlet]);
+
+  useEffect(() => {
+    offerCheckRef.current++;
+    setCheckingOffer(false);
+    if (!appliedOffer || appliedOffer.applicableSegments.includes("ALL")) return;
+    setAppliedOffer(null);
+    setOfferCode(appliedOffer.code);
+    setOfferError("The customer has changed. Apply the offer again.");
+  }, [customerPhone, countryCode]);
 
   // Phone Lookup for Customer CRM & Loyalty Points
   useEffect(() => {
@@ -533,6 +554,7 @@ export default function POSClient({
               notes: i.notes || undefined,
             }));
             setCart(loadedCart);
+            clearOffer();
             setTableOrder({
               id: order.id,
               orderNumber: order.orderNumber,
@@ -743,8 +765,11 @@ export default function POSClient({
     setSelectedTable("");
     setCustomerName("");
     setCustomerPhone("");
-    setAppliedCoupon(null);
-    setMsg({ type: "success", text: `Order parked: "${holdLabel}".` });
+    clearOffer();
+    setMsg({ type: "success", text: appliedOffer
+        ? `Order parked: "${holdLabel}". Apply offer ${appliedOffer.code} again when you resume it.`
+        : `Order parked: "${holdLabel}".`,
+    });
   };
 
   useEffect(() => {
@@ -764,6 +789,7 @@ export default function POSClient({
     }
     setCart(held.cart);
     setTableOrder(null);
+    clearOffer();
     setOrderType(held.orderType);
     // Set even when empty: the last customer or table must not end up on this bill
     setSelectedTable((held.orderType === "DINE_IN" && held.tableId) || "");
@@ -782,13 +808,20 @@ export default function POSClient({
     return cart.reduce((sum, item) => sum + item.totalPaise, 0);
   }, [cart]);
 
-  const couponDiscountPaise = appliedCoupon
-    ? Math.min(appliedCoupon.discountPaise, subtotalPaise)
-    : 0;
+  const offerProblem = !appliedOffer
+    ? null
+    : subtotalPaise < appliedOffer.minOrderValuePaise
+    ? `Not taken off: this offer needs a subtotal of ${formatINR(appliedOffer.minOrderValuePaise)}.`
+    : redeemPoints && !appliedOffer.allowStackingWithLoyalty
+    ? "Not taken off: this offer cannot be used together with loyalty points."
+    : null;
+  const offerPaise = appliedOffer && !offerProblem ? offerDiscountPaise(appliedOffer, subtotalPaise) : 0;
 
-  const maxPointsCanRedeem = customerLoyalty ? Math.min(customerLoyalty.points, Math.floor(subtotalPaise / 100)) : 0;
+  const maxPointsCanRedeem = customerLoyalty
+    ? Math.min(customerLoyalty.points, Math.floor((subtotalPaise - offerPaise) / 100))
+    : 0;
   const loyaltyDiscountPaise = redeemPoints ? maxPointsCanRedeem * 100 : 0;
-  const totalDiscountPaise = couponDiscountPaise + loyaltyDiscountPaise;
+  const totalDiscountPaise = offerPaise + loyaltyDiscountPaise;
 
   const taxablePaise = Math.max(0, subtotalPaise - totalDiscountPaise);
   const taxBreakdown = useMemo(
@@ -808,6 +841,61 @@ export default function POSClient({
   const taxPaise = savedOrder ? savedOrder.taxPaise : taxBreakdown.totalTaxPaise;
   const shownDiscountPaise = savedOrder ? savedOrder.discountPaise : totalDiscountPaise;
   const grandTotalPaise = savedOrder ? savedOrder.totalPaise : taxablePaise + taxBreakdown.totalTaxPaise;
+
+  const handleApplyOffer = async () => {
+    if (!offerCode.trim() || cart.length === 0 || checkingOffer) return;
+    const checkId = ++offerCheckRef.current;
+    setCheckingOffer(true);
+    setOfferError(null);
+    try {
+      const res = await apiFetch("/api/customers/offers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "VALIDATE_COUPON",
+          code: offerCode.trim(),
+          orderSubtotalPaise: subtotalPaise,
+          customerPhone: getSubmitPhone(),
+          outletId: selectedOutlet,
+          usesLoyaltyPoints: redeemPoints,
+        }),
+      });
+      const data = await res.json();
+      // The bill was cleared, held or given to another customer while this was being checked
+      if (checkId !== offerCheckRef.current) return;
+      if (!res.ok || !data.valid || !data.coupon) {
+        setOfferError(data.error || "This offer could not be checked. Try again.");
+        return;
+      }
+      setAppliedOffer(data.coupon);
+      setOfferCode("");
+    } catch {
+      if (checkId === offerCheckRef.current) setOfferError("This offer could not be checked. Try again.");
+    } finally {
+      if (checkId === offerCheckRef.current) setCheckingOffer(false);
+    }
+  };
+
+  // A table's order that is already with the kitchen is paid as it was ordered, so it takes no offer
+  const offerBox = (inputRef?: typeof offerInputRef) =>
+    tableOrder ? null : (
+      <POSOfferBox
+        code={offerCode}
+        onCodeChange={(code) => {
+          setOfferCode(code);
+          setOfferError(null);
+        }}
+        onApply={handleApplyOffer}
+        onRemove={clearOffer}
+        checking={checkingOffer}
+        disabled={cart.length === 0}
+        error={offerError}
+        applied={
+          appliedOffer ? { code: appliedOffer.code, discountPaise: offerPaise, problem: offerProblem } : null
+        }
+        inputRef={inputRef}
+      />
+    );
 
   // Bluetooth Printer Connection
   const handleConnectBluetoothPrinter = async () => {
@@ -887,12 +975,7 @@ export default function POSClient({
     const idempotencyKey = checkoutKey || createCheckoutIdempotencyKey();
     setCheckoutKey(idempotencyKey);
 
-    const rawTrimmedPhone = customerPhone.trim();
-    const normalizedSubmitPhone = rawTrimmedPhone
-      ? rawTrimmedPhone.startsWith("+")
-        ? rawTrimmedPhone
-        : `${countryCode}${rawTrimmedPhone.replace(/^0+/, "")}`
-      : undefined;
+    const normalizedSubmitPhone = getSubmitPhone();
 
     try {
       const res = isTableOrder && tableOrder
@@ -929,6 +1012,7 @@ export default function POSClient({
             notes: c.notes,
           })),
           discountPaise: totalDiscountPaise,
+          couponCode: appliedOffer && offerPaise > 0 ? appliedOffer.code : undefined,
           loyaltyPointsRedeemed: redeemPoints ? maxPointsCanRedeem : undefined,
           paymentMethod: finalMethod,
           splitPayments: splitPaymentsPayload,
@@ -1093,7 +1177,7 @@ export default function POSClient({
       setSelectedTable("");
       setCustomerName("");
       setCustomerPhone("");
-      setAppliedCoupon(null);
+      clearOffer();
       setRedeemPoints(false);
       setSplitResult(null);
       setCheckoutKey("");
@@ -1711,6 +1795,7 @@ export default function POSClient({
 
           {/* Bill Breakdown & Net Payable */}
           <div className="pt-3 border-t border-border space-y-2 shrink-0 bg-surface">
+            {offerBox(offerInputRef)}
             <div className="space-y-1 text-xs text-muted-foreground">
               <div className="flex justify-between">
                 <span>Subtotal</span>
@@ -1995,6 +2080,8 @@ export default function POSClient({
                 )}
               </div>
 
+              {offerBox()}
+
               {/* Bill Summary */}
               <div className="rounded-2xl bg-surface-secondary border border-border p-3 space-y-1.5 text-xs text-muted-foreground">
                 <div className="flex justify-between">
@@ -2134,7 +2221,7 @@ export default function POSClient({
         onConfirm={() => {
           setCart([]);
           setTableOrder(null);
-          setAppliedCoupon(null);
+          clearOffer();
           setShowClearConfirm(false);
         }}
       />

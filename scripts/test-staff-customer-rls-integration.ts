@@ -1010,6 +1010,20 @@ async function main() {
         );
         assert.equal(compPatch.status, 200);
 
+        // A restaurant that never made an offer has none; WELCOME100 used to exist in every restaurant
+        const noOffers = await offersRoute.GET(new NextRequest("http://localhost/api/customers/offers"));
+        assert.deepEqual((await noOffers.json()).coupons, []);
+        const madeOffer = await offersRoute.POST(
+          new NextRequest("http://localhost/api/customers/offers", {
+            method: "POST",
+            body: JSON.stringify({
+              action: "SAVE_COUPON",
+              coupon: { code: "WELCOME100", title: "Hundred off", discountType: "FLAT", discountValue: 100, minOrderValuePaise: 50000 },
+            }),
+          })
+        );
+        assert.equal(madeOffer.status, 200);
+
         const couponCrossOutlet = await offersRoute.POST(
           new NextRequest("http://localhost/api/customers/offers", {
             method: "POST",

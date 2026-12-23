@@ -1,6 +1,7 @@
 import { getTimeZoneDateString, parseFilterEnd, parseFilterStart } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { orderCreateSchema } from "@/lib/validators";
+import { countOfferUse, lockOffers, validateCouponEligibility } from "@/lib/crm-service";
 import { calcOrderTotals, calcTaxBreakdown, resolveInvoiceTaxBreakdown, resolveTenantTaxRates, type TaxConfigLike } from "@/lib/money";
 import { validateAndPriceCartItems } from "@/lib/addon-pricing";
 import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
@@ -274,7 +275,7 @@ export async function POST(req: NextRequest) {
       requireSubscription: true,
     });
     // Each redeemed loyalty point is worth ₹1. Any discount beyond that needs the discount permission.
-    if (d.discountPaise > d.loyaltyPointsRedeemed * 100) requirePermission(membership, "pos.apply_discount");
+    if (d.couponCode || d.discountPaise > d.loyaltyPointsRedeemed * 100) requirePermission(membership, "pos.apply_discount");
     const tenantId = membership.tenantId;
     const userId = user.id;
 
@@ -415,6 +416,24 @@ export async function POST(req: NextRequest) {
             select: { name: true, rateBps: true, isActive: true },
           });
           const taxRates = resolveTenantTaxRates(taxConfigs);
+
+          // An offer is worked out here from the restaurant's own rules and prices. If the till shows
+          // another amount the bill is refused, so nobody collects a different sum from the one recorded.
+          let offer: { id: string; code: string; discountPaise: number } | null = null;
+          if (d.couponCode) {
+            await lockOffers(tx, tenantId);
+            const subtotal = pricingResult.items.reduce((sum, it) => sum + it.lineTotalPaise, 0);
+            const result = await validateCouponEligibility(tenantId, d.couponCode, subtotal, d.customerPhone, d.outletId, {
+              tx,
+              timeZone: membership.tenant.timeZone,
+              usesLoyaltyPoints: d.loyaltyPointsRedeemed > 0,
+            });
+            if (!result.valid || !result.coupon) throw httpError(409, result.error || "This offer cannot be used");
+            if (d.discountPaise !== result.discountPaise + d.loyaltyPointsRedeemed * 100) {
+              throw httpError(409, "The offer or the prices have changed. Remove the offer, apply it again and check the total.");
+            }
+            offer = { id: result.coupon.id, code: result.coupon.code, discountPaise: result.discountPaise };
+          }
 
           const totals = calcOrderTotals({
             lineTotalsPaise: pricingResult.items.map((it) => it.lineTotalPaise),
@@ -726,6 +745,8 @@ export async function POST(req: NextRequest) {
             });
           }
 
+          if (offer) await countOfferUse(tx, tenantId, offer.id);
+
           // 13. Audit Log
           await tx.auditLog.create({
             data: {
@@ -734,7 +755,12 @@ export async function POST(req: NextRequest) {
               action: "ORDER_CREATED_AND_BILLED",
               entity: "Order",
               entityId: o.id,
-              metadataJson: JSON.stringify({ orderNumber, total: totals.total, invoiceNumber }),
+              metadataJson: JSON.stringify({
+                orderNumber,
+                total: totals.total,
+                invoiceNumber,
+                ...(offer ? { offerCode: offer.code, offerDiscountPaise: offer.discountPaise } : {}),
+              }),
             },
           });
 

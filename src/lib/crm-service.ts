@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { offerDiscountPaise } from "@/lib/offers";
 import { getOfferPeriod } from "@/lib/timezone";
 import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
@@ -50,6 +51,7 @@ export interface Coupon {
   usageLimitTotal: number;
   usageLimitPerCustomer: number;
   usedCount: number;
+  usesCounted?: boolean; // set once the POS has counted a use
   applicableSegments: string[]; // ["ALL"] or ["VIP", "NEW"]
   outletIds: string[]; // empty means all outlets
   isActive: boolean;
@@ -107,62 +109,54 @@ const DEFAULT_TIERS: MembershipTier[] = [
   { id: "tier-platinum", name: "Platinum Royal", minSpendPaise: 3500000, pointsMultiplier: 2.0, discountPercent: 15, color: "text-success bg-success/15 border-success", badge: "PLATINUM" },
 ];
 
-const DEFAULT_COUPONS: Coupon[] = [
-  {
-    id: "c-welcome",
+type SampleTerms = Pick<
+  Coupon,
+  "code" | "title" | "discountType" | "discountValue" | "minOrderValuePaise" | "maxDiscountPaise" | "usageLimitTotal"
+>;
+
+/** Offers every restaurant used to be given without asking. */
+const OLD_SAMPLE_OFFERS: Record<string, SampleTerms> = {
+  "c-welcome": {
     code: "WELCOME100",
     title: "Welcome Flat ₹100 Off",
     discountType: "FLAT",
     discountValue: 100,
-    minOrderValuePaise: 50000, // ₹500
-    maxDiscountPaise: 10000, // ₹100
-    validFrom: new Date(Date.now() - 30 * 86400000).toISOString(),
-    validUntil: new Date(Date.now() + 180 * 86400000).toISOString(),
+    minOrderValuePaise: 50000,
+    maxDiscountPaise: 10000,
     usageLimitTotal: 1000,
-    usageLimitPerCustomer: 1,
-    usedCount: 38,
-    applicableSegments: ["ALL", "NEW"],
-    outletIds: [],
-    isActive: true,
-    allowStackingWithLoyalty: false,
   },
-  {
-    id: "c-vip20",
+  "c-vip20": {
     code: "ROYAL20",
     title: "20% Exclusive Off for VIP Guests",
     discountType: "PERCENT",
     discountValue: 20,
-    minOrderValuePaise: 120000, // ₹1200
-    maxDiscountPaise: 50000, // ₹500
-    validFrom: new Date(Date.now() - 10 * 86400000).toISOString(),
-    validUntil: new Date(Date.now() + 120 * 86400000).toISOString(),
+    minOrderValuePaise: 120000,
+    maxDiscountPaise: 50000,
     usageLimitTotal: 250,
-    usageLimitPerCustomer: 3,
-    usedCount: 19,
-    applicableSegments: ["VIP"],
-    outletIds: [],
-    isActive: true,
-    allowStackingWithLoyalty: true,
   },
-  {
-    id: "c-winback15",
+  "c-winback15": {
     code: "COMEBACK15",
     title: "15% Win-Back Delight",
     discountType: "PERCENT",
     discountValue: 15,
-    minOrderValuePaise: 60000, // ₹600
-    maxDiscountPaise: 30000, // ₹300
-    validFrom: new Date(Date.now() - 15 * 86400000).toISOString(),
-    validUntil: new Date(Date.now() + 90 * 86400000).toISOString(),
+    minOrderValuePaise: 60000,
+    maxDiscountPaise: 30000,
     usageLimitTotal: 500,
-    usageLimitPerCustomer: 1,
-    usedCount: 14,
-    applicableSegments: ["AT_RISK", "CHURNED"],
-    outletIds: [],
-    isActive: true,
-    allowStackingWithLoyalty: false,
   },
-];
+};
+
+/**
+ * Saving any offer used to store the samples too, so drop the ones nobody edited. Counts saved before
+ * the POS could use offers were made up, so they start at 0.
+ */
+function realCoupons(coupons: Coupon[] | undefined): Coupon[] {
+  return (coupons || [])
+    .filter((c) => {
+      const sample = OLD_SAMPLE_OFFERS[c.id];
+      return !sample || (Object.keys(sample) as (keyof SampleTerms)[]).some((key) => c[key] !== sample[key]);
+    })
+    .map((c) => (c.usesCounted ? c : { ...c, usedCount: 0 }));
+}
 
 const DEFAULT_CAMPAIGNS: MarketingCampaign[] = [
   {
@@ -313,12 +307,12 @@ export async function getOffersConfig(
   const data = await getIntegrationData<{ membershipTiers: MembershipTier[]; coupons: Coupon[] }>(
     tenantId,
     "crm_offers_coupons",
-    { membershipTiers: DEFAULT_TIERS, coupons: DEFAULT_COUPONS },
+    { membershipTiers: DEFAULT_TIERS, coupons: [] },
     options
   );
   return {
     membershipTiers: data.membershipTiers?.length ? data.membershipTiers : DEFAULT_TIERS,
-    coupons: data.coupons || DEFAULT_COUPONS,
+    coupons: realCoupons(data.coupons),
   };
 }
 
@@ -344,6 +338,48 @@ export async function saveOffersConfig(
 }
 
 /**
+ * Call before reading offers that will be written back in the same transaction, so two tills or an
+ * owner's edit cannot overwrite each other. Held until the transaction ends.
+ */
+export async function lockOffers(tx: Prisma.TransactionClient, tenantId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(${`crm_offers:${tenantId}`}))`;
+}
+
+/** Counts one use of an offer. The caller must hold lockOffers. */
+export async function countOfferUse(tx: Prisma.TransactionClient, tenantId: string, couponId: string): Promise<void> {
+  const { coupons } = await getOffersConfig(tenantId, { tx });
+  await saveOffersConfig(
+    tenantId,
+    { coupons: coupons.map((c) => (c.id === couponId ? { ...c, usedCount: c.usedCount + 1, usesCounted: true } : c)) },
+    { tx }
+  );
+}
+
+/** Whether a customer belongs to one of the groups an offer is limited to. */
+async function isInOfferGroup(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  phone: string,
+  groups: string[]
+): Promise<boolean> {
+  const customer = await tx.customer.findUnique({ where: { tenantId_phone: { tenantId, phone } } });
+  if (!customer || customer.visitCount === 0) return groups.includes("NEW");
+  const lastOrder = await tx.order.findFirst({
+    where: { tenantId, isPaid: true, OR: [{ customerId: customer.id }, { customerPhone: phone }] },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  const group = determineCustomerSegment({
+    visitCount: customer.visitCount,
+    totalSpentPaise: customer.totalSpentPaise,
+    lastOrderAt: lastOrder?.createdAt ?? null,
+  });
+  // "New" offers are for a first visit, and the form's "At-Risk & Inactive" covers both inactive groups
+  if (group === "NEW") return false;
+  return groups.includes(group) || (group === "CHURNED" && groups.includes("AT_RISK"));
+}
+
+/**
  * 3. Validate Coupon Eligibility at POS / Checkout
  */
 export async function validateCouponEligibility(
@@ -352,7 +388,7 @@ export async function validateCouponEligibility(
   orderSubtotalPaise: number,
   customerPhone?: string,
   outletId?: string,
-  options?: CrmRlsOptions & { timeZone?: string | null }
+  options?: CrmRlsOptions & { timeZone?: string | null; usesLoyaltyPoints?: boolean }
 ): Promise<{
   valid: boolean;
   discountPaise: number;
@@ -400,14 +436,27 @@ export async function validateCouponEligibility(
     return { valid: false, discountPaise: 0, error: `Coupon "${cleanCode}" total redemption limit reached.` };
   }
 
-  // Calculate discount
-  let discountPaise = 0;
-  if (coupon.discountType === "FLAT") {
-    discountPaise = Math.min(orderSubtotalPaise, Math.round(coupon.discountValue * 100));
-  } else {
-    const pctDiscount = Math.round(orderSubtotalPaise * (coupon.discountValue / 100));
-    discountPaise = coupon.maxDiscountPaise > 0 ? Math.min(pctDiscount, coupon.maxDiscountPaise) : pctDiscount;
+  if (options?.usesLoyaltyPoints && !coupon.allowStackingWithLoyalty) {
+    return { valid: false, discountPaise: 0, error: `Coupon "${cleanCode}" cannot be used together with loyalty points.` };
   }
+
+  const groups = (coupon.applicableSegments || []).filter(Boolean);
+  if (groups.length > 0 && !groups.includes("ALL")) {
+    const phone = customerPhone?.trim();
+    if (!phone) {
+      return { valid: false, discountPaise: 0, error: `Enter the customer's phone number to use coupon "${cleanCode}".` };
+    }
+    const allowed = await withOptionalRlsTransaction(
+      options?.rlsContext ?? { tenantId, accessMode: "tenant_member" },
+      (tx) => isInOfferGroup(tx, tenantId, phone, groups),
+      { tx: options?.tx }
+    );
+    if (!allowed) {
+      return { valid: false, discountPaise: 0, error: `Coupon "${cleanCode}" is not for this customer.` };
+    }
+  }
+
+  const discountPaise = offerDiscountPaise(coupon, orderSubtotalPaise);
 
   return {
     valid: true,

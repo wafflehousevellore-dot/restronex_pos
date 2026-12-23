@@ -69,6 +69,7 @@ export const orderCreateSchema = z.object({
   })).min(1),
   discountPaise: z.number().int().min(0).default(0),
   discountReason: z.string().optional(),
+  couponCode: z.string().trim().min(1).max(40).optional(),
   loyaltyPointsRedeemed: z.number().int().min(0).optional().default(0),
   idempotencyKey: z.string().optional(),
   customerId: z.string().optional(),

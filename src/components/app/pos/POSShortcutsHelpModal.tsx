@@ -15,7 +15,7 @@ export function POSShortcutsHelpModal({ open, onClose }: POSShortcutsHelpModalPr
     { key: "F1 or /", desc: "Focus Product Search input" },
     { key: "F2", desc: "Cycle Order Type (Dine-in / Takeaway / Delivery)" },
     { key: "F4", desc: "Hold Current Bill to queue" },
-    { key: "F8", desc: "Open Discount & Coupon dialog" },
+    { key: "F8", desc: "Go to the Offer code box" },
     { key: "F9", desc: "Quick Cash Checkout" },
     { key: "F10", desc: "Quick UPI QR Checkout" },
     { key: "Esc", desc: "Close any open dialog or clear search" },

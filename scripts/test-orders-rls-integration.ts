@@ -825,6 +825,187 @@ async function main() {
         }
         console.log("  ✓ order and invoice numbers carry the restaurant's own date");
 
+        // Offers: the server works the discount out itself, and counts each paid use once
+        const offersRoute = await import("../src/app/api/customers/offers/route");
+        const offersApi = async (body?: object) => {
+          const url = "http://localhost/api/customers/offers";
+          const res = body
+            ? await offersRoute.POST(new NextRequest(url, { method: "POST", body: JSON.stringify(body) }))
+            : await offersRoute.GET(new NextRequest(url));
+          const json = await res.json();
+          assert.equal(res.status, 200, JSON.stringify(json));
+          return json;
+        };
+        const uses = async (code: string) =>
+          (await offersApi()).coupons.find((c: { code: string }) => c.code === code)?.usedCount;
+        const orderCount = async () =>
+          Number((await adminPool.query(`SELECT count(*) AS n FROM "Order"`)).rows[0].n);
+        const sell = async (key: string, quantity: number, extra: object) => {
+          const res = await ordersRoute.POST(
+            new NextRequest("http://localhost/api/orders", {
+              method: "POST",
+              body: JSON.stringify({
+                outletId: "outlet_a1",
+                type: "TAKEAWAY",
+                paymentMethod: "CASH",
+                idempotencyKey: `idem_offer_${key}`,
+                items: [{ menuItemId: "mi_a1", name: "Belgian Waffle", quantity, unitPricePaise: 20000 }],
+                ...extra,
+              }),
+            })
+          );
+          return { status: res.status, body: await res.json() };
+        };
+        const refused = async (key: string, quantity: number, extra: object, status: number, message: RegExp) => {
+          const before = await orderCount();
+          const res = await sell(key, quantity, extra);
+          assert.equal(res.status, status, `${key}: ${JSON.stringify(res.body)}`);
+          assert.match(res.body.error, message, key);
+          assert.equal(await orderCount(), before, `${key} must not leave a bill behind`);
+        };
+
+        setClerk("clk_owner_a", "org_a");
+        assert.deepEqual((await offersApi()).coupons, [], "a new restaurant starts with no offers");
+
+        // Saving any offer used to store the three samples as well. Only an edited one is the owner's own.
+        const stored = (id: string, code: string, title: string, terms: object) => ({
+          id, code, title, usageLimitPerCustomer: 1, applicableSegments: ["ALL"], outletIds: [], isActive: true,
+          allowStackingWithLoyalty: false, validFrom: "2026-01-01", validUntil: "2099-01-01", ...terms,
+        });
+        await adminPool.query(
+          `INSERT INTO "IntegrationConfig" ("id", "tenantId", "provider", "status", "configJson")
+           VALUES ('ic_offers_a', 'tenant_a', 'crm_offers_coupons', 'CONNECTED', $1)`,
+          [
+            JSON.stringify({
+              coupons: [
+                stored("c-welcome", "WELCOME100", "Welcome Flat ₹100 Off", {
+                  discountType: "FLAT", discountValue: 100, minOrderValuePaise: 50000, maxDiscountPaise: 10000,
+                  usageLimitTotal: 1000, usedCount: 38,
+                }),
+                stored("c-vip20", "ROYAL20", "20% Exclusive Off for VIP Guests", {
+                  discountType: "PERCENT", discountValue: 25, minOrderValuePaise: 120000, maxDiscountPaise: 50000,
+                  usageLimitTotal: 250, usedCount: 19,
+                }),
+              ],
+            }),
+          ]
+        );
+        assert.deepEqual(
+          (await offersApi()).coupons.map((c: any) => [c.code, c.discountValue, c.usedCount]),
+          [["ROYAL20", 25, 0]],
+          "the untouched sample goes; the edited one stays, without its made-up count"
+        );
+
+        const make = (code: string, terms: object) =>
+          offersApi({
+            action: "SAVE_COUPON",
+            coupon: { code, title: code, discountType: "FLAT", discountValue: 50, validFrom: "2026-01-01", validUntil: "2099-01-01", ...terms },
+          });
+        await make("TENOFF", { discountType: "PERCENT", discountValue: 10, minOrderValuePaise: 30000, maxDiscountPaise: 3000, usageLimitTotal: 2 });
+        await make("VIPONLY", { applicableSegments: ["VIP"] });
+        await make("FIRSTVISIT", { applicableSegments: ["NEW"] });
+        await make("WITHPOINTS", { allowStackingWithLoyalty: true });
+        await make("OTHEROUTLET", { outletIds: ["outlet_a2"] });
+        await make("OLDOFFER", { validUntil: "2026-01-02" });
+
+        // A cashier's bill: 10% of ₹400 is ₹40, capped at ₹30; tax is on what is left
+        setClerk("clk_cash_a1", "org_a");
+        const plain = await sell("plain", 2, {});
+        const first = await sell("first", 2, { couponCode: "tenoff", discountPaise: 3000 });
+        assert.equal(first.status, 200, JSON.stringify(first.body));
+        assert.equal(first.body.discountPaise, 3000);
+        assert.equal(first.body.totals.subtotal, 40000);
+        assert.equal(first.body.totals.afterDiscount, 37000);
+        assert.equal(first.body.totals.tax, Math.round((plain.body.totals.tax * 37000) / 40000));
+        assert.equal(first.body.totals.total, 37000 + first.body.totals.tax);
+        const saved = await adminPool.query(
+          `SELECT o."discountPaise", o."totalPaise", p."amountPaise", i."discountPaise" AS "invoiceDiscount", a."metadataJson"
+           FROM "Order" o JOIN "Payment" p ON p."orderId" = o.id JOIN "InvoiceRecord" i ON i."orderId" = o.id
+           JOIN "AuditLog" a ON a."entityId" = o.id AND a.action = 'ORDER_CREATED_AND_BILLED' WHERE o.id = $1`,
+          [first.body.orderId]
+        );
+        assert.equal(saved.rows.length, 1);
+        assert.equal(saved.rows[0].discountPaise, 3000);
+        assert.equal(saved.rows[0].invoiceDiscount, 3000);
+        assert.equal(saved.rows[0].amountPaise, first.body.totals.total);
+        assert.equal(saved.rows[0].totalPaise, first.body.totals.total);
+        const audit = JSON.parse(saved.rows[0].metadataJson);
+        assert.deepEqual([audit.offerCode, audit.offerDiscountPaise], ["TENOFF", 3000]);
+        assert.equal(await uses("TENOFF"), 1);
+
+        const again = await sell("first", 2, { couponCode: "TENOFF", discountPaise: 3000 });
+        assert.equal(again.body.replayed, true);
+        assert.equal(await uses("TENOFF"), 1, "sending the same bill twice is one use");
+
+        await refused("too_much", 2, { couponCode: "TENOFF", discountPaise: 20000 }, 409, /have changed/);
+        await refused("too_little", 2, { couponCode: "TENOFF", discountPaise: 0 }, 409, /have changed/);
+        await refused("minimum", 1, { couponCode: "TENOFF", discountPaise: 2000 }, 409, /Minimum order/);
+        await refused("unknown", 2, { couponCode: "FLAT50", discountPaise: 5000 }, 409, /Invalid promo/);
+        await refused("expired", 2, { couponCode: "OLDOFFER", discountPaise: 5000 }, 409, /expired/);
+        await refused("outlet", 2, { couponCode: "OTHEROUTLET", discountPaise: 5000 }, 409, /not valid at this/);
+        await refused("vip_nobody", 2, { couponCode: "VIPONLY", discountPaise: 5000 }, 409, /phone number/);
+        await refused("vip_guest", 2, { couponCode: "VIPONLY", discountPaise: 5000, customerPhone: "9990001111" }, 409, /not for this customer/);
+        await refused(
+          "failed_split", 2,
+          { couponCode: "TENOFF", discountPaise: 3000, paymentMethod: "SPLIT", splitPayments: [{ method: "CASH", amountPaise: 1 }] },
+          400, /Split payments/
+        );
+        assert.equal(await uses("TENOFF"), 1, "a refused bill is not a use");
+
+        assert.equal((await sell("second", 2, { couponCode: "TENOFF", discountPaise: 3000 })).status, 200);
+        await refused("third", 2, { couponCode: "TENOFF", discountPaise: 3000 }, 409, /limit reached/);
+        assert.equal(await uses("TENOFF"), 2);
+
+        // Loyalty points and customer groups
+        const guest = "9990001111";
+        await refused(
+          "points_no", 2, { couponCode: "FIRSTVISIT", discountPaise: 6000, loyaltyPointsRedeemed: 10, customerPhone: guest },
+          409, /together with loyalty/
+        );
+        const withPoints = await sell("points", 2, {
+          couponCode: "WITHPOINTS", discountPaise: 6000, loyaltyPointsRedeemed: 10, customerPhone: guest,
+        });
+        assert.equal(withPoints.status, 200, JSON.stringify(withPoints.body));
+        assert.equal(withPoints.body.totals.afterDiscount, 34000);
+        await refused("not_first", 2, { couponCode: "FIRSTVISIT", discountPaise: 5000, customerPhone: guest }, 409, /not for this customer/);
+        assert.equal((await sell("new_guest", 2, { couponCode: "FIRSTVISIT", discountPaise: 5000, customerPhone: "9990007777" })).status, 200);
+        await adminPool.query(`UPDATE "Customer" SET "visitCount" = 9 WHERE phone = $1`, [guest]);
+        assert.equal((await sell("vip", 2, { couponCode: "VIPONLY", discountPaise: 5000, customerPhone: guest })).status, 200);
+
+        // Two tills cannot use the last one together: a bill waits while another is being counted
+        const otherTill = await adminPool.connect();
+        try {
+          await otherTill.query("BEGIN");
+          await otherTill.query(`SELECT pg_advisory_xact_lock(hashtext('crm_offers:tenant_a'))`);
+          let finished = false;
+          const waiting = sell("waits", 2, { couponCode: "WITHPOINTS", discountPaise: 5000 }).then((r) => {
+            finished = true;
+            return r;
+          });
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          assert.equal(finished, false, "the bill must wait for the other till");
+          await otherTill.query("COMMIT");
+          assert.equal((await waiting).status, 200);
+        } finally {
+          otherTill.release();
+        }
+        assert.equal(await uses("WITHPOINTS"), 2);
+
+        // Offers need the discount permission, and belong to one restaurant
+        await adminPool.query(`UPDATE "Membership" SET role = 'WAITER' WHERE id = 'm_cash_a1'`);
+        await refused("waiter", 2, { couponCode: "WITHPOINTS", discountPaise: 5000 }, 403, /./);
+        await adminPool.query(`UPDATE "Membership" SET role = 'CASHIER' WHERE id = 'm_cash_a1'`);
+        await adminPool.query(
+          `UPDATE "Subscription" SET status = 'ACTIVE', "currentPeriodEnd" = NOW() + interval '30 days' WHERE "tenantId" = 'tenant_b'`
+        );
+        setClerk("clk_owner_b", "org_b");
+        await refused(
+          "other_restaurant", 1,
+          { outletId: "outlet_b1", items: [{ menuItemId: "mi_b1", name: "Beta Burger", quantity: 2, unitPricePaise: 25000 }], couponCode: "WITHPOINTS", discountPaise: 5000 },
+          409, /Invalid promo/
+        );
+        console.log("  ✓ offers: server-side amount, limits, groups, points, one use per bill, waits for other tills");
+
         assert.equal(unexpectedErrors.length, 0, `Unexpected async/runtime errors: ${unexpectedErrors.join("; ")}`);
 
         console.log("ORDERS_RLS_INTEGRATION_SUITE_PASSED", {
@@ -832,7 +1013,7 @@ async function main() {
           roleTested: "restronex_app (NOBYPASSRLS)",
           pgPoolMax: appPool.options.max,
           nestedTransactionsDetected: 0,
-          scenariosPassed: 13,
+          scenariosPassed: 14,
           unexpectedErrors: unexpectedErrors.length,
         });
       } finally {

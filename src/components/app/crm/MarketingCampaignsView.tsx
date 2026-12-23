@@ -39,32 +39,32 @@ const CAMPAIGN_PRESETS = [
     title: "Birthday Month Celebration Treat",
     segment: "BIRTHDAY_MONTH",
     template:
-      "Happy Birthday Month, {{name}}! 🎂 Celebrate with us at RestroNex and enjoy a complimentary Chef's Dessert & 100 bonus loyalty points on your bill!",
-    couponCode: "BDAYTREAT",
+      "Happy Birthday Month, {{name}}! 🎂 Celebrate with us at RestroNex. We would love to see you this month!",
+    couponCode: "",
   },
   {
     type: "WINBACK",
     title: "30-Day Win-Back Dining Voucher",
     segment: "AT_RISK",
     template:
-      "Hey {{name}}, we miss having you at RestroNex! Here is a 15% discount on your next visit. Show code COMEBACK15 to your server. Valid until Sunday!",
-    couponCode: "COMEBACK15",
+      "Hey {{name}}, we miss having you at RestroNex! Come back soon and see what is new on our menu.",
+    couponCode: "",
   },
   {
     type: "WELCOME",
     title: "First-Time Diner 10% Welcome",
     segment: "NEW",
     template:
-      "Hi {{name}}! Thank you for dining with us recently. Use promo code WELCOME100 on your next visit for flat ₹100 off your meal. See you soon!",
-    couponCode: "WELCOME100",
+      "Hi {{name}}! Thank you for dining with us recently. We hope to see you again soon!",
+    couponCode: "",
   },
   {
     type: "LOYALTY_MILESTONE",
     title: "VIP Connoisseur Special Perk",
     segment: "VIP",
     template:
-      "Dear VIP guest {{name}}, thank you for your loyal patronage! Enjoy an exclusive 20% off your table this weekend with code ROYAL20.",
-    couponCode: "ROYAL20",
+      "Dear VIP guest {{name}}, thank you for your loyal patronage! We would love to welcome you back this weekend.",
+    couponCode: "",
   },
 ];
 
@@ -238,10 +238,7 @@ export function MarketingCampaignsView({
                 </p>
               </div>
 
-              <div className="pt-2 border-t border-border flex items-center justify-between">
-                <span className="font-mono text-[11px] font-bold text-primary">
-                  {p.couponCode}
-                </span>
+              <div className="pt-2 border-t border-border flex items-center justify-end">
                 <Button
                   size="sm"
                   variant="outline"

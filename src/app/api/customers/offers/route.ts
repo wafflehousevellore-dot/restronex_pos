@@ -3,6 +3,7 @@ import { withRlsTransaction } from "@/lib/rls-context";
 import { authErrorResponse, assertOutletOwnedByTenant, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
 import {
   getOffersConfig,
+  lockOffers,
   saveOffersConfig,
   validateCouponEligibility,
   Coupon,
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest) {
     };
 
     return await withRlsTransaction(rlsContext, async (tx) => {
+      if (!isPosValidation) await lockOffers(tx, tenantId);
       const current = await getOffersConfig(tenantId, { tx });
 
       // 1. Save Membership Tiers
@@ -94,6 +96,7 @@ export async function POST(req: NextRequest) {
           usageLimitTotal: Number(coupon.usageLimitTotal || 0),
           usageLimitPerCustomer: Number(coupon.usageLimitPerCustomer || 1),
           usedCount: existingIndex >= 0 ? current.coupons[existingIndex].usedCount : 0,
+          usesCounted: existingIndex >= 0 ? current.coupons[existingIndex].usesCounted : undefined,
           applicableSegments: Array.isArray(coupon.applicableSegments) && coupon.applicableSegments.length ? coupon.applicableSegments : ["ALL"],
           outletIds: Array.isArray(coupon.outletIds) ? coupon.outletIds.map((oid: unknown) => String(oid)) : [],
           isActive: coupon.isActive ?? true,
@@ -113,7 +116,7 @@ export async function POST(req: NextRequest) {
 
       // 3. Validate Coupon for POS / Billing
       if (action === "VALIDATE_COUPON") {
-        const { code, orderSubtotalPaise, customerPhone, outletId } = body;
+        const { code, orderSubtotalPaise, customerPhone, outletId, usesLoyaltyPoints } = body;
         if (!code) {
           return NextResponse.json({ error: "Coupon code required." }, { status: 400 });
         }
@@ -128,7 +131,7 @@ export async function POST(req: NextRequest) {
           Number(orderSubtotalPaise || 0),
           customerPhone,
           outletId ? String(outletId) : undefined,
-          { tx, timeZone: membership.tenant.timeZone }
+          { tx, timeZone: membership.tenant.timeZone, usesLoyaltyPoints: Boolean(usesLoyaltyPoints) }
         );
 
         return NextResponse.json(result);
