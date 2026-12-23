@@ -1006,6 +1006,49 @@ async function main() {
         );
         console.log("  ✓ offers: server-side amount, limits, groups, points, one use per bill, waits for other tills");
 
+        // Reports take refunds off net sales
+        setClerk("clk_owner_a", "org_a");
+        const { computeEnterpriseReport } = await import("../src/lib/enterprise-reporting");
+        const report = (outletId: string | null) =>
+          computeEnterpriseReport(
+            { tenantId: "tenant_a", outletId, allowedOutletIds: ["outlet_a1", "outlet_a2"], rangePreset: "TODAY" },
+            { rlsContext: { userId: "u_owner_a", tenantId: "tenant_a", accessMode: "tenant_member" } }
+          );
+        const beforeRefund = await report(null);
+        assert.equal(beforeRefund.executiveSummary.totalRefundsPaise, 0);
+        const refundable = plain.body; // two waffles: ₹400 plus tax
+        const half = refundable.totals.total / 2;
+        const refund = (id: string, orderId: string, amount: number, status: string) =>
+          adminPool.query(
+            `INSERT INTO "PaymentRefund" ("id", "tenantId", "paymentId", "orderId", "amountPaise", "status", "createdAt", "updatedAt")
+             SELECT $1, 'tenant_a', p.id, $2, $3, $4, p."createdAt", p."createdAt" FROM "Payment" p WHERE p."orderId" = $2`,
+            [id, orderId, amount, status]
+          );
+        await refund("rf_half", refundable.orderId, half, "PROCESSED");
+        await refund("rf_failed", first.body.orderId, 1000, "FAILED");
+        const afterRefund = await report(null);
+        assert.equal(afterRefund.executiveSummary.totalRefundsPaise, half);
+        assert.equal(beforeRefund.executiveSummary.netSalesPaise - afterRefund.executiveSummary.netSalesPaise, 20000);
+        assert.equal(afterRefund.executiveSummary.grossSalesPaise, beforeRefund.executiveSummary.grossSalesPaise);
+        assert.equal(
+          afterRefund.gstTaxAnalytics.taxableSalesPaise,
+          beforeRefund.gstTaxAnalytics.taxableSalesPaise,
+          "GST stays as billed"
+        );
+        const income = afterRefund.financialAccounting.incomeStatement;
+        assert.equal(income.grossRevenuePaise - income.discountsPaise - income.refundsPaise, income.netRevenuePaise);
+        const add = (rows: any[], key: string) => rows.reduce((sum, row) => sum + row[key], 0);
+        const net = afterRefund.executiveSummary.netSalesPaise;
+        assert.equal(add(afterRefund.salesAnalytics.salesByDay, "netPaise"), net, "the days add up to net sales");
+        assert.equal(add(afterRefund.outletPerformance.outlets, "netSalesPaise"), net, "the outlets add up to net sales");
+        assert.equal(
+          add(afterRefund.gstTaxAnalytics.outletTaxSummary, "taxablePaise"),
+          afterRefund.gstTaxAnalytics.taxableSalesPaise,
+          "the outlets add up to taxable sales"
+        );
+        assert.equal((await report("outlet_a2")).executiveSummary.totalRefundsPaise, 0, "another outlet's refunds stay out");
+        console.log("  ✓ reports take refunds off net sales, per outlet, without failed refunds");
+
         assert.equal(unexpectedErrors.length, 0, `Unexpected async/runtime errors: ${unexpectedErrors.join("; ")}`);
 
         console.log("ORDERS_RLS_INTEGRATION_SUITE_PASSED", {
@@ -1013,7 +1056,7 @@ async function main() {
           roleTested: "restronex_app (NOBYPASSRLS)",
           pgPoolMax: appPool.options.max,
           nestedTransactionsDetected: 0,
-          scenariosPassed: 14,
+          scenariosPassed: 15,
           unexpectedErrors: unexpectedErrors.length,
         });
       } finally {

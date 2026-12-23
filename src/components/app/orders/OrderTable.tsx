@@ -67,6 +67,7 @@ export interface OrderRecord {
     id: string;
     method: string;
     amountPaise: number;
+    refundedPaise?: number;
     status: string;
     reference?: string | null;
   }>;

@@ -1046,7 +1046,7 @@ export default function PaymentsClient() {
               </div>
 
               <div>
-                <Label className="text-xs font-semibold text-foreground">Refund Amount (Paise / INR)</Label>
+                <Label className="text-xs font-semibold text-foreground">Refund amount (₹)</Label>
                 <Input
                   type="number"
                   value={refundAmountPaise / 100}

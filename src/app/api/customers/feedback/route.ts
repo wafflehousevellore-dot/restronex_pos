@@ -55,12 +55,12 @@ export async function GET(req: NextRequest) {
 
     // Calculate metrics
     const total = feedbacks.length;
-    const avgRating = total ? (feedbacks.reduce((s, f) => s + f.rating, 0) / total).toFixed(1) : "5.0";
+    const avgRating = total ? (feedbacks.reduce((s, f) => s + f.rating, 0) / total).toFixed(1) : "0.0";
     const promoters = feedbacks.filter((f) => f.rating >= 4).length;
     const passives = feedbacks.filter((f) => f.rating === 3).length;
     const detractors = feedbacks.filter((f) => f.rating <= 2).length;
-    const npsScore = total ? Math.round(((promoters - detractors) / total) * 100) : 100;
-    const csatPercent = total ? Math.round((promoters / total) * 100) : 100;
+    const npsScore = total ? Math.round(((promoters - detractors) / total) * 100) : 0;
+    const csatPercent = total ? Math.round((promoters / total) * 100) : 0;
 
     const starCounts = [5, 4, 3, 2, 1].map((s) => ({
       stars: s,

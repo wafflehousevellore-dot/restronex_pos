@@ -65,7 +65,10 @@ export function OverviewTab({ data }: OverviewTabProps) {
           <div className="mt-1.5 text-xl font-black text-success">
             ₹{Math.round(ex.netSalesPaise / 100).toLocaleString()}
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">Subtotal minus discounts</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Before tax, after discounts and refunds
+            {ex.totalRefundsPaise > 0 && ` (${formatINR(ex.totalRefundsPaise)} refunded, tax included)`}
+          </p>
         </div>
 
         {/* Total Orders & AOV */}
@@ -158,7 +161,7 @@ export function OverviewTab({ data }: OverviewTabProps) {
             <div className="text-lg font-black text-foreground mt-1">
               ₹{Math.round(ex.netSalesPaise / 100).toLocaleString()}
             </div>
-            <p className="text-[11px] text-muted-foreground">Sales after discounts</p>
+            <p className="text-[11px] text-muted-foreground">Sales after discounts and refunds</p>
           </div>
 
           <div className="rounded-xl bg-surface-secondary p-3 border border-border">

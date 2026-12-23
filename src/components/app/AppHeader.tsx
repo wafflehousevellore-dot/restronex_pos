@@ -15,6 +15,7 @@ import {
 import { OutletSwitcher, OutletItem } from "@/components/ui/outlet-switcher";
 import { Breadcrumbs, BreadcrumbItem } from "@/components/ui/breadcrumbs";
 import { AccountButton } from "./AccountButton";
+import { BrowserOnly } from "@/components/ui/browser-only";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { useRestroNexTheme } from "@/components/ThemeProvider";
 import { cn } from "@/lib/utils";
@@ -140,21 +141,23 @@ export function AppHeader({
 
         {/* Clerk Org Switcher (compact) */}
         <div className="hidden lg:block">
-          <OrganizationSwitcher
-            hidePersonal
-            createOrganizationMode="navigation"
-            createOrganizationUrl="/app/organization"
-            afterCreateOrganizationUrl="/app/organization"
-            afterSelectOrganizationUrl="/app/dashboard"
-            appearance={{
-              elements: {
-                organizationSwitcherTrigger:
-                  "bg-surface border border-border text-foreground hover:bg-surface-hover text-xs font-semibold py-1.5 px-2.5 rounded-xl shadow-2xs",
-                organizationPreviewTextContainer: "text-foreground",
-                organizationSwitcherTriggerIcon: "text-muted-foreground",
-              },
-            }}
-          />
+          <BrowserOnly>
+            <OrganizationSwitcher
+              hidePersonal
+              createOrganizationMode="navigation"
+              createOrganizationUrl="/app/organization"
+              afterCreateOrganizationUrl="/app/organization"
+              afterSelectOrganizationUrl="/app/dashboard"
+              appearance={{
+                elements: {
+                  organizationSwitcherTrigger:
+                    "bg-surface border border-border text-foreground hover:bg-surface-hover text-xs font-semibold py-1.5 px-2.5 rounded-xl shadow-2xs",
+                  organizationPreviewTextContainer: "text-foreground",
+                  organizationSwitcherTriggerIcon: "text-muted-foreground",
+                },
+              }}
+            />
+          </BrowserOnly>
         </div>
 
         {/* Notification Bell */}

@@ -19,6 +19,7 @@ interface CrmMetricsCardsProps {
     avgRating: string;
     npsScore: number;
     csatPercent: number;
+    total: number;
     unresolvedCount: number;
   };
 }
@@ -37,9 +38,10 @@ export function CrmMetricsCards({ metrics, feedbackMetrics }: CrmMetricsCardsPro
   };
 
   const fb = feedbackMetrics || {
-    avgRating: "5.0",
-    npsScore: 100,
-    csatPercent: 100,
+    total: 0,
+    avgRating: "0.0",
+    npsScore: 0,
+    csatPercent: 0,
     unresolvedCount: 0,
   };
 
@@ -78,8 +80,8 @@ export function CrmMetricsCards({ metrics, feedbackMetrics }: CrmMetricsCardsPro
     },
     {
       title: "Guest CSAT & NPS",
-      value: `${fb.csatPercent}% CSAT`,
-      subtext: `+${fb.npsScore} NPS • ★ ${fb.avgRating} / 5.0`,
+      value: fb.total ? `${fb.csatPercent}% CSAT` : "–",
+      subtext: fb.total ? `${fb.npsScore > 0 ? "+" : ""}${fb.npsScore} NPS • ★ ${fb.avgRating} / 5.0` : "No reviews yet",
       icon: MessageSquare,
       color: "text-violet",
       bg: "bg-violet/10",

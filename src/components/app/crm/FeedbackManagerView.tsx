@@ -6,8 +6,6 @@ import {
   MessageSquare,
   AlertTriangle,
   CheckCircle2,
-  ExternalLink,
-  Sparkles,
   ShieldAlert,
   UserCheck,
   RefreshCw,
@@ -46,7 +44,6 @@ export function FeedbackManagerView({
   onRefresh,
   loading,
 }: FeedbackManagerViewProps) {
-  const [googleReviewLink, setGoogleReviewLink] = useState("https://maps.google.com");
   const [selectedComplaint, setSelectedComplaint] = useState<CrmComplaint | null>(null);
   const [resolveNotes, setResolveNotes] = useState("");
   const [assignedStaff, setAssignedStaff] = useState("");
@@ -84,20 +81,22 @@ export function FeedbackManagerView({
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
           <div className="text-[11px] font-bold text-muted-foreground uppercase">Average Guest Rating</div>
           <div className="text-2xl font-black text-warning mt-1 flex items-center gap-1.5">
-            <span>★</span> {metrics.avgRating} <span className="text-xs text-muted-foreground font-normal">/ 5.0</span>
+            <span>★</span> {metrics.total ? metrics.avgRating : "–"} <span className="text-xs text-muted-foreground font-normal">/ 5.0</span>
           </div>
           <p className="text-[11px] text-muted-foreground mt-0.5">{metrics.total} verified diner reviews</p>
         </div>
 
         <div className="rounded-2xl border border-success/30 bg-success/6 p-4 shadow-xs">
           <div className="text-[11px] font-bold text-success uppercase">CSAT Satisfaction</div>
-          <div className="text-2xl font-black text-success mt-1">{metrics.csatPercent}%</div>
+          <div className="text-2xl font-black text-success mt-1">{metrics.total ? `${metrics.csatPercent}%` : "–"}</div>
           <p className="text-[11px] text-success mt-0.5">Rated 4 or 5 stars</p>
         </div>
 
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
           <div className="text-[11px] font-bold text-muted-foreground uppercase">Net Promoter Score</div>
-          <div className="text-2xl font-black text-primary mt-1">+{metrics.npsScore}</div>
+          <div className="text-2xl font-black text-primary mt-1">
+            {metrics.total ? `${metrics.npsScore > 0 ? "+" : ""}${metrics.npsScore}` : "–"}
+          </div>
           <p className="text-[11px] text-muted-foreground mt-0.5">
             {metrics.promoters} Promoters • {metrics.detractors} Detractors
           </p>
@@ -137,43 +136,12 @@ export function FeedbackManagerView({
           </div>
         </div>
 
-        {/* Google Review Booster */}
-        <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs space-y-3.5">
-          <h3 className="text-sm font-black text-foreground flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" /> Google Maps Review Booster
-          </h3>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Guests who give a <b>4 or 5-star rating</b> on digital WhatsApp bills are automatically prompted to copy their review to your Google Maps profile.
+        <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs space-y-2 text-xs leading-relaxed text-muted-foreground">
+          <h3 className="text-sm font-black text-foreground">How guests leave a rating</h3>
+          <p>
+            Every paid digital bill has a <b>Rate your visit</b> button. A guest can rate each bill once.
           </p>
-
-          <div>
-            <Label className="text-xs font-bold text-foreground">Google Maps Review URL</Label>
-            <div className="flex gap-2 mt-1">
-              <Input
-                value={googleReviewLink}
-                onChange={(e) => setGoogleReviewLink(e.target.value)}
-                placeholder="https://maps.google.com/?cid=..."
-                className="bg-surface-secondary border-border text-xs h-9 rounded-xl flex-1 font-medium"
-              />
-              <a
-                href={googleReviewLink}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-xl border border-border bg-surface-elevated px-3 py-2 text-xs font-bold text-foreground hover:bg-surface-hover shadow-2xs flex items-center gap-1"
-              >
-                <ExternalLink className="h-3.5 w-3.5" /> Test
-              </a>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-primary/12 border border-primary/30 text-xs text-primary space-y-1">
-            <div className="font-extrabold flex items-center gap-1.5">
-              <ShieldAlert className="h-4 w-4" /> 100% Private Negative Review Shield
-            </div>
-            <div className="text-[11px] text-foreground">
-              Ratings of 1, 2 or 3 stars are never redirected to Google Maps. They are captured privately on this manager desk for immediate resolution.
-            </div>
-          </div>
+          <p>Google review links are not available yet.</p>
         </div>
       </div>
 
@@ -194,7 +162,7 @@ export function FeedbackManagerView({
         <div className="divide-y divide-border">
           {complaints.length === 0 ? (
             <div className="py-12 text-center text-xs text-muted-foreground">
-              No active customer complaints logged. All recent diners reported positive experiences!
+              No open complaints.
             </div>
           ) : (
             complaints.map((c) => (

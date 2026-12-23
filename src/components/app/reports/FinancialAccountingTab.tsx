@@ -39,13 +39,18 @@ export function FinancialAccountingTab({ data }: FinancialAccountingTabProps) {
 
         <div className="divide-y divide-border text-xs">
           <div className="py-2.5 flex justify-between font-bold text-foreground">
-            <span>1. Gross Sales Revenue</span>
+            <span>1. Sales before tax and discounts</span>
             <span>₹{Math.round(is.grossRevenuePaise / 100).toLocaleString()}</span>
           </div>
 
           <div className="py-2.5 flex justify-between text-warning font-semibold pl-4">
             <span>Less: Customer Discounts & Vouchers</span>
             <span>-₹{Math.round(is.discountsPaise / 100).toLocaleString()}</span>
+          </div>
+
+          <div className="py-2.5 flex justify-between text-destructive font-semibold pl-4">
+            <span>Less: Refunds (before tax)</span>
+            <span>-₹{Math.round(is.refundsPaise / 100).toLocaleString()}</span>
           </div>
 
           <div className="py-2.5 flex justify-between font-black text-success bg-primary/12 px-2 rounded-lg">

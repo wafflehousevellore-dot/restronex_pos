@@ -123,10 +123,26 @@ test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
       await ownerPage.getByRole("button", { name: "TAKEAWAY", exact: true }).first().click();
       await ownerPage.locator(`text="${data.menu.margheritaName}"`).first().click();
 
+      // The QR is shown first; nothing is recorded until staff confirm the money arrived
+      let ordersSent = 0;
+      ownerPage.on("request", (r) => {
+        if (r.url().endsWith("/api/orders") && r.method() === "POST") ordersSent++;
+      });
+      await ownerPage.getByRole("button", { name: /UPI QR \(F10\)/i }).first().click();
+      const upiWindow = ownerPage.getByRole("dialog", { name: "UPI payment" });
+      await expect(upiWindow).toContainText("₹313.95");
+      await expect(upiWindow.locator("svg title", { hasText: "UPI QR for ₹313.95" })).toBeAttached();
+      await expect(upiWindow).toContainText("restronexqa@okicici");
+      await upiWindow.getByRole("button", { name: "Cancel" }).click();
+      await expect(upiWindow).toBeHidden();
+      expect(ordersSent).toBe(0);
+      await ownerPage.keyboard.press("F10");
+      await expect(upiWindow).toBeVisible();
+
       const upiOrderProm = ownerPage.waitForResponse(
         (r) => r.url().includes("/api/orders") && r.request().method() === "POST"
       );
-      await ownerPage.getByRole("button", { name: /UPI QR \(F10\)/i }).first().click();
+      await upiWindow.getByRole("button", { name: "Payment received" }).click();
       const upiOrderRes = await upiOrderProm;
       expect([200, 201]).toContain(upiOrderRes.status());
       const upiOrder = await upiOrderRes.json();

@@ -62,8 +62,6 @@ export function CrmClient() {
   const [campaigns, setCampaigns] = useState<MarketingCampaign[]>([]);
   const [segmentCounts, setSegmentCounts] = useState<Record<string, { total: number; optedIn: number }>>({});
   const [isWhatsAppConnected, setIsWhatsAppConnected] = useState(false);
-  const [whatsAppStatus, setWhatsAppStatus] = useState("NOT_CONFIGURED");
-  const [displayPhoneNumber, setDisplayPhoneNumber] = useState<string | null>(null);
 
   // Modal / Drawer States
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
@@ -138,8 +136,6 @@ export function CrmClient() {
       const res = await apiFetch("/api/customers/campaigns").then((r) => r.json());
       if (res) {
         setIsWhatsAppConnected(Boolean(res.isWhatsAppConnected));
-        setWhatsAppStatus(res.whatsAppStatus || "NOT_CONFIGURED");
-        setDisplayPhoneNumber(res.displayPhoneNumber || null);
         if (res.campaigns) setCampaigns(res.campaigns);
         if (res.segmentCounts) setSegmentCounts(res.segmentCounts);
       }
@@ -283,19 +279,7 @@ export function CrmClient() {
     }).then((r) => r.json());
 
     if (res.error) throw new Error(res.error);
-    showToast("Campaign broadcast created!");
-    await loadCampaigns();
-  };
-
-  const handleDispatchCampaign = async (campaignId: string) => {
-    const res = await apiFetch("/api/customers/campaigns", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "DISPATCH_CAMPAIGN", campaignId }),
-    }).then((r) => r.json());
-
-    if (res.error) throw new Error(res.error);
-    showToast(`Dispatched to ${res.sentCount} opted-in diners!`);
+    showToast("Campaign draft saved");
     await loadCampaigns();
   };
 
@@ -391,10 +375,10 @@ export function CrmClient() {
           metrics={
             feedbackMetrics || {
               total: feedbacks.length,
-              avgRating: "5.0",
-              npsScore: 100,
-              csatPercent: 100,
-              promoters: feedbacks.length,
+              avgRating: "0.0",
+              npsScore: 0,
+              csatPercent: 0,
+              promoters: 0,
               passives: 0,
               detractors: 0,
               starCounts: [],
@@ -409,13 +393,9 @@ export function CrmClient() {
 
       {activeTab === "CAMPAIGNS" && (
         <MarketingCampaignsView
-          isWhatsAppConnected={isWhatsAppConnected}
-          whatsAppStatus={whatsAppStatus}
-          displayPhoneNumber={displayPhoneNumber}
           campaigns={campaigns}
           segmentCounts={segmentCounts}
           onCreateCampaign={handleCreateCampaign}
-          onDispatchCampaign={handleDispatchCampaign}
           loading={loading}
         />
       )}

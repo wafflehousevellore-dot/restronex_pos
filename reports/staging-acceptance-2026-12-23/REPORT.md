@@ -1,6 +1,6 @@
 # Staging acceptance report, 23 December 2026
 
-**Result: owner and staff work. Testing found 17 faults; `6995016`, now on Staging, fixes 1, 2, 4, 9, 12, 13 and 15, all confirmed there. Production: NO-GO.**
+**Result: owner and staff work. `6995016`, now on Staging, fixes faults 1, 2, 4, 9, 12, 13 and 15, all confirmed there. Faults 3, 5 to 8, 10, 11 and 16 to 23 are fixed on this Mac only. Fault 14 is open. Production: NO-GO.**
 
 The tables below describe `6ef5e4a`. For the new version see "Fixes, now on Staging".
 
@@ -60,10 +60,16 @@ Stock steps, the refund limits and the owner, manager and cashier limits were se
 | 15 | The Outlets page leaves out a bill while its order is "in progress" in the kitchen, even if it is paid. Seen on Staging: one ₹175.82 bill moved to that state and outlet sales fell from ₹12,442.06 to ₹12,266.24. Payments stayed right | Yes |
 | 16 | **Offers cannot be used on a bill.** The POS has no box to enter an offer code, so offers a restaurant creates have no effect at billing. Read from the code | Yes |
 | 17 | Every restaurant starts with three active sample offers it did not create (WELCOME100, ROYAL20, COMEBACK15), showing made-up redemption counts | Yes |
+| 18 | **Campaigns say "sent" but nothing is sent.** Pressing Dispatch wrote delivery records and an invented 85% read rate without contacting WhatsApp. Three sample campaigns had made-up figures too | Not checked |
+| 19 | Reprinting from POS when no printer takes the job printed a made-up bill: no tax, always "CASH", averaged prices | Not checked |
+| 20 | A restaurant with no reviews shows "100% CSAT" and 5.0 stars | Not checked |
+| 21 | The page error (React 418) described below | Yes |
+| 22 | **Guests could not leave feedback.** The copied link went to a "demo-table" that does not exist. The guest page never sent the bill's code, so the server refused it, and the page still said "Feedback recorded" | Not checked |
+| 23 | Google review links were never saved, and guests were sent to the general Google Maps page | Not checked |
 
 ## The two questions
 - **Held orders showing zero:** no bills were lost. The automated test had failed to switch user, and was still looking at a restaurant whose held bills had just been paid. Zero was correct there. Holding works on Staging.
-- **POS page error (React 418):** happens when the page header's code arrives after the sign-in service has loaded. Delaying that code gave the error 6 times out of 6; without the delay, 0 out of 5. The page redraws and stays usable. It is older than the redesign. Not fixed; a small fix is known but not tested. A similar error on the Super Admin permissions page was not investigated.
+- **POS page error (React 418):** happens when the page header's code arrives after the sign-in service has loaded. Delaying that code gave the error 6 times out of 6; without the delay, 0 out of 5. The page redraws and stays usable. It is older than the redesign. Fixed on this Mac (fault 21). A similar error on the Super Admin permissions page was not investigated.
 
 ## Blocked
 | Test | What it needs |
@@ -135,8 +141,35 @@ Tests: types, lint, build and 59 of 59 suites passed. The new database checks fa
 - One of them (tables-qr, restaurants kept apart) failed twice more in its setup, when the sign-in service answered slowly, and passed once. It is unreliable and may fail again.
 - The first build crashed on a damaged build cache; a clean build passed.
 
+## Third set: on this Mac only, not on Staging
+| Fault | Now |
+|---|---|
+| 16, 17 | The till takes an offer code. The server works out the amount, checks limits, customer group and points, and counts one use per bill. Sample offers are gone |
+| 3 | Reports take refunds off net sales, profit, and the daily and outlet rows. GST stays as billed |
+| 11 | Bill details show what was refunded and what is left |
+| 10 | The refund box says rupees |
+| 5 | F9 takes cash and F10 opens the UPI window. Pressing twice makes one bill |
+| 6 | UPI shows a QR for the exact amount. The bill is saved only after staff press "Payment received" |
+| 7, 19 | Recent Orders loads today's last 30 orders, and a reprint uses the saved bill |
+| 8 | A table's vegetarian item keeps its green mark |
+| 18 | Campaigns can only be saved as drafts, and the page says so. The server refuses to send and records nothing |
+| 20 | Shows "No reviews yet" |
+| 22 | Paid digital bills have a "Rate your visit" button. Each bill can be rated once, and "recorded" shows only when it was saved. The owner's button copies the last paid bill's link |
+| 23 | The Google promises are removed and the feature is marked as planned |
+| 21 | The old build gives the error on both pages tested; the new one on neither |
+
+Limits to know about:
+- "Payment received" relies on staff checking their UPI app. The till cannot see the bank.
+- The UPI part of a split bill shows no QR.
+- A cancelled or refunded bill does not give an offer use back. A held bill drops its offer and tells the cashier to apply it again.
+- An offer's stored "uses per customer" limit is not enforced; owners cannot see or set it.
+- False delivery records written by old campaigns stay in the database.
+- Real campaign sending needs message templates approved by Meta. The public feature pages still mention campaigns.
+
+Tests on the final version: types and build passed, lint has no errors, 59 of 59 suites passed, and all 97 browser tests (desktop, tablet and phone sizes) passed in one run. Two earlier full runs were stopped: the test sign-in service had reached its 100-user limit, and another project's tests were overloading the Mac. Not tested: real UPI payments, real printers and phones, an online (Razorpay) refund.
+
 ## What still blocks Production
-1. A decision on faults 3, 5 to 8, 10, 11, 14, 16 and 17.
+1. Approval to put the third set on Staging, and a check of it there. A decision on fault 14.
 2. A Production backup restored and checked.
 3. A Razorpay test-mode payment and refund.
 4. Printing, scanner, Android and iPhone checked on real devices.

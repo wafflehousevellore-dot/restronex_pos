@@ -1105,8 +1105,26 @@ async function main() {
             body: JSON.stringify({ action: "DISPATCH_CAMPAIGN", campaignId: campId }),
           })
         );
-        assert.equal(campDispatch.status, 200);
-        assert.equal((await campDispatch.json()).sentCount, 1);
+        // Nothing sends campaign messages yet, so the app must say so and record no message
+        assert.equal(campDispatch.status, 501);
+        assert.match((await campDispatch.json()).error, /No message was sent/);
+        const promoLogs = await adminPool.query(`SELECT count(*) AS n FROM "WhatsAppDeliveryLog" WHERE "templateName" LIKE 'promo_%'`);
+        assert.equal(Number(promoLogs.rows[0].n), 0);
+        const listCampaigns = async () =>
+          (await (await campaignsRoute.GET(new NextRequest("http://localhost/api/customers/campaigns"))).json()).campaigns;
+        assert.deepEqual((await listCampaigns()).map((c: any) => [c.title, c.status]), [["VIP Treat", "DRAFT"]]);
+        // One an older version marked as sent is shown as the draft it was
+        await adminPool.query(
+          `UPDATE "IntegrationConfig" SET "configJson" = $1 WHERE "tenantId" = 'tenant_a' AND provider = 'crm_campaigns_roster'`,
+          [JSON.stringify({ campaigns: [
+            { id: campId, title: "VIP Treat", status: "COMPLETED", sentAt: "2026-12-01T00:00:00Z", deliveredCount: 40, readCount: 34 },
+            { id: "camp-winback", title: "Sample", status: "COMPLETED", deliveredCount: 27, readCount: 22 },
+          ] })]
+        );
+        assert.deepEqual(
+          (await listCampaigns()).map((c: any) => [c.title, c.status, c.deliveredCount, c.readCount, c.sentAt]),
+          [["VIP Treat", "DRAFT", 0, 0, undefined]]
+        );
 
         // SCENARIO 11: Loyalty EARN + foreign order rejection + idempotent EARN
         setClerk("clk_owner_a", "org_a");

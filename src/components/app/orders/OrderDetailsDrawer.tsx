@@ -72,6 +72,7 @@ export function OrderDetailsDrawer({
     order.aggregatorOrderId
   );
 
+  const refundedPaise = (order.payments || []).reduce((sum, p) => sum + (p.refundedPaise || 0), 0);
   const needsPayment = !order.isPaid && !isAggregator && !["CANCELLED", "REJECTED", "DRAFT"].includes(order.status);
 
   const handleTakePayment = async (method: "CASH" | "UPI" | "CARD") => {
@@ -384,6 +385,18 @@ export function OrderDetailsDrawer({
                 <span>Grand Total</span>
                 <span className="text-base text-foreground">{formatINR(order.totalPaise)}</span>
               </div>
+              {refundedPaise > 0 && (
+                <>
+                  <div className="flex items-center justify-between text-destructive">
+                    <span>Refunded</span>
+                    <span className="font-medium">- {formatINR(refundedPaise)}</span>
+                  </div>
+                  <div className="flex items-center justify-between font-bold text-foreground">
+                    <span>Kept after refund</span>
+                    <span>{formatINR(Math.max(0, order.totalPaise - refundedPaise))}</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -395,10 +408,16 @@ export function OrderDetailsDrawer({
               </span>
               <span
                 className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                  order.isPaid ? "bg-success/15 text-success" : "bg-warning/15 text-warning"
+                  order.isPaid && refundedPaise === 0 ? "bg-success/15 text-success" : "bg-warning/15 text-warning"
                 }`}
               >
-                {order.isPaid ? "PAID" : "UNPAID"}
+                {refundedPaise > 0
+                  ? refundedPaise >= order.totalPaise
+                    ? "REFUNDED"
+                    : "PART REFUNDED"
+                  : order.isPaid
+                    ? "PAID"
+                    : "UNPAID"}
               </span>
             </div>
 
@@ -411,6 +430,11 @@ export function OrderDetailsDrawer({
                       {p.reference && (
                         <span className="text-[11px] text-muted-foreground block font-mono">
                           Ref: {p.reference}
+                        </span>
+                      )}
+                      {(p.refundedPaise || 0) > 0 && (
+                        <span className="text-[11px] text-destructive block">
+                          {formatINR(p.refundedPaise || 0)} refunded
                         </span>
                       )}
                     </div>

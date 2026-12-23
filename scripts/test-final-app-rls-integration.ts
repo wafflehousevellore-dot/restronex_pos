@@ -310,6 +310,15 @@ async function main() {
       makeReq("/api/feedback", "POST", { qrToken: "qr_alpha_1", rating: 5, comment: "Great!" })
     );
     assert.equal(r3Qr.status, 200);
+    // A guest rates their own bill with its link: once, and only while the link is valid
+    const rate = (body: any) => feedbackRoute.POST(makeReq("/api/feedback", "POST", body));
+    assert.equal((await rate({ publicToken: "tok_alpha_valid_123" })).status, 400, "a rating must be chosen");
+    assert.equal((await rate({ publicToken: "tok_alpha_valid_123", rating: 9 })).status, 400);
+    assert.equal((await rate({ publicToken: "demo-table", rating: 5 })).status, 403);
+    assert.equal((await rate({ publicToken: "tok_beta_expired_123", rating: 5 })).status, 403);
+    assert.equal((await rate({ publicToken: "tok_alpha_valid_123", orderId: "ord_b1", rating: 5 })).status, 403);
+    assert.equal((await rate({ publicToken: "tok_alpha_valid_123", rating: 4, comment: "Lovely dosa" })).status, 200);
+    assert.equal((await rate({ publicToken: "tok_alpha_valid_123", rating: 1 })).status, 409, "one rating per bill");
     setActor("clk_owner_a", "t_a");
     const r3Cross = await feedbackRoute.GET(makeReq("/api/feedback?tenantId=t_b"));
     assert.equal(r3Cross.status, 403);
@@ -318,6 +327,10 @@ async function main() {
     const d3Own = await r3Own.json();
     assert.ok(d3Own.every((f: any) => f.tenantId === "t_a"));
     assert.ok(!d3Own.some((f: any) => f.comment === "Beta secret feedback"));
+    assert.deepEqual(
+      d3Own.filter((f: any) => f.orderId === "ord_a1").map((f: any) => [f.rating, f.comment, f.outletId]),
+      [[4, "Lovely dosa", "o_a1"]]
+    );
     passed++;
 
     // 4. Invalid and expired invoice tokens

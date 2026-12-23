@@ -7,7 +7,7 @@
 import assert from "assert";
 import fs from "fs";
 import path from "path";
-import { buildTenderMixFromPayments } from "../src/lib/enterprise-reporting";
+import { buildTenderMixFromPayments, sumRefunds } from "../src/lib/enterprise-reporting";
 import { extractMenuItemsFromMenuResponse } from "../src/lib/menu-response";
 
 const root = path.resolve(__dirname, "..");
@@ -25,6 +25,17 @@ console.log("=== Phase 6O R-1 / I-1 regression checks ===");
 // ---------------- R-1: tender mix ----------------
 check("no payments -> empty tender mix (no fabricated split)", () => {
   assert.deepStrictEqual(buildTenderMixFromPayments([]), []);
+});
+
+check("refunds: full amount for the refund total, the before-tax part for net sales", () => {
+  assert.deepStrictEqual(sumRefunds([]), { refundsPaise: 0, beforeTaxPaise: 0 });
+  assert.deepStrictEqual(
+    sumRefunds([
+      { amountPaise: 10500, totalPaise: 21000, taxPaise: 1000 }, // half of a ₹200 + 5% bill
+      { amountPaise: 5000, totalPaise: 20000, taxPaise: 0 },
+    ]),
+    { refundsPaise: 15500, beforeTaxPaise: 15000 }
+  );
 });
 
 check("single CASH ₹153.40 payment -> CASH ₹153.40 (1), 100%", () => {

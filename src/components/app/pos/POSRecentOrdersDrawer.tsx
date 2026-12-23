@@ -25,6 +25,8 @@ export interface POSRecentOrdersDrawerProps {
   open: boolean;
   onClose: () => void;
   orders: RecentPOSOrder[];
+  loading: boolean;
+  error: string | null;
   onReprintBill: (order: RecentPOSOrder) => void;
   onReprintKOT: (order: RecentPOSOrder) => void;
   onRefresh?: () => void;
@@ -34,6 +36,8 @@ export function POSRecentOrdersDrawer({
   open,
   onClose,
   orders,
+  loading,
+  error,
   onReprintBill,
   onReprintKOT,
   onRefresh,
@@ -68,7 +72,7 @@ export function POSRecentOrdersDrawer({
               <FileText className="h-5 w-5 text-primary" />
               <div>
                 <h2 className="text-base font-bold text-foreground">Recent Orders</h2>
-                <div className="text-xs text-muted-foreground">Today&apos;s cashier activity</div>
+                <div className="text-xs text-muted-foreground">Today&apos;s last 30 orders at this outlet</div>
               </div>
             </div>
 
@@ -109,9 +113,13 @@ export function POSRecentOrdersDrawer({
 
           {/* List */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin">
-            {filteredOrders.length === 0 ? (
+            {error ? (
+              <div role="alert" className="py-12 text-center text-xs text-destructive">{error}</div>
+            ) : loading && orders.length === 0 ? (
+              <div className="py-12 text-center text-xs text-muted-foreground">Loading today&apos;s orders...</div>
+            ) : filteredOrders.length === 0 ? (
               <div className="py-12 text-center text-xs text-muted-foreground">
-                No recent orders found matching &quot;{search}&quot;.
+                {search.trim() ? <>No orders match &quot;{search}&quot;.</> : "No orders yet today."}
               </div>
             ) : (
               filteredOrders.map((o) => (

@@ -14,6 +14,7 @@ import {
   FileText,
   MapPin,
   Phone,
+  Star,
 } from "lucide-react";
 import PrintButton from "./PrintButton";
 
@@ -302,6 +303,14 @@ export default async function PublicDigitalInvoicePage({ params }: PageProps) {
             {/* Footer */}
             <div className="text-center pt-4 border-t border-border space-y-1 text-xs text-muted-foreground">
               <p className="font-medium">Thank you for dining with us!</p>
+              {isPaid && (
+                <a
+                  href={`/feedback/${inv.publicToken}`}
+                  className="my-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-5 text-xs font-bold text-primary-foreground hover:bg-primary-hover print:hidden"
+                >
+                  <Star className="h-4 w-4" /> Rate your visit
+                </a>
+              )}
               <p className="text-[10px]">{RECEIPT_POWERED_BY_FOOTER}</p>
             </div>
           </div>

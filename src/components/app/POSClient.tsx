@@ -6,6 +6,7 @@ import {
   calcTaxBreakdown,
   formatINR,
   formatTaxRateLabel,
+  resolveInvoiceTaxBreakdown,
   resolveTenantTaxRates,
   type ResolvedTaxRates,
 } from "@/lib/money";
@@ -56,11 +57,12 @@ import {
   RECEIPT_POWERED_BY_FOOTER,
   resolvePrintableReceiptHeader,
 } from "@/lib/receipt-display";
-import { normalizeValidUpiVpa } from "@/lib/upi";
 import { PhoneHeader, PhoneSelect, phoneIconButton } from "@/components/app/phone/PhoneUI";
 import { POSCategoryNav } from "./pos/POSCategoryNav";
 import { POSProductGrid } from "./pos/POSProductGrid";
 import { POSOfferBox } from "./pos/POSOfferBox";
+import { POSUpiPaymentModal } from "./pos/POSUpiPaymentModal";
+import { useRestaurantTimeZone, useRestaurantToday } from "./RestaurantTimeZone";
 import { POSCustomiseModal } from "./pos/POSCustomiseModal";
 import { POSHoldOrdersModal, HeldOrder } from "./pos/POSHoldOrdersModal";
 import { POSSplitPaymentModal, SplitPaymentResult } from "./pos/POSSplitPaymentModal";
@@ -309,16 +311,9 @@ export default function POSClient({
   const [redeemPoints, setRedeemPoints] = useState(false);
 
   // Payment State
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "CARD" | "SPLIT">("UPI");
   const [splitResult, setSplitResult] = useState<SplitPaymentResult | null>(null);
   const [cashTendered, setCashTendered] = useState<number>(0);
-  const [activeUpiId, setActiveUpiId] = useState(
-    () => normalizeValidUpiVpa(initialPaymentSettings?.upiId) || ""
-  );
-  const [activeMerchantName, setActiveMerchantName] = useState(
-    () => initialPaymentSettings?.merchantName || initialBrandSettings?.restaurantName || ""
-  );
-  const [showUpiFullscreen, setShowUpiFullscreen] = useState(false);
+  const [showUpiModal, setShowUpiModal] = useState(false);
 
   // Offer State. The terms come from the server, which works the discount out again at checkout.
   const [offerCode, setOfferCode] = useState("");
@@ -336,6 +331,10 @@ export default function POSClient({
   const [copiedLink, setCopiedLink] = useState(false);
   const [retryingMessage, setRetryingMessage] = useState<"WHATSAPP" | "SMS" | null>(null);
   const [recentOrders, setRecentOrders] = useState<RecentPOSOrder[]>([]);
+  const [loadingRecent, setLoadingRecent] = useState(false);
+  const [recentError, setRecentError] = useState<string | null>(null);
+  const restaurantToday = useRestaurantToday();
+  const restaurantTimeZone = useRestaurantTimeZone();
   const [msg, setMsg] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
   const [isPrinting, setIsPrinting] = useState(false);
   const [showMobileCartDrawer, setShowMobileCartDrawer] = useState(false);
@@ -403,6 +402,7 @@ export default function POSClient({
   }, [heldScope, tenantId, soleOutletId, items, tables]);
 
   const holdOrderRef = useRef<() => void>(() => {});
+  const payKeyRef = useRef<(key: "F9" | "F10") => void>(() => {});
 
   // Keyboard Shortcuts Handler (attached once on mount)
   useEffect(() => {
@@ -417,12 +417,20 @@ export default function POSClient({
         setShowRecentOrdersDrawer(false);
         setShowShortcutsModal(false);
         setShowClearConfirm(false);
+        setShowUpiModal(false);
         return;
       }
 
       if (e.key === "F1" || (e.key === "/" && !isInput)) {
         e.preventDefault();
         searchInputRef.current?.focus();
+        return;
+      }
+
+      // Not typing keys, so they also work while the cursor is in a box such as the phone number
+      if (e.key === "F9" || e.key === "F10") {
+        e.preventDefault();
+        if (!e.repeat) payKeyRef.current(e.key);
         return;
       }
 
@@ -438,12 +446,6 @@ export default function POSClient({
         } else if (e.key === "F8") {
           e.preventDefault();
           offerInputRef.current?.focus();
-        } else if (e.key === "F9") {
-          e.preventDefault();
-          setPaymentMethod("CASH");
-        } else if (e.key === "F10") {
-          e.preventDefault();
-          setPaymentMethod("UPI");
         } else if (e.key === "?") {
           e.preventDefault();
           setShowShortcutsModal(true);
@@ -552,6 +554,7 @@ export default function POSClient({
               effectiveUnitPricePaise: i.totalPaise / i.quantity,
               totalPaise: i.totalPaise,
               notes: i.notes || undefined,
+              isVeg: items.find((m) => m.id === i.menuItemId)?.isVeg,
             }));
             setCart(loadedCart);
             clearOffer();
@@ -913,25 +916,12 @@ export default function POSClient({
     }
   };
 
-  // Checkout Execution
-  const handleCheckout = async (
-    targetPaymentMethod?: "CASH" | "UPI" | "CARD" | "SPLIT",
-    splitOverride?: SplitPaymentResult
-  ) => {
-    const finalMethod = targetPaymentMethod || paymentMethod;
-    const activeSplit = finalMethod === "SPLIT" ? (splitOverride ?? splitResult) : null;
+  const isTableOrder = Boolean(tableOrder && cart.some((c) => c.cartItemId.startsWith("loaded_")));
 
-    if (cart.length === 0) {
-      setMsg({ type: "error", text: "Cart is empty. Add products to bill." });
-      return;
-    }
-
-    if (orderType === "DINE_IN" && !selectedTable) {
-      setMsg({ type: "error", text: "Please select a dining table for Dine-in orders." });
-      return;
-    }
-
-    const isTableOrder = Boolean(tableOrder && cart.some((c) => c.cartItemId.startsWith("loaded_")));
+  /** Why this bill cannot be paid yet, checked before the customer is asked for money. */
+  const getBillProblem = (): string | null => {
+    if (cart.length === 0) return "Cart is empty. Add products to bill.";
+    if (orderType === "DINE_IN" && !selectedTable) return "Please select a dining table for Dine-in orders.";
     if (
       tableOrder &&
       isTableOrder &&
@@ -940,10 +930,30 @@ export default function POSClient({
         orderType !== "DINE_IN" ||
         selectedTable !== tableOrder.tableId)
     ) {
-      setMsg({
-        type: "error",
-        text: `${tableOrder.orderNumber} is already with the kitchen and must be paid as it was ordered. Clear the bill, choose the table again and take the payment, then bill any extra items separately.`,
-      });
+      return `${tableOrder.orderNumber} is already with the kitchen and must be paid as it was ordered. Clear the bill, choose the table again and take the payment, then bill any extra items separately.`;
+    }
+    return null;
+  };
+
+  const handleUpi = () => {
+    if (postingRef.current) return;
+    const problem = getBillProblem();
+    if (problem) setMsg({ type: "error", text: problem });
+    else setShowUpiModal(true);
+  };
+
+  // Checkout Execution
+  const postingRef = useRef(false);
+  const handleCheckout = async (
+    finalMethod: "CASH" | "UPI" | "CARD" | "SPLIT",
+    splitOverride?: SplitPaymentResult
+  ) => {
+    const activeSplit = finalMethod === "SPLIT" ? (splitOverride ?? splitResult) : null;
+
+    if (postingRef.current) return;
+    const problem = getBillProblem();
+    if (problem) {
+      setMsg({ type: "error", text: problem });
       return;
     }
 
@@ -969,6 +979,7 @@ export default function POSClient({
       return;
     }
 
+    postingRef.current = true;
     setPosting(true);
     setMsg({ type: "info", text: isTableOrder ? "Recording payment..." : "Processing bill & firing KOT..." });
 
@@ -1023,7 +1034,6 @@ export default function POSClient({
 
       if (!res.ok) {
         setMsg({ type: "error", text: data.error || `Checkout failed (${res.status})` });
-        setPosting(false);
         return;
       }
 
@@ -1153,23 +1163,6 @@ export default function POSClient({
         });
       }
 
-      // Add to recent orders feed
-      const newRecent: RecentPOSOrder = {
-        id: data.orderId || `order_${Date.now()}`,
-        orderNumber,
-        invoiceNumber,
-        createdAt: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
-        orderType,
-        tableName: tableObj?.number,
-        customerName: customerName.trim() || undefined,
-        customerPhone: normalizedSubmitPhone,
-        totalPaise: serverTotalPaise,
-        isPaid: true,
-        status: "COMPLETED",
-        items: cart.map((c) => ({ name: c.name, quantity: c.quantity })),
-      };
-      setRecentOrders((prev) => [newRecent, ...prev.slice(0, 19)]);
-
       // Reset cart
       setCart([]);
       setTableOrder(null);
@@ -1185,9 +1178,27 @@ export default function POSClient({
     } catch (err: any) {
       setMsg({ type: "error", text: err.message || "Network error while completing order." });
     } finally {
+      postingRef.current = false;
       setPosting(false);
     }
   };
+
+  useEffect(() => {
+    payKeyRef.current = (key) => {
+      const windowOpen =
+        customiseItem ||
+        showHoldOrdersModal ||
+        showSplitModal ||
+        showRecentOrdersDrawer ||
+        showShortcutsModal ||
+        showClearConfirm ||
+        showReceipt ||
+        showUpiModal;
+      if (windowOpen) return;
+      if (key === "F9") handleCheckout("CASH");
+      else handleUpi();
+    };
+  });
 
   // Manual Print & Reprint Handlers
   const handleManualPrintBill = async () => {
@@ -1317,6 +1328,47 @@ export default function POSClient({
     }
   };
 
+  const loadRecentOrders = async () => {
+    setLoadingRecent(true);
+    setRecentError(null);
+    try {
+      const res = await apiFetch(
+        `/api/orders?outletId=${encodeURIComponent(selectedOutlet)}&startDate=${restaurantToday()}&limit=30`
+      );
+      if (!res.ok) throw new Error();
+      const list: any[] = await res.json();
+      setRecentOrders(
+        list.map((o) => ({
+          id: o.id,
+          orderNumber: o.orderNumber,
+          invoiceNumber: o.invoice?.invoiceNumber,
+          createdAt: new Date(o.createdAt).toLocaleTimeString("en-IN", {
+            hour: "2-digit",
+            minute: "2-digit",
+            timeZone: restaurantTimeZone || undefined,
+          }),
+          orderType: o.type,
+          tableName: o.table?.number,
+          customerName: o.customerName || undefined,
+          customerPhone: o.customerPhone || undefined,
+          totalPaise: o.totalPaise,
+          isPaid: o.isPaid,
+          status: o.status,
+          items: (o.items || []).map((i: any) => ({ name: i.name, quantity: i.quantity })),
+        }))
+      );
+    } catch {
+      setRecentError("Today's orders could not be loaded. Try again.");
+    } finally {
+      setLoadingRecent(false);
+    }
+  };
+
+  const openRecentOrders = () => {
+    setShowRecentOrdersDrawer(true);
+    loadRecentOrders();
+  };
+
   const handleReprintBill = async (o: RecentPOSOrder) => {
     try {
       const res = await fetch("/api/print-jobs", {
@@ -1346,33 +1398,64 @@ export default function POSClient({
       console.warn("[POS Reprint] Direct dispatch fallback:", err);
     }
 
-    // Fallback: Populate activeReceipt and open print
+    // No printer took it: print the saved bill from this browser
+    let saved: any;
+    try {
+      const res = await apiFetch(`/api/orders?orderId=${encodeURIComponent(o.id)}`);
+      if (!res.ok) throw new Error();
+      saved = await res.json();
+      if (!saved?.id) throw new Error();
+    } catch {
+      setMsg({ type: "error", text: `Bill ${o.orderNumber} could not be loaded for printing. Try again.` });
+      return;
+    }
+    const payments: ReceiptData["payments"] = saved.isPaid
+      ? saved.payments
+          .filter((p: any) => ["COMPLETED", "PARTIALLY_REFUNDED", "REFUNDED"].includes(p.status))
+          .map((p: any) => ({ method: p.method, amountPaise: p.amountPaise, status: p.status, reference: p.reference }))
+      : [];
+    const tax = resolveInvoiceTaxBreakdown({
+      taxConfigs: null,
+      taxablePaise: Math.max(0, saved.subtotalPaise - saved.discountPaise),
+      recordedTaxPaise: saved.taxPaise,
+    });
     setActiveReceipt({
-      orderNumber: o.orderNumber,
-      invoiceNumber: o.invoiceNumber || `INV-${o.orderNumber.replace("ORD-", "")}`,
+      orderNumber: saved.orderNumber,
+      invoiceNumber: saved.invoice?.invoiceNumber || `INV-${saved.orderNumber.replace("ORD-", "")}`,
       restaurantName: initialBrandSettings?.restaurantName ?? null,
-      outletName: outlets.find((x) => x.id === selectedOutlet)?.name || "",
+      outletName: saved.outlet?.name || "",
       gstin: initialBrandSettings?.gstin ?? null,
       fssai: initialBrandSettings?.fssai ?? null,
-      date: new Date().toLocaleString("en-IN"),
-      orderType: o.orderType,
-      tableName: o.tableName,
-      customerName: o.customerName,
-      customerPhone: o.customerPhone,
-      paymentMethod: "CASH",
-      items: o.items && o.items.length > 0
-        ? o.items.map((it) => ({
-            name: it.name,
-            quantity: it.quantity,
-            unitPricePaise: Math.round(o.totalPaise / Math.max(1, o.items.length)),
-          }))
-        : [{ name: "Order Items", quantity: 1, unitPricePaise: o.totalPaise }],
-      subtotalPaise: o.totalPaise,
-      discountPaise: 0,
-      cgstPaise: 0,
-      sgstPaise: 0,
-      totalPaise: o.totalPaise,
-      orderId: o.id,
+      date: new Date(saved.createdAt).toLocaleString("en-IN", { timeZone: restaurantTimeZone || undefined }),
+      orderType: saved.type,
+      tableName: saved.table?.number,
+      customerName: saved.customerName || undefined,
+      customerPhone: saved.customerPhone || undefined,
+      paymentMethod: !saved.isPaid ? "UNPAID" : payments!.length > 1 ? "SPLIT" : payments![0]?.method || "PAID",
+      paymentStatus: saved.isPaid ? "PAID" : "UNPAID",
+      payments,
+      paidPaise: saved.isPaid ? saved.totalPaise : 0,
+      balanceDuePaise: saved.isPaid ? 0 : saved.totalPaise,
+      items: saved.items.map((it: any) => ({
+        name: it.name,
+        quantity: it.quantity,
+        unitPricePaise: it.unitPricePaise,
+        modifiers: (it.addons || []).map((a: any) => ({ name: a.optionNameSnapshot, pricePaise: a.pricePaiseSnapshot })),
+      })),
+      subtotalPaise: saved.subtotalPaise,
+      discountPaise: saved.discountPaise,
+      cgstPaise: tax.cgstPaise,
+      sgstPaise: tax.sgstPaise,
+      otherTaxPaise: tax.otherTaxPaise,
+      cgstBps: tax.cgstBps,
+      sgstBps: tax.sgstBps,
+      otherTaxBps: tax.otherTaxBps,
+      totalPaise: saved.totalPaise,
+      orderId: saved.id,
+      publicToken: saved.invoice?.publicToken,
+      digitalInvoiceUrl: saved.invoice?.publicToken
+        ? `${window.location.origin}/invoice/${saved.invoice.publicToken}`
+        : undefined,
       paperWidth: "58mm",
     });
     setShowReceipt(true);
@@ -1512,7 +1595,7 @@ export default function POSClient({
           {/* Recent Orders Drawer Trigger */}
           <button
             type="button"
-            onClick={() => setShowRecentOrdersDrawer(true)}
+            onClick={openRecentOrders}
             className="rounded-xl border border-border bg-surface-elevated hover:bg-surface-hover text-foreground px-3 py-1.5 text-xs font-bold shadow-2xs transition flex items-center gap-1.5"
           >
             <FileText className="h-3.5 w-3.5 text-primary" />
@@ -1714,7 +1797,7 @@ export default function POSClient({
                         <span
                           className={cn(
                             "h-2 w-2 rounded-full shrink-0",
-                            item.isVeg ? "bg-success" : "bg-destructive"
+                            item.isVeg === undefined ? "bg-muted-foreground" : item.isVeg ? "bg-success" : "bg-destructive"
                           )}
                         />
                         <span className="truncate">{item.name}</span>
@@ -1863,7 +1946,7 @@ export default function POSClient({
               <button
                 type="button"
                 disabled={posting || cart.length === 0}
-                onClick={() => handleCheckout("UPI")}
+                onClick={handleUpi}
                 className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-bold min-h-12 text-sm transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <QrCode className="h-4 w-4" />
@@ -2008,7 +2091,7 @@ export default function POSClient({
                             <span
                               className={cn(
                                 "h-2 w-2 rounded-full shrink-0",
-                                item.isVeg ? "bg-success" : "bg-destructive"
+                                item.isVeg === undefined ? "bg-muted-foreground" : item.isVeg ? "bg-success" : "bg-destructive"
                               )}
                             />
                             <span className="truncate">{item.name}</span>
@@ -2120,7 +2203,7 @@ export default function POSClient({
                 <button
                   type="button"
                   disabled={posting || cart.length === 0}
-                  onClick={() => handleCheckout("UPI")}
+                  onClick={handleUpi}
                   className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-bold py-3 text-xs shadow-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <QrCode className="h-4 w-4" />
@@ -2195,11 +2278,26 @@ export default function POSClient({
         }}
       />
 
+      <POSUpiPaymentModal
+        open={showUpiModal}
+        upiId={initialPaymentSettings?.upiId ?? null}
+        merchantName={initialPaymentSettings?.merchantName ?? initialBrandSettings?.restaurantName ?? null}
+        amountPaise={grandTotalPaise}
+        onClose={() => setShowUpiModal(false)}
+        onReceived={() => {
+          setShowUpiModal(false);
+          handleCheckout("UPI");
+        }}
+      />
+
       {/* Recent Orders Drawer */}
       <POSRecentOrdersDrawer
         open={showRecentOrdersDrawer}
         onClose={() => setShowRecentOrdersDrawer(false)}
         orders={recentOrders}
+        loading={loadingRecent}
+        error={recentError}
+        onRefresh={loadRecentOrders}
         onReprintBill={handleReprintBill}
         onReprintKOT={handleReprintKOT}
       />

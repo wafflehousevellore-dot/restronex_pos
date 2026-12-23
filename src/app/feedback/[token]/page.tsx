@@ -1,19 +1,19 @@
 "use client";
 
 import React, { useState, use } from "react";
-import { Star, ExternalLink } from "lucide-react";
+import { Star } from "lucide-react";
 
 export default function GuestOrderFeedbackPage({
   params,
 }: {
-  params: Promise<{ orderId: string }>;
+  params: Promise<{ token: string }>;
 }) {
-  const { orderId } = use(params);
-  const [rating, setRating] = useState(5);
+  const { token } = use(params);
+  const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [googleReviewUrl] = useState("https://maps.google.com");
+  const [error, setError] = useState<string | null>(null);
 
   const RATING_LABELS: Record<number, string> = {
     1: "Terrible 😞",
@@ -26,21 +26,26 @@ export default function GuestOrderFeedbackPage({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
+    setError(null);
 
     try {
-      await fetch("/api/feedback", {
+      const res = await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          orderId,
+          publicToken: token,
           rating,
           comment: comment.trim() || undefined,
-          tenantId: "default",
         }),
       });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        setError(body?.error || "Your feedback was not saved. Please try again.");
+        return;
+      }
       setSubmitted(true);
     } catch {
-      alert("Failed to submit feedback. Please try again.");
+      setError("Your feedback was not saved. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -55,7 +60,7 @@ export default function GuestOrderFeedbackPage({
             🍽️
           </div>
           <h1 className="text-xl font-black text-foreground">How was your dining experience?</h1>
-          <p className="text-xs text-muted-foreground">Order #{orderId.slice(0, 8)} • Your feedback helps us serve you better</p>
+          <p className="text-xs text-muted-foreground">Your feedback helps us serve you better</p>
         </div>
 
         {!submitted ? (
@@ -68,6 +73,8 @@ export default function GuestOrderFeedbackPage({
                     key={star}
                     type="button"
                     onClick={() => setRating(star)}
+                    aria-label={`${star} star${star > 1 ? "s" : ""}`}
+                    aria-pressed={rating === star}
                     className="p-1 transition transform hover:scale-110 active:scale-95 cursor-pointer"
                   >
                     <Star
@@ -80,7 +87,7 @@ export default function GuestOrderFeedbackPage({
                   </button>
                 ))}
               </div>
-              <div className="text-xs font-bold text-primary">{RATING_LABELS[rating]}</div>
+              <div className="text-xs font-bold text-primary">{RATING_LABELS[rating] || "Tap a star to rate"}</div>
             </div>
 
             {/* Written Remarks */}
@@ -93,56 +100,41 @@ export default function GuestOrderFeedbackPage({
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="What did you love most? Any dish recommendations or suggestions for our team?"
                 rows={3}
+                maxLength={1000}
+                aria-label="Tell us more (optional)"
                 className="w-full rounded-2xl border border-border bg-surface-secondary p-3 text-xs text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none transition"
               />
             </div>
 
+            {error && (
+              <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                {error}
+              </p>
+            )}
+
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full rounded-full bg-primary hover:bg-primary-hover text-primary-foreground py-3 text-xs font-bold shadow-xs transition cursor-pointer"
+              disabled={submitting || rating === 0}
+              className="disabled:opacity-60 w-full rounded-full bg-primary hover:bg-primary-hover text-primary-foreground py-3 text-xs font-bold shadow-xs transition cursor-pointer"
             >
               {submitting ? "Submitting..." : "Submit Feedback →"}
             </button>
           </form>
         ) : (
           <div className="text-center space-y-4 pt-2">
-            {rating >= 4 ? (
-              // 4 or 5 Stars: Google Review Booster
-              <div className="space-y-4">
-                <div className="h-12 w-12 rounded-full bg-success/15 text-primary grid place-items-center mx-auto text-2xl font-bold shrink-0">
-                  🎉
-                </div>
-                <div>
-                  <h2 className="text-lg font-black text-foreground">Thank you for the love!</h2>
-                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                    We&apos;re thrilled you enjoyed your meal! Would you take 15 seconds to share your review on Google? It means the world to our team.
-                  </p>
-                </div>
-
-                <a
-                  href={googleReviewUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 w-full rounded-full bg-surface-elevated hover:bg-surface-hover text-foreground py-3 text-xs font-bold shadow-xs transition"
-                >
-                  Post Review on Google Maps <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </div>
-            ) : (
-              // 1, 2, or 3 Stars: Private Manager Resolution
-              <div className="space-y-3">
-                <div className="h-12 w-12 rounded-full bg-warning/15 text-warning grid place-items-center mx-auto text-2xl font-bold shrink-0">
-                  🤝
-                </div>
-                <div>
-                  <h2 className="text-lg font-black text-foreground">Thank you for your honesty</h2>
-                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                    We apologize that your experience wasn&apos;t flawless today. Your remarks have been delivered directly to our restaurant manager to inspect and rectify.
-                  </p>
-                </div>
-              </div>
-            )}
+            <div className="h-12 w-12 rounded-full bg-success/15 text-primary grid place-items-center mx-auto text-2xl font-bold shrink-0">
+              {rating >= 4 ? "🎉" : "🤝"}
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-foreground">
+                {rating >= 4 ? "Thank you for the love!" : "Thank you for your honesty"}
+              </h2>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                {rating >= 4
+                  ? "We're glad you enjoyed your meal. The restaurant can see your rating and remarks."
+                  : "We're sorry your visit wasn't perfect. The restaurant can see your rating and remarks."}
+              </p>
+            </div>
 
             <div className="pt-2">
               <span className="text-[11px] text-muted-foreground font-mono">Feedback recorded ✓</span>

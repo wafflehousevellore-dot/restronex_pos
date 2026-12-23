@@ -3,33 +3,19 @@
 import React, { useState } from "react";
 import {
   Send,
-  MessageSquare,
   AlertTriangle,
-  CheckCircle2,
-  Clock,
   Plus,
-  Users,
-  Gift,
-  Calendar,
   Sparkles,
-  ExternalLink,
-  ShieldAlert,
-  Play,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import Link from "next/link";
 import { MarketingCampaign } from "@/lib/crm-service";
 
 interface MarketingCampaignsViewProps {
-  isWhatsAppConnected: boolean;
-  whatsAppStatus: string;
-  displayPhoneNumber: string | null;
   campaigns: MarketingCampaign[];
   segmentCounts: Record<string, { total: number; optedIn: number }>;
   onCreateCampaign: (campaign: any) => Promise<void>;
-  onDispatchCampaign: (campaignId: string) => Promise<void>;
   loading: boolean;
 }
 
@@ -69,18 +55,12 @@ const CAMPAIGN_PRESETS = [
 ];
 
 export function MarketingCampaignsView({
-  isWhatsAppConnected,
-  whatsAppStatus,
-  displayPhoneNumber,
   campaigns,
   segmentCounts,
   onCreateCampaign,
-  onDispatchCampaign,
   loading,
 }: MarketingCampaignsViewProps) {
   const [modalOpen, setModalOpen] = useState(false);
-  const [dispatchingId, setDispatchingId] = useState<string | null>(null);
-  const [dispatchError, setDispatchError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     title: "",
@@ -113,82 +93,18 @@ export function MarketingCampaignsView({
     setModalOpen(false);
   };
 
-  const handleDispatch = async (campaignId: string) => {
-    setDispatchError(null);
-    if (!isWhatsAppConnected) {
-      setDispatchError(
-        "WhatsApp Business Cloud API is not connected. Connect your Meta WhatsApp account in Settings -> WhatsApp before dispatching broadcasts."
-      );
-      return;
-    }
-
-    try {
-      setDispatchingId(campaignId);
-      await onDispatchCampaign(campaignId);
-    } catch (err: any) {
-      setDispatchError(err?.message || "Failed to dispatch campaign");
-    } finally {
-      setDispatchingId(null);
-    }
-  };
-
   return (
     <div className="space-y-6">
-      {/* WhatsApp Connection Health Banner */}
-      {!isWhatsAppConnected ? (
-        <div className="rounded-2xl border border-warning/30 bg-warning/10 p-4 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning/25 text-warning">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-xs font-black text-warning">
-                Setup Required: WhatsApp Business Cloud API Not Connected
-              </div>
-              <p className="text-[11px] text-warning mt-0.5">
-                Automated promotional marketing campaigns and WhatsApp broadcasts require a connected Meta WhatsApp Business account.
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/app/settings"
-            className="rounded-xl bg-warning/20 hover:bg-warning/85 text-warning-foreground text-xs font-bold px-4 py-2 shrink-0 transition"
-          >
-            Connect WhatsApp API
-          </Link>
+      <div className="flex items-start gap-3 rounded-2xl border border-warning/30 bg-warning/10 p-4 shadow-xs">
+        <AlertTriangle className="h-5 w-5 shrink-0 text-warning" />
+        <div>
+          <div className="text-xs font-black text-warning">Campaigns cannot be sent yet</div>
+          <p className="mt-0.5 text-[11px] text-warning">
+            You can write and save drafts here. No campaign message has been sent to any customer. Bills on WhatsApp are
+            separate and are not affected.
+          </p>
         </div>
-      ) : (
-        <div className="rounded-2xl border border-success/30 bg-success/7 p-4 shadow-xs flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success/25 text-success">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-xs font-black text-success flex items-center gap-1.5">
-                <span>WhatsApp Business Cloud API Connected</span>
-                <span className="rounded-full bg-success/25 px-2 py-0.5 text-[11px] font-bold text-success">
-                  LIVE
-                </span>
-              </div>
-              <p className="text-[11px] text-success mt-0.5">
-                Sender Phone: <b>{displayPhoneNumber || "RestroNex Official Gateway"}</b> • Marketing Broadcasts Ready
-              </p>
-            </div>
-          </div>
-          <div className="text-right text-xs font-bold text-success">
-            {segmentCounts.ALL?.optedIn || 0} Opted-In Diners
-          </div>
-        </div>
-      )}
-
-      {dispatchError && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-xs font-bold text-destructive flex items-center justify-between">
-          <span>{dispatchError}</span>
-          <button onClick={() => setDispatchError(null)} className="text-destructive">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      </div>
 
       {/* Preset Marketing Automations Grid */}
       <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
@@ -196,7 +112,7 @@ export function MarketingCampaignsView({
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" />
             <h3 className="text-sm font-black text-foreground">
-              RestroNex Automated Campaign Recipes
+              Message ideas
             </h3>
           </div>
           <Button
@@ -259,7 +175,7 @@ export function MarketingCampaignsView({
           <div className="flex items-center gap-2">
             <Send className="h-4 w-4 text-primary" />
             <h3 className="text-sm font-black text-foreground">
-              Campaign Broadcast History & Scheduled Dispatches ({campaigns.length})
+              Campaign drafts ({campaigns.length})
             </h3>
           </div>
           <span className="text-[11px] text-muted-foreground font-semibold">
@@ -275,14 +191,12 @@ export function MarketingCampaignsView({
                 <th className="py-3 px-3">Target Segment</th>
                 <th className="py-3 px-3">Status</th>
                 <th className="py-3 px-3">Audience Size</th>
-                <th className="py-3 px-3">Delivered / Read</th>
-                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-foreground">
               {campaigns.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-14 text-center text-xs text-muted-foreground">
+                  <td colSpan={4} className="py-14 text-center text-xs text-muted-foreground">
                     No campaigns created yet. Choose a template above or click Custom Campaign.
                   </td>
                 </tr>
@@ -301,45 +215,12 @@ export function MarketingCampaignsView({
                       </span>
                     </td>
                     <td className="py-3 px-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-black uppercase ${
-                          c.status === "COMPLETED"
-                            ? "bg-success/10 text-success border border-success/30"
-                            : c.status === "SCHEDULED"
-                            ? "bg-info/10 text-info border border-info/30"
-                            : "bg-surface-secondary text-foreground border border-border"
-                        }`}
-                      >
-                        {c.status}
+                      <span className="rounded-full border border-border bg-surface-secondary px-2 py-0.5 text-[11px] font-black uppercase text-foreground">
+                        Draft
                       </span>
                     </td>
                     <td className="py-3 px-3 font-bold text-foreground">
                       {c.targetAudienceCount} diners
-                    </td>
-                    <td className="py-3 px-3">
-                      <div className="font-bold text-success">
-                        {c.deliveredCount} delivered
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {c.readCount} read (~{c.deliveredCount > 0 ? Math.round((c.readCount / c.deliveredCount) * 100) : 0}%)
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      {c.status !== "COMPLETED" ? (
-                        <Button
-                          size="sm"
-                          onClick={() => handleDispatch(c.id)}
-                          disabled={dispatchingId === c.id}
-                          className="h-8 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold gap-1 cursor-pointer"
-                        >
-                          <Play className="h-3 w-3 fill-white" />
-                          {dispatchingId === c.id ? "Sending..." : "Dispatch"}
-                        </Button>
-                      ) : (
-                        <span className="text-[11px] font-semibold text-muted-foreground">
-                          Sent {c.sentAt ? new Date(c.sentAt).toLocaleDateString() : ""}
-                        </span>
-                      )}
                     </td>
                   </tr>
                 ))
@@ -354,7 +235,7 @@ export function MarketingCampaignsView({
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
           <div className="w-full max-w-lg rounded-2xl bg-surface border border-border shadow-xl overflow-hidden max-h-[92vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-border px-6 py-4 bg-surface-secondary">
-              <h3 className="text-sm font-black text-foreground">Composer: WhatsApp Campaign Broadcast</h3>
+              <h3 className="text-sm font-black text-foreground">WhatsApp campaign draft</h3>
               <button
                 onClick={() => setModalOpen(false)}
                 className="rounded-full p-1 text-muted-foreground hover:bg-surface-hover"
@@ -463,7 +344,7 @@ export function MarketingCampaignsView({
                   size="sm"
                   className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold px-5"
                 >
-                  Save Campaign
+                  Save draft
                 </Button>
               </div>
             </form>

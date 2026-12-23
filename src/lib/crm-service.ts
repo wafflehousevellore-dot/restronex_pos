@@ -158,55 +158,18 @@ function realCoupons(coupons: Coupon[] | undefined): Coupon[] {
     .map((c) => (c.usesCounted ? c : { ...c, usedCount: 0 }));
 }
 
-const DEFAULT_CAMPAIGNS: MarketingCampaign[] = [
-  {
-    id: "camp-welcome",
-    title: "First-Timer Welcome & Special Offer",
-    type: "WELCOME",
-    segment: "NEW",
-    channel: "WHATSAPP",
-    status: "COMPLETED",
-    sentAt: new Date(Date.now() - 2 * 86400000).toISOString(),
-    targetAudienceCount: 45,
-    deliveredCount: 43,
-    readCount: 39,
-    failedCount: 2,
-    messageTemplate: "Hi {{name}}! Thank you for dining with us at RestroNex. Use code WELCOME100 on your next visit for flat ₹100 off your meal!",
-    couponCode: "WELCOME100",
-    createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
-  },
-  {
-    id: "camp-winback",
-    title: "We Miss You — 15% Comeback Treat",
-    type: "WINBACK",
-    segment: "AT_RISK",
-    channel: "WHATSAPP",
-    status: "COMPLETED",
-    sentAt: new Date(Date.now() - 6 * 86400000).toISOString(),
-    targetAudienceCount: 28,
-    deliveredCount: 27,
-    readCount: 22,
-    failedCount: 1,
-    messageTemplate: "Hey {{name}}, it has been a while! Treat yourself this week with 15% off using code COMEBACK15. Valid until Sunday!",
-    couponCode: "COMEBACK15",
-    createdAt: new Date(Date.now() - 8 * 86400000).toISOString(),
-  },
-  {
-    id: "camp-bday",
-    title: "Birthday Month Special Celebration",
-    type: "BIRTHDAY",
-    segment: "BIRTHDAY_MONTH",
-    channel: "WHATSAPP",
-    status: "SCHEDULED",
-    scheduledAt: new Date(Date.now() + 2 * 86400000).toISOString(),
-    targetAudienceCount: 14,
-    deliveredCount: 0,
-    readCount: 0,
-    failedCount: 0,
-    messageTemplate: "Happy Birthday Month, {{name}}! 🎉 Celebrate with us and enjoy a complimentary Chef's Dessert & 100 bonus loyalty points on your bill!",
-    createdAt: new Date(Date.now() - 1 * 86400000).toISOString(),
-  },
-];
+/** Campaigns every restaurant used to be shown, with made-up delivery and read figures. */
+const OLD_SAMPLE_CAMPAIGN_IDS = ["camp-welcome", "camp-winback", "camp-bday"];
+
+/**
+ * Campaign messages have never been sent to anyone: "COMPLETED" and its figures were written without
+ * contacting WhatsApp. Show those campaigns as the drafts they are.
+ */
+function realCampaigns(campaigns: MarketingCampaign[] | undefined): MarketingCampaign[] {
+  return (campaigns || [])
+    .filter((c) => !OLD_SAMPLE_CAMPAIGN_IDS.includes(c.id))
+    .map((c) => ({ ...c, status: "DRAFT", sentAt: undefined, deliveredCount: 0, readCount: 0, failedCount: 0 }));
+}
 
 // Helper to retrieve IntegrationConfig JSON safely within a transaction-scoped RLS context
 async function getIntegrationData<T>(
@@ -579,10 +542,10 @@ export async function getCampaigns(
   const data = await getIntegrationData<{ campaigns: MarketingCampaign[] }>(
     tenantId,
     "crm_campaigns_roster",
-    { campaigns: DEFAULT_CAMPAIGNS },
+    { campaigns: [] },
     options
   );
-  return data.campaigns || DEFAULT_CAMPAIGNS;
+  return realCampaigns(data.campaigns);
 }
 
 export async function saveCampaign(

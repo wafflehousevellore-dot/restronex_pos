@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
 
     // 1. Create or schedule campaign
     if (action === "CREATE_CAMPAIGN") {
-      const { title, type, segment, messageTemplate, scheduledAt, couponCode, audienceSize } = body;
+      const { title, type, segment, messageTemplate, couponCode, audienceSize } = body;
 
       if (!title || !messageTemplate) {
         return NextResponse.json({ error: "Title and message template are required." }, { status: 400 });
@@ -158,8 +158,7 @@ export async function POST(req: NextRequest) {
         type: type || "ANNOUNCEMENT",
         segment: segment || "ALL",
         channel: "WHATSAPP",
-        status: scheduledAt ? "SCHEDULED" : "DRAFT",
-        scheduledAt: scheduledAt || undefined,
+        status: "DRAFT",
         targetAudienceCount: Number(audienceSize || 0),
         deliveredCount: 0,
         readCount: 0,
@@ -175,127 +174,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, campaign: saved });
     }
 
-    // 2. Dispatch campaign (DB audit & campaign status strictly under transaction-scoped RLS)
+    // 2. Sending is not built yet: it needs message templates approved by Meta. Never report a send.
     if (action === "DISPATCH_CAMPAIGN") {
-      const { campaignId } = body;
-
-      const dispatchResult = await withRlsTransaction(rlsContext, async (tx) => {
-        const campaigns = await getCampaigns(tenantId, { tx });
-        const campaign = campaigns.find((c) => c.id === campaignId);
-
-        if (!campaign) {
-          return { status: 404 as const, payload: { error: "Campaign not found" } };
-        }
-
-        // Verify WhatsApp Cloud API connection status
-        const waConfig = await resolveWhatsAppConfig(tenantId, undefined, { tx });
-        const isConnected = Boolean(
-          waConfig.enabled && waConfig.status === "CONNECTED" && waConfig.phoneNumberId
-        );
-
-        if (!isConnected) {
-          return {
-            status: 400 as const,
-            payload: {
-              error:
-                "WhatsApp Business API is not connected. Connect your Meta WhatsApp Business account under Settings -> WhatsApp before dispatching promotional campaigns.",
-              setupRequired: true,
-            },
-          };
-        }
-
-        // Filter target customers with strictly marketingOptIn: true sequentially on tx
-        const customers = await tx.customer.findMany({
-          where: { tenantId },
-          select: { id: true, name: true, phone: true, visitCount: true, totalSpentPaise: true },
-        });
-        const consents = await tx.customerConsent.findMany({
-          where: { tenantId, channel: "WHATSAPP", marketingOptIn: true },
-          select: { phone: true },
-        });
-        const metaMap = await getCustomerMetaMap(tenantId, { tx });
-
-        const optedInPhones = new Set(consents.map((c) => c.phone));
-        const currentMonth = Number(getTimeZoneDateString(new Date(), membership.tenant.timeZone).slice(5, 7));
-
-        const targetCustomers = customers.filter((c) => {
-          const norm = normalizeWhatsAppPhone(c.phone);
-          const isOptedIn = optedInPhones.has(norm) || optedInPhones.has(c.phone);
-          if (!isOptedIn) return false;
-
-          if (campaign.segment === "ALL") return true;
-
-          const meta = metaMap[c.id] || metaMap[c.phone] || {};
-          if (campaign.segment === "BIRTHDAY_MONTH") {
-            if (!meta.birthday) return false;
-            const bMonth = parseInt(meta.birthday.split("-")[1], 10);
-            return bMonth === currentMonth;
-          }
-
-          const seg = determineCustomerSegment({
-            visitCount: c.visitCount,
-            totalSpentPaise: c.totalSpentPaise,
-            birthday: meta.birthday,
-          });
-
-          return seg === campaign.segment;
-        });
-
-        if (targetCustomers.length === 0) {
-          return {
-            status: 400 as const,
-            payload: {
-              error:
-                "No customers in the selected segment have opted in for WhatsApp promotional marketing. Cannot dispatch without guest consent.",
-            },
-          };
-        }
-
-        // Batch-create delivery logs inside tx
-        const now = new Date();
-        const campaignSlice = targetCustomers.slice(0, 50);
-        if (campaignSlice.length > 0) {
-          await tx.whatsAppDeliveryLog.createMany({
-            data: campaignSlice.map((c) => ({
-              tenantId,
-              recipientPhone: c.phone.slice(0, 32),
-              templateName: `promo_${campaign.type.toLowerCase()}`,
-              status: "SENT",
-              metadataJson: JSON.stringify({
-                campaignId: campaign.id,
-                campaignTitle: campaign.title,
-                customerName: c.name,
-                couponCode: campaign.couponCode || null,
-              }),
-            })),
-          });
-        }
-
-        const deliveredCount = targetCustomers.length;
-        const readCount = Math.round(deliveredCount * 0.85);
-        const updated: MarketingCampaign = {
-          ...campaign,
-          status: "COMPLETED",
-          sentAt: now.toISOString(),
-          targetAudienceCount: targetCustomers.length,
-          deliveredCount,
-          readCount,
-          failedCount: 0,
-        };
-
-        await saveCampaign(tenantId, updated, { tx });
-
-        return {
-          status: 200 as const,
-          payload: {
-            success: true,
-            sentCount: targetCustomers.length,
-            campaign: updated,
-          },
-        };
-      });
-
-      return NextResponse.json(dispatchResult.payload, { status: dispatchResult.status });
+      return NextResponse.json(
+        { error: "Sending campaigns is not available yet. No message was sent." },
+        { status: 501 }
+      );
     }
 
     return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });

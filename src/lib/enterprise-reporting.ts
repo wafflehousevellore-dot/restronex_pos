@@ -188,6 +188,7 @@ export interface EnterpriseReportingPayload {
     incomeStatement: {
       grossRevenuePaise: number;
       discountsPaise: number;
+      refundsPaise: number;
       netRevenuePaise: number;
       costOfGoodsPaise: number;
       grossMarginPaise: number;
@@ -411,6 +412,21 @@ function resolvePresetDateBounds(
   };
 }
 
+/** Adds refunds up, and works out how much of them was sales rather than tax. */
+export function sumRefunds(refunds: Array<{ amountPaise: number; totalPaise: number; taxPaise: number }>): {
+  refundsPaise: number;
+  beforeTaxPaise: number;
+} {
+  let refundsPaise = 0;
+  let beforeTaxPaise = 0;
+  for (const r of refunds) {
+    refundsPaise += r.amountPaise;
+    beforeTaxPaise +=
+      r.totalPaise > 0 ? Math.round((r.amountPaise * (r.totalPaise - r.taxPaise)) / r.totalPaise) : r.amountPaise;
+  }
+  return { refundsPaise, beforeTaxPaise };
+}
+
 /**
  * Build the tender (payment method) mix from settled Payment rows.
  * Amounts are net of partial refunds; zero-net payments are skipped;
@@ -475,6 +491,8 @@ export async function computeEnterpriseReport(
     customersList,
     loyaltyTxnsList,
     tenderPaymentsList,
+    refundsList,
+    refundedOrdersList,
     recipesList,
   } = await withOptionalRlsTransaction(
     rlsCtx,
@@ -678,6 +696,29 @@ export async function computeEnterpriseReport(
         select: { method: true, amountPaise: true, refundedPaise: true },
       });
 
+      // Refunds paid out in this period. A fully refunded bill is cancelled and already missing from sales.
+      const refundsList = await tx.paymentRefund.findMany({
+        where: {
+          tenantId,
+          status: "PROCESSED",
+          createdAt: { gte: bounds.startDate, lte: bounds.endDate },
+        },
+        select: { orderId: true, amountPaise: true, createdAt: true },
+      });
+      const refundedOrdersList = refundsList.length
+        ? await tx.order.findMany({
+            where: {
+              id: { in: [...new Set(refundsList.map((r) => r.orderId))] },
+              tenantId,
+              status: { not: "CANCELLED" },
+              ...outletScopeFilter,
+              ...(orderType && orderType !== "ALL" ? { type: orderType } : {}),
+              ...(staffId && staffId !== "ALL" ? { createdById: staffId } : {}),
+            },
+            select: { id: true, outletId: true, totalPaise: true, taxPaise: true },
+          })
+        : [];
+
       const recipesList = await tx.recipe.findMany({
         where: { menuItem: { tenantId } },
         include: {
@@ -706,6 +747,8 @@ export async function computeEnterpriseReport(
         customersList,
         loyaltyTxnsList,
         tenderPaymentsList,
+        refundsList,
+        refundedOrdersList,
         recipesList,
       };
     },
@@ -737,8 +780,19 @@ export async function computeEnterpriseReport(
   const cancelledOrdersCount = cancelledOrdersAgg._count.id || 0;
   const cancelledSalesPaise = cancelledOrdersAgg._sum.totalPaise || 0;
 
-  // Net Sales: Subtotal minus Discounts (sales before tax)
-  const netSalesPaise = Math.max(0, subtotalPaise - totalDiscountsPaise);
+  const refundedOrders = new Map(refundedOrdersList.map((o) => [o.id, o]));
+  const refunds = refundsList.flatMap((r) => {
+    const order = refundedOrders.get(r.orderId);
+    if (!order) return [];
+    return [{ ...order, amountPaise: r.amountPaise, refundedAt: r.createdAt }];
+  });
+  const { refundsPaise: totalRefundsPaise, beforeTaxPaise: refundsBeforeTaxPaise } = sumRefunds(refunds);
+
+  // GST stays as billed: a refund here does not issue a credit note
+  const taxableSalesPaise = Math.max(0, subtotalPaise - totalDiscountsPaise);
+  // Net Sales: Subtotal minus Discounts and Refunds, all before tax
+  // Can fall below zero when a quiet period pays back an earlier bill.
+  const netSalesPaise = taxableSalesPaise - refundsBeforeTaxPaise;
   const avgOrderValuePaise = totalOrders > 0 ? Math.round(grossSalesPaise / totalOrders) : 0;
 
   // Previous period comparisons
@@ -905,6 +959,20 @@ export async function computeEnterpriseReport(
         }
       }
     }
+  }
+
+  // Refunds come off the day they were paid out and the outlet that made the sale
+  const emptyBucket = () => ({ orders: 0, grossPaise: 0, netPaise: 0, taxPaise: 0, discountPaise: 0 });
+  const outletRefundsPaise = new Map<string, number>();
+  for (const refund of refunds) {
+    const { beforeTaxPaise } = sumRefunds([refund]);
+    const dayKey = getTimeZoneDateString(refund.refundedAt, timeZone);
+    if (!dayBuckets.has(dayKey)) dayBuckets.set(dayKey, emptyBucket());
+    dayBuckets.get(dayKey)!.netPaise -= beforeTaxPaise;
+    const outletKey = refund.outletId || "DEFAULT";
+    if (!outletBuckets.has(outletKey)) outletBuckets.set(outletKey, emptyBucket());
+    outletBuckets.get(outletKey)!.netPaise -= beforeTaxPaise;
+    outletRefundsPaise.set(outletKey, (outletRefundsPaise.get(outletKey) || 0) + beforeTaxPaise);
   }
 
   // Food cost coverage & profit calculations
@@ -1074,7 +1142,7 @@ export async function computeEnterpriseReport(
   // Outlet Tax Summary
   const outletTaxSummary = outletPerformanceList.map((o) => ({
     outletName: o.name,
-    taxablePaise: o.netSalesPaise,
+    taxablePaise: o.netSalesPaise + (outletRefundsPaise.get(o.id) || 0),
     taxPaise: o.taxPaise,
     cgstPaise: Math.floor(o.taxPaise / 2),
     sgstPaise: Math.ceil(o.taxPaise / 2),
@@ -1150,7 +1218,7 @@ export async function computeEnterpriseReport(
       completedOrders: totalOrders,
       avgOrderValuePaise,
       totalDiscountsPaise,
-      totalRefundsPaise: 0,
+      totalRefundsPaise,
       cancelledOrdersCount,
       cancelledSalesPaise,
       totalTaxPaise,
@@ -1201,8 +1269,9 @@ export async function computeEnterpriseReport(
 
     financialAccounting: {
       incomeStatement: {
-        grossRevenuePaise: grossSalesPaise,
+        grossRevenuePaise: subtotalPaise,
         discountsPaise: totalDiscountsPaise,
+        refundsPaise: refundsBeforeTaxPaise,
         netRevenuePaise: netSalesPaise,
         costOfGoodsPaise: estimatedCogsPaise,
         grossMarginPaise: grossProfitPaise || 0,
@@ -1227,7 +1296,7 @@ export async function computeEnterpriseReport(
       cgstPaise,
       sgstPaise,
       igstPaise,
-      taxableSalesPaise: netSalesPaise,
+      taxableSalesPaise,
       exemptSalesPaise: 0,
       outletTaxSummary,
     },

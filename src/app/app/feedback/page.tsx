@@ -3,24 +3,18 @@
 import { apiFetch } from "@/lib/api";
 import { useEffect, useState, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Star,
   MessageSquare,
   RefreshCw,
-  ExternalLink,
-  Sparkles,
-  Award,
   Copy,
-  Check,
 } from "lucide-react";
 
 export default function FeedbackDashboardPage() {
   const [list, setList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [googleReviewLink, setGoogleReviewLink] = useState("https://maps.google.com");
-  const [copied, setCopied] = useState(false);
+  const [linkMessage, setLinkMessage] = useState<string | null>(null);
 
   const loadFeedback = useCallback(async () => {
     setLoading(true);
@@ -38,12 +32,12 @@ export default function FeedbackDashboardPage() {
 
   // Statistics & NPS calculations
   const total = list.length;
-  const avgRating = total ? (list.reduce((s, f) => s + f.rating, 0) / total).toFixed(1) : "5.0";
+  const avgRating = total ? (list.reduce((s, f) => s + f.rating, 0) / total).toFixed(1) : "–";
 
   const promoters = list.filter((f) => f.rating >= 4).length;
   const _passives = list.filter((f) => f.rating === 3).length;
   const detractors = list.filter((f) => f.rating <= 2).length;
-  const npsScore = total ? Math.round(((promoters - detractors) / total) * 100) : 100;
+  const npsScore = total ? Math.round(((promoters - detractors) / total) * 100) : 0;
 
   const starCounts = [5, 4, 3, 2, 1].map((s) => ({
     stars: s,
@@ -51,11 +45,22 @@ export default function FeedbackDashboardPage() {
     percentage: total ? Math.round((list.filter((f) => f.rating === s).length / total) * 100) : 0,
   }));
 
-  const copyFeedbackLink = () => {
-    const url = typeof window !== "undefined" ? `${window.location.origin}/feedback/demo-table` : "https://restronex.vercel.app/feedback/demo-table";
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyFeedbackLink = async () => {
+    setLinkMessage(null);
+    try {
+      const res = await apiFetch("/api/orders?limit=50");
+      if (!res.ok) throw new Error();
+      const orders: any[] = await res.json();
+      const bill = orders.find((o) => o.isPaid && o.invoice?.publicToken && !o.invoice.tokenRevoked);
+      if (!bill) {
+        setLinkMessage("No paid bill to share yet. Every paid bill gets its own feedback link.");
+        return;
+      }
+      await navigator.clipboard.writeText(`${window.location.origin}/feedback/${bill.invoice.publicToken}`);
+      setLinkMessage(`Copied the feedback link for bill ${bill.orderNumber}. It can be used once, for that bill.`);
+    } catch {
+      setLinkMessage("The link could not be copied. Try again.");
+    }
   };
 
   return (
@@ -63,9 +68,9 @@ export default function FeedbackDashboardPage() {
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-foreground">Guest Feedback & Google Review Booster</h1>
+          <h1 className="text-2xl font-black tracking-tight text-foreground">Guest Feedback</h1>
           <p className="text-sm text-muted-foreground">
-            Automated post-meal feedback routing • 5-Star Google Maps review redirection • Private detractor escalation
+            Ratings and remarks guests leave from their digital bill
           </p>
         </div>
 
@@ -74,8 +79,8 @@ export default function FeedbackDashboardPage() {
             onClick={copyFeedbackLink}
             className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-5 py-2.5 text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
           >
-            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-            {copied ? "Copied Link!" : "Copy Guest Feedback Link"}
+            <Copy className="h-4 w-4" />
+            Copy last bill&apos;s feedback link
           </Button>
 
           <Button
@@ -89,6 +94,12 @@ export default function FeedbackDashboardPage() {
         </div>
       </div>
 
+      {linkMessage && (
+        <p role="status" className="rounded-xl border border-border bg-surface p-3 text-xs text-foreground">
+          {linkMessage}
+        </p>
+      )}
+
       {/* Metrics Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
         <Card className="bg-surface border-border shadow-xs">
@@ -97,14 +108,16 @@ export default function FeedbackDashboardPage() {
             <div className="text-2xl font-black text-warning mt-1 flex items-center gap-1">
               <span>★</span> {avgRating} <span className="text-xs text-muted-foreground font-normal">/ 5.0</span>
             </div>
-            <div className="text-[11px] text-muted-foreground mt-0.5">{total} verified reviews</div>
+            <div className="text-[11px] text-muted-foreground mt-0.5">{total} {total === 1 ? "review" : "reviews"}</div>
           </CardContent>
         </Card>
 
         <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
             <div className="text-[11px] font-bold text-muted-foreground uppercase">Net Promoter Score (NPS)</div>
-            <div className="text-2xl font-black text-primary mt-1">+{npsScore}</div>
+            <div className="text-2xl font-black text-primary mt-1">
+              {total ? `${npsScore > 0 ? "+" : ""}${npsScore}` : "–"}
+            </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">{promoters} promoters • {detractors} detractors</div>
           </CardContent>
         </Card>
@@ -113,7 +126,7 @@ export default function FeedbackDashboardPage() {
           <CardContent className="p-4">
             <div className="text-[11px] font-bold text-muted-foreground uppercase">Positive Sentiment</div>
             <div className="text-2xl font-black text-success mt-1">
-              {total ? Math.round((promoters / total) * 100) : 100}%
+              {total ? `${Math.round((promoters / total) * 100)}%` : "–"}
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">Rated 4 or 5 stars</div>
           </CardContent>
@@ -123,12 +136,12 @@ export default function FeedbackDashboardPage() {
           <CardContent className="p-4">
             <div className="text-[11px] font-bold text-muted-foreground uppercase">Manager Escalations</div>
             <div className="text-2xl font-black text-foreground mt-1">{detractors}</div>
-            <div className="text-[11px] text-muted-foreground mt-0.5">Private complaints handled</div>
+            <div className="text-[11px] text-muted-foreground mt-0.5">Rated 1 or 2 stars</div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Star Distribution & Google Review Booster Card */}
+      {/* Star distribution and how ratings arrive */}
       <div className="grid md:grid-cols-2 gap-4">
         {/* Star Rating Breakdown */}
         <Card className="bg-surface border-border shadow-xs">
@@ -155,47 +168,16 @@ export default function FeedbackDashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Google Review Booster Configuration */}
         <Card className="bg-surface border-border shadow-xs">
           <CardHeader>
-            <CardTitle className="text-foreground text-base flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
-              Google Review Booster Engine
-            </CardTitle>
+            <CardTitle className="text-foreground text-base">How guests leave a rating</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3.5">
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              When diners leave a <b>4 or 5-star rating</b> on their digital bill, RestroNex automatically prompts them to post their glowing review directly to your <b>Google Maps profile</b>.
+          <CardContent className="space-y-2 text-xs leading-relaxed text-muted-foreground">
+            <p>
+              Every paid digital bill has a <b>Rate your visit</b> button. A guest can rate each bill once, and the
+              rating appears on this page.
             </p>
-
-            <div>
-              <Label className="text-xs font-bold text-foreground">Your Restaurant Google Maps Review Link</Label>
-              <div className="flex gap-2 mt-1">
-                <Input
-                  value={googleReviewLink}
-                  onChange={(e) => setGoogleReviewLink(e.target.value)}
-                  placeholder="https://g.page/r/.../review or https://maps.google.com"
-                  className="bg-surface-secondary border-border text-xs h-9 rounded-xl flex-1 text-foreground"
-                />
-                <a
-                  href={googleReviewLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-xl border border-border bg-surface-elevated px-3 py-2 text-xs font-bold text-foreground hover:bg-surface-hover shadow-2xs flex items-center gap-1"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" /> Test Link
-                </a>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-primary/12 border border-primary/30 text-xs text-primary space-y-1">
-              <div className="font-extrabold flex items-center gap-1.5">
-                <Award className="h-4 w-4" /> 100% Negative Review Shield
-              </div>
-              <div className="text-[11px] text-foreground">
-                Any rating below 4 stars is captured privately and never redirected to Google, protecting your restaurant&apos;s public reputation.
-              </div>
-            </div>
+            <p>To ask a guest yourself, send them the link to their bill. Google review links are not available yet.</p>
           </CardContent>
         </Card>
       </div>
@@ -214,7 +196,7 @@ export default function FeedbackDashboardPage() {
         <CardContent className="p-0 divide-y divide-border">
           {list.length === 0 ? (
             <div className="py-12 text-center text-xs text-muted-foreground">
-              No feedback collected yet. Print QR codes on bills or copy the guest feedback link above to start collecting ratings.
+              No feedback yet. Guests can rate their visit from their digital bill.
             </div>
           ) : (
             list.map((f) => (
