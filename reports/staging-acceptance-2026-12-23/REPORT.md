@@ -1,6 +1,6 @@
 # Staging acceptance report, 23 December 2026
 
-**Result: owner and staff work. Testing found 15 faults; `b228266`, now on Staging, fixes 1, 2, 4, 12 and 13, all confirmed there. Production: NO-GO.**
+**Result: owner and staff work. Testing found 17 faults; `6995016`, now on Staging, fixes 1, 2, 4, 9, 12, 13 and 15, all confirmed there. Production: NO-GO.**
 
 The tables below describe `6ef5e4a`. For the new version see "Fixes, now on Staging".
 
@@ -58,6 +58,8 @@ Stock steps, the refund limits and the owner, manager and cashier limits were se
 | 13 | The staff menu shows only Dashboard, Notifications and My Profile. POS, Orders, Kitchen, Tables and Inventory are missing for managers and cashiers, on desktop and phone. Dashboard cards lead to some of them; Orders has no card | Yes |
 | 14 | The kitchen screen says "All Clear" for up to 2 seconds while tickets are still loading | Yes |
 | 15 | The Outlets page leaves out a bill while its order is "in progress" in the kitchen, even if it is paid. Seen on Staging: one ₹175.82 bill moved to that state and outlet sales fell from ₹12,442.06 to ₹12,266.24. Payments stayed right | Yes |
+| 16 | **Offers cannot be used on a bill.** The POS has no box to enter an offer code, so offers a restaurant creates have no effect at billing. Read from the code | Yes |
+| 17 | Every restaurant starts with three active sample offers it did not create (WELCOME100, ROYAL20, COMEBACK15), showing made-up redemption counts | Yes |
 
 ## The two questions
 - **Held orders showing zero:** no bills were lost. The automated test had failed to switch user, and was still looking at a restaurant whose held bills had just been paid. Zero was correct there. Holding works on Staging.
@@ -112,8 +114,16 @@ Who sees takings: owners, Head Office, managers, stock managers and accountants,
 
 Tested on this Mac: 59 of 59 test suites and all 92 browser tests (desktop, tablet and phone sizes) passed, plus types, lint and the build. The new database checks fail on the old code and pass on the new. Some runs first failed: three suites on test setup, and browser tests while the Mac was overloaded and its internet connection kept dropping. All passed when rerun in normal conditions. One of them (expenses, tokens and reservations) needed a 3-minute limit instead of its usual 1 minute, with the same checks. Not tested: an online (Razorpay) refund.
 
-## Fixed on this Mac, not on Staging
-`0e6d2d9` on `fix/staff-access-refunds` fixes faults 9 and 15. Not pushed or deployed. No database, package or settings change.
+## Second set of fixes, now on Staging
+`6995016` (fixes in `0e6d2d9`) was deployed with approval on 23 December, 19:58 IST: `dpl_BCkD5M4J1VF5W8b9xuc1nLvGWtyK`, Dublin. To go back: `dpl_ACKoStmmPXtyTRzoJRVRPuCckiri` (`b228266`). No database, package or settings change. The live site is unchanged.
+
+| Checked on Staging as owner | Result |
+|---|---|
+| Offer for today only, saved by the old version | The server said "expired" before the deployment and accepts it now, without saving it again |
+| Offer for yesterday, for tomorrow, for today | Expired; not yet active; accepted |
+| Offers screen | Shows and reopens with the chosen date. The test offer was deleted |
+| Outlet sales | Was ₹12,266.24 over 29 bills; now ₹12,442.06 over 30, matching the bills and Payments |
+| Pages, signed-out visitors, logs | 16 pages open; 11 private data addresses refuse; no errors or warnings |
 
 | Fault | Now |
 |---|---|
@@ -126,7 +136,7 @@ Tests: types, lint, build and 59 of 59 suites passed. The new database checks fa
 - The first build crashed on a damaged build cache; a clean build passed.
 
 ## What still blocks Production
-1. Faults 9 and 15 approved for Staging and checked there; a decision on faults 3, 5 to 8, 10, 11 and 14.
+1. A decision on faults 3, 5 to 8, 10, 11, 14, 16 and 17.
 2. A Production backup restored and checked.
 3. A Razorpay test-mode payment and refund.
 4. Printing, scanner, Android and iPhone checked on real devices.
