@@ -1,6 +1,6 @@
 # Staging acceptance report, 23 December 2026
 
-**Result: the owner side works, with faults to fix. Staging is not fully accepted, because staff sign-in and staff permissions are not tested. Production: NO-GO.**
+**Result: owner and staff work, with 14 faults. The most serious: a cashier can see all the restaurant's takings. Staging is not accepted until faults 1, 2 and 12 are fixed. Production: NO-GO.**
 
 ## What was tested
 | | |
@@ -10,7 +10,7 @@
 | Version | `6ef5e4a`. All 70 source files that Vercel listed match it; the listing was cut short, so not every file was compared |
 | Production | Unchanged: `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` (`ab7f8b7`) |
 | Go back to | `dpl_Ahwb4obU3Gj3YT9rdHMJb3QxwFx8` (`b720ecd`) |
-| Signed in as | Owner of "Perf Test Kitchen (Staging)" |
+| Signed in as | Owner of "Perf Test Kitchen (Staging)", then a temporary manager and cashier there |
 
 Nothing was deployed, merged or pushed. No other tests were running.
 
@@ -29,10 +29,14 @@ Nothing was deployed, merged or pushed. No other tests were running.
 | Refund | ₹100 part refund recorded; too large and zero refunds refused |
 | Day-end | 25 bills, ₹10,070.19 sales, ₹100 refund, ₹9,687.19 expected. A planned ₹10 shortage shows as -₹10.00 |
 | Owner limits | Super Admin data (403), another restaurant's data (403) and the Super Admin page refused |
+| Manager | Staff dashboard, POS, orders, kitchen, tables, stock and profile open. Can edit a cashier's job title. 8 forbidden actions refused: making themself owner, giving themself refund rights, editing or adding an owner, removing staff, refunding, changing payment settings, adding an outlet. Financial figures and Super Admin data also refused |
+| Cashier | A ₹529.82 cash sale with receipt (`KBJORK`, 9.7 seconds). 14 forbidden actions refused, including refunds, closing the day, stock, GST and menu changes. Kitchen and stock pages say "Access Restricted" |
+| Suspended cashier | Locked out at once: every request refused, sent back to sign in, no takings shown |
+| Staff layout | Dashboard, POS and orders fit a phone for both roles |
 | Layout | 17 signed-in screens at 390 wide: no sideways scrolling or error message. At 1440 wide, 8 were measured the same way and the 5 main ones plus Payments looked at |
 | Server log | No errors or warnings in the last 50 minutes of testing |
 
-Stock steps, the refund limits and the owner limits were sent directly to the server, not clicked through the screens.
+Stock steps, the refund limits and the owner, manager and cashier limits were sent directly to the server, not clicked through the screens.
 
 ## Failed
 | # | Fault | Also in the live version's code? |
@@ -48,6 +52,9 @@ Stock steps, the refund limits and the owner limits were sent directly to the se
 | 9 | Offers start and end at 5:30 am instead of midnight. Read from the code, not tested; **not fixed by `25bead2`** | Yes |
 | 10 | The refund box is labelled "Paise / INR" but takes rupees | Yes |
 | 11 | Bill details do not show that part of the bill was refunded | Yes |
+| 12 | **A cashier can see all takings.** Opening `/app/dashboard` or `/app/payments` shows the day's revenue and every payment, although the server refuses cashiers the reports. They also see "Issue Refund" and "Close today"; using those is refused | Yes |
+| 13 | The staff menu shows only Dashboard, Notifications and My Profile. POS, Orders, Kitchen, Tables and Inventory are missing for managers and cashiers, on desktop and phone. Dashboard cards lead to some of them; Orders has no card | Yes |
+| 14 | The kitchen screen says "All Clear" for up to 2 seconds while tickets are still loading | Yes |
 
 ## The two questions
 - **Held orders showing zero:** no bills were lost. The automated test had failed to switch user, and was still looking at a restaurant whose held bills had just been paid. Zero was correct there. Holding works on Staging.
@@ -56,12 +63,14 @@ Stock steps, the refund limits and the owner limits were sent directly to the se
 ## Blocked
 | Test | What it needs |
 |---|---|
-| Staff sign-in, staff screens and staff permissions | The test restaurant has no staff. The earlier test manager and cashier were deleted. The 22 December checks passed, but on an older version |
 | Razorpay payment and refund | Razorpay test-mode access |
 | Printing, scanner, Android and iPhone | Real devices |
 
 ## Skipped
 - Saving a new GST rate: the test browser cannot answer "are you sure?". Cancelling correctly left it at 18%.
+- Typing an email and code into the staff sign-in form. The test staff signed in with one-time links. Opening such a link on the staff sign-in page itself did not sign them in; it worked on the standard page.
+- Deleting a stock item as manager: the request was rejected for a missing detail, so the permission itself was not reached. The cashier was refused.
+- Kitchen staff, waiter, stock manager and accountant roles, and email invitations.
 - Signing in as owner on this version: the browser was already signed in.
 - Signed-in tablet layout, Safari and Firefox.
 - Email sign-up; WhatsApp or SMS bills; selling after midnight on Staging; cancelling an order; a full refund.
@@ -71,9 +80,9 @@ Stock steps, the refund limits and the owner limits were sent directly to the se
 **Ready for Staging; not deployed.** It is built directly on the deployed version, and only two report files separate them. It has no database, setting or package changes. All 59 script suites, type check, lint and build passed. The full browser run passed 31 of 33; the two failures are the held-orders and page-error cases above, and both passed 3 out of 3 when rerun. It fixes fault 4 only.
 
 ## What still blocks Production
-1. Staff sign-in and permissions tested on this version.
+1. Fault 12 fixed and tested, so staff cannot see the restaurant's takings.
 2. Faults 1 and 2 fixed and tested. Owners would see wrong money totals after any part refund.
-3. A decision on faults 3 to 11. The offer dates (9) should be fixed before any restaurant runs offers.
+3. A decision on faults 3 to 11, 13 and 14. The staff menu (13) should be fixed before staff use it. The offer dates (9) should be fixed before any restaurant runs offers.
 4. `25bead2` approved, deployed to Staging and checked.
 5. A Production backup restored and checked.
 6. A Razorpay test-mode payment and refund.
@@ -84,7 +93,7 @@ Stock steps, the refund limits and the owner limits were sent directly to the se
 Until then: do not change any restaurant's GST rate on the live site, which also still prints the wrong time on receipts. Clerk sign-in on Staging uses development keys, so Production sign-in needs its own check.
 
 ## Left on Staging
-Five new paid test bills (`5H6ZTY`, `HZYFJ5`, `YB6BBN`, `JVLSJ5`, `F9R2`), one ₹100 refund, a closed day for 23 December, test stock entries, one queued kitchen reprint and about 25 open kitchen tickets. Stock is back where it started and the test recipe is removed.
+Six new paid test bills (`5H6ZTY`, `HZYFJ5`, `YB6BBN`, `JVLSJ5`, `F9R2`, `KBJORK`; the last was made after the day was closed), one ₹100 refund, a closed day for 23 December, test stock entries, one queued kitchen reprint and 29 open kitchen tickets. Both test staff were removed from the restaurant and their sign-ins deleted; their names stay in the history. Stock is back where it started and the test recipe is removed.
 
 ## Screenshots
-In [screenshots](screenshots/): sign-in pages, dashboard, POS, orders, inventory and settings (desktop and phone), plus receipt, kitchen, refund, day-end, reports and QR ordering.
+In [screenshots](screenshots/): sign-in pages, dashboard, POS, orders, inventory and settings (desktop and phone), plus receipt, kitchen, refund, day-end, reports, QR ordering and the staff screens.
