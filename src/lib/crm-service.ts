@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { getOfferPeriod } from "@/lib/timezone";
 import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
 export interface CrmRlsOptions {
@@ -44,8 +45,8 @@ export interface Coupon {
   discountValue: number; // ₹100 or 15%
   minOrderValuePaise: number;
   maxDiscountPaise: number;
-  validFrom: string; // ISO
-  validUntil: string; // ISO
+  validFrom: string; // YYYY-MM-DD at the restaurant (older offers: ISO)
+  validUntil: string; // last day the offer works, same form
   usageLimitTotal: number;
   usageLimitPerCustomer: number;
   usedCount: number;
@@ -351,7 +352,7 @@ export async function validateCouponEligibility(
   orderSubtotalPaise: number,
   customerPhone?: string,
   outletId?: string,
-  options?: CrmRlsOptions
+  options?: CrmRlsOptions & { timeZone?: string | null }
 ): Promise<{
   valid: boolean;
   discountPaise: number;
@@ -371,11 +372,12 @@ export async function validateCouponEligibility(
   }
 
   const now = new Date();
-  if (coupon.validFrom && new Date(coupon.validFrom) > now) {
+  const period = getOfferPeriod(coupon.validFrom, coupon.validUntil, options?.timeZone);
+  if (period.start && period.start > now) {
     return { valid: false, discountPaise: 0, error: `Coupon "${cleanCode}" is not yet active.` };
   }
 
-  if (coupon.validUntil && new Date(coupon.validUntil) < now) {
+  if (period.end && period.end < now) {
     return { valid: false, discountPaise: 0, error: `Coupon "${cleanCode}" has expired.` };
   }
 

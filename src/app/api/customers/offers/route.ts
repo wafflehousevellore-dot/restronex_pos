@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
           Number(orderSubtotalPaise || 0),
           customerPhone,
           outletId ? String(outletId) : undefined,
-          { tx }
+          { tx, timeZone: membership.tenant.timeZone }
         );
 
         return NextResponse.json(result);

@@ -17,6 +17,11 @@ export function RestaurantTimeZoneProvider({
   );
 }
 
+/** The restaurant's timezone, for screens that turn a stored moment into its calendar day. */
+export function useRestaurantTimeZone(): string | null {
+  return useContext(RestaurantTimeZoneContext);
+}
+
 /**
  * Returns a function giving today's date at the restaurant as YYYY-MM-DD, optionally moved by
  * whole days. The server and the browser agree on it, whatever clock either one runs on.

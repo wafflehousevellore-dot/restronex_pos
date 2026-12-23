@@ -168,3 +168,38 @@ export function parseFilterEnd(value: string, timeZone?: string | null): Date {
   const day = DATE_ONLY.test(value.trim()) ? value : getTimeZoneDateString(parsed, timeZone);
   return getTimeZoneDayBoundsUtc(day, timeZone).endOfDay;
 }
+
+/**
+ * The calendar day an offer date stands for. Offers saved before plain dates were stored hold the
+ * chosen day as midnight UTC, so that form gives back the day that was picked.
+ */
+export function getOfferDay(value: string, timeZone?: string | null): string {
+  const text = value.trim();
+  if (DATE_ONLY.test(text)) return text;
+  if (/^\d{4}-\d{2}-\d{2}T00:00:00(\.0+)?Z$/.test(text)) return text.slice(0, 10);
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime()) ? "" : getTimeZoneDateString(parsed, timeZone);
+}
+
+/**
+ * First and last moment of an offer. Both chosen days count in full at the restaurant; a value
+ * with a time of day is used exactly.
+ */
+export function getOfferPeriod(
+  validFrom: string | null | undefined,
+  validUntil: string | null | undefined,
+  timeZone?: string | null
+): { start: Date | null; end: Date | null } {
+  const isDay = (value: string) => DATE_ONLY.test(value.trim()) || /T00:00:00(\.0+)?Z$/.test(value.trim());
+  const start = !validFrom
+    ? null
+    : isDay(validFrom)
+      ? parseFilterStart(getOfferDay(validFrom, timeZone), timeZone)
+      : new Date(validFrom);
+  const end = !validUntil
+    ? null
+    : isDay(validUntil)
+      ? parseFilterEnd(getOfferDay(validUntil, timeZone), timeZone)
+      : new Date(validUntil);
+  return { start, end };
+}

@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
           where: {
             tenantId: tenantId!,
             outletId: { in: allowedOutlets },
-            status: { in: ["COMPLETED", "BILLED", "SERVED", "OPEN"] },
+            status: { not: "CANCELLED" }, // the same rule as Reports and the dashboard
           },
           _count: { id: true },
           _sum: { totalPaise: true },
@@ -113,7 +113,7 @@ export async function GET(req: NextRequest) {
             where: {
               tenantId: m.tenantId,
               outletId: { in: allowed },
-              status: { in: ["COMPLETED", "BILLED", "SERVED", "OPEN"] },
+              status: { not: "CANCELLED" }, // the same rule as Reports and the dashboard
             },
             _count: { id: true },
             _sum: { totalPaise: true },

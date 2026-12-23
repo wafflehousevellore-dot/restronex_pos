@@ -1,6 +1,7 @@
 "use client";
 
-import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
+import { useRestaurantTimeZone, useRestaurantToday } from "@/components/app/RestaurantTimeZone";
+import { getOfferDay } from "@/lib/timezone";
 import React, { useState } from "react";
 import {
   Ticket,
@@ -43,6 +44,7 @@ export function OffersMembershipView({
   outlets = [],
 }: OffersMembershipViewProps) {
   const restaurantToday = useRestaurantToday();
+  const timeZone = useRestaurantTimeZone();
   // Coupon Modal State
   const [couponModalOpen, setCouponModalOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
@@ -95,8 +97,8 @@ export function OffersMembershipView({
       discountValue: c.discountValue,
       minOrderValuePaise: c.minOrderValuePaise,
       maxDiscountPaise: c.maxDiscountPaise,
-      validFrom: c.validFrom ? new Date(c.validFrom).toISOString().slice(0, 10) : "",
-      validUntil: c.validUntil ? new Date(c.validUntil).toISOString().slice(0, 10) : "",
+      validFrom: c.validFrom ? getOfferDay(c.validFrom, timeZone) : "",
+      validUntil: c.validUntil ? getOfferDay(c.validUntil, timeZone) : "",
       usageLimitTotal: c.usageLimitTotal,
       applicableSegments: c.applicableSegments || ["ALL"],
       outletIds: c.outletIds || [],
@@ -116,8 +118,8 @@ export function OffersMembershipView({
       discountValue: Number(couponForm.discountValue),
       minOrderValuePaise: Number(couponForm.minOrderValuePaise),
       maxDiscountPaise: Number(couponForm.maxDiscountPaise),
-      validFrom: new Date(couponForm.validFrom).toISOString(),
-      validUntil: new Date(couponForm.validUntil).toISOString(),
+      validFrom: couponForm.validFrom,
+      validUntil: couponForm.validUntil,
       usageLimitTotal: Number(couponForm.usageLimitTotal),
       applicableSegments: couponForm.applicableSegments,
       outletIds: couponForm.outletIds,
@@ -315,7 +317,7 @@ export function OffersMembershipView({
                   <div className="flex justify-between">
                     <span>Expires:</span>
                     <span className="font-bold text-foreground">
-                      {new Date(c.validUntil).toLocaleDateString()}
+                      {new Date(getOfferDay(c.validUntil, timeZone)).toLocaleDateString(undefined, { timeZone: "UTC" })}
                     </span>
                   </div>
                 </div>

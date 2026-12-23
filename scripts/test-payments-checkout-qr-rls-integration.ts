@@ -1377,6 +1377,25 @@ async function main() {
         setAuth("clk_owner_a", "org_a");
       }
     });
+    await check("outlet sales keep a bill at every kitchen stage and drop it only when cancelled", async () => {
+      const sales = async () => {
+        const a = (await (await get(outletsGET, "/api/outlets")).json()).analytics;
+        return [a.totalRevenuePaise, a.totalOrders];
+      };
+      const [o] = await q(`SELECT id, status, "totalPaise" AS total FROM "Order" WHERE "outletId" = 'outlet_a1' AND "isPaid" AND status = 'BILLED' AND "totalPaise" > 0 LIMIT 1`);
+      const [sum, count] = await sales();
+      const setStatus = (s: string) => q(`UPDATE "Order" SET status = $1 WHERE id = $2`, [s, o.id]);
+      try {
+        for (const s of ["PLACED", "ACCEPTED", "IN_PROGRESS", "PREPARING", "READY", "SERVED", "COMPLETED"]) {
+          await setStatus(s);
+          assert.deepEqual(await sales(), [sum, count], s);
+        }
+        await setStatus("CANCELLED");
+        assert.deepEqual(await sales(), [sum - o.total, count - 1]);
+      } finally {
+        await setStatus(o.status);
+      }
+    });
     await check("the tax file shows the rate charged; the stock file lists every item", async () => {
       const gst = await (await get(exportGET, "/api/reports/export?type=gst_tax&outletId=outlet_a1")).text();
       const [row] = await q(`SELECT ROUND(100.0 * SUM("taxPaise") / SUM("subtotalPaise" - "discountPaise"), 1)::text AS rate FROM "Order" WHERE "outletId" = 'outlet_a1' AND status <> 'CANCELLED'`);

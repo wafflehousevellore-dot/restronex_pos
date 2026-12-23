@@ -30,6 +30,7 @@ import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { NextRequest } from "next/server";
+import { addDaysToDateString, getOfferPeriod, getTimeZoneDateString } from "../src/lib/timezone";
 
 const PORT = 55434;
 const PG_BIN = "/opt/homebrew/bin";
@@ -1034,6 +1035,43 @@ async function main() {
           })
         );
         assert.equal((await couponValid.json()).valid, true);
+
+        // Both chosen days of an offer count in full, by the restaurant's clock (India here)
+        const offersCall = async (body: object) => {
+          const res = await offersRoute.POST(
+            new NextRequest("http://localhost/api/customers/offers", { method: "POST", body: JSON.stringify(body) })
+          );
+          assert.equal(res.status, 200);
+          return res.json();
+        };
+        const day = (n: number) => addDaysToDateString(getTimeZoneDateString(new Date(), "Asia/Kolkata"), n);
+        const asSavedBefore = (d: string) => new Date(d).toISOString();
+        const offerError = async (validFrom: string, validUntil: string) => {
+          const { coupon } = await offersCall({
+            action: "SAVE_COUPON",
+            coupon: { id: "c-days", code: "DAYS10", title: "Days", discountType: "PERCENT", discountValue: 10, validFrom, validUntil },
+          });
+          assert.deepEqual([coupon.validFrom, coupon.validUntil], [validFrom, validUntil]);
+          const r = await offersCall({ action: "VALIDATE_COUPON", code: "DAYS10", orderSubtotalPaise: 100000, outletId: "outlet_a1" });
+          return r.valid ? null : r.error;
+        };
+        for (const form of [(d: string) => d, asSavedBefore]) {
+          assert.equal(await offerError(form(day(0)), form(day(0))), null, "a one-day offer works all of today");
+          assert.match(await offerError(form(day(-2)), form(day(-1))), /expired/);
+          assert.match(await offerError(form(day(1)), form(day(2))), /not yet active/);
+        }
+        await offersCall({ action: "DELETE_COUPON", couponId: "c-days" });
+
+        const period = (from: string, until: string, tz: string) => {
+          const p = getOfferPeriod(from, until, tz);
+          return [p.start?.toISOString(), p.end?.toISOString()];
+        };
+        const india = ["2026-12-23T18:30:00.000Z", "2026-12-25T18:29:59.999Z"];
+        assert.deepEqual(period("2026-12-24", "2026-12-25", "Asia/Kolkata"), india);
+        assert.deepEqual(period("2026-12-24T00:00:00.000Z", "2026-12-25T00:00:00.000Z", "Asia/Kolkata"), india);
+        assert.deepEqual(period("2026-12-24", "2026-12-25", "America/New_York"), ["2026-12-24T05:00:00.000Z", "2026-12-26T04:59:59.999Z"]);
+        const exact = ["2026-12-24T10:15:00.000Z", "2026-12-24T12:45:30.000Z"];
+        assert.deepEqual(period(exact[0], exact[1], "Asia/Kolkata"), exact);
 
         const campCreate = await campaignsRoute.POST(
           new NextRequest("http://localhost/api/customers/campaigns", {
