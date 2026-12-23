@@ -112,8 +112,21 @@ Who sees takings: owners, Head Office, managers, stock managers and accountants,
 
 Tested on this Mac: 59 of 59 test suites and all 92 browser tests (desktop, tablet and phone sizes) passed, plus types, lint and the build. The new database checks fail on the old code and pass on the new. Some runs first failed: three suites on test setup, and browser tests while the Mac was overloaded and its internet connection kept dropping. All passed when rerun in normal conditions. One of them (expenses, tokens and reservations) needed a 3-minute limit instead of its usual 1 minute, with the same checks. Not tested: an online (Razorpay) refund.
 
+## Fixed on this Mac, not on Staging
+`0e6d2d9` on `fix/staff-access-refunds` fixes faults 9 and 15. Not pushed or deployed. No database, package or settings change.
+
+| Fault | Now |
+|---|---|
+| 9 | It was worse than listed: an offer stopped at 5:30 am **on its last day**, so it lost most of that day. Both chosen days now count in full, by the restaurant's clock. Offers saved earlier are corrected when read |
+| 15 | Outlet sales count every bill that is not cancelled, as Reports and the dashboard do |
+
+Tests: types, lint, build and 59 of 59 suites passed. The new database checks fail on the old code and pass on the new. All 93 browser tests passed, but not in one run:
+- 29 first failed because the test sign-in service was full (100 users). All 29 passed after removing 12 of our own test accounts.
+- One of them (tables-qr, restaurants kept apart) failed twice more in its setup, when the sign-in service answered slowly, and passed once. It is unreliable and may fail again.
+- The first build crashed on a damaged build cache; a clean build passed.
+
 ## What still blocks Production
-1. A decision on faults 3, 5 to 11, 14 and 15. The offer dates (9) should be fixed before any restaurant runs offers.
+1. Faults 9 and 15 approved for Staging and checked there; a decision on faults 3, 5 to 8, 10, 11 and 14.
 2. A Production backup restored and checked.
 3. A Razorpay test-mode payment and refund.
 4. Printing, scanner, Android and iPhone checked on real devices.
