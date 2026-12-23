@@ -1,6 +1,6 @@
 # Staging acceptance report, 23 December 2026
 
-**Result: owner and staff work. `6995016`, now on Staging, fixes faults 1, 2, 4, 9, 12, 13 and 15, all confirmed there. Faults 3, 5 to 8, 10, 11 and 16 to 23 are fixed on this Mac only. Fault 14 is open. Production: NO-GO.**
+**Result: owner and staff work. `1aa97db`, now on Staging, fixes every fault below except 14. Production: NO-GO.**
 
 The tables below describe `6ef5e4a`. For the new version see "Fixes, now on Staging".
 
@@ -141,7 +141,23 @@ Tests: types, lint, build and 59 of 59 suites passed. The new database checks fa
 - One of them (tables-qr, restaurants kept apart) failed twice more in its setup, when the sign-in service answered slowly, and passed once. It is unreliable and may fail again.
 - The first build crashed on a damaged build cache; a clean build passed.
 
-## Third set: on this Mac only, not on Staging
+## Third set, now on Staging
+`1aa97db` was deployed with approval on 23 December, 22:57 IST: `dpl_4Shqpke9NG4Q2dh9XuBx5vcevc2b`, Dublin. To go back: `dpl_BCkD5M4J1VF5W8b9xuc1nLvGWtyK` (`6995016`). No database, package or settings change. The live site is unchanged.
+
+| Checked on Staging as owner, on a phone-size screen | Result |
+|---|---|
+| Reports | ₹12,442 gross, ₹100 refunded, ₹10,525 net; the two days add up to it |
+| Offer | A temporary ₹50 offer made a ₹99 item ₹57.82 with tax, and counted one use. Offer deleted. No sample offers left |
+| F10 and Escape | Opens the UPI window and closes it without making a bill. No UPI ID is saved there, so it says no QR can be shown |
+| F9 | Took the cash and made bill `A2F1V6` in about 11 seconds |
+| Recent Orders after a reload | Lists the new bill and 26 others from today; took about 6 seconds |
+| Guest rating | The bill has the "Rate your visit" button. One rating saved and shown to the owner; a second was refused |
+| Campaigns | Sending is refused with "No message was sent" |
+| Signed out | 12 private data addresses refuse (401); owner pages send you to sign in |
+| Server logs | No errors or warnings |
+
+Checked only on this Mac, not on Staging: the QR picture itself, reprints without a printer, the vegetarian mark, refund details on a bill, and the page error. The rating and the campaign request were sent directly to the server, not clicked.
+
 | Fault | Now |
 |---|---|
 | 16, 17 | The till takes an offer code. The server works out the amount, checks limits, customer group and points, and counts one use per bill. Sample offers are gone |
@@ -169,7 +185,7 @@ Limits to know about:
 Tests on the final version: types and build passed, lint has no errors, 59 of 59 suites passed, and all 97 browser tests (desktop, tablet and phone sizes) passed in one run. Two earlier full runs were stopped: the test sign-in service had reached its 100-user limit, and another project's tests were overloading the Mac. Not tested: real UPI payments, real printers and phones, an online (Razorpay) refund.
 
 ## What still blocks Production
-1. Approval to put the third set on Staging, and a check of it there. A decision on fault 14.
+1. A decision on fault 14.
 2. A Production backup restored and checked.
 3. A Razorpay test-mode payment and refund.
 4. Printing, scanner, Android and iPhone checked on real devices.
@@ -179,7 +195,7 @@ Tests on the final version: types and build passed, lint has no errors, 59 of 59
 Until then: do not change any restaurant's GST rate on the live site, which also still prints the wrong time on receipts. Clerk sign-in on Staging uses development keys, so Production sign-in needs its own check.
 
 ## Left on Staging
-Six new paid test bills (`5H6ZTY`, `HZYFJ5`, `YB6BBN`, `JVLSJ5`, `F9R2`, `KBJORK`; the last was made after the day was closed), one ₹100 refund, a closed day for 23 December, test stock entries, one queued kitchen reprint and 29 open kitchen tickets. Both test staff were removed from the restaurant and their sign-ins deleted; their names stay in the history. Stock is back where it started and the test recipe is removed.
+Seven new paid test bills (`5H6ZTY`, `HZYFJ5`, `YB6BBN`, `JVLSJ5`, `F9R2`, `KBJORK`, `A2F1V6`; the last two were made after the day was closed), one 5-star test rating, one ₹100 refund, a closed day for 23 December, test stock entries, one queued kitchen reprint and 29 open kitchen tickets. Both test staff were removed from the restaurant and their sign-ins deleted; their names stay in the history. Stock is back where it started and the test recipe is removed.
 
 ## Screenshots
 In [screenshots](screenshots/): sign-in pages, dashboard, POS, orders, inventory and settings (desktop and phone), plus receipt, kitchen, refund, day-end, reports, QR ordering and the staff screens.
