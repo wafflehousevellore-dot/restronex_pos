@@ -120,6 +120,26 @@ test.describe("H. Staff Invitations, Portal Login, Outlet Isolation & RBAC", () 
         await gotoAppIdle(cashierPage, "/staff/dashboard");
         await expect(cashierPage.locator("body")).toContainText("CASHIER WORKSPACE");
 
+        // The menu offers the cashier's own work screens and nothing else, on desktop and phone
+        const menu = cashierPage.locator("header nav").first();
+        for (const label of ["POS Billing", "Live Orders", "Tables & Floor"]) {
+          await expect(menu.getByRole("link", { name: label })).toBeVisible();
+        }
+        for (const label of ["Kitchen (KDS)", "Inventory"]) {
+          await expect(menu.getByRole("link", { name: label })).toHaveCount(0);
+        }
+        await cashierPage.setViewportSize({ width: 375, height: 812 });
+        await expect(cashierPage.locator('nav a[href="/staff/pos"]:visible')).toHaveCount(1);
+        await expect(cashierPage.locator('nav a[href="/staff/orders"]:visible')).toHaveCount(1);
+        await cashierPage.setViewportSize({ width: 1440, height: 900 });
+
+        // The owner's sales pages send the cashier back without showing any figures
+        for (const page of ["/app/dashboard", "/app/payments"]) {
+          await cashierPage.goto(page);
+          await cashierPage.waitForURL(/\/staff\/dashboard/, { timeout: 20_000 });
+          await expect(cashierPage.locator("body")).not.toContainText(/Net Revenue|Period Revenue/i);
+        }
+
         // RBAC Negative Checks (Cashier MUST get 403 on owner/platform endpoints)
         const rbacStatuses = await cashierPage.evaluate(async (o2) => {
           const [p, o, s, pay, postO2] = await Promise.all([

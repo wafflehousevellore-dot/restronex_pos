@@ -223,6 +223,23 @@ test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
 
       await expect(ownerPage.locator("body")).toContainText("Refunded: ₹50.00");
 
+      // The one sale is still counted, less the refund
+      const paid = paymentRow.amountPaise as number;
+      const totals = () =>
+        ownerPage.evaluate(async () => (await (await fetch("/api/payments")).json()).metrics);
+      expect(await totals()).toMatchObject({ totalSalesPaise: paid, netSalesPaise: paid - 5000 });
+
+      // The rest can be refunded from the same row, and only the rest is offered
+      await row.getByRole("button", { name: /Issue Refund/i }).click();
+      await expect(amountInput).toHaveValue(String((paid - 5000) / 100));
+      const restProm = ownerPage.waitForResponse(
+        (r) => r.url().includes("/api/payments/refund") && r.request().method() === "POST"
+      );
+      await ownerPage.getByRole("button", { name: /Confirm Refund/i }).click();
+      expect((await restProm).status()).toBe(200);
+      await expect(row).toContainText("Settled");
+      expect(await totals()).toMatchObject({ netSalesPaise: 0, totalRefundsPaise: paid });
+
       await assertNoUnexpectedBrowserErrors(diagnostics);
     } finally {
       await sandbox.cleanup();

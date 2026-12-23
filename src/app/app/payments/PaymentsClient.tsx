@@ -245,6 +245,8 @@ export default function PaymentsClient() {
     }
   }
 
+  // The server leaves the totals out for staff who may refund but not see the takings
+  const showTakings = !data || Boolean(data.metrics);
   const metrics = data?.metrics || {
     totalSalesPaise: 0,
     netSalesPaise: 0,
@@ -296,6 +298,7 @@ export default function PaymentsClient() {
       </div>
 
       {/* Financial Metrics Overview */}
+      {showTakings && (
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
         <Card className="bg-surface border-border shadow-xs">
           <CardContent className="p-4">
@@ -360,6 +363,7 @@ export default function PaymentsClient() {
           </CardContent>
         </Card>
       </div>
+      )}
 
       {/* Navigation Tabs */}
       <div className="flex border-b border-border gap-6 text-sm font-semibold">
@@ -392,7 +396,7 @@ export default function PaymentsClient() {
       {/* Tab 1: Transactions Ledger */}
       {activeTab === "TRANSACTIONS" && (
         <div className="space-y-4">
-          <DayEndCard onClosed={loadData} />
+          {showTakings && <DayEndCard onClosed={loadData} />}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-surface p-3 rounded-2xl border border-border shadow-2xs">
             <div className="relative flex-1 min-w-[240px]">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -492,7 +496,7 @@ export default function PaymentsClient() {
                           })}
                         </td>
                         <td className="py-3.5 px-4 text-right">
-                          {p.status === "COMPLETED" && p.amountPaise > p.refundedPaise ? (
+                          {["COMPLETED", "PARTIALLY_REFUNDED"].includes(p.status) && p.amountPaise > p.refundedPaise ? (
                             <Button
                               size="sm"
                               variant="outline"

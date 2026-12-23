@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
+import { canSeePayments, canSeeTakings } from "@/lib/permissions";
 import { authErrorResponse, getTenantOutletScope, requireStaffContext } from "@/lib/server-auth";
 
 export async function GET(req: NextRequest) {
@@ -8,6 +9,13 @@ export async function GET(req: NextRequest) {
       tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
       permission: "pos.view",
     });
+    if (!canSeePayments(membership.role, membership.permissions)) {
+      return NextResponse.json(
+        { error: "Forbidden: you do not have permission to view payments" },
+        { status: 403 }
+      );
+    }
+    const showTakings = canSeeTakings(membership.role, membership.permissions);
     const tenantId = membership.tenantId;
     const allowedOutlets = await getTenantOutletScope(membership, req.nextUrl.searchParams.get("outletId"));
 
@@ -47,9 +55,14 @@ export async function GET(req: NextRequest) {
           },
         });
         const agg = await tx.payment.groupBy({
-          by: ["method", "isGatewayConfirmed"],
-          where: { tenantId, status: "COMPLETED", ...outletScope },
-          _sum: { amountPaise: true },
+          by: ["method", "isGatewayConfirmed", "status"],
+          // Refunded payments were still taken; what went back is subtracted below
+          where: {
+            tenantId,
+            status: { in: ["COMPLETED", "PARTIALLY_REFUNDED", "REFUNDED"] },
+            ...outletScope,
+          },
+          _sum: { amountPaise: true, refundedPaise: true },
           _count: { id: true },
         });
         const refundsAgg = await tx.paymentRefund.aggregate({
@@ -62,6 +75,7 @@ export async function GET(req: NextRequest) {
     );
 
   let totalSalesPaise = 0;
+  let netSalesPaise = 0;
   let onlineGatewayPaise = 0;
   let cashPaise = 0;
   let cardTerminalPaise = 0;
@@ -69,10 +83,12 @@ export async function GET(req: NextRequest) {
   let totalSuccessfulCount = 0;
 
   for (const group of aggregate) {
-    const sum = group._sum.amountPaise || 0;
-    const count = group._count.id || 0;
-    totalSalesPaise += sum;
-    totalSuccessfulCount += count;
+    const taken = group._sum.amountPaise || 0;
+    // Each method shows what was kept, so the methods always add up to net revenue
+    const sum = taken - (group._sum.refundedPaise || 0);
+    totalSalesPaise += taken;
+    netSalesPaise += sum;
+    if (group.status !== "REFUNDED") totalSuccessfulCount += group._count.id || 0;
 
     if (group.method === "RAZORPAY_ONLINE" || group.isGatewayConfirmed) {
       onlineGatewayPaise += sum;
@@ -89,9 +105,9 @@ export async function GET(req: NextRequest) {
   const totalRefundsCount = typeof refundsAggregate._count === "number" ? refundsAggregate._count : 0;
 
     return NextResponse.json({
-      metrics: {
+      metrics: showTakings ? {
         totalSalesPaise,
-        netSalesPaise: Math.max(0, totalSalesPaise - totalRefundsPaise),
+        netSalesPaise,
         onlineGatewayPaise,
         cashPaise,
         cardTerminalPaise,
@@ -99,7 +115,7 @@ export async function GET(req: NextRequest) {
         totalSuccessfulCount,
         totalRefundsPaise,
         totalRefundsCount,
-      },
+      } : null,
       payments,
     });
   } catch (err) {

@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { getTimeZoneDayBoundsUtc } from "@/lib/timezone";
 import Link from "next/link";
 import { withRlsTransaction } from "@/lib/rls-context";
+import { getEffectivePermissions } from "@/lib/permissions";
 import { requireStaffContext } from "@/lib/server-auth";
 import {
   ShoppingCart,
@@ -18,7 +19,7 @@ export default async function StaffDashboardPage() {
   const { user, membership } = await requireStaffContext();
 
   const role = membership.role.toUpperCase();
-  const permissions = membership.permissions || [];
+  const permissions: string[] = getEffectivePermissions(role, membership.permissions);
   const isOwner = role === "OWNER";
   const authorizedOutletIds = membership.authorizedOutlets.map((o) => o.id);
   const scopedOutletId =

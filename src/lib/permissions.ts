@@ -273,6 +273,32 @@ export function hasPermission(
   return effective.includes(permission);
 }
 
+/** Reads a membership's stored extra permissions; anything unreadable means none. */
+export function parsePermissionsJson(json: string | null | undefined): string[] {
+  try {
+    const parsed = JSON.parse(json || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Sales totals ("the takings") are for people who may see reports, not for everyone who can sell. */
+export function canSeeTakings(role: string, customPermissions?: string[] | null): boolean {
+  // Head Office is an owner-level role with no default permission set of its own
+  return (
+    (role || "").toUpperCase() === "HEAD_OFFICE" ||
+    hasPermission(role, customPermissions, "reports.view")
+  );
+}
+
+/** The payment list is also open to staff who may refund, because they must find the payment. */
+export function canSeePayments(role: string, customPermissions?: string[] | null): boolean {
+  return (
+    canSeeTakings(role, customPermissions) || hasPermission(role, customPermissions, "pos.refund")
+  );
+}
+
 /**
  * Human-readable metadata for permissions grouped by category for UI displays.
  */

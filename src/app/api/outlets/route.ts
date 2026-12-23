@@ -7,6 +7,7 @@ import {
   getTenantOutletScope,
   authErrorResponse,
 } from "@/lib/server-auth";
+import { canSeeTakings, parsePermissionsJson } from "@/lib/permissions";
 import { getEntitlements } from "@/lib/entitlements";
 import { appCache } from "@/lib/cache";
 import { withRlsTransaction } from "@/lib/rls-context";
@@ -24,11 +25,14 @@ export async function GET(req: NextRequest) {
 
     let outlets: any[] = [];
     let ordersAgg: any[] = [];
+    // Sales totals are only for people who may see reports
+    const hiddenSales = new Set<string>();
     let ent: Awaited<ReturnType<typeof getEntitlements>> | null = null;
 
     if (tenantId) {
       const membership = await requireOrganizationAccess(userId, tenantId);
       const allowedOutlets = await getTenantOutletScope(membership);
+      if (!canSeeTakings(membership.role, membership.permissions)) hiddenSales.add(membership.tenantId);
       const rlsCtx = {
         userId,
         clerkUserId: user.clerkUserId ?? null,
@@ -80,6 +84,7 @@ export async function GET(req: NextRequest) {
             ...m.outletMembers.map((om) => om.outletId),
           ])
         );
+        if (!canSeeTakings(m.role, parsePermissionsJson(m.permissionsJson))) hiddenSales.add(m.tenantId);
         const allowed = await getTenantOutletScope({
           ...m,
           permissions: [],
@@ -132,7 +137,8 @@ export async function GET(req: NextRequest) {
   });
 
   const enrichedOutlets = outlets.map((o) => {
-    const stats = aggMap.get(o.id) || { orderCount: 0, revenuePaise: 0 };
+    const found = aggMap.get(o.id) || { orderCount: 0, revenuePaise: 0 };
+    const stats = hiddenSales.has(o.tenantId) ? { orderCount: 0, revenuePaise: 0 } : found;
     const counts = (o as any)._count || {};
     const staffCount = (counts.memberships || 0) + (counts.outletMembers || 0);
     const aovPaise = stats.orderCount > 0 ? Math.round(stats.revenuePaise / stats.orderCount) : 0;
@@ -166,7 +172,9 @@ export async function GET(req: NextRequest) {
   const inactiveOutlets = enrichedOutlets.filter((o) => o.status === "INACTIVE").length;
 
   // Best & lowest performing
-  const sortedByRevenue = [...enrichedOutlets].sort((a, b) => b.revenuePaise - a.revenuePaise);
+  const sortedByRevenue = enrichedOutlets
+    .filter((o) => !hiddenSales.has(o.tenantId))
+    .sort((a, b) => b.revenuePaise - a.revenuePaise);
   const bestPerformingOutlet = sortedByRevenue[0] || null;
   const lowestPerformingOutlet = sortedByRevenue[sortedByRevenue.length - 1] || null;
 

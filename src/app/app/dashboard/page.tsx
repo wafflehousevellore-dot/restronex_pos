@@ -11,6 +11,7 @@ import {
   getTimeZoneHour,
   normalizeTimeZone,
 } from "@/lib/timezone";
+import { canSeeTakings, parsePermissionsJson } from "@/lib/permissions";
 import { DashboardClient } from "@/components/app/dashboard/DashboardClient";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
@@ -88,9 +89,20 @@ export default async function Dashboard({
   const dashboardResult = await withRlsTransaction(rlsCtx, async (tx) => {
     const tenant = await tx.tenant.findUnique({
       where: { id: tenantId },
-      include: { outlets: { orderBy: { createdAt: "asc" } } },
+      include: {
+        outlets: { orderBy: { createdAt: "asc" } },
+        memberships: {
+          where: { userId, status: "ACTIVE" },
+          select: { role: true, permissionsJson: true },
+        },
+      },
     });
     if (!tenant) return { status: "no_tenant" as const };
+
+    const member = tenant.memberships[0];
+    if (!member || !canSeeTakings(member.role, parsePermissionsJson(member.permissionsJson))) {
+      return { status: "no_access" as const };
+    }
 
     const ent = await getEntitlements(tenantId, {
       tx,
@@ -287,6 +299,11 @@ export default async function Dashboard({
 
   if (dashboardResult.status === "no_tenant") {
     redirect("/app/organization");
+  }
+
+  // Staff who may not see sales figures work from the staff dashboard instead
+  if (dashboardResult.status === "no_access") {
+    redirect("/staff/dashboard");
   }
 
   // If onboarding is not completed, display the onboarding wizard card

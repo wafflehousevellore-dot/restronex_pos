@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { listActiveOrganizationsForUser } from "@/lib/organization-discovery";
 import { getAuthenticatedUser, getOrganizationMembership } from "@/lib/server-auth";
+import { getEffectivePermissions } from "@/lib/permissions";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { ClerkActiveOrgSync } from "@/components/staff/ClerkActiveOrgSync";
 
@@ -57,7 +58,7 @@ export default async function StaffLayout({
         membership={{
           id: membership.id,
           role: membership.role,
-          permissions: membership.permissions,
+          permissions: getEffectivePermissions(membership.role, membership.permissions),
           tenant: {
             id: membership.tenant.id,
             name: membership.tenant.name,

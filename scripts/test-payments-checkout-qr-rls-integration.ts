@@ -1323,6 +1323,60 @@ async function main() {
       assert.equal(r.status, 200, await r.text());
       assert.deepEqual(await net(), before.map((n) => n - o.total));
     });
+    const { GET: outletsGET } = await import("../src/app/api/outlets/route");
+    const takings = async () => (await (await get(paymentsGET, "/api/payments")).json()).metrics;
+    await check("a refund lowers net revenue by exactly the refund, in part and then in full", async () => {
+      const { POST: refundPOST } = await import("../src/app/api/payments/refund/route");
+      const sale = await post(ordersPOST, "/api/orders", {
+        outletId: "outlet_a1", type: "TAKEAWAY", paymentMethod: "CASH",
+        items: [{ menuItemId: "item_a1", name: "Paneer Tikka", quantity: 1, unitPricePaise: 25000 }],
+      });
+      assert.equal(sale.status, 200);
+      const [p] = await q(`SELECT p.id, p."amountPaise" AS paid FROM "Payment" p JOIN "Order" o ON o.id = p."orderId" WHERE o."orderNumber" = $1`, [(await sale.json()).orderNumber]);
+      const before = await takings();
+      const expectAfter = async (refunded: number, count: number) => {
+        const m = await takings();
+        assert.equal(m.totalSalesPaise, before.totalSalesPaise);
+        assert.equal(m.netSalesPaise, before.netSalesPaise - refunded);
+        assert.equal(m.cashPaise, before.cashPaise - refunded);
+        assert.equal(m.totalRefundsPaise, before.totalRefundsPaise + refunded);
+        assert.equal(m.totalSuccessfulCount, count);
+        assert.equal(m.onlineGatewayPaise + m.cashPaise + m.cardTerminalPaise + m.upiManualPaise, m.netSalesPaise);
+      };
+      assert.equal((await post(refundPOST, "/api/payments/refund", { paymentId: p.id, amountPaise: 5000 })).status, 200);
+      await expectAfter(5000, before.totalSuccessfulCount);
+      assert.equal((await post(refundPOST, "/api/payments/refund", { paymentId: p.id })).status, 200);
+      await expectAfter(p.paid, before.totalSuccessfulCount - 1);
+    });
+    await check("only people who may see reports get the takings", async () => {
+      const outletSales = async () => {
+        const j = await (await get(outletsGET, "/api/outlets")).json();
+        assert.ok(j.outlets.length > 0);
+        return [j.analytics.totalRevenuePaise, ...j.outlets.map((o: { revenuePaise: number }) => o.revenuePaise)];
+      };
+      assert.ok((await outletSales())[0] > 0);
+      const role = (r: string, extra: string[] = []) =>
+        q(`UPDATE "Membership" SET role = $1, "permissionsJson" = $2 WHERE id = 'mem_wait_a'`, [r, JSON.stringify(extra)]);
+      setAuth("clk_wait_a", "org_a");
+      try {
+        for (const r of ["CASHIER", "WAITER"]) {
+          await role(r);
+          assert.equal((await get(paymentsGET, "/api/payments")).status, 403, r);
+          assert.ok((await outletSales()).every((n) => n === 0), r);
+        }
+        // May refund, so must find the payment, but still sees no totals
+        await role("CASHIER", ["pos.refund"]);
+        const list = await (await get(paymentsGET, "/api/payments")).json();
+        assert.ok(list.payments.length > 0);
+        assert.equal(list.metrics, null);
+        await role("MANAGER");
+        assert.ok((await takings()).netSalesPaise > 0);
+        assert.ok((await outletSales())[0] > 0);
+      } finally {
+        await role("WAITER");
+        setAuth("clk_owner_a", "org_a");
+      }
+    });
     await check("the tax file shows the rate charged; the stock file lists every item", async () => {
       const gst = await (await get(exportGET, "/api/reports/export?type=gst_tax&outletId=outlet_a1")).text();
       const [row] = await q(`SELECT ROUND(100.0 * SUM("taxPaise") / SUM("subtotalPaise" - "discountPaise"), 1)::text AS rate FROM "Order" WHERE "outletId" = 'outlet_a1' AND status <> 'CANCELLED'`);

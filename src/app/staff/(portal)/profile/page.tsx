@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { requireStaffContext } from "@/lib/server-auth";
 import { ShieldCheck, Store, Building2, Check, Key } from "lucide-react";
-import { ALL_PERMISSIONS } from "@/lib/permissions";
+import { ALL_PERMISSIONS, getEffectivePermissions } from "@/lib/permissions";
 
 export const metadata = {
   title: "My Staff Profile — RestroNex Staff",
@@ -10,7 +10,7 @@ export const metadata = {
 
 export default async function StaffProfilePage() {
   const { user, membership } = await requireStaffContext();
-  const permissions = membership.permissions || [];
+  const permissions: string[] = getEffectivePermissions(membership.role, membership.permissions);
   const isOwner = membership.role === "OWNER";
 
   return (
