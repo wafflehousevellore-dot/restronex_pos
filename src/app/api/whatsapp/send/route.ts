@@ -1,3 +1,4 @@
+import { normalizeTimeZone } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import {
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
             type: "text",
             text: {
               preview_url: false,
-              body: `🍽️ *RestroNex WhatsApp Integration Test*\n\nYour Meta WhatsApp Business Cloud API connection (${cfg.source}) is verified.\n\nTime: ${new Date().toLocaleString("en-IN")}\nPowered by RestroNex – Restaurant OS.`,
+              body: `🍽️ *RestroNex WhatsApp Integration Test*\n\nYour Meta WhatsApp Business Cloud API connection (${cfg.source}) is verified.\n\nTime: ${new Date().toLocaleString("en-IN", { timeZone: normalizeTimeZone(membership.tenant.timeZone) })}\nPowered by RestroNex – Restaurant OS.`,
             },
           }),
           signal: controller.signal,

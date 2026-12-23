@@ -1,3 +1,4 @@
+import { getTimeZoneDateString } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { orderCreateSchema } from "@/lib/validators";
 import { calcOrderTotals, calcTaxBreakdown, resolveInvoiceTaxBreakdown, resolveTenantTaxRates, type TaxConfigLike } from "@/lib/money";
@@ -290,7 +291,7 @@ export async function POST(req: NextRequest) {
     const requestedCustomerId = (body as any).customerId ? String((body as any).customerId).trim() : null;
 
     const now = new Date();
-    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
+    const dateStr = getTimeZoneDateString(now, membership.tenant.timeZone).replace(/-/g, "");
     const randCode =
       now.getTime().toString(36).slice(-2).toUpperCase() +
       Math.random().toString(36).slice(2, 6).toUpperCase();

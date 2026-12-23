@@ -1,3 +1,4 @@
+import { normalizeTimeZone } from "@/lib/timezone";
 import { GRACE_PERIOD_DAYS } from "./subscription";
 import { withOptionalRlsTransaction, withRlsTransaction, type RlsContextParams } from "./rls-context";
 
@@ -105,7 +106,7 @@ export async function processSubscriptionRenewalReminders(): Promise<{
         const message =
           checkpointDays === 0
             ? `Your ${planName} subscription for ${sub.tenant.name} is due for renewal today. Please renew to ensure uninterrupted POS billing access.`
-            : `Your ${planName} subscription for ${sub.tenant.name} will renew in ${checkpointDays} days on ${periodEnd.toLocaleDateString("en-IN")}.`;
+            : `Your ${planName} subscription for ${sub.tenant.name} will renew in ${checkpointDays} days on ${periodEnd.toLocaleDateString("en-IN", { timeZone: normalizeTimeZone(sub.tenant.timeZone) })}.`;
 
         // Pre-check idempotency cleanly inside PostgreSQL transaction before insert
         const existingInApp = await tx.subscriptionNotification.findFirst({

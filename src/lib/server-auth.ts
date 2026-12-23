@@ -39,6 +39,7 @@ export interface OrganizationMembership {
     status: string;
     onboardingComplete: boolean;
     clerkOrgId?: string | null;
+    timeZone?: string | null;
   };
   staffProfile?: {
     id: string;
@@ -200,6 +201,7 @@ const getOrganizationMembershipCached = cache(
               status: true,
               onboardingComplete: true,
               clerkOrgId: true,
+              timeZone: true,
             },
           },
           staffProfile: true,

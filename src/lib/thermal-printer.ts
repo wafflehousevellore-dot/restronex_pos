@@ -1,3 +1,4 @@
+import { normalizeTimeZone } from "@/lib/timezone";
 import net from "net";
 import QRCode from "qrcode";
 import type { Prisma } from "@/generated/prisma/client";
@@ -888,11 +889,13 @@ export async function queueAndDispatchBillPrintJob(
         invoiceNumber,
         orderNumber: order.orderNumber,
         dateStr: orderDate.toLocaleDateString("en-IN", {
+          timeZone: normalizeTimeZone(order.tenant.timeZone),
           day: "2-digit",
           month: "short",
           year: "numeric",
         }),
         timeStr: orderDate.toLocaleTimeString("en-IN", {
+          timeZone: normalizeTimeZone(order.tenant.timeZone),
           hour: "2-digit",
           minute: "2-digit",
           hour12: true,

@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { normalizeTimeZone } from "@/lib/timezone";
 import { prisma } from "@/lib/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatINR } from "@/lib/money";
@@ -308,7 +309,7 @@ export default async function PlatformOverview() {
                           {sub?.plan?.name || "No Plan"} • {sub?.status || "PENDING"}
                         </span>
                         <div className="text-[10px] text-[#718078] mt-1">
-                          {new Date(t.createdAt).toLocaleDateString("en-IN")}
+                          {new Date(t.createdAt).toLocaleDateString("en-IN", { timeZone: normalizeTimeZone() })}
                         </div>
                       </div>
                     </div>

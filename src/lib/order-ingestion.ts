@@ -1,3 +1,4 @@
+import { normalizeTimeZone } from "@/lib/timezone";
 import type { Prisma } from "@/generated/prisma/client";
 import { broadcastKdsEvent } from "./kds-events";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
@@ -353,6 +354,7 @@ async function ingestOrderWithClient(
       });
 
       const ticket = order.kotTickets[0];
+      const tenant = await tx.tenant.findUnique({ where: { id: tenantId }, select: { timeZone: true } });
 
       // Format KOT content for thermal receipt printing
       const kotLines = [
@@ -361,7 +363,7 @@ async function ingestOrderWithClient(
         "========================================",
         `Order: ${order.orderNumber}  Source: ${source}`,
         `Type:  ${serviceMode}        Station: ${ticket.station}`,
-        `Time:  ${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`,
+        `Time:  ${new Date().toLocaleTimeString("en-IN", { timeZone: normalizeTimeZone(tenant?.timeZone), hour: "2-digit", minute: "2-digit" })}`,
         ...(payload.tableNumber ? [`Table: ${payload.tableNumber}`] : []),
         ...(customerName ? [`Customer: ${customerName}`] : []),
         "----------------------------------------",

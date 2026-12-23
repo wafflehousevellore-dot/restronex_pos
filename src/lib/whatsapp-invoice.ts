@@ -1,3 +1,4 @@
+import { normalizeTimeZone } from "@/lib/timezone";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
 import { withOptionalRlsTransaction, type RlsContextParams } from "./rls-context";
@@ -626,11 +627,13 @@ export async function queueAndSendWhatsAppInvoice(
 
     const orderDate = new Date(order.createdAt);
     const dateStr = orderDate.toLocaleDateString("en-IN", {
+      timeZone: normalizeTimeZone(order.tenant.timeZone),
       day: "2-digit",
       month: "short",
       year: "numeric",
     });
     const timeStr = orderDate.toLocaleTimeString("en-IN", {
+      timeZone: normalizeTimeZone(order.tenant.timeZone),
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
