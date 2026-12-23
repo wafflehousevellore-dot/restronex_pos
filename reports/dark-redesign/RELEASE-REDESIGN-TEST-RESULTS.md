@@ -2,7 +2,7 @@
 
 ## Update, 23 December 2026: faster sales and time fix added
 
-**Current version: `6ef5e4a`**, on this Mac only. Nothing was pushed or deployed. It is `44adda8` merged with `perf/sale-speed` (`d2f8354`: faster sales `45fdadf`, time fix `b720ecd`).
+**Current version: `6ef5e4a`**, local branch, not pushed. It is `44adda8` merged with `perf/sale-speed` (`d2f8354`: faster sales `45fdadf`, time fix `b720ecd`).
 
 Three Super Admin pages conflicted (overview, audit logs, demo requests). They keep the dark styling and use Indian time. The redesign had added no time formatting of its own.
 
@@ -21,12 +21,16 @@ All checks below ran with the clock set to UTC, like the hosting servers.
 
 **The one browser failure:** "expenses, tokens and reservations can be added" ran over its 60-second limit twice while other tests ran beside it. Alone it takes 53 to 58 seconds, so it has almost no room. The limit was not changed.
 
+### On Staging since 23 December, 12:58 IST
+
+`6ef5e4a` is `dpl_AV6FRbD4mGyZyZDsik13qYJbrLVA`, Ready, `dub1`, deployed by the parent session with the owner's approval. To go back: `dpl_Ahwb4obU3Gj3YT9rdHMJb3QxwFx8` (`b720ecd`). Signed-out checks pass: health 200 with a healthy database, orders 401, sign-up API 410, unsigned webhook 401, seven public pages 200. Signed-in checks belong to the parent session and are not recorded here.
+
 ### Found, not changed
 - **React error 418, partly explained.** A UTC server draws some dates in UTC, the browser redraws them in Indian time, and React logs the mismatch. Of seven Super Admin pages, four logged it with the server on UTC and one (payments) with the server on Indian time. The page corrects itself. These date lines are older than the redesign.
 - **"Today" on the server still means the UTC day**, read from the code, not tested: staff dashboard order count, reservations by date, the end date of the orders filter, stock expiry and wholesale report dates. Between midnight and 5:30 am Indian time these can use the wrong day. The Staging version has the same code.
 
 ### Not tested
-Staging, real phones, a real printer, Safari or Firefox, a new owner signing up by email, and sale speed on this combined version. The 128-page look check was not repeated.
+Staging while signed in, real phones, a real printer, Safari or Firefox, a new owner signing up by email, and sale speed on this combined version. The 128-page look check was not repeated.
 
 ---
 
