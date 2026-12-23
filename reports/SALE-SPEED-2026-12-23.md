@@ -63,16 +63,20 @@ Staging's database is in Mumbai and the app is in Dublin, so these stay slow wha
 - Pass: 18% GST shown as 9% + 9%, total Rs 352.82. All tables free afterwards. No server errors or warnings logged.
 - Left on Staging: the 10 paid test bills. The test recipe was removed.
 
-**Fault found, not caused by this change:** receipts print the time in UTC. A sale at 10:05 am printed 04:35 am. Between midnight and 5:30 am the date is a day behind too. By reading the code, the invoice PDF, web invoice (date), kitchen ticket and WhatsApp text do the same, and the live version (`ab7f8b7`) has the same receipt code. Fixed afterwards on this Mac in `b720ecd`; Staging (`45fdadf`) and the live site still have it.
+**Fault found, not caused by this change:** receipts print the time in UTC. A sale at 10:05 am printed 04:35 am. Between midnight and 5:30 am the date is a day behind too. By reading the code, the invoice PDF, web invoice (date), kitchen ticket and WhatsApp text do the same, and the live version (`ab7f8b7`) has the same receipt code. Fixed afterwards on this Mac in `b720ecd`; then put on Staging (below). The live site still has it.
 
-## Time fix (`b720ecd`, on this Mac only)
+## Time fix (`b720ecd`)
 
 - Receipts, invoice PDFs, the web invoice, WhatsApp text, kitchen tickets, printer test slips, the attendance export, renewal reminders and server-made lists use the restaurant's own timezone. The platform admin pages use Indian time.
 - Order, invoice, guest-order, transfer and wholesale numbers carry the restaurant's own date.
 - New checks: with the clock on UTC, a sale at 19:35 UTC shows 23 Dec 1:05 am for an Indian restaurant and 22 Dec 11:35 pm for a Dubai one, on the receipt, PDF and web invoice page. Order, invoice and guest-order numbers were checked in three timezones. The three changed suites fail on the old code and pass on the new.
 - Script suites 59/59. Browser tests 30/30 on a server set to UTC. Types clean, lint 0 errors, build passes. The first build failed while the suites ran beside it with temporary files in the folder; it passed when run alone.
 - Changed but without a check of the printed time itself: WhatsApp text, kitchen tickets, test slips, attendance export, renewal reminders, admin and staff lists, transfer and wholesale numbers.
-- Not deployed. Not tried on a real printer.
+- Staging, 23 Dec 11:50 IST: `b720ecd` deployed once with approval, `dpl_Ahwb4obU3Gj3YT9rdHMJb3QxwFx8`, Ready, `dub1`. Go back to `dpl_4P9eMgPNhhs735MqsB2GjC9pj7dc` (`45fdadf`).
+- Signed-in Staging check: a sale made at 12:16 pm Indian time shows 12:16 pm on the receipt and web invoice, and its reprinted kitchen ticket shows 12:16:28 pm. The PDF opened, but its printed time was not read there. The bill total was right (Rs.352.82) and there were no server errors.
+- The live site is unchanged (`dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo`) and still prints the wrong time.
+- Left on Staging: one paid test bill (`ORD-20261223-V9NTXP`) and one queued kitchen ticket reprint.
+- After midnight was tested on this Mac only. Not tried on a real printer.
 
 ## Not tested
 
