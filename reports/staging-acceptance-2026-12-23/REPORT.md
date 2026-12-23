@@ -1,6 +1,8 @@
 # Staging acceptance report, 23 December 2026
 
-**Result: owner and staff work, with 14 faults. The most serious: a cashier can see all the restaurant's takings. Staging is not accepted until faults 1, 2 and 12 are fixed. Production: NO-GO.**
+**Result: owner and staff work. Testing `6ef5e4a` found 14 faults; `b228266`, now on Staging, fixes 1, 2, 4, 12 and 13. Faults 1, 2 and 4 are confirmed there as owner; 12 and 13 still need a cashier sign-in on Staging. Production: NO-GO.**
+
+The tables below describe `6ef5e4a`. For the new version see "Fixes, now on Staging".
 
 ## What was tested
 | | |
@@ -79,8 +81,19 @@ Stock steps, the refund limits and the owner, manager and cashier limits were se
 ## The date fix, `25bead2`
 **Ready for Staging; not deployed.** It is built directly on the deployed version, and only two report files separate them. It has no database, setting or package changes. All 59 script suites, type check, lint and build passed. The full browser run passed 31 of 33; the two failures are the held-orders and page-error cases above, and both passed 3 out of 3 when rerun. It fixes fault 4 only.
 
-## Fixed on this Mac, not on Staging
-Branch `fix/staff-access-refunds`, built on `25bead2`. The faults above are still on Staging and on the live site.
+## Fixes, now on Staging
+`b228266` (branch `fix/staff-access-refunds`, which includes `25bead2`) was deployed with approval on 23 December, 17:25 IST: `dpl_ACKoStmmPXtyTRzoJRVRPuCckiri`, Dublin. To go back: `dpl_AV6FRbD4mGyZyZDsik13qYJbrLVA` (`6ef5e4a`). No database, package or settings change. The live site is unchanged and still has these faults.
+
+| Checked on Staging as owner | Result |
+|---|---|
+| Net revenue with the ₹100 part refund | Was ₹11,695.42 over 30 payments; now ₹12,342.06 over 31, exactly as worked out beforehand. The methods add up to it |
+| Refunding the rest of that bill | Button is back and offers ₹546.64. Cancelled without refunding |
+| "Today" (fault 4) | 26 bills for 23 December and 4 for 22 December, matching the bills. 7 of them, made between midnight and 5:30 am, were missing from Today before |
+| Pages | 20 owner and staff pages open |
+| Signed out | 10 private data addresses refuse (401); owner pages send you to sign in |
+| Server logs | No errors or warnings after the deployment |
+
+Not yet checked on Staging: a cashier being kept away from the takings, and the staff menu as a cashier or manager.
 
 | Fault | Now |
 |---|---|
@@ -91,17 +104,16 @@ Branch `fix/staff-access-refunds`, built on `25bead2`. The faults above are stil
 
 Who sees takings: owners, Head Office, managers, stock managers and accountants, because their roles include "View Analytics". Cashiers, waiters and kitchen staff do not. Someone given only the refund right sees the payment list without totals. A manager tied to one outlet saw only that outlet's takings.
 
-Tested on this Mac: 59 of 59 test suites and all 92 browser tests (desktop, tablet and phone sizes) passed, plus types, lint and the build. The new database checks fail on the old code and pass on the new. Some runs first failed: three suites on test setup, and browser tests while the Mac was overloaded and its internet connection kept dropping. All passed when rerun in normal conditions. One of them (expenses, tokens and reservations) needed a 3-minute limit instead of its usual 1 minute, with the same checks. Not tested: these fixes on Staging, or an online (Razorpay) refund.
+Tested on this Mac: 59 of 59 test suites and all 92 browser tests (desktop, tablet and phone sizes) passed, plus types, lint and the build. The new database checks fail on the old code and pass on the new. Some runs first failed: three suites on test setup, and browser tests while the Mac was overloaded and its internet connection kept dropping. All passed when rerun in normal conditions. One of them (expenses, tokens and reservations) needed a 3-minute limit instead of its usual 1 minute, with the same checks. Not tested: an online (Razorpay) refund.
 
 ## What still blocks Production
-1. The fixes for faults 1, 2, 12 and 13 approved, deployed to Staging and checked there.
-2. `25bead2` approved, deployed to Staging and checked. The new branch includes it.
-3. A decision on faults 3 to 11 and 14. The offer dates (9) should be fixed before any restaurant runs offers.
-4. A Production backup restored and checked.
-5. A Razorpay test-mode payment and refund.
-6. Printing, scanner, Android and iPhone checked on real devices.
-7. The owner's decision about the restaurant whose grace period ends on 26 December.
-8. Approval for the exact release.
+1. Faults 12 and 13 checked on Staging with a temporary cashier and manager.
+2. A decision on faults 3, 5 to 11 and 14. The offer dates (9) should be fixed before any restaurant runs offers.
+3. A Production backup restored and checked.
+4. A Razorpay test-mode payment and refund.
+5. Printing, scanner, Android and iPhone checked on real devices.
+6. The owner's decision about the restaurant whose grace period ends on 26 December.
+7. Approval for the exact release.
 
 Until then: do not change any restaurant's GST rate on the live site, which also still prints the wrong time on receipts. Clerk sign-in on Staging uses development keys, so Production sign-in needs its own check.
 
