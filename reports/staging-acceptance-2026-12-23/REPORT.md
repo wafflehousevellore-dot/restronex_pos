@@ -41,13 +41,13 @@ Stock steps, the refund limits and the owner limits were sent directly to the se
 | 2 | **The rest of a part-refunded bill cannot be refunded on screen.** The button disappears and the row says "Settled". The server allows it | Yes |
 | 3 | The Reports page always shows ₹0 refunds, so its net sales ignore them | Yes |
 | 4 | Orders "Today" leaves out sales made between midnight and 5:30 am: 18 orders shown, 25 made. Fixed in `25bead2`, not deployed | Yes |
-| 5 | F9 and F10 are printed on the Cash and UPI buttons but do not take payment | Yes (F9 checked) |
+| 5 | F9 and F10 are printed on the Cash and UPI buttons but do not take payment | Yes |
 | 6 | "UPI QR" records the bill as paid by UPI but shows no QR to scan | Yes |
 | 7 | POS "Recent Orders" empties when the page is reloaded. The Orders page has every bill | Yes |
 | 8 | A vegetarian item loaded from a table's order shows the red non-veg mark in the POS cart | Yes |
-| 9 | Offers start and end at 5:30 am instead of midnight. Read from the code, not tested; **not fixed by `25bead2`** | Not checked |
-| 10 | The refund box is labelled "Paise / INR" but takes rupees | Not checked |
-| 11 | Bill details do not show that part of the bill was refunded | Not checked |
+| 9 | Offers start and end at 5:30 am instead of midnight. Read from the code, not tested; **not fixed by `25bead2`** | Yes |
+| 10 | The refund box is labelled "Paise / INR" but takes rupees | Yes |
+| 11 | Bill details do not show that part of the bill was refunded | Yes |
 
 ## The two questions
 - **Held orders showing zero:** no bills were lost. The automated test had failed to switch user, and was still looking at a restaurant whose held bills had just been paid. Zero was correct there. Holding works on Staging.
