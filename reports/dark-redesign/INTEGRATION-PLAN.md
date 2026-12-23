@@ -3,6 +3,8 @@
 23 December 2026. The owner approved the design at `2d1c0f1`. **This is a plan. Nothing in it has been run: no push, merge, deployment or change to a release branch.**
 
 > **Progress, 23 December:** the owner chose to create and test the combined branch. Steps 1 and 2 of section 4 are done: see [the results](RELEASE-REDESIGN-TEST-RESULTS.md). Everything from step 3 on still needs approval.
+>
+> **Later on 23 December:** the faster sales and time fix (`perf/sale-speed`, `d2f8354`) were added to `release/redesign` at the owner's request. The version to deploy as release 3 is now `6ef5e4a`. Staging already runs those two changes (`b720ecd`), so do not deploy an older redesign commit there: it would remove them.
 
 ## 1. Recommendation
 

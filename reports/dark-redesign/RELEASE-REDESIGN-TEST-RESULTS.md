@@ -1,4 +1,36 @@
-# `release/redesign`: local test results, 23 December 2026
+# `release/redesign`: local test results
+
+## Update, 23 December 2026: faster sales and time fix added
+
+**Current version: `6ef5e4a`**, on this Mac only. Nothing was pushed or deployed. It is `44adda8` merged with `perf/sale-speed` (`d2f8354`: faster sales `45fdadf`, time fix `b720ecd`).
+
+Three Super Admin pages conflicted (overview, audit logs, demo requests). They keep the dark styling and use Indian time. The redesign had added no time formatting of its own.
+
+All checks below ran with the clock set to UTC, like the hosting servers.
+
+| Check | Result |
+|---|---|
+| Type check | PASS, 0 errors |
+| Lint | PASS, 0 errors, 440 warnings (same as before) |
+| Production build, run alone | PASS |
+| All 88 test scripts | 75 pass. The other 13 are the ones listed further down; 12 give the same result as before and full-e2e passes 14 checks instead of 12 |
+| Payment and money rules | PASS, 47 of 47 (one new time check) |
+| New time checks: receipt, PDF, web invoice, order, invoice and guest-order numbers | PASS |
+| Browser tests: desktop, phone, tablet | 90 of 91 passed in the full run. The other then passed 3 of 3 alone (below) |
+| Three merged Super Admin pages and staff notices, with a record made at 19:35 UTC | Correct: 24 December, 1:05 am. Dark styling intact |
+
+**The one browser failure:** "expenses, tokens and reservations can be added" ran over its 60-second limit twice while other tests ran beside it. Alone it takes 53 to 58 seconds, so it has almost no room. The limit was not changed.
+
+### Found, not changed
+- **React error 418, partly explained.** A UTC server draws some dates in UTC, the browser redraws them in Indian time, and React logs the mismatch. Of seven Super Admin pages, four logged it with the server on UTC and one (payments) with the server on Indian time. The page corrects itself. These date lines are older than the redesign.
+- **"Today" on the server still means the UTC day**, read from the code, not tested: staff dashboard order count, reservations by date, the end date of the orders filter, stock expiry and wholesale report dates. Between midnight and 5:30 am Indian time these can use the wrong day. The Staging version has the same code.
+
+### Not tested
+Staging, real phones, a real printer, Safari or Firefox, a new owner signing up by email, and sale speed on this combined version. The 128-page look check was not repeated.
+
+---
+
+## Earlier results for `852f087`, before the faster sales and time fix
 
 **Result: ready to propose for Staging. No fault was found in the app.** Tested commit: `852f087`, on this Mac only. Nothing was pushed or deployed.
 
