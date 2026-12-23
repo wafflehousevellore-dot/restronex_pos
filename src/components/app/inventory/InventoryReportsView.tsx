@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useMemo } from "react";
 import { formatINR } from "@/lib/money";
 import { 
@@ -22,6 +23,7 @@ interface InventoryReportsViewProps {
 }
 
 export function InventoryReportsView({ movements, items }: InventoryReportsViewProps) {
+  const restaurantToday = useRestaurantToday();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
 
@@ -78,7 +80,7 @@ export function InventoryReportsView({ movements, items }: InventoryReportsViewP
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `inventory_audit_movements_${new Date().toISOString().split("T")[0]}.csv`);
+    link.setAttribute("download", `inventory_audit_movements_${restaurantToday()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

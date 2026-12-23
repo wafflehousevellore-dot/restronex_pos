@@ -1,4 +1,4 @@
-import { getTimeZoneDateString } from "@/lib/timezone";
+import { getTimeZoneDateString, parseFilterEnd, parseFilterStart } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { orderCreateSchema } from "@/lib/validators";
 import { calcOrderTotals, calcTaxBreakdown, resolveInvoiceTaxBreakdown, resolveTenantTaxRates, type TaxConfigLike } from "@/lib/money";
@@ -101,18 +101,17 @@ export async function GET(req: NextRequest) {
     if (startDate || endDate) {
       where.createdAt = {};
       if (startDate) {
-        const parsedStart = new Date(startDate);
+        const parsedStart = parseFilterStart(startDate, membership.tenant.timeZone);
         if (Number.isNaN(parsedStart.getTime())) {
           return NextResponse.json({ error: "Invalid startDate query parameter" }, { status: 400 });
         }
         where.createdAt.gte = parsedStart;
       }
       if (endDate) {
-        const end = new Date(endDate);
+        const end = parseFilterEnd(endDate, membership.tenant.timeZone);
         if (Number.isNaN(end.getTime())) {
           return NextResponse.json({ error: "Invalid endDate query parameter" }, { status: 400 });
         }
-        end.setHours(23, 59, 59, 999);
         where.createdAt.lte = end;
       }
     }

@@ -750,6 +750,57 @@ async function main() {
         assert.equal(activePost.status, 200, "Active subscription: POST /api/orders still succeeds");
         console.log("  ✓ FRD-SUB-01: expired subscription -> 402, no order row, reads allowed; active tenant unaffected");
 
+        // A date filter covers the restaurant's own day, from its midnight to its midnight.
+        const { getTimeZoneDayBoundsUtc } = await import("../src/lib/timezone");
+        for (const timeZone of ["Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata"]) {
+          await adminPool.query(`UPDATE "Tenant" SET "timeZone" = $1 WHERE id = 'tenant_a'`, [timeZone]);
+          const day = getTimeZoneDayBoundsUtc("2026-12-23", timeZone);
+          const at = (ms: number) => new Date(ms).toISOString().slice(0, 19);
+          for (const [id, when] of [
+            ["day_before", at(day.startOfDay.getTime() - 60_000)],
+            ["day_first", at(day.startOfDay.getTime() + 60_000)],
+            ["day_last", at(day.endOfDay.getTime() - 60_000)],
+            ["day_after", at(day.endOfDay.getTime() + 60_000)],
+          ]) {
+            await adminPool.query(
+              `INSERT INTO "Order" ("id", "tenantId", "outletId", "orderNumber", "type", "serviceMode", "status", "totalPaise", "isPaid", "createdAt", "updatedAt")
+               VALUES ($1, 'tenant_a', 'outlet_a1', $1, 'TAKEAWAY', 'TAKEAWAY', 'BILLED', 100, true, $2, NOW())
+               ON CONFLICT ("id") DO UPDATE SET "createdAt" = EXCLUDED."createdAt"`,
+              [id, when]
+            );
+          }
+          const list = async (query: string) => {
+            const res = await ordersRoute.GET(new NextRequest(`http://localhost/api/orders?limit=100&search=day_&${query}`));
+            assert.equal(res.status, 200);
+            return ((await res.json()) as any[]).map((o) => o.orderNumber).sort();
+          };
+          assert.deepEqual(await list("startDate=2026-12-23&endDate=2026-12-23"), ["day_first", "day_last"], timeZone);
+          assert.deepEqual(await list("startDate=2026-12-23"), ["day_after", "day_first", "day_last"], timeZone);
+          assert.deepEqual(await list(`startDate=${day.startOfDay.toISOString()}&endDate=${day.startOfDay.toISOString()}`), ["day_first", "day_last"], timeZone);
+        }
+        // The staff home page counts the restaurant's own day, not the server's.
+        const staffHome = await import("../src/app/staff/(portal)/dashboard/page");
+        const { renderToStaticMarkup } = await import("react-dom/server");
+        const savedTimes = (await adminPool.query(`SELECT "id", "createdAt"::text AS at FROM "Order" WHERE "tenantId" = 'tenant_a'`)).rows;
+        for (const timeZone of ["Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata"]) {
+          await adminPool.query(`UPDATE "Tenant" SET "timeZone" = $1 WHERE id = 'tenant_a'`, [timeZone]);
+          const start = getTimeZoneDayBoundsUtc(null, timeZone).startOfDay.getTime();
+          const at = (ms: number) => new Date(ms).toISOString().slice(0, 19);
+          // Two orders just after midnight, everything else just before it.
+          await adminPool.query(`UPDATE "Order" SET "createdAt" = $1 WHERE "tenantId" = 'tenant_a'`, [at(start - 60_000)]);
+          await adminPool.query(`UPDATE "Order" SET "createdAt" = $1 WHERE id IN ('day_first', 'day_last')`, [at(start + 1_000)]);
+          const html = renderToStaticMarkup(await staffHome.default());
+          const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+          assert.match(text, /Orders 2 Total placed today/, `${timeZone}: ${text.slice(0, 400)}`);
+        }
+        for (const row of savedTimes) {
+          await adminPool.query(`UPDATE "Order" SET "createdAt" = $2 WHERE id = $1`, [row.id, row.at]);
+        }
+        console.log("  ✓ staff home counts the restaurant's own day");
+        const badDate = await ordersRoute.GET(new NextRequest("http://localhost/api/orders?startDate=2026-99-99"));
+        assert.equal(badDate.status, 400, "an unreadable date is refused");
+        console.log("  ✓ order date filters cover the restaurant's own day");
+
         // Bill numbers carry the restaurant's own date. At any moment at least one of these two
         // zones (UTC+14 and UTC-11) is on a different day from UTC.
         for (const timeZone of ["Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata"]) {

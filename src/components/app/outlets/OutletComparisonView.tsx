@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useMemo } from "react";
 import { formatINR } from "@/lib/money";
 import { 
@@ -24,6 +25,7 @@ export function OutletComparisonView({
   totalRevenuePaise,
   totalOrders,
 }: OutletComparisonViewProps) {
+  const restaurantToday = useRestaurantToday();
   // Sort outlets by revenue descending
   const sortedOutlets = useMemo(() => {
     return [...outlets].sort((a, b) => (b.revenuePaise || 0) - (a.revenuePaise || 0));
@@ -65,7 +67,7 @@ export function OutletComparisonView({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `chain_outlet_performance_${new Date().toISOString().split("T")[0]}.csv`);
+    link.setAttribute("download", `chain_outlet_performance_${restaurantToday()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState } from "react";
 import { MenuItemData } from "./ProductFormModal";
 import { CategoryData } from "./MenuCategorySidebar";
@@ -29,6 +30,7 @@ export function MenuCsvModal({
   categories,
   onImportItems,
 }: MenuCsvModalProps) {
+  const restaurantToday = useRestaurantToday();
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [parsedRows, setParsedRows] = useState<any[]>([]);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -65,7 +67,7 @@ export function MenuCsvModal({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `restronex_menu_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `restronex_menu_${restaurantToday()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     onClose();

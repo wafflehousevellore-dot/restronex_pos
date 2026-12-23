@@ -142,3 +142,29 @@ export function getTimeZoneRangeBoundsUtc(
   };
 }
 
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Moves a YYYY-MM-DD calendar date by whole days. */
+export function addDaysToDateString(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * Start of a date filter. A plain date means midnight at the restaurant; a full timestamp is
+ * used as it is. Unreadable input gives an Invalid Date for the caller to reject.
+ */
+export function parseFilterStart(value: string, timeZone?: string | null): Date {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime()) || !DATE_ONLY.test(value.trim())) return parsed;
+  return getTimeZoneDayBoundsUtc(value, timeZone).startOfDay;
+}
+
+/** End of a date filter: the last moment of that day at the restaurant. */
+export function parseFilterEnd(value: string, timeZone?: string | null): Date {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return parsed;
+  const day = DATE_ONLY.test(value.trim()) ? value : getTimeZoneDateString(parsed, timeZone);
+  return getTimeZoneDayBoundsUtc(day, timeZone).endOfDay;
+}

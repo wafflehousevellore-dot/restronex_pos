@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { getTimeZoneDayBoundsUtc } from "@/lib/timezone";
 import Link from "next/link";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext } from "@/lib/server-auth";
@@ -27,8 +28,7 @@ export default async function StaffDashboardPage() {
     : { outletId: { in: authorizedOutletIds } };
 
   // Fetch live stats based on permissions strictly inside RLS transaction
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
+  const { startOfDay: todayStart } = getTimeZoneDayBoundsUtc(null, membership.tenant.timeZone);
 
   const canOrders = isOwner || permissions.includes("orders.view");
   const canTables = isOwner || permissions.includes("tables.view");

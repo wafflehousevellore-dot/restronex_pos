@@ -1,3 +1,4 @@
+import { addDaysToDateString, getTimeZoneDayBoundsUtc } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
@@ -144,10 +145,8 @@ export async function GET(req: NextRequest) {
       }
     );
 
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const thirtyDaysAhead = new Date();
-    thirtyDaysAhead.setDate(thirtyDaysAhead.getDate() + 30);
+    const { date: today, startOfDay: todayStart } = getTimeZoneDayBoundsUtc(null, membership.tenant.timeZone);
+    const thirtyDaysAhead = addDaysToDateString(today, 30);
 
     let totalAvailableStock = 0;
     let expiringProductsCount = 0;
@@ -169,7 +168,9 @@ export async function GET(req: NextRequest) {
 
       totalAvailableStock += Math.max(0, it.currentStock);
 
-      if (it.expiryDate && new Date(it.expiryDate) <= thirtyDaysAhead && new Date(it.expiryDate) >= todayStart) {
+      // Expiry dates are calendar dates saved at midnight UTC, so compare them as dates.
+      const expiryDay = it.expiryDate ? new Date(it.expiryDate).toISOString().slice(0, 10) : null;
+      if (expiryDay && expiryDay >= today && expiryDay <= thirtyDaysAhead) {
         expiringProductsCount++;
       }
 

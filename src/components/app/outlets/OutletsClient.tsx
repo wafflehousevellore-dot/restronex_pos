@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
 import { 
@@ -22,6 +23,7 @@ import { StockTransferModal } from "../inventory/StockTransferModal";
 import { useRouter } from "next/navigation";
 
 export function OutletsClient() {
+  const restaurantToday = useRestaurantToday();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<HeadOfficeTabType>("OUTLETS");
   const [outlets, setOutlets] = useState<any[]>([]);
@@ -222,7 +224,7 @@ export function OutletsClient() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `head_office_analytics_${new Date().toISOString().split("T")[0]}.csv`);
+    link.setAttribute("download", `head_office_analytics_${restaurantToday()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

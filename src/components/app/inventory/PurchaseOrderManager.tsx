@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useEffect, useMemo } from "react";
 import { formatINR, toPaise } from "@/lib/money";
 import { 
@@ -29,6 +30,7 @@ export function PurchaseOrderManager({
   inventoryItems,
   onStockUpdated,
 }: PurchaseOrderManagerProps) {
+  const restaurantToday = useRestaurantToday();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -73,7 +75,7 @@ export function PurchaseOrderManager({
   const handleOpenCreate = () => {
     setPoSupplierId(suppliers[0]?.id || "");
     setPoNotes("");
-    setPoDeliveryDate(new Date(Date.now() + 86400000).toISOString().split("T")[0]);
+    setPoDeliveryDate(restaurantToday(1));
     if (inventoryItems.length > 0) {
       const first = inventoryItems[0];
       setPoLines([

@@ -1,3 +1,4 @@
+import { getTimeZoneDateString, getTimeZoneDayBoundsUtc, parseFilterStart } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
 import {
@@ -91,11 +92,10 @@ export async function GET(req: NextRequest) {
     if (statusParam && statusParam !== "ALL") where.status = statusParam;
 
     if (dateParam) {
-      const dayStart = new Date(dateParam);
-      dayStart.setHours(0, 0, 0, 0);
-      const dayEnd = new Date(dateParam);
-      dayEnd.setHours(23, 59, 59, 999);
-      where.date = { gte: dayStart, lte: dayEnd };
+      const timeZone = membership.tenant.timeZone;
+      const day = getTimeZoneDateString(parseFilterStart(dateParam, timeZone), timeZone);
+      const bounds = getTimeZoneDayBoundsUtc(day, timeZone);
+      where.date = { gte: bounds.startOfDay, lte: bounds.endOfDay };
     }
 
     const { page, limit, skip } = parsePaginationParams(req.nextUrl.searchParams, {

@@ -904,6 +904,65 @@ async function main() {
           assert.equal(r.status, 200);
         }
 
+        // "Today", expiry and wholesale dates follow the restaurant's own day.
+        setClerk("clk_owner_a", "org_a");
+        const { addDaysToDateString, getTimeZoneDayBoundsUtc } = await import("../src/lib/timezone");
+        const readStock = async () => {
+          const res = await invRoute.GET(new NextRequest("http://localhost/api/inventory?tenantId=tenant_a&movementLimit=500"));
+          assert.equal(res.status, 200);
+          const text = JSON.stringify(await res.json());
+          const read = (key: string) => Number(text.match(new RegExp(`"${key}":(\\d+)`))![1]);
+          return { wasted: read("todayWastagePaise"), expiring: read("expiringCount") };
+        };
+        await adminPool.query(`UPDATE "InventoryItem" SET "expiryDate" = NULL WHERE "tenantId" = 'tenant_a'`);
+        await adminPool.query(`DELETE FROM "StockMovement" WHERE "tenantId" = 'tenant_a'`);
+        const cost = Number((await adminPool.query(`SELECT "costPerUnitPaise" AS c FROM "InventoryItem" WHERE id = 'inv_a1'`)).rows[0].c);
+        for (const timeZone of ["Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata"]) {
+          await adminPool.query(`UPDATE "Tenant" SET "timeZone" = $1 WHERE id = 'tenant_a'`, [timeZone]);
+          const today = getTimeZoneDayBoundsUtc(null, timeZone);
+          for (const [id, ms, quantity] of [
+            ["waste_yesterday", today.startOfDay.getTime() - 60_000, 5],
+            ["waste_today", today.startOfDay.getTime() + 1_000, 2],
+          ] as [string, number, number][]) {
+            await adminPool.query(
+              `INSERT INTO "StockMovement" ("id", "tenantId", "outletId", "inventoryItemId", "type", "quantity", "createdAt")
+               VALUES ($1, 'tenant_a', 'outlet_a1', 'inv_a1', 'WASTE', $2, $3)
+               ON CONFLICT ("id") DO UPDATE SET "createdAt" = EXCLUDED."createdAt"`,
+              [id, quantity, new Date(ms).toISOString().slice(0, 19)]
+            );
+          }
+          assert.equal((await readStock()).wasted, 2 * cost, `${timeZone}: only today's waste counts`);
+
+          for (const [days, expected] of [[-1, 0], [0, 1], [30, 1], [31, 0]]) {
+            await adminPool.query(`UPDATE "InventoryItem" SET "expiryDate" = $1 WHERE id = 'inv_a1'`, [
+              `${addDaysToDateString(today.date, days)}T00:00:00`,
+            ]);
+            assert.equal((await readStock()).expiring, expected, `${timeZone}: expiry ${days} days from today`);
+          }
+
+          const day = getTimeZoneDayBoundsUtc("2026-12-23", timeZone);
+          for (const [id, ms] of [
+            ["bs_before", day.startOfDay.getTime() - 60_000],
+            ["bs_first", day.startOfDay.getTime() + 60_000],
+            ["bs_last", day.endOfDay.getTime() - 60_000],
+            ["bs_after", day.endOfDay.getTime() + 60_000],
+          ] as [string, number][]) {
+            await adminPool.query(
+              `INSERT INTO "BulkSale" ("id", "tenantId", "outletId", "invoiceNumber", "saleDate", "updatedAt")
+               VALUES ($1, 'tenant_a', 'outlet_a1', $1, $2, NOW())
+               ON CONFLICT ("id") DO UPDATE SET "saleDate" = EXCLUDED."saleDate"`,
+              [id, new Date(ms).toISOString().slice(0, 19)]
+            );
+          }
+          const wholesale = await bulkSalesRoute.GET(
+            new NextRequest("http://localhost/api/inventory/bulk-sales?search=bs_&startDate=2026-12-23&endDate=2026-12-23")
+          );
+          assert.equal(wholesale.status, 200);
+          const numbers = [...new Set(JSON.stringify(await wholesale.json()).match(/bs_(?:before|first|last|after)/g) ?? [])].sort();
+          assert.deepEqual(numbers, ["bs_first", "bs_last"], timeZone);
+        }
+        console.log("  ✓ waste today, expiry and wholesale dates follow the restaurant's own day");
+
         assert.equal(unexpectedErrors.length, 0, `Unexpected errors: ${unexpectedErrors.join("; ")}`);
 
         console.log("MENU_INVENTORY_RLS_INTEGRATION_SUITE_PASSED", {

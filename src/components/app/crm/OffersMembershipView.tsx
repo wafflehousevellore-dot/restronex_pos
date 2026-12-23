@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState } from "react";
 import {
   Ticket,
@@ -41,6 +42,7 @@ export function OffersMembershipView({
   onDeleteCoupon,
   outlets = [],
 }: OffersMembershipViewProps) {
+  const restaurantToday = useRestaurantToday();
   // Coupon Modal State
   const [couponModalOpen, setCouponModalOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
@@ -51,8 +53,8 @@ export function OffersMembershipView({
     discountValue: 15,
     minOrderValuePaise: 50000,
     maxDiscountPaise: 25000,
-    validFrom: new Date().toISOString().slice(0, 10),
-    validUntil: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10),
+    validFrom: restaurantToday(),
+    validUntil: restaurantToday(90),
     usageLimitTotal: 500,
     applicableSegments: ["ALL"],
     outletIds: [] as string[],
@@ -73,8 +75,8 @@ export function OffersMembershipView({
       discountValue: 15,
       minOrderValuePaise: 50000,
       maxDiscountPaise: 25000,
-      validFrom: new Date().toISOString().slice(0, 10),
-      validUntil: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10),
+      validFrom: restaurantToday(),
+      validUntil: restaurantToday(90),
       usageLimitTotal: 500,
       applicableSegments: ["ALL"],
       outletIds: [],

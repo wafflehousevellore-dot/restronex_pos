@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState } from "react";
 import {
   X,
@@ -27,10 +28,11 @@ export function ShiftModal({
   outlets,
   onShiftCreated,
 }: ShiftModalProps) {
+  const restaurantToday = useRestaurantToday();
   const [membershipId, setMembershipId] = useState("");
   const [outletId, setOutletId] = useState("");
   const [shiftName, setShiftName] = useState<"Morning" | "Evening" | "Night" | "Full Day" | "Custom">("Morning");
-  const [scheduledDate, setScheduledDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [scheduledDate, setScheduledDate] = useState(() => restaurantToday());
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("17:00");
   const [isCashierShift, setIsCashierShift] = useState(false);

@@ -1,3 +1,4 @@
+import { getTimeZoneDateString } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import {
@@ -125,7 +126,7 @@ export async function GET(req: NextRequest) {
     generatedAt: new Date().toISOString(),
   };
 
-  const fileDate = new Date().toISOString().slice(0, 10);
+  const fileDate = getTimeZoneDateString(new Date(), membership.tenant.timeZone);
 
   // 1. Daily Sales
   if (reportType === "sales_daily") {

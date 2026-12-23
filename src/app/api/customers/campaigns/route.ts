@@ -1,3 +1,4 @@
+import { getTimeZoneDateString } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { authErrorResponse, requireStaffContext } from "@/lib/server-auth";
@@ -64,7 +65,7 @@ export async function GET(req: NextRequest) {
     );
 
     const optedInPhones = new Set(consents.map((c) => c.phone));
-    const currentMonth = new Date().getMonth() + 1;
+    const currentMonth = Number(getTimeZoneDateString(new Date(), membership.tenant.timeZone).slice(5, 7));
 
     const segmentCounts: Record<string, { total: number; optedIn: number }> = {
       ALL: { total: 0, optedIn: 0 },
@@ -215,7 +216,7 @@ export async function POST(req: NextRequest) {
         const metaMap = await getCustomerMetaMap(tenantId, { tx });
 
         const optedInPhones = new Set(consents.map((c) => c.phone));
-        const currentMonth = new Date().getMonth() + 1;
+        const currentMonth = Number(getTimeZoneDateString(new Date(), membership.tenant.timeZone).slice(5, 7));
 
         const targetCustomers = customers.filter((c) => {
           const norm = normalizeWhatsAppPhone(c.phone);

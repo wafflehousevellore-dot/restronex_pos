@@ -4,7 +4,7 @@
  * unique invoice generation, and audit-compliant sales registers.
  */
 
-import { getTimeZoneDateString } from "@/lib/timezone";
+import { getTimeZoneDateString, parseFilterEnd, parseFilterStart } from "@/lib/timezone";
 import type { Prisma } from "@/generated/prisma/client";
 import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
@@ -49,6 +49,7 @@ export interface BulkSaleFilter {
   status?: string;
   startDate?: string;
   endDate?: string;
+  timeZone?: string | null;
   search?: string;
   limit?: number;
   cursor?: string;
@@ -507,7 +508,7 @@ export class BulkSalesService {
    * Query bulk sales history with pagination, filters, and outlet context.
    */
   static async listBulkSales(filter: BulkSaleFilter, options?: BulkSaleRlsOptions) {
-    const { tenantId, outletId, status, startDate, endDate, search, limit = 50, cursor } = filter;
+    const { tenantId, outletId, status, startDate, endDate, timeZone, search, limit = 50, cursor } = filter;
 
     const where: any = { tenantId };
     if (outletId && outletId !== "ALL") where.outletId = outletId;
@@ -515,12 +516,8 @@ export class BulkSalesService {
 
     if (startDate || endDate) {
       where.saleDate = {};
-      if (startDate) where.saleDate.gte = new Date(startDate);
-      if (endDate) {
-        const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
-        where.saleDate.lte = end;
-      }
+      if (startDate) where.saleDate.gte = parseFilterStart(startDate, timeZone);
+      if (endDate) where.saleDate.lte = parseFilterEnd(endDate, timeZone);
     }
 
     if (search && search.trim()) {

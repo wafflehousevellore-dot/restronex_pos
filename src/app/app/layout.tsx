@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { RestaurantTimeZoneProvider } from "@/components/app/RestaurantTimeZone";
 import AppShell from "@/components/app/AppShell";
 import { getSession, getActiveOrgId } from "@/lib/auth";
 import { withRlsTransaction } from "@/lib/rls-context";
@@ -100,5 +101,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
   const tenant = resolvedWorkspace.tenant;
   const outlet = resolvedWorkspace.outlet;
-  return <AppShell user={user as unknown as never} tenant={tenant as never} outlet={outlet as never}>{children}</AppShell>;
+  return (
+    <RestaurantTimeZoneProvider timeZone={tenant?.timeZone}>
+      <AppShell user={user as unknown as never} tenant={tenant as never} outlet={outlet as never}>{children}</AppShell>
+    </RestaurantTimeZoneProvider>
+  );
 }

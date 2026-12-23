@@ -839,6 +839,30 @@ async function main() {
         assert.equal(maxConcurrentTxSeen >= 1, true);
         pass(`PG_POOL_MAX=1 burst of 8 mixed requests completed in ${burstMs}ms without deadlock`);
 
+        // Reservations for a date cover the restaurant's own day.
+        setClerk("clk_owner_a", "org_a");
+        const { getTimeZoneDayBoundsUtc } = await import("../src/lib/timezone");
+        for (const timeZone of ["Pacific/Kiritimati", "Pacific/Pago_Pago", "Asia/Kolkata"]) {
+          await adminPool.query(`UPDATE "Tenant" SET "timeZone" = $1 WHERE id = 'tenant_a'`, [timeZone]);
+          const day = getTimeZoneDayBoundsUtc("2027-01-10", timeZone);
+          for (const [id, ms] of [
+            ["day_before", day.startOfDay.getTime() - 60_000],
+            ["day_first", day.startOfDay.getTime() + 60_000],
+            ["day_last", day.endOfDay.getTime() - 60_000],
+            ["day_after", day.endOfDay.getTime() + 60_000],
+          ] as [string, number][]) {
+            await adminPool.query(
+              `INSERT INTO "Reservation" ("id", "tenantId", "outletId", "name", "phone", "partySize", "date", "status")
+               VALUES ($1, 'tenant_a', 'outlet_a1', $1, '9000000009', 2, $2, 'BOOKED')
+               ON CONFLICT ("id") DO UPDATE SET "date" = EXCLUDED."date"`,
+              [id, new Date(ms).toISOString().slice(0, 19)]
+            );
+          }
+          const booked = await (await reservationsRoute.GET(mk("/api/reservations?date=2027-01-10"))).json();
+          assert.deepEqual(booked.map((r: any) => r.name).sort(), ["day_first", "day_last"], timeZone);
+        }
+        pass("Reservations for a date cover the restaurant's own day");
+
         assert.equal(unexpectedErrors.length, 0, `Unexpected async/runtime errors: ${unexpectedErrors.join("; ")}`);
 
         console.log("FLOOR_KDS_RLS_INTEGRATION_SUITE_PASSED", {

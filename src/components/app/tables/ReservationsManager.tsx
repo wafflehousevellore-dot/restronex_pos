@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useEffect } from "react";
 import { 
   Calendar as CalendarIcon, 
@@ -30,10 +31,11 @@ export function ReservationsManager({
   allTables,
   onRefreshTables,
 }: ReservationsManagerProps) {
+  const restaurantToday = useRestaurantToday();
   const [reservations, setReservations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<string>(
-    new Date().toISOString().split("T")[0]
+    restaurantToday()
   );
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -48,7 +50,7 @@ export function ReservationsManager({
     name: "",
     phone: "",
     partySize: "2",
-    date: new Date().toISOString().split("T")[0],
+    date: restaurantToday(),
     time: "19:30",
     outletId: selectedOutlet || outlets[0]?.id || "",
     notes: "",
@@ -247,9 +249,9 @@ export function ReservationsManager({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
+            onClick={() => setSelectedDate(restaurantToday())}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-              selectedDate === new Date().toISOString().split("T")[0]
+              selectedDate === restaurantToday()
                 ? "bg-surface-elevated text-foreground"
                 : "bg-surface-secondary text-muted-foreground hover:text-foreground"
             }`}

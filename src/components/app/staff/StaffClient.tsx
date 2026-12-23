@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useEffect, useCallback } from "react";
 import { StaffMetricsCards } from "./StaffMetricsCards";
 import { StaffTabsNav, StaffTabMode } from "./StaffTabsNav";
@@ -19,6 +20,7 @@ import { CustomRoleItem } from "@/app/api/staff/roles/route";
 import { Check, AlertCircle, X } from "lucide-react";
 
 export function StaffClient() {
+  const restaurantToday = useRestaurantToday();
   const [activeTab, setActiveTab] = useState<StaffTabMode>("directory");
 
   // Data states
@@ -263,7 +265,7 @@ export function StaffClient() {
   const isOwnerOrManager = currentRole === "OWNER" || currentRole === "MANAGER" || currentRole === "HEAD_OFFICE";
 
   // Compute active on duty count from attendance
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = restaurantToday();
   const clockedInCount = attendanceRecords.filter((r) => r.date === todayStr && !r.checkOutTime).length;
   const openShiftsCount = shifts.filter((s) => s.status === "ACTIVE" && (s.cashierShiftId || s.openingPaise)).length;
 

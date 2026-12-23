@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { apiFetch, fetchOutlets } from "@/lib/api";
@@ -37,6 +38,7 @@ export function OrdersClient({
   initialOrders = [],
   initialOutlets = [],
 }: OrdersClientProps) {
+  const restaurantToday = useRestaurantToday();
   const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
   const [outlets, setOutlets] = useState<Array<{ id: string; name: string }>>(initialOutlets);
   const [isLoading, setIsLoading] = useState(false);
@@ -107,23 +109,16 @@ export function OrdersClient({
       if (filters.paymentStatus === "UNPAID") params.set("isPaid", "false");
 
       // Compute date boundaries
-      const now = new Date();
+      const today = restaurantToday();
       if (filters.dateRange === "TODAY") {
-        const todayStr = now.toISOString().slice(0, 10);
-        params.set("startDate", todayStr);
+        params.set("startDate", today);
       } else if (filters.dateRange === "YESTERDAY") {
-        const y = new Date(now);
-        y.setDate(y.getDate() - 1);
-        const yStr = y.toISOString().slice(0, 10);
-        params.set("startDate", yStr);
-        params.set("endDate", yStr);
+        params.set("startDate", restaurantToday(-1));
+        params.set("endDate", restaurantToday(-1));
       } else if (filters.dateRange === "LAST_7_DAYS") {
-        const d7 = new Date(now);
-        d7.setDate(d7.getDate() - 7);
-        params.set("startDate", d7.toISOString().slice(0, 10));
+        params.set("startDate", restaurantToday(-7));
       } else if (filters.dateRange === "THIS_MONTH") {
-        const mStart = new Date(now.getFullYear(), now.getMonth(), 1);
-        params.set("startDate", mStart.toISOString().slice(0, 10));
+        params.set("startDate", `${today.slice(0, 7)}-01`);
       }
 
       params.set("limit", "150");
@@ -146,7 +141,7 @@ export function OrdersClient({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [filters]);
+  }, [filters, restaurantToday]);
 
   // Initial load & filter change reload
   useEffect(() => {
@@ -538,7 +533,7 @@ export function OrdersClient({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `restronex_orders_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `restronex_orders_${restaurantToday()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState } from "react";
 import {
   Clock,
@@ -32,7 +33,8 @@ export function AttendanceDashboard({
   onOpenRecordModal,
   isOwnerOrManager,
 }: AttendanceDashboardProps) {
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const restaurantToday = useRestaurantToday();
+  const [selectedDate, setSelectedDate] = useState(() => restaurantToday());
   const [selectedOutlet, setSelectedOutlet] = useState("ALL");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
   const [search, setSearch] = useState("");

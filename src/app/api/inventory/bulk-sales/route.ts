@@ -65,6 +65,7 @@ export async function GET(req: NextRequest) {
           search,
           startDate,
           endDate,
+          timeZone: membership.tenant.timeZone,
           limit,
           cursor,
         },

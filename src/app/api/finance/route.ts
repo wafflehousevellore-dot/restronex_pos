@@ -133,8 +133,8 @@ export async function GET(req: NextRequest) {
           bounds = {
             startUtc: rBounds.startDate,
             endUtc: rBounds.endDate,
-            startStr: rBounds.startDate.toISOString().split("T")[0],
-            endStr: rBounds.endDate.toISOString().split("T")[0],
+            startStr: rBounds.dayKeys[0],
+            endStr: rBounds.todayStr,
           };
         }
 

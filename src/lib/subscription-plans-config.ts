@@ -1,3 +1,5 @@
+import { getTimeZoneDateString } from "@/lib/timezone";
+
 /**
  * RestroNex Centralized Subscription Plan & Pricing Engine
  * Single source of truth for public pricing, checkout calculations,
@@ -246,8 +248,7 @@ export function calculateGstBreakdownPaise(subtotalPaise: number): {
  * Formats a sequential SaaS subscription invoice number: RNX-INV-YYYYMM-XXXX
  */
 export function generateSaaSInvoiceNumber(seqNumber: number, date: Date = new Date()): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const [year, month] = getTimeZoneDateString(date).split("-");
   const seq = String(seqNumber).padStart(4, "0");
   return `RNX-INV-${year}${month}-${seq}`;
 }

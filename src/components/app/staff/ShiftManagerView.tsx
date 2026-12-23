@@ -1,5 +1,6 @@
 "use client";
 
+import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState } from "react";
 import {
   Calendar,
@@ -32,9 +33,10 @@ export function ShiftManagerView({
   onOpenScheduleModal,
   isOwnerOrManager,
 }: ShiftManagerViewProps) {
+  const restaurantToday = useRestaurantToday();
   const [selectedOutlet, setSelectedOutlet] = useState("ALL");
   const [selectedShiftType, setSelectedShiftType] = useState("ALL");
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [selectedDate, setSelectedDate] = useState(() => restaurantToday());
   const [tabFilter, setTabFilter] = useState<"ALL" | "ACTIVE" | "CASHIER" | "HISTORY">("ALL");
 
   // Reconcile Drawer Modal state

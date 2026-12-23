@@ -1,3 +1,4 @@
+import { getTimeZoneDateString } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { authErrorResponse, assertOutletOwnedByTenant, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
@@ -254,7 +255,7 @@ export async function GET(req: NextRequest) {
         status: 200,
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="restronex_customers_${new Date().toISOString().slice(0, 10)}.csv"`,
+          "Content-Disposition": `attachment; filename="restronex_customers_${getTimeZoneDateString(new Date(), membership.tenant.timeZone)}.csv"`,
         },
       });
     }
