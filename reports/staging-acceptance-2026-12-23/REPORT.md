@@ -79,16 +79,29 @@ Stock steps, the refund limits and the owner, manager and cashier limits were se
 ## The date fix, `25bead2`
 **Ready for Staging; not deployed.** It is built directly on the deployed version, and only two report files separate them. It has no database, setting or package changes. All 59 script suites, type check, lint and build passed. The full browser run passed 31 of 33; the two failures are the held-orders and page-error cases above, and both passed 3 out of 3 when rerun. It fixes fault 4 only.
 
+## Fixed on this Mac, not on Staging
+Branch `fix/staff-access-refunds`, built on `25bead2`. The faults above are still on Staging and on the live site.
+
+| Fault | Now |
+|---|---|
+| 1 | Net revenue falls by exactly the amount refunded, and the payment methods add up to it |
+| 2 | "Issue Refund" stays until the whole payment is refunded, and offers only what is left |
+| 12 | Dashboard and Payments send staff who may not see reports to the staff dashboard, and the server refuses them the figures. Outlet sales totals, which any staff member could request, are hidden too |
+| 13 | The menu shows every screen the person's role allows, on desktop and phone |
+
+Who sees takings: owners, Head Office, managers, stock managers and accountants, because their roles include "View Analytics". Cashiers, waiters and kitchen staff do not. Someone given only the refund right sees the payment list without totals. A manager tied to one outlet saw only that outlet's takings.
+
+Tested on this Mac: 59 of 59 test suites and all 92 browser tests (desktop, tablet and phone sizes) passed, plus types, lint and the build. The new database checks fail on the old code and pass on the new. Some runs first failed: three suites on test setup, and browser tests while the Mac was overloaded and its internet connection kept dropping. All passed when rerun in normal conditions. One of them (expenses, tokens and reservations) needed a 3-minute limit instead of its usual 1 minute, with the same checks. Not tested: these fixes on Staging, or an online (Razorpay) refund.
+
 ## What still blocks Production
-1. Fault 12 fixed and tested, so staff cannot see the restaurant's takings.
-2. Faults 1 and 2 fixed and tested. Owners would see wrong money totals after any part refund.
-3. A decision on faults 3 to 11, 13 and 14. The staff menu (13) should be fixed before staff use it. The offer dates (9) should be fixed before any restaurant runs offers.
-4. `25bead2` approved, deployed to Staging and checked.
-5. A Production backup restored and checked.
-6. A Razorpay test-mode payment and refund.
-7. Printing, scanner, Android and iPhone checked on real devices.
-8. The owner's decision about the restaurant whose grace period ends on 26 December.
-9. Approval for the exact release.
+1. The fixes for faults 1, 2, 12 and 13 approved, deployed to Staging and checked there.
+2. `25bead2` approved, deployed to Staging and checked. The new branch includes it.
+3. A decision on faults 3 to 11 and 14. The offer dates (9) should be fixed before any restaurant runs offers.
+4. A Production backup restored and checked.
+5. A Razorpay test-mode payment and refund.
+6. Printing, scanner, Android and iPhone checked on real devices.
+7. The owner's decision about the restaurant whose grace period ends on 26 December.
+8. Approval for the exact release.
 
 Until then: do not change any restaurant's GST rate on the live site, which also still prints the wrong time on receipts. Clerk sign-in on Staging uses development keys, so Production sign-in needs its own check.
 
