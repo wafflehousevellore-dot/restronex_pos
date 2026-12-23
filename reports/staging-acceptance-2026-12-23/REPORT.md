@@ -1,6 +1,6 @@
 # Staging acceptance report, 23 December 2026
 
-**Result: owner and staff work. Testing `6ef5e4a` found 14 faults; `b228266`, now on Staging, fixes 1, 2, 4, 12 and 13. Faults 1, 2 and 4 are confirmed there as owner; 12 and 13 still need a cashier sign-in on Staging. Production: NO-GO.**
+**Result: owner and staff work. Testing found 15 faults; `b228266`, now on Staging, fixes 1, 2, 4, 12 and 13, all confirmed there. Production: NO-GO.**
 
 The tables below describe `6ef5e4a`. For the new version see "Fixes, now on Staging".
 
@@ -57,6 +57,7 @@ Stock steps, the refund limits and the owner, manager and cashier limits were se
 | 12 | **A cashier can see all takings.** Opening `/app/dashboard` or `/app/payments` shows the day's revenue and every payment, although the server refuses cashiers the reports. They also see "Issue Refund" and "Close today"; using those is refused | Yes |
 | 13 | The staff menu shows only Dashboard, Notifications and My Profile. POS, Orders, Kitchen, Tables and Inventory are missing for managers and cashiers, on desktop and phone. Dashboard cards lead to some of them; Orders has no card | Yes |
 | 14 | The kitchen screen says "All Clear" for up to 2 seconds while tickets are still loading | Yes |
+| 15 | The Outlets page leaves out a bill while its order is "in progress" in the kitchen, even if it is paid. Seen on Staging: one ₹175.82 bill moved to that state and outlet sales fell from ₹12,442.06 to ₹12,266.24. Payments stayed right | Yes |
 
 ## The two questions
 - **Held orders showing zero:** no bills were lost. The automated test had failed to switch user, and was still looking at a restaurant whose held bills had just been paid. Zero was correct there. Holding works on Staging.
@@ -93,7 +94,12 @@ Stock steps, the refund limits and the owner, manager and cashier limits were se
 | Signed out | 10 private data addresses refuse (401); owner pages send you to sign in |
 | Server logs | No errors or warnings after the deployment |
 
-Not yet checked on Staging: a cashier being kept away from the takings, and the staff menu as a cashier or manager.
+| Checked on Staging as temporary staff | Result |
+|---|---|
+| Cashier and takings | Dashboard and Payments send them to the staff dashboard; payment figures refused (403); outlet sales totals show 0 |
+| Cashier menu | Dashboard, POS Billing, Live Orders, Tables & Floor, Notifications, My Profile. All open, on desktop and phone |
+| Manager | Still sees the takings (₹12,342.06 net). The menu adds Kitchen and Inventory. All open, on desktop and phone |
+| Afterwards | Both accounts removed from the restaurant and their sign-ins deleted; only the owner is left |
 
 | Fault | Now |
 |---|---|
@@ -107,13 +113,12 @@ Who sees takings: owners, Head Office, managers, stock managers and accountants,
 Tested on this Mac: 59 of 59 test suites and all 92 browser tests (desktop, tablet and phone sizes) passed, plus types, lint and the build. The new database checks fail on the old code and pass on the new. Some runs first failed: three suites on test setup, and browser tests while the Mac was overloaded and its internet connection kept dropping. All passed when rerun in normal conditions. One of them (expenses, tokens and reservations) needed a 3-minute limit instead of its usual 1 minute, with the same checks. Not tested: an online (Razorpay) refund.
 
 ## What still blocks Production
-1. Faults 12 and 13 checked on Staging with a temporary cashier and manager.
-2. A decision on faults 3, 5 to 11 and 14. The offer dates (9) should be fixed before any restaurant runs offers.
-3. A Production backup restored and checked.
-4. A Razorpay test-mode payment and refund.
-5. Printing, scanner, Android and iPhone checked on real devices.
-6. The owner's decision about the restaurant whose grace period ends on 26 December.
-7. Approval for the exact release.
+1. A decision on faults 3, 5 to 11, 14 and 15. The offer dates (9) should be fixed before any restaurant runs offers.
+2. A Production backup restored and checked.
+3. A Razorpay test-mode payment and refund.
+4. Printing, scanner, Android and iPhone checked on real devices.
+5. The owner's decision about the restaurant whose grace period ends on 26 December.
+6. Approval for the exact release.
 
 Until then: do not change any restaurant's GST rate on the live site, which also still prints the wrong time on receipts. Clerk sign-in on Staging uses development keys, so Production sign-in needs its own check.
 
