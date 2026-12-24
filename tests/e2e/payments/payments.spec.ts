@@ -29,6 +29,7 @@ test.describe("J. Payments, Direct UPI, Webhook Security & Refunds", () => {
   });
 
   test("expenses, tokens and reservations can be added, and outlet menus are filled", async ({ browser }) => {
+    test.setTimeout(120_000); // many full pages in one test; each check keeps its own limit
     const sandbox = await provisionSandboxTenant(browser, { prefix: "outlets", createSecondaryOutlet: true });
     try {
       const p = sandbox.ownerPage;

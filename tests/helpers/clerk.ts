@@ -77,7 +77,7 @@ export async function createClerkSignInToken(clerkUserId: string): Promise<strin
   return res.token;
 }
 
-export async function signInWithClerkTicket(
+async function openWithClerkTicket(
   page: Page,
   clerkUserId: string,
   targetAfterPath: string
@@ -105,6 +105,24 @@ export async function signInWithClerkTicket(
   } else {
     await page.waitForLoadState("load", { timeout: 15_000 }).catch(() => {});
   }
+}
+
+/**
+ * Signs in with a one-time ticket and makes sure it worked. When Clerk's script loads slowly the page
+ * can move on before the ticket is used, so a missing session gets one new ticket, then a clear error.
+ */
+export async function signInWithClerkTicket(
+  page: Page,
+  clerkUserId: string,
+  targetAfterPath: string
+): Promise<void> {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await openWithClerkTicket(page, clerkUserId, targetAfterPath);
+    const cookies = await page.context().cookies(page.url());
+    if (cookies.some((c) => c.name.startsWith("__session") && c.value)) return;
+    console.warn(`[clerk] no session after ticket sign-in, attempt ${attempt}`);
+  }
+  throw new Error("Clerk ticket sign-in gave no session after two attempts");
 }
 
 export async function fetchClerkFapiEnvironment(): Promise<{

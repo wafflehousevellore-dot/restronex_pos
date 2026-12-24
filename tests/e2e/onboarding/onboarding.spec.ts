@@ -135,6 +135,7 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
     browser,
     diagnostics,
   }) => {
+    test.setTimeout(120_000); // many full pages in one test; each check keeps its own limit
     const sandbox = await provisionSandboxTenant(browser, { prefix: "org" });
     diagnostics.attach(sandbox.ownerPage);
     try {
