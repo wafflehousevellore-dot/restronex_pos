@@ -1,0 +1,59 @@
+# Live release plan, 24 December 2026
+
+**Nothing here has been run. Every step marked "Approval" needs its own yes from the owner.** This replaces the three-release order in `dark-redesign/INTEGRATION-PLAN.md`. The commands are in section 8 of `RELEASE-READINESS-REPORT-2026-12-22.md`; use the commits below.
+
+## Two releases instead of three
+
+| # | Release | Commit | What restaurants notice |
+|---|---|---|---|
+| 1 | Security hotfix | `4467cf8d2b6d31930d2d6c074d901599d9bdce71` | Nothing visible |
+| 2 | Everything else | `756d4935ee6c23c68949b9504bbd1cdb89b6f0a2` | New look, phone app, correct bills and reports, offers, UPI window, faster servers in Dublin |
+
+**Why two.** The final version was compared with the older releases, line by line:
+- All 283 lines the hotfix added are in it.
+- Of 1,642 lines release 2 added, 41 differ. They are colours, layout, or checks that were later widened. No fix is missing.
+
+The hotfix still goes first and alone: it closes security holes that are open on the live site today, changes very little, and gives a safe version to go back to.
+
+**No database change, no new package and no new setting** in either release. The only settings-file change is the Dublin region in `vercel.json`.
+
+## Before release 1
+
+| # | What | Who |
+|---|---|---|
+| 1 | Live database backup, restored to a test copy with matching counts (`BACKUP-AND-RESTORE-RUNBOOK.md`, sections 3 and 4) | Owner starts it: it needs the owner's Supabase sign-in |
+| 2 | Approval for the live build, then a separate approval to go live | Owner |
+
+Release 1 was already checked on Staging, except for payment.
+
+## Before release 2
+
+| # | What | Who |
+|---|---|---|
+| 1 | Release 1 has run without problems, and a fresh backup is restored and checked | Owner and Claude |
+| 2 | Commit `756d493` on Staging and checked. Staging has `1aa97db`, which lacks the kitchen fix | Approval |
+| 3 | Razorpay payment and refund with test keys | Owner's test account |
+| 4 | Real EC58B printer, scanner, Android phone and iPhone | Owner |
+| 5 | AJAY's Organization extended past 26 December, so sign-in can be checked on the live site | Owner |
+| 6 | Real plan prices. All three plans were ₹1 a month on 19 December | Owner decides |
+| 7 | Restaurants asked to finish or clear held orders, and shown the new look | Owner |
+
+Do not change any restaurant's GST rate until release 2 is live, or its old bills would show the new rate.
+
+## Going live, for each release
+1. New folder at the exact commit, linked to the live project. Check the commit, a clean status and the project ID.
+2. Build without going live (Approval). Check that it is Ready, in `iad1` for release 1 and `dub1` for release 2.
+3. Go live in a quiet hour (Approval). Not during a meal service or on 31 December.
+4. Check health, that private addresses refuse signed-out visitors, owner sign-in, one cash sale in AJAY's Organization, the kitchen screen, one PDF bill, and 15 minutes of server errors.
+5. After release 2, time a sale. Staging is slow because its app is in Dublin and its database is in Mumbai. On the live site both will be in Ireland, so sales should be much quicker, but this has not been measured.
+
+## Going back
+
+| If this fails | Go back to | Effect |
+|---|---|---|
+| Release 1 | `dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` | Works, but the security holes reopen |
+| Release 2 | Release 1's deployment | Security fixes stay. Finish held orders first: the older version cannot see them |
+
+No database restore is needed. **Never go back to** `dpl_H2zyQ9ctnXCSjP6fH8d7BicVw5Fb` or older.
+
+Go back at once if sign-in or sales fail, a total or tax is wrong, or one restaurant sees another's data.

@@ -1,6 +1,6 @@
 # Staging acceptance report, 23 December 2026
 
-**Result: owner and staff work. `1aa97db`, now on Staging, fixes every fault below except 14. Production: NO-GO.**
+**Result: owner and staff work. `1aa97db`, now on Staging, fixes every fault below except 14. Fault 14 is fixed on this Mac (`756d493`), not on Staging yet. Production: NO-GO.**
 
 The tables below describe `6ef5e4a`. For the new version see "Fixes, now on Staging".
 
@@ -141,6 +141,11 @@ Tests: types, lint, build and 59 of 59 suites passed. The new database checks fa
 - One of them (tables-qr, restaurants kept apart) failed twice more in its setup, when the sign-in service answered slowly, and passed once. It is unreliable and may fail again.
 - The first build crashed on a damaged build cache; a clean build passed.
 
+## Fault 14, on this Mac only
+24 December, `756d493`. The kitchen screen says "All Clear" only when the orders loaded and there are none. Before, it also said so while loading, **when orders could not be loaded**, and when a search or filter hid them. It now says which of these it is.
+
+The new test fails on `1aa97db` and passes on `756d493`. Full checks on `756d493`: types and build pass, 59 of 59 suites, and 98 of 98 browser tests (75 desktop, 12 tablet, 11 phone). Four optional speed tests were not run.
+
 ## Third set, now on Staging
 `1aa97db` was deployed with approval on 23 December, 22:57 IST: `dpl_4Shqpke9NG4Q2dh9XuBx5vcevc2b`, Dublin. To go back: `dpl_BCkD5M4J1VF5W8b9xuc1nLvGWtyK` (`6995016`). No database, package or settings change. The live site is unchanged.
 
@@ -185,7 +190,7 @@ Limits to know about:
 Tests on the final version: types and build passed, lint has no errors, 59 of 59 suites passed, and all 97 browser tests (desktop, tablet and phone sizes) passed in one run. Two earlier full runs were stopped: the test sign-in service had reached its 100-user limit, and another project's tests were overloading the Mac. Not tested: real UPI payments, real printers and phones, an online (Razorpay) refund.
 
 ## What still blocks Production
-1. A decision on fault 14.
+1. Approval to put `756d493` (fault 14) on Staging, and a check of it there. Next steps: [live release plan](../LIVE-RELEASE-PLAN-2026-12-24.md).
 2. A Production backup restored and checked.
 3. A Razorpay test-mode payment and refund.
 4. Printing, scanner, Android and iPhone checked on real devices.
