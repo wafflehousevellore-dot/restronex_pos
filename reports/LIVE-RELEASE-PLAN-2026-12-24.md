@@ -143,3 +143,10 @@ Do not change any restaurant's GST rate until release 2 is live, or its old bill
 No database restore is needed. **Never go back to** `dpl_H2zyQ9ctnXCSjP6fH8d7BicVw5Fb` or older.
 
 Go back at once if sign-in or sales fail, a total or tax is wrong, or one restaurant sees another's data.
+
+## 24 Dec, 16:40 IST: version `7dfeb00` (on Staging, NOT live)
+
+Fixes from the four-part logic audit: POS bills after a lost reply, till total check, tables per outlet, kitchen status, cancelled orders, register closing, report periods, GST/FSSAI editing.
+Tests: 60/60 suites; browser 109 passed, 0 failed, 4 optional speed tests skipped. Staging: sale 0.68 s (first after upload 2.8 s), kitchen steps keep a paid bill closed, wrong total refused, no log errors.
+No database change. Go back: promote `dpl_FFsYaMDhNGY7mTSfkWyzpLN5tHQj` (`03f852e`).
+Known and not fixed: Half/Full variants are billed at the base price at the POS; unpaid orders count in sales; customer spend is not reversed on refund; Orders cards cover the newest 150 orders; kitchen slips for QR orders do not print by themselves; online payment on top of a part payment can overpay; mobile app reports show 0.
