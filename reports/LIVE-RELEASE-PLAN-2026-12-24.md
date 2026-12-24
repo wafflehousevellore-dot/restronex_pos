@@ -14,6 +14,25 @@ Checked signed out: health and database fine; 13 private addresses refuse (401);
 
 > **Update, 24 December, about 10:00 IST.** The version to release is now `5d25356`: `756d493` plus the speed fixes below.
 
+## Next live update: `03f852e` (ready, NOT released, needs the owner's yes)
+
+Two independent parts:
+
+1. **App `03f852e`.** Tables and Inventory load the right outlet first time; sales with a phone number no longer wait for the PDF; lighter order list; `/dashboard/*` and the payment test page need sign-in; staff "Sign up" link hidden; offline text fixed. Folder `release-live-03f852e/` (Dublin, not linked to live).
+2. **Database rule `20261224000001_rls_fast_path.sql`.** The access check ran for every row; now once per query. The original rules are kept in full behind it. No data or tables change.
+
+| Check | Result |
+|---|---|
+| Who sees what, before and after, on a copy of the live backup | 595 combinations, twice (the second with suspended staff, closed outlets and a suspended restaurant): identical |
+| Print list with 6,000 orders | 653 ms before, 3 ms after |
+| Suites | 59 of 59; the 29 access suites also pass with the new rules loaded |
+| Browser tests | 102 of 106 passed first time; the other 4 (2 timeouts, 2 test sign-ins that never happened) passed in the rerun and twice more after the test setup was fixed. 4 optional speed tests skipped |
+| Staging (`dpl_4h1hxcaofCi38icn4VpCcc7Kk67B` + the rule) | pages open in 0.03 to 0.22 s; cash sale request 0.72 s, saved once with payment and PDF; no errors logged |
+
+**To go back:** app `vercel promote dpl_G3TbR8Sv9685cPfBHESKfxpN9CiJ`; database `reports/rls-fast-path-rollback.sql`.
+**Not tested:** a sale with a phone number on Staging (it would send a real message); real iPhone, printers, Razorpay; a signed-in live check.
+**Owner's decision, 24 December:** monthly plans stay at ₹1 for now.
+
 ## Speed: cause, fix and result
 
 The live app runs in Washington and its database is in Ireland, so every small database trip crosses the Atlantic. Each click made 25 to 40 trips, one after another.
