@@ -256,4 +256,5 @@ The live version (`5a3e8a2`) answers 400 "Unable to resolve target tenant" when 
 restaurant yet, which is every new customer. That fits these refusals; Razorpay did not keep the reply text, so it is not proven for each one.
 This branch starts the plan in that case. Razorpay probably switched the Staging webhook off itself after repeated failures (not confirmed);
 the live one could go the same way.
+The owner approved switching the Staging webhook back on (Test Mode); done 24 Dec 22:01 and shown as Enabled.
 Still NOT TESTED: a Razorpay message accepted by this version on Staging. Not checked: whether the two live customers of 18 Dec got their plans.
