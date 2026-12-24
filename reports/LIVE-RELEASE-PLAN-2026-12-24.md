@@ -172,3 +172,9 @@ Owner approved ("Yes, go live"). `dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR` (dub1), fold
 - NOT checked: signed-in pages and a sale on live (Chrome extension was not connected).
 - Rollback: `vercel promote dpl_FFsYaMDhNGY7mTSfkWyzpLN5tHQj --yes` (`03f852e`).
 - Android section above: 1.2.3 reached the sign-in page on the emulator.
+
+## After live, 24 Dec: Cancel button (5a47b5e, NOT live)
+
+- Ready/served/billed unpaid orders had no Cancel button on the Orders page (the API allowed it). Added; hidden once money was taken. 15/15 browser tests (bill-safety, tables, kitchen).
+- Clerk webhooks have never been accepted on live: CLERK_WEBHOOK_SIGNING_SECRET looks malformed (value not seen). Owner must paste it again, then redeploy.
+- Live test orders QR-20261224-68Q8 and QR-20261224-GE5V are the owner's, unpaid, waiting for this fix.
