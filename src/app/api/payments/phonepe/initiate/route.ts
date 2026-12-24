@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { initiatePhonePePayment } from "@/lib/phonepe";
+import { onlinePaymentBlocker } from "@/lib/online-payment-guard";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { authErrorResponse, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
 
@@ -91,6 +92,9 @@ export async function POST(req: NextRequest) {
   if (order.isPaid) {
     return NextResponse.json({ error: "Order is already paid and settled", isPaid: true }, { status: 400 });
   }
+
+  const blocked = await onlinePaymentBlocker(order);
+  if (blocked) return NextResponse.json({ error: blocked }, { status: 409 });
 
   const origin = req.nextUrl.origin;
   const qrToken = token || order.table?.qrToken || "table";

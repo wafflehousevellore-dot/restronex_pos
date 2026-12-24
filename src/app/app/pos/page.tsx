@@ -46,6 +46,7 @@ export default async function POSPage(){
       where: { tenantId, isActive: true },
       include: {
         category: true,
+        variants: { where: { isActive: true }, orderBy: { pricePaise: "asc" } },
         addonLinks: {
           where: { isActive: true },
           include: {
@@ -204,18 +205,31 @@ export default async function POSPage(){
     redirect("/app/onboarding");
   }
   const { outlets, tables, menuItems, setting, paymentGateway, taxConfigs } = pageData.data!;
-  const items = menuItems.map(m=> ({
-    id: m.id,
-    name: m.name,
-    pricePaise: m.pricePaise,
-    categoryId: m.categoryId,
-    isVeg: m.isVeg,
-    imageUrl: m.imageUrl,
-    description: m.description,
-    isSoldOut: m.isSoldOut,
-    category: m.category ? { name: m.category.name } : undefined,
-    addonLinks: m.addonLinks,
-  }));
+  const items = menuItems.flatMap((m) => {
+    const card = {
+      id: m.id,
+      name: m.name,
+      pricePaise: m.pricePaise,
+      categoryId: m.categoryId,
+      isVeg: m.isVeg,
+      imageUrl: m.imageUrl,
+      description: m.description,
+      isSoldOut: m.isSoldOut,
+      category: m.category ? { name: m.category.name } : undefined,
+      addonLinks: m.addonLinks,
+    };
+    // Every size has its own card and price. The id format is read back in POSClient (VARIANT_SEPARATOR).
+    return m.variants.length === 0
+      ? [card]
+      : m.variants.map((v) => ({
+          ...card,
+          id: `${m.id}::${v.id}`,
+          name: `${m.name} (${v.name})`,
+          baseName: m.name,
+          variantName: v.name,
+          pricePaise: v.pricePaise,
+        }));
+  });
   const tableData = tables.map(t=> ({
     id: t.id,
     number: t.number,

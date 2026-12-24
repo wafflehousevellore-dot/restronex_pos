@@ -44,6 +44,8 @@ export function OrdersClient({
   const [isLoading, setIsLoading] = useState(initialOrders.length === 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  /** Totals of every matching order; the list itself stops at the newest 150 */
+  const [summary, setSummary] = useState<Array<{ status: string; count: number; totalPaise: number }> | null>(null);
 
   // Tab & Filters State
   const [activeTab, setActiveTab] = useState("ALL");
@@ -135,6 +137,7 @@ export function OrdersClient({
       }
 
       params.set("limit", "150");
+      params.set("summary", "1");
 
       const res = await apiFetch(`/api/orders?${params.toString()}`);
       if (!res.ok) throw new Error(`Status ${res.status}`);
@@ -142,6 +145,8 @@ export function OrdersClient({
         const data = await res.json();
         if (load === latestLoad.current && Array.isArray(data)) {
           setLoadFailed(false);
+          const totals = res.headers.get("X-Order-Summary");
+          setSummary(totals ? JSON.parse(totals) : null);
           setOrders(data);
           // If details drawer is open, keep selected order synchronized without refetching on click
           setSelectedOrder((prev) => {
@@ -255,21 +260,22 @@ export function OrdersClient({
     let cancelled = 0;
     let totalValuePaise = 0;
 
-    for (const o of orders) {
-      total++;
+    const groups = summary ?? orders.map((o) => ({ status: o.status, count: 1, totalPaise: o.totalPaise || 0 }));
+    for (const o of groups) {
+      total += o.count;
       const st = o.status;
       if (st === "OPEN" || st === "PLACED" || st === "PENDING") {
-        newCount++;
+        newCount += o.count;
       } else if (st === "ACCEPTED") {
-        accepted++;
+        accepted += o.count;
       } else if (st === "PREPARING" || st === "IN_PROGRESS") {
-        preparing++;
+        preparing += o.count;
       } else if (st === "READY" || st === "SERVED") {
-        ready++;
+        ready += o.count;
       } else if (st === "BILLED" || st === "PAID" || st === "CLOSED" || st === "COMPLETED") {
-        completed++;
+        completed += o.count;
       } else if (st === "CANCELLED" || st === "REJECTED") {
-        cancelled++;
+        cancelled += o.count;
       }
 
       if (st !== "CANCELLED" && st !== "REJECTED") {
@@ -287,7 +293,7 @@ export function OrdersClient({
       cancelled,
       totalValuePaise,
     };
-  }, [orders]);
+  }, [orders, summary]);
 
   // Tab Filtering
   const filteredOrders = useMemo(() => {

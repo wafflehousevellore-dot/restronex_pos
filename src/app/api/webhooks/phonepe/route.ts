@@ -196,17 +196,23 @@ export async function POST(req: NextRequest) {
         return { kind: "mismatch" as const };
       }
 
-      if (order.isPaid) {
+      const now = new Date();
+      const utr = decoded.data?.paymentInstrument?.utr || null;
+
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
+      const dupPay = await tx.payment.findFirst({
+        where: { orderId: order.id, reference: transactionId },
+      });
+      if (dupPay) {
         await tx.webhookEvent.update({
           where: { id: webhookRecordId },
-          data: { processed: true, status: "DEDUPED", processedAt: new Date() },
+          data: { processed: true, status: "DEDUPED", processedAt: now },
         });
         return { kind: "already_paid" as const };
       }
 
-      const now = new Date();
-      const utr = decoded.data?.paymentInstrument?.utr || null;
-
+      // Money that arrives after the bill was settled another way is still recorded, so it shows as
+      // a difference in reconciliation and can be refunded.
       const claimed = await tx.order.updateMany({
         where: { id: order.id, tenantId: order.tenantId, isPaid: false },
         data: {
@@ -216,25 +222,6 @@ export async function POST(req: NextRequest) {
           billClosedAt: now,
         },
       });
-
-      if (claimed.count === 0) {
-        await tx.webhookEvent.update({
-          where: { id: webhookRecordId },
-          data: { processed: true, status: "DEDUPED", processedAt: now },
-        });
-        return { kind: "already_paid" as const };
-      }
-
-      const dupPay = await tx.payment.findFirst({
-        where: { orderId: order.id, reference: transactionId, status: "COMPLETED" },
-      });
-      if (dupPay) {
-        await tx.webhookEvent.update({
-          where: { id: webhookRecordId },
-          data: { processed: true, status: "DEDUPED", processedAt: now },
-        });
-        return { kind: "already_paid" as const };
-      }
 
       await tx.payment.create({
         data: {
@@ -272,6 +259,7 @@ export async function POST(req: NextRequest) {
         data: { processed: true, status: "PROCESSED", processedAt: now },
       });
 
+      if (claimed.count === 0) return { kind: "already_paid" as const };
       return { kind: "settled" as const, settled: settledOrder };
     });
 

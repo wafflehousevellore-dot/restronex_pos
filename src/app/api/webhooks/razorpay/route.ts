@@ -436,11 +436,12 @@ export async function POST(req: NextRequest) {
               throw mismatchErr;
             }
 
+            await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
             const dupPay = await tx.payment.findFirst({
               where: { razorpayPaymentId: paymentId },
             });
             if (!dupPay) {
-              const claimed = await tx.order.updateMany({
+              await tx.order.updateMany({
                 where: { id: order.id, tenantId, isPaid: false },
                 data: {
                   isPaid: true,
@@ -449,32 +450,32 @@ export async function POST(req: NextRequest) {
                   billClosedAt: now,
                 },
               });
-              if (claimed.count > 0) {
-                if (razorpayOrderId) {
-                  await tx.paymentAttempt.updateMany({
-                    where: { razorpayOrderId, orderId: order.id },
-                    data: {
-                      status: "CAPTURED",
-                      razorpayPaymentId: paymentId,
-                      verifiedAt: now,
-                    },
-                  });
-                }
-
-                await tx.payment.create({
+              // Money that arrives after the bill was settled another way is still recorded, so it
+              // shows as a difference in reconciliation and can be refunded.
+              if (razorpayOrderId) {
+                await tx.paymentAttempt.updateMany({
+                  where: { razorpayOrderId, orderId: order.id },
                   data: {
-                    orderId: order.id,
-                    tenantId: order.tenantId,
-                    outletId: order.outletId,
-                    method: "RAZORPAY_ONLINE",
-                    amountPaise,
-                    status: "COMPLETED",
-                    isGatewayConfirmed: true,
+                    status: "CAPTURED",
                     razorpayPaymentId: paymentId,
-                    reference: paymentId,
+                    verifiedAt: now,
                   },
                 });
               }
+
+              await tx.payment.create({
+                data: {
+                  orderId: order.id,
+                  tenantId: order.tenantId,
+                  outletId: order.outletId,
+                  method: "RAZORPAY_ONLINE",
+                  amountPaise,
+                  status: "COMPLETED",
+                  isGatewayConfirmed: true,
+                  razorpayPaymentId: paymentId,
+                  reference: paymentId,
+                },
+              });
             }
           }
         } else if (eventType === "payment.failed") {

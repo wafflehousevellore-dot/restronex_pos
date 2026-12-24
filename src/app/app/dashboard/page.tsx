@@ -6,6 +6,7 @@ import { getEntitlements } from "@/lib/entitlements";
 import { getDashboardCounters } from "@/lib/dashboard-counters";
 import { withRlsTransaction } from "@/lib/rls-context";
 import {
+  addDaysToDateString,
   getTimeZoneDateString,
   getTimeZoneDayBoundsUtc,
   getTimeZoneHour,
@@ -133,6 +134,9 @@ export default async function Dashboard({
     const yesterdayDateStr = getTimeZoneDateString(new Date(now.getTime() - 86400000), tz);
     const yesterdayBounds = getTimeZoneDayBoundsUtc(yesterdayDateStr, tz, now);
 
+    const startOfDaysAgo = (days: number) =>
+      getTimeZoneDayBoundsUtc(addDaysToDateString(getTimeZoneDateString(now, tz), -days), tz, now).startOfDay;
+
     if (selectedRange === "yesterday") {
       periodStart = yesterdayBounds.startOfDay;
       periodEnd = yesterdayBounds.endOfDay;
@@ -143,15 +147,15 @@ export default async function Dashboard({
       periodLabel = "Yesterday";
       isHourly = true;
     } else if (selectedRange === "7d") {
-      periodStart = new Date(now.getTime() - 7 * 86400000);
+      periodStart = startOfDaysAgo(6);
       periodEnd = now;
-      priorStart = new Date(now.getTime() - 14 * 86400000);
+      priorStart = startOfDaysAgo(13);
       priorEnd = periodStart;
       periodLabel = "Last 7 Days";
     } else if (selectedRange === "30d") {
-      periodStart = new Date(now.getTime() - 30 * 86400000);
+      periodStart = startOfDaysAgo(29);
       periodEnd = now;
-      priorStart = new Date(now.getTime() - 60 * 86400000);
+      priorStart = startOfDaysAgo(59);
       priorEnd = periodStart;
       periodLabel = "Last 30 Days";
     } else if (selectedRange === "this_month") {

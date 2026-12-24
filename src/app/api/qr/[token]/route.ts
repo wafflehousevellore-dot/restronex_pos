@@ -461,7 +461,8 @@ export async function POST(
               addons: i.addons,
             })),
           }),
-          status: "PENDING",
+          // The print bridge only picks up QUEUED jobs
+          status: "QUEUED",
         },
       });
 

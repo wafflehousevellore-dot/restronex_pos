@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenantGateway } from "@/lib/tenant-gateway";
 import { appCache } from "@/lib/cache";
+import { reverseCustomerSale } from "@/lib/sale-reversal";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { authErrorResponse, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
 
@@ -216,6 +217,8 @@ export async function POST(req: NextRequest) {
         // food/ingredients are physically returned or restockable, record it explicitly
         // (inventory CUSTOMER_RETURN). Cancelling an order before preparation restores stock instead.
       }
+
+      await reverseCustomerSale(tx, payment.order, refundAmount, isFullRefund && stillPaid === 0);
 
       // 4. Audit Log
       await tx.auditLog.create({

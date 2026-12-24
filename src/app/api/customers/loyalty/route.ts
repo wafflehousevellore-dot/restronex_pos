@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { Prisma } from "@/generated/prisma/client";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { authErrorResponse, requireStaffContext } from "@/lib/server-auth";
 import { buildPaginationHeaders, parsePaginationParams } from "@/lib/pagination";
@@ -9,24 +8,9 @@ import {
   getOffersConfig,
   determineMembershipTier,
 } from "@/lib/crm-service";
+import { acquireOrderLoyaltyLock, reverseOrderLoyaltyPoints } from "@/lib/sale-reversal";
 
 export const dynamic = "force-dynamic";
-
-async function acquireOrderLoyaltyLock(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  orderId: string,
-  scope: "earn" | "reverse"
-): Promise<void> {
-  if (!/^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "")) {
-    return;
-  }
-  const lockKey = `loyalty_${scope}:${tenantId}:${orderId}`;
-  await (tx as any).$executeRawUnsafe(
-    `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext($1))`,
-    lockKey
-  );
-}
 
 export async function GET(req: NextRequest) {
   try {
@@ -463,78 +447,18 @@ export async function POST(req: NextRequest) {
           return { status: 404 as const, payload: { error: "Order not found in organization." } };
         }
 
-        // Serialize concurrent reversals for the same order inside PostgreSQL transaction
-        await acquireOrderLoyaltyLock(tx, tenantId, ownedOrder.id, "reverse");
-
-        // Guard against duplicate reversal replay
-        const alreadyReversed = await tx.loyaltyTxn.findFirst({
-          where: {
-            customer: { tenantId },
-            type: "REFUND_REVERSAL",
-            OR: [
-              { reference: { contains: ownedOrder.id } },
-              { reference: { contains: ownedOrder.orderNumber } },
-            ],
-          },
-        });
-
+        const { alreadyReversed, reversedCount } = await reverseOrderLoyaltyPoints(tx, tenantId, ownedOrder);
         if (alreadyReversed) {
           return {
             status: 409 as const,
             payload: { error: "Loyalty points for this order have already been reversed." },
           };
         }
-
-        // Find all EARN/EARNED/REDEEM/REDEEMED txns referencing this order scoped to tenant
-        const txns = await tx.loyaltyTxn.findMany({
-          where: {
-            customer: { tenantId },
-            OR: [
-              { reference: { contains: ownedOrder.id } },
-              { reference: { contains: ownedOrder.orderNumber } },
-            ],
-            type: { in: ["EARN", "EARNED", "REDEEM", "REDEEMED"] },
-          },
-        });
-
-        if (txns.length === 0) {
+        if (reversedCount === 0) {
           return {
             status: 200 as const,
             payload: { success: true, message: "No loyalty transactions associated with order." },
           };
-        }
-
-        let reversedCount = 0;
-        for (const t of txns) {
-          const reversePoints = -t.points;
-          const customer = await tx.customer.findFirst({
-            where: { id: t.customerId, tenantId },
-            select: { id: true, loyaltyPoints: true },
-          });
-          if (!customer) continue;
-
-          // Clamp negative reversals so balance never drops below 0
-          const effectiveDelta =
-            reversePoints < 0
-              ? -Math.min(Math.max(0, customer.loyaltyPoints), Math.abs(reversePoints))
-              : reversePoints;
-
-          if (effectiveDelta !== 0) {
-            await tx.customer.updateMany({
-              where: { id: customer.id, tenantId },
-              data: { loyaltyPoints: { increment: effectiveDelta } },
-            });
-          }
-
-          await tx.loyaltyTxn.create({
-            data: {
-              customerId: customer.id,
-              points: effectiveDelta,
-              type: "REFUND_REVERSAL",
-              reference: `Reversal for Order #${ownedOrder.orderNumber} (${ownedOrder.id})`,
-            },
-          });
-          reversedCount += 1;
         }
 
         return {

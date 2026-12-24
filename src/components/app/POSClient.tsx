@@ -70,6 +70,9 @@ import { POSRecentOrdersDrawer, RecentPOSOrder } from "./pos/POSRecentOrdersDraw
 import { POSShortcutsHelpModal } from "./pos/POSShortcutsHelpModal";
 import { cn } from "@/lib/utils";
 
+/** Each size of an item is a card of its own, so it is always charged at its own price. */
+const VARIANT_SEPARATOR = "::";
+
 function createCheckoutIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return `pos_${crypto.randomUUID()}`;
@@ -97,7 +100,12 @@ export type AddonGroup = {
 };
 
 export type MenuItem = {
+  /** The menu item, or `menuItemId::variantId` for one size of it (see VARIANT_SEPARATOR). */
   id: string;
+  /** The size this card sells, e.g. "Half" */
+  variantName?: string;
+  /** The item name without its size */
+  baseName?: string;
   name: string;
   pricePaise: number;
   categoryId: string;
@@ -202,9 +210,9 @@ export type ReceiptData = {
 };
 
 /** What a bill charges for, to tell whether a saved order is the bill on screen. */
-const billContents = (lines: Array<{ menuItemId?: string | null; quantity: number }>) =>
+const billContents = (lines: Array<{ menuItemId?: string | null; unitPricePaise: number; quantity: number }>) =>
   lines
-    .map((l) => `${l.menuItemId}×${l.quantity}`)
+    .map((l) => `${l.menuItemId?.split(VARIANT_SEPARATOR)[0]}@${l.unitPricePaise}×${l.quantity}`)
     .sort()
     .join("|");
 
@@ -297,6 +305,11 @@ export default function POSClient({
     discountPaise: number;
     lines: string;
   } | null>(null);
+  const cartQuantities = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const line of cart) counts[line.menuItemId] = (counts[line.menuItemId] ?? 0) + line.quantity;
+    return counts;
+  }, [cart]);
   const cartRef = useRef<POSCartItem[]>([]);
   useEffect(() => {
     cartRef.current = cart;
@@ -430,7 +443,7 @@ export default function POSClient({
   const heldScope = useMemo(() => ({ tenantId, outletId: selectedOutlet }), [tenantId, selectedOutlet]);
   useEffect(() => {
     setUnclaimedHeldCount(
-      claimLegacyHeldOrders({ tenantId, soleOutletId, menuItemIds: items.map((i) => i.id), tables })
+      claimLegacyHeldOrders({ tenantId, soleOutletId, menuItemIds: items.map((i) => i.id.split(VARIANT_SEPARATOR)[0]), tables })
     );
     setHeldOrders(readHeldOrders(heldScope));
   }, [heldScope, tenantId, soleOutletId, items, tables]);
@@ -1094,7 +1107,8 @@ export default function POSClient({
           customerPhone: normalizedSubmitPhone,
           whatsappConsent: !!(normalizedSubmitPhone && whatsappConsent),
           items: cart.map((c) => ({
-            menuItemId: c.menuItemId,
+            menuItemId: c.menuItemId.split(VARIANT_SEPARATOR)[0],
+            variantName: items.find((i) => i.id === c.menuItemId)?.variantName,
             name: c.name,
             quantity: c.quantity,
             unitPricePaise: c.unitPricePaise,
@@ -1746,7 +1760,7 @@ export default function POSClient({
       )}
 
       {/* Main Three-Panel Desktop POS Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[184px_minmax(0,1fr)_320px] xl:grid-cols-[200px_minmax(0,1fr)_380px] gap-4 h-[calc(100vh-190px)] min-h-[560px] max-md:h-auto max-md:min-h-0">
+      <div className="grid grid-cols-1 md:grid-cols-[188px_minmax(0,1fr)] lg:grid-cols-[188px_minmax(0,1fr)_280px] xl:grid-cols-[188px_minmax(0,1fr)_330px] 2xl:grid-cols-[200px_minmax(0,1fr)_380px] gap-3 h-[calc(100vh-190px)] min-h-[560px] md:max-lg:h-[calc(100vh-300px)] max-md:h-auto max-md:min-h-0">
         {/* PANEL 1: Category Navigation & Diet Filters */}
         <div className="h-full hidden md:block">
           <POSCategoryNav
@@ -1769,7 +1783,7 @@ export default function POSClient({
               type="button"
               onClick={() => setSelectedCategory("All")}
               className={cn(
-                "min-h-10 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 select-none",
+                "min-h-12 px-5 rounded-xl text-sm font-semibold whitespace-nowrap transition shrink-0 select-none",
                 selectedCategory === "All"
                   ? "bg-primary text-primary-foreground shadow-2xs"
                   : "bg-surface border border-border text-muted-foreground hover:text-foreground"
@@ -1783,7 +1797,7 @@ export default function POSClient({
                 type="button"
                 onClick={() => setSelectedCategory(c.id)}
                 className={cn(
-                  "min-h-10 px-4 rounded-xl text-xs font-semibold whitespace-nowrap transition shrink-0 select-none",
+                  "min-h-12 px-5 rounded-xl text-sm font-semibold whitespace-nowrap transition shrink-0 select-none",
                   selectedCategory === c.id
                     ? "bg-primary text-primary-foreground shadow-2xs"
                     : "bg-surface border border-border text-muted-foreground hover:text-foreground"
@@ -1802,12 +1816,13 @@ export default function POSClient({
               onSearchChange={setProductSearchQuery}
               searchInputRef={searchInputRef}
               phoneSearchOpen={phoneSearchOpen}
+              quantities={cartQuantities}
             />
           </div>
         </div>
 
         {/* PANEL 3: Current Order (Cart & Checkout) */}
-        <div className="h-full flex max-md:hidden flex-col bg-surface border border-border rounded-2xl p-4 shadow-2xs overflow-hidden">
+        <div className="h-full flex max-lg:hidden flex-col bg-surface border border-border rounded-2xl p-4 shadow-2xs overflow-hidden">
           {/* Order Header: Type & Table */}
           <div className="pb-3 border-b border-border space-y-2.5 shrink-0">
             {/* Order Type Tabs */}
@@ -1909,7 +1924,7 @@ export default function POSClient({
                             item.isVeg === undefined ? "bg-muted-foreground" : item.isVeg ? "bg-success" : "bg-destructive"
                           )}
                         />
-                        <span className="truncate">{item.name}</span>
+                        <span className="min-w-0 break-words">{item.name}</span>
                       </div>
 
                       {/* Selected Modifiers Pills */}
@@ -2203,7 +2218,7 @@ export default function POSClient({
                                 item.isVeg === undefined ? "bg-muted-foreground" : item.isVeg ? "bg-success" : "bg-destructive"
                               )}
                             />
-                            <span className="truncate">{item.name}</span>
+                            <span className="min-w-0 break-words">{item.name}</span>
                           </div>
                           {item.selectedAddons && item.selectedAddons.length > 0 && (
                             <div className="flex flex-wrap gap-1 pt-1">

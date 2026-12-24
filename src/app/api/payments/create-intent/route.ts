@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTenantGateway } from "@/lib/tenant-gateway";
+import { onlinePaymentBlocker } from "@/lib/online-payment-guard";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { authErrorResponse, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
 
@@ -94,6 +95,9 @@ export async function POST(req: NextRequest) {
   }
 
   if (order.isPaid) return NextResponse.json({ error: "Order is already settled and paid", isPaid: true }, { status: 400 });
+
+  const blocked = await onlinePaymentBlocker(order);
+  if (blocked) return NextResponse.json({ error: blocked }, { status: 409 });
 
   // Resolve tenant-specific payment gateway (reads encrypted config via scoped webhook_system mode)
   const gateway = await resolveTenantGateway(order.tenantId);

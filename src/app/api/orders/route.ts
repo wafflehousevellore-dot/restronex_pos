@@ -2,6 +2,7 @@ import { getTimeZoneDateString, parseFilterEnd, parseFilterStart } from "@/lib/t
 import { NextRequest, NextResponse } from "next/server";
 import { orderCreateSchema } from "@/lib/validators";
 import { countOfferUse, lockOffers, validateCouponEligibility } from "@/lib/crm-service";
+import { reverseCustomerSale } from "@/lib/sale-reversal";
 import { calcOrderTotals, calcTaxBreakdown, resolveInvoiceTaxBreakdown, resolveTenantTaxRates, type TaxConfigLike } from "@/lib/money";
 import { validateAndPriceCartItems } from "@/lib/addon-pricing";
 import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
@@ -181,6 +182,18 @@ export async function GET(req: NextRequest) {
         orderBy: { createdAt: "desc" },
       });
 
+      // The list is cut at `limit`; these totals cover every order the filters match
+      if (!orderId && req.nextUrl.searchParams.get("summary") === "1") {
+        const groups = await tx.order.groupBy({
+          by: ["status"],
+          where,
+          _count: { _all: true },
+          _sum: { totalPaise: true },
+        });
+        const summary = groups.map((g) => ({ status: g.status, count: g._count._all, totalPaise: g._sum.totalPaise ?? 0 }));
+        return { orders, summary };
+      }
+
       if (orderId && orders.length > 0) {
         const timeline = await tx.auditLog.findMany({
           where: { entity: "Order", entityId: orders[0].id, tenantId },
@@ -203,7 +216,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(result.single);
     }
 
-    return NextResponse.json(result.orders);
+    return NextResponse.json(result.orders, {
+      headers: result.summary ? { "X-Order-Summary": JSON.stringify(result.summary) } : undefined,
+    });
   } catch (err) {
     return authErrorResponse(err);
   }
@@ -1062,6 +1077,13 @@ async function applyOrderStatusTransition(params: {
             userId,
           });
         }
+
+        // Refunds already took their share off the customer's total
+        const { _sum: refunded } = await tx.payment.aggregate({
+          where: { orderId: order.id },
+          _sum: { refundedPaise: true },
+        });
+        await reverseCustomerSale(tx, order, order.totalPaise - (refunded.refundedPaise ?? 0), true);
 
         await tx.paymentAttempt.updateMany({
           where: {

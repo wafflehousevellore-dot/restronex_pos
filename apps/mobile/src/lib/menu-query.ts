@@ -10,6 +10,25 @@ export interface MenuPayload {
   items?: MenuItemDTO[];
 }
 
+interface ServerMenuItem extends MenuItemDTO {
+  addonLinks?: Array<{ addonGroup?: { options?: Array<{ id: string; name: string; pricePaise: number }> } }>;
+}
+
+/** The server sends add-ons inside their groups; the POS screen lists them flat. */
+function withAddons(menu: MenuPayload): MenuPayload {
+  return {
+    ...menu,
+    items: menu.items?.map((item: ServerMenuItem) => ({
+      ...item,
+      addons:
+        item.addons ??
+        (item.addonLinks ?? []).flatMap((l) =>
+          (l.addonGroup?.options ?? []).map(({ id, name, pricePaise }) => ({ id, name, pricePaise }))
+        ),
+    })),
+  };
+}
+
 export const menuQueryKey = (userId: string | null, tenantId: string | null | undefined) =>
   ["menu", userId, tenantId] as const;
 
@@ -25,7 +44,7 @@ export function fetchMenu(
   const storeKey = menuCacheKey(userId, tenantId);
   return async () => {
     try {
-      const res = await api.get<MenuPayload>(API_ENDPOINTS.menu);
+      const res = withAddons(await api.get<MenuPayload>(API_ENDPOINTS.menu));
       if (storeKey) await setCachedJson(storeKey, res);
       return res;
     } catch (err) {

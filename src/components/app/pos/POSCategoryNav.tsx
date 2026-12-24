@@ -78,7 +78,7 @@ export function POSCategoryNav({
             type="button"
             onClick={() => onDietFilterChange("ALL")}
             className={cn(
-              "py-1 text-[11px] font-bold rounded-lg transition text-center",
+              "min-h-9 text-[11px] font-bold rounded-lg transition text-center",
               dietFilter === "ALL"
                 ? "bg-surface text-foreground shadow-2xs"
                 : "text-muted-foreground hover:text-foreground"
@@ -90,7 +90,7 @@ export function POSCategoryNav({
             type="button"
             onClick={() => onDietFilterChange("VEG")}
             className={cn(
-              "py-1 text-[11px] font-bold rounded-lg transition flex items-center justify-center gap-1",
+              "min-h-9 text-[11px] font-bold rounded-lg transition flex items-center justify-center gap-1",
               dietFilter === "VEG"
                 ? "bg-surface text-success shadow-2xs border border-success/30"
                 : "text-muted-foreground hover:text-success"
@@ -103,7 +103,7 @@ export function POSCategoryNav({
             type="button"
             onClick={() => onDietFilterChange("NON_VEG")}
             className={cn(
-              "py-1 text-[11px] font-bold rounded-lg transition flex items-center justify-center gap-1",
+              "min-h-9 text-[11px] font-bold rounded-lg transition flex items-center justify-center gap-1",
               dietFilter === "NON_VEG"
                 ? "bg-surface text-destructive shadow-2xs border border-destructive/30"
                 : "text-muted-foreground hover:text-destructive"
@@ -122,7 +122,7 @@ export function POSCategoryNav({
           type="button"
           onClick={() => onSelectCategory("All")}
           className={cn(
-            "w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition text-left",
+            "w-full flex items-center justify-between min-h-12 rounded-xl px-3 py-2 text-sm font-semibold transition text-left",
             selectedCategory === "All"
               ? "bg-primary text-primary-foreground shadow-xs font-bold"
               : "text-foreground hover:bg-surface-elevated"
@@ -150,13 +150,13 @@ export function POSCategoryNav({
               type="button"
               onClick={() => onSelectCategory(c.id)}
               className={cn(
-                "w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition text-left",
+                "w-full flex items-center justify-between min-h-12 rounded-xl px-3 py-2 text-sm font-semibold transition text-left",
                 isSelected
                   ? "bg-primary text-primary-foreground shadow-xs font-bold"
                   : "text-foreground hover:bg-surface-elevated"
               )}
             >
-              <span className="truncate">{c.name}</span>
+              <span className="line-clamp-2 leading-tight">{c.name}</span>
               <span
                 className={cn(
                   "text-[11px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ml-1.5",

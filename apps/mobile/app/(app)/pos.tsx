@@ -51,28 +51,61 @@ interface CartLine {
 // not the whole grid.
 const ProductCard = React.memo(function ProductCard({
   item,
+  quantity,
   onPick,
 }: {
   item: MenuItemDTO;
+  quantity: number;
   onPick: (item: MenuItemDTO) => void;
 }) {
   const colors = useThemeColors();
+  const sizes = (item.variants ?? []).map((v) => v.pricePaise);
+  const price = sizes.length > 0 ? `From ${formatMoney(Math.min(...sizes))}` : formatMoney(item.pricePaise);
   return (
     <Pressable
       style={{ flex: 1 }}
       onPress={() => onPick(item)}
+      disabled={item.isSoldOut}
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${formatMoney(item.pricePaise)}, ${item.isVeg ? "vegetarian" : "non-vegetarian"}. Tap to add`}
+      accessibilityState={{ disabled: Boolean(item.isSoldOut) }}
+      accessibilityLabel={`${item.name}, ${price}, ${item.isVeg ? "vegetarian" : "non-vegetarian"}. ${
+        item.isSoldOut ? "Sold out" : quantity > 0 ? `${quantity} on this order. Tap to add` : "Tap to add"
+      }`}
     >
-      <Card style={{ gap: 6, minHeight: 104, justifyContent: "space-between" }}>
+      <Card
+        style={{
+          gap: 10,
+          minHeight: 148,
+          justifyContent: "space-between",
+          borderWidth: 2,
+          borderColor: quantity > 0 ? colors.primary : colors.border,
+          opacity: item.isSoldOut ? 0.5 : 1,
+        }}
+      >
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Badge label={item.isVeg ? "VEG" : "NON-VEG"} tone={item.isVeg ? "success" : "danger"} />
+          {item.isSoldOut ? <Badge label="SOLD OUT" tone="danger" /> : null}
+          {quantity > 0 ? (
+            <View
+              style={{
+                minWidth: 32,
+                height: 32,
+                paddingHorizontal: 8,
+                borderRadius: 10,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: colors.primary,
+              }}
+            >
+              <Text style={{ color: colors.white, fontSize: 16, fontWeight: "800" }}>{quantity}</Text>
+            </View>
+          ) : null}
         </View>
-        <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 14 }} numberOfLines={2}>
+        <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 18 }} numberOfLines={3}>
           {item.name}
         </Text>
-        <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 15 }}>
-          {formatMoney(item.pricePaise)}
+        <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 20 }}>
+          {price}
         </Text>
       </Card>
     </Pressable>
@@ -204,9 +237,17 @@ export default function PosScreen() {
     [addToCart]
   );
 
+  const quantities = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const line of cart) counts[line.menuItem.id] = (counts[line.menuItem.id] ?? 0) + line.quantity;
+    return counts;
+  }, [cart]);
+
   const renderProduct = useCallback(
-    ({ item }: { item: MenuItemDTO }) => <ProductCard item={item} onPick={onPickProduct} />,
-    [onPickProduct]
+    ({ item }: { item: MenuItemDTO }) => (
+      <ProductCard item={item} quantity={quantities[item.id] ?? 0} onPick={onPickProduct} />
+    ),
+    [onPickProduct, quantities]
   );
 
   const updateLineQty = (idx: number, nextQty: number) => {
@@ -454,13 +495,13 @@ export default function PosScreen() {
             placeholder="Search menu items..."
           />
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 44 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 52, flexGrow: 0 }}>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Pressable
                 onPress={() => setSelectedCategory("ALL")}
                 style={{
-                  paddingHorizontal: 14,
-                  height: 44,
+                  paddingHorizontal: 20,
+                  height: 52,
                   borderRadius: 999,
                   justifyContent: "center",
                   backgroundColor: selectedCategory === "ALL" ? colors.primary : colors.primarySurface,
@@ -468,7 +509,7 @@ export default function PosScreen() {
                   borderColor: selectedCategory === "ALL" ? colors.primary : colors.border,
                 }}
               >
-                <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: "700" }}>
+                <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>
                   ALL
                 </Text>
               </Pressable>
@@ -477,8 +518,8 @@ export default function PosScreen() {
                   key={c.id}
                   onPress={() => setSelectedCategory(c.id)}
                   style={{
-                    paddingHorizontal: 14,
-                    height: 44,
+                    paddingHorizontal: 20,
+                    height: 52,
                     borderRadius: 999,
                     justifyContent: "center",
                     backgroundColor:
@@ -487,7 +528,7 @@ export default function PosScreen() {
                     borderColor: selectedCategory === c.id ? colors.primary : colors.border,
                   }}
                 >
-                  <Text style={{ color: colors.textPrimary, fontSize: 12, fontWeight: "700" }}>
+                  <Text style={{ color: colors.textPrimary, fontSize: 16, fontWeight: "700" }}>
                     {c.name}
                   </Text>
                 </Pressable>

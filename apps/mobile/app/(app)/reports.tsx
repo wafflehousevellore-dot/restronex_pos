@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useThemeColors } from "@/theme/ThemeProvider";
-import { Pressable, Share, Text, View } from "react-native";
+import { Alert, Pressable, Share, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import { useAppSession } from "@/context/AppSessionContext";
@@ -17,6 +17,9 @@ import {
 } from "@/components/ui";
 import { formatDateTime, formatMoney, spacing } from "@/theme/tokens";
 import { hasMobilePermission } from "@/lib/permissions";
+
+/** Same periods as the web reports */
+const RANGE_PRESETS = { today: "TODAY", "7d": "LAST_7_DAYS", "30d": "LAST_30_DAYS" } as const;
 
 export default function ReportsAndExpensesScreen() {
   const colors = useThemeColors();
@@ -55,7 +58,7 @@ export default function ReportsAndExpensesScreen() {
   const reportsQuery = useQuery({
     queryKey: ["reports", activeOutletId, range],
     queryFn: () =>
-      api.get<any>(`${API_ENDPOINTS.reports}?outletId=${activeOutletId || ""}&range=${range}`),
+      api.get<any>(`${API_ENDPOINTS.reports}?outletId=${activeOutletId || ""}&rangePreset=${RANGE_PRESETS[range]}`),
     enabled: Boolean(context?.activeTenantId),
   });
 
@@ -117,7 +120,7 @@ export default function ReportsAndExpensesScreen() {
   });
 
   const closeDayEndMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (closeWithOpenOrders: boolean) =>
       api.post<any>(API_ENDPOINTS.dayEnd, {
         outletId: activeOutletId,
         openingFloatPaise: Math.round(Number(openingFloat || 0) * 100),
@@ -127,14 +130,23 @@ export default function ReportsAndExpensesScreen() {
           ? Math.round(Number(countedCash) * 100)
           : undefined,
         managerNotes: managerNotes.trim() || undefined,
-        forceCloseWithOpenOrders: true,
+        forceCloseWithOpenOrders: closeWithOpenOrders,
       }),
     onSuccess: (res) => {
       showToast("Day-end Z-Report closed");
       setLastZReport(res?.zReport || res?.summary || res);
       void qc.invalidateQueries({ queryKey: ["day-end"] });
     },
-    onError: (err: any) => showToast(err?.message || "Day-end close failed", "error"),
+    onError: (err: any, closeWithOpenOrders) => {
+      if (err?.status === 409 && !closeWithOpenOrders) {
+        Alert.alert("Orders are still open", err.message, [
+          { text: "Go back", style: "cancel" },
+          { text: "Close anyway", style: "destructive", onPress: () => closeDayEndMutation.mutate(true) },
+        ]);
+        return;
+      }
+      showToast(err?.message || "Day-end close failed", "error");
+    },
   });
 
   const resolveReconMutation = useMutation({
@@ -151,16 +163,16 @@ export default function ReportsAndExpensesScreen() {
     onError: (err: any) => showToast(err?.message || "Reconciliation failed", "error"),
   });
 
-  const summary = reportsQuery.data?.summary ?? reportsQuery.data ?? {};
+  const summary = reportsQuery.data?.executiveSummary ?? {};
   const expenses = Array.isArray(expensesQuery.data)
     ? expensesQuery.data
     : expensesQuery.data?.expenses ?? [];
 
   const shareReport = async () => {
-    const text = `RestroNex Report (${range})\nRevenue: ${formatMoney(
-      summary.totalRevenuePaise ?? summary.revenuePaise ?? 0
-    )}\nOrders: ${summary.totalOrders ?? summary.orderCount ?? 0}\nTax/GST: ${formatMoney(
-      summary.totalTaxPaise ?? summary.taxPaise ?? 0
+    const text = `RestroNex Report (${range})\nNet sales: ${formatMoney(
+      summary.netSalesPaise ?? 0
+    )}\nOrders: ${summary.totalOrders ?? 0}\nTax/GST: ${formatMoney(
+      summary.totalTaxPaise ?? 0
     )}`;
     await Share.share({ message: text });
   };
@@ -229,16 +241,16 @@ export default function ReportsAndExpensesScreen() {
           ) : (
             <Card style={{ gap: 8 }}>
               <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "700" }}>
-                SALES & GST SUMMARY
+                NET SALES & GST
               </Text>
               <Text style={{ color: colors.textPrimary, fontSize: 28, fontWeight: "800" }}>
-                {formatMoney(summary.totalRevenuePaise ?? summary.revenuePaise ?? 0)}
+                {formatMoney(summary.netSalesPaise ?? 0)}
               </Text>
               <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-                <Badge label={`Orders: ${summary.totalOrders ?? summary.orderCount ?? 0}`} tone="primary" />
+                <Badge label={`Orders: ${summary.totalOrders ?? 0}`} tone="primary" />
                 {canFinancial ? (
                   <Badge
-                    label={`GST: ${formatMoney(summary.totalTaxPaise ?? summary.taxPaise ?? 0)}`}
+                    label={`GST: ${formatMoney(summary.totalTaxPaise ?? 0)}`}
                     tone="success"
                   />
                 ) : null}
@@ -343,7 +355,7 @@ export default function ReportsAndExpensesScreen() {
               <Button
                 title="Close Day-End & Generate Z-Report"
                 loading={closeDayEndMutation.isPending}
-                onPress={() => closeDayEndMutation.mutate()}
+                onPress={() => closeDayEndMutation.mutate(false)}
               />
             </Card>
           ) : null}

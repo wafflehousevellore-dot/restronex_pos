@@ -1271,6 +1271,63 @@ async function main() {
       assert.equal(ok.status, 200, await ok.text());
       assert.equal((await sale()).status, 409);
     });
+    await check("cancelling or refunding a bill takes it off the customer's spend, visits and points", async () => {
+      const customer = async () =>
+        (await q(`SELECT "totalSpentPaise" s, "visitCount" v, "loyaltyPoints" p FROM "Customer" WHERE phone = '+919800000077'`))[0];
+      const sale = async () => {
+        const r = await post(ordersPOST, "/api/orders", {
+          outletId: "outlet_a1", type: "TAKEAWAY", paymentMethod: "CASH", customerPhone: "+919800000077",
+          items: [{ menuItemId: "item_a1", name: "Paneer Tikka", quantity: 1, unitPricePaise: 25000 }],
+        });
+        const body = await r.json();
+        assert.equal(r.status, 200, JSON.stringify(body));
+        return body.orderId as string;
+      };
+      const kept = await sale();
+      const one = await customer();
+      assert.ok(one.s > 0 && one.v === 1 && one.p > 0);
+      const cancelled = await sale();
+      assert.equal((await customer()).v, 2);
+      assert.equal((await send(ordersPATCH, "/api/orders", { orderId: cancelled, status: "CANCELLED" })).status, 200);
+      assert.deepEqual(await customer(), one);
+
+      const [payment] = await q(`SELECT id, "amountPaise" a FROM "Payment" WHERE "orderId" = '${kept}'`);
+      const { POST: refundPOST } = await import("../src/app/api/payments/refund/route");
+      assert.equal((await post(refundPOST, "/api/payments/refund", { paymentId: payment.id, amountPaise: 1000 })).status, 200);
+      assert.deepEqual(await customer(), { ...one, s: one.s - 1000 });
+      assert.equal((await post(refundPOST, "/api/payments/refund", { paymentId: payment.id, amountPaise: payment.a - 1000 })).status, 200);
+      assert.deepEqual(await customer(), { s: 0, v: 0, p: 0 });
+    });
+    await check("a part-paid bill cannot be paid in full online", async () => {
+      const id = await guestOrder("money_part_paid");
+      await q(`INSERT INTO "Payment" ("id","orderId","tenantId","outletId","method","amountPaise","status") VALUES ('pay_part','${id}','tenant_a','outlet_a1','CASH',1000,'COMPLETED')`);
+      const r = await post(createIntentPOST, "/api/payments/create-intent", { orderId: id });
+      assert.equal(r.status, 409);
+      assert.match((await r.json()).error, /already paid/);
+      assert.equal((await post(phonepeInitiatePOST, "/api/payments/phonepe/initiate", { orderId: id })).status, 409);
+    });
+    await check("online money that arrives after the bill was settled in cash is recorded once", async () => {
+      const id = await guestOrder("money_late_online");
+      gatewayMockState.nextRzpOrderId = "order_late";
+      assert.equal((await post(createIntentPOST, "/api/payments/create-intent", { orderId: id })).status, 200);
+      const [{ t }] = await q(`UPDATE "Order" SET "isPaid" = true, status = 'BILLED' WHERE id = '${id}' RETURNING "totalPaise" t`);
+      await q(`INSERT INTO "Payment" ("id","orderId","tenantId","outletId","method","amountPaise","status") VALUES ('pay_late_cash','${id}','tenant_a','outlet_a1','CASH',${t},'COMPLETED')`);
+      const entity = { id: "pay_late", order_id: "order_late", amount: t, currency: "INR", status: "captured" };
+      for (const evt of ["evt_late_1", "evt_late_2"]) {
+        const r = await webhook({ event: "payment.captured", payload: { payment: { entity } } }, evt);
+        assert.equal(r.status, 200, await r.text());
+      }
+      const rows = await q(`SELECT method FROM "Payment" WHERE "orderId" = '${id}' ORDER BY method`);
+      assert.deepEqual(rows.map((r: any) => r.method), ["CASH", "RAZORPAY_ONLINE"]);
+    });
+    await check("order totals cover every order, not only the listed ones", async () => {
+      const { GET: ordersGET } = await import("../src/app/api/orders/route");
+      const r = await ordersGET(new NextRequest("http://localhost/api/orders?limit=1&summary=1"));
+      assert.equal((await r.json()).length, 1);
+      const counted = JSON.parse(r.headers.get("X-Order-Summary")!).reduce((n: number, g: any) => n + g.count, 0);
+      const [{ c }] = await q(`SELECT COUNT(*)::int c FROM "Order" WHERE "tenantId" = 'tenant_a'`);
+      assert.equal(counted, c);
+    });
     await check("staff without the discount permission cannot give one", async () => {
       await q(`INSERT INTO "User" ("id","clerkId","email","name","role","isPlatformAdmin","updatedAt") VALUES ('user_wait_a','clk_wait_a','wait@alpha.test','Waiter A','WAITER',false,(NOW() AT TIME ZONE 'UTC'))`);
       await q(`INSERT INTO "Membership" ("id","userId","tenantId","outletId","role","status","permissionsJson","updatedAt") VALUES ('mem_wait_a','user_wait_a','tenant_a','outlet_a1','WAITER','ACTIVE','[]',(NOW() AT TIME ZONE 'UTC'))`);

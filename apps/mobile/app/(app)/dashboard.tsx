@@ -19,6 +19,12 @@ import {
 import { formatDateTime, formatMoney, spacing } from "@/theme/tokens";
 import { useResponsive } from "@/hooks/useResponsive";
 
+function startOfToday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
 export default function DashboardScreen() {
   const colors = useThemeColors();
   const router = useRouter();
@@ -26,10 +32,10 @@ export default function DashboardScreen() {
   const { api, context, activeOutlet, activeOutletId } = useAppSession();
 
   const ordersQuery = useQuery({
-    queryKey: ["orders", activeOutletId],
+    queryKey: ["orders", activeOutletId, "today", new Date().toDateString()],
     queryFn: () =>
       api.get<{ orders?: OrderDTO[] } | OrderDTO[]>(
-        `${API_ENDPOINTS.orders}?outletId=${activeOutletId || ""}`
+        `${API_ENDPOINTS.orders}?outletId=${activeOutletId || ""}&limit=200&startDate=${startOfToday().toISOString()}`
       ),
     enabled: Boolean(context?.activeTenantId),
   });
