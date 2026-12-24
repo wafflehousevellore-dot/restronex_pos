@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiFetch, fetchOutlets } from "@/lib/api";
+import { useFirstOutletId } from "@/components/app/FirstOutlet";
 import {
   Boxes,
   RefreshCw,
@@ -134,16 +135,28 @@ export function InventoryClient() {
 
   // Only the newest request may fill the page: a late reply can belong to another outlet
   const latestLoad = useRef(0);
+  const firstOutletId = useFirstOutletId();
+  // The outlet the newest request asked for, so choosing the first outlet does not load it twice
+  const requestedOutlet = useRef("");
   const loadData = useCallback(async () => {
     const load = ++latestLoad.current;
     try {
-      const q = new URLSearchParams();
-      if (selectedOutlet) q.set("outletId", selectedOutlet);
-
-      const invRes = await apiFetch(`/api/inventory?${q.toString()}`)
-        .then((r) => r.json())
-        .catch(() => ({}));
+      const loadStock = (outletId: string) => {
+        requestedOutlet.current = outletId;
+        const q = new URLSearchParams();
+        if (outletId) q.set("outletId", outletId);
+        return apiFetch(`/api/inventory?${q.toString()}`)
+          .then((r) => r.json())
+          .catch(() => ({}));
+      };
+      const outletId = selectedOutlet || firstOutletId();
+      let invRes = await loadStock(outletId);
       if (load !== latestLoad.current) return;
+      if (!selectedOutlet && outletId && !invRes.items) {
+        // This person may not use that outlet: ask for all of theirs
+        invRes = await loadStock("");
+        if (load !== latestLoad.current) return;
+      }
 
       if (invRes.items && Array.isArray(invRes.items)) {
         setItems(invRes.items);
@@ -159,13 +172,13 @@ export function InventoryClient() {
     } finally {
       if (load === latestLoad.current) setLoading(false);
     }
-  }, [selectedOutlet]);
+  }, [selectedOutlet, firstOutletId]);
 
   useEffect(() => {
-    loadData();
+    if (!selectedOutlet || requestedOutlet.current !== selectedOutlet) loadData();
     const interval = setInterval(loadData, 20000);
     return () => clearInterval(interval);
-  }, [loadData]);
+  }, [loadData, selectedOutlet]);
 
   // Save Ingredient
   const handleSaveIngredient = async (payload: any) => {

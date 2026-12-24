@@ -199,8 +199,7 @@ export function CrmClient() {
     }
 
     showToast(editingCustomer ? "Customer profile updated!" : "New customer registered!");
-    await loadCustomers();
-    await loadLoyalty();
+    await Promise.all([loadCustomers(), loadLoyalty()]);
   };
 
   const handleSaveLoyaltyConfig = async (updated: Partial<LoyaltyConfig>) => {

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { apiFetch, fetchOutlets } from "@/lib/api";
+import { useFirstOutletId } from "@/components/app/FirstOutlet";
 import { escapeHtml } from "@/lib/html-escape";
 import { 
   Utensils, 
@@ -61,15 +62,31 @@ export function TablesClient() {
 
   // Only the newest request may fill the page: a late reply can belong to another outlet
   const latestLoad = useRef(0);
+  const firstOutletId = useFirstOutletId();
+  // The outlet the newest request asked for, so choosing the first outlet does not load it twice
+  const requestedOutlet = useRef("");
   const loadData = useCallback(async () => {
     const load = ++latestLoad.current;
     try {
-      const q = new URLSearchParams();
-      if (selectedOutlet) q.set("outletId", selectedOutlet);
+      const loadTables = (outletId: string) => {
+        requestedOutlet.current = outletId;
+        const q = new URLSearchParams();
+        if (outletId) q.set("outletId", outletId);
+        return apiFetch(`/api/tables?${q.toString()}`).then((r) => r.json()).catch(() => []);
+      };
+      const outletsLoad = fetchOutlets();
+      const loadFirstTables = async () => {
+        const guess = firstOutletId();
+        const list = await loadTables(guess);
+        if (!guess || Array.isArray(list)) return list;
+        // This person may not use that outlet: ask for the first one they may
+        const first = (await outletsLoad)[0]?.id ?? "";
+        return load === latestLoad.current ? loadTables(first) : list;
+      };
 
       const [oList, tList, mList] = await Promise.all([
-        fetchOutlets(),
-        apiFetch(`/api/tables?${q.toString()}`).then((r) => r.json()).catch(() => []),
+        outletsLoad,
+        selectedOutlet ? loadTables(selectedOutlet) : loadFirstTables(),
         apiFetch("/api/tenants").then((r) => r.json()).catch(() => []),
       ]);
 
@@ -97,14 +114,14 @@ export function TablesClient() {
     } finally {
       if (load === latestLoad.current) setLoading(false);
     }
-  }, [selectedOutlet]);
+  }, [selectedOutlet, firstOutletId]);
 
   useEffect(() => {
-    loadData();
+    if (!selectedOutlet || requestedOutlet.current !== selectedOutlet) loadData();
     // Auto refresh every 15s for live table updates
     const interval = setInterval(loadData, 15000);
     return () => clearInterval(interval);
-  }, [loadData]);
+  }, [loadData, selectedOutlet]);
 
   // Dynamic unique areas from tables
   const areas = useMemo(() => {

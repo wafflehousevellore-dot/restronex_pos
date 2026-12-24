@@ -152,26 +152,31 @@ export async function GET(req: NextRequest) {
             },
           },
           payments: true,
-          kotTickets: true,
           invoice: true,
           table: { select: { id: true, number: true, area: true } },
           outlet: { select: { id: true, name: true, city: true } },
-          aggregatorReference: true,
-          whatsAppLogs: { orderBy: { createdAt: "desc" }, take: 2 },
-          printJobs: {
-            orderBy: { createdAt: "desc" },
-            take: 2,
-            select: {
-              id: true,
-              status: true,
-              jobType: true,
-              paperWidth: true,
-              attempts: true,
-              lastError: true,
-              createdAt: true,
-              updatedAt: true,
-            },
-          },
+          aggregatorReference: { omit: { rawPayloadJson: !orderId } },
+          // No list shows these, so only a single order is read with them
+          ...(orderId
+            ? {
+                kotTickets: true,
+                whatsAppLogs: { orderBy: { createdAt: "desc" as const }, take: 2 },
+                printJobs: {
+                  orderBy: { createdAt: "desc" as const },
+                  take: 2,
+                  select: {
+                    id: true,
+                    status: true,
+                    jobType: true,
+                    paperWidth: true,
+                    attempts: true,
+                    lastError: true,
+                    createdAt: true,
+                    updatedAt: true,
+                  },
+                },
+              }
+            : {}),
         },
         orderBy: { createdAt: "desc" },
       });
@@ -834,15 +839,20 @@ export async function POST(req: NextRequest) {
     const origin = req.nextUrl.origin;
     const invoicePdfUrl = safeResolveInvoicePdfUrl(order.tenantId, invoiceNumber, origin, publicToken);
 
-    // The invoice link builds the PDF on demand until it is stored, so only a customer message waits for it
-    const storePdf = () => generateAndPersistInvoicePdf(order.id, origin, { rlsContext: rlsCtx });
-    if (order.customerPhone) {
-      await storePdf().catch((pdfErr) => {
-        console.warn("[Orders] Non-fatal PDF persistence notice:", pdfErr);
-      });
-    } else {
-      await runAfterResponse("invoice PDF", storePdf);
-    }
+    // The invoice link builds the PDF on demand until it is stored, and a WhatsApp message that needs
+    // the PDF stores it itself, so the till never waits for this
+    await runAfterResponse("invoice PDF", () =>
+      generateAndPersistInvoicePdf(order.id, origin, { rlsContext: rlsCtx, skipIfAlreadyStored: true })
+    );
+
+    // Independent of the customer's messages, so both run side by side
+    const printing = queueAndDispatchBillPrintJob(order.id, {
+      baseUrl: origin,
+      rlsContext: rlsCtx,
+    }).catch((printErr) => {
+      console.warn("[Orders] Non-fatal print job notice:", printErr);
+      return { jobId: null, status: "FAILED", requiresClientDispatch: false, error: "Print dispatch notice" };
+    });
 
     let messagingResult: any = {
       publicToken,
@@ -870,13 +880,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const printResult = await queueAndDispatchBillPrintJob(order.id, {
-      baseUrl: origin,
-      rlsContext: rlsCtx,
-    }).catch((printErr) => {
-      console.warn("[Orders] Non-fatal print job notice:", printErr);
-      return { jobId: null, status: "FAILED", requiresClientDispatch: false, error: "Print dispatch notice" };
-    });
+    const printResult = await printing;
 
     appCache.delPrefix(`report_${tenantId}`);
     appCache.delPrefix(`kds_${tenantId}`);
@@ -1124,13 +1128,15 @@ async function applyOrderStatusTransition(params: {
       ...baseRlsCtx,
       outletId: updated.outletId,
     };
-    await Promise.allSettled([
-      generateAndPersistInvoicePdf(updated.id, origin, { rlsContext: postCtx }),
-      updated.customerPhone
-        ? queueAndSendWhatsAppInvoice(updated.id, { baseUrl: origin, rlsContext: postCtx })
-        : Promise.resolve(null),
-      queueAndDispatchBillPrintJob(updated.id, { baseUrl: origin, rlsContext: postCtx }),
-    ]).catch((err) => {
+    // The reply says nothing about the message or the PDF, so nobody waits for them
+    await runAfterResponse("invoice message and PDF", async () => {
+      if (updated.customerPhone) {
+        await queueAndSendWhatsAppInvoice(updated.id, { baseUrl: origin, rlsContext: postCtx });
+      }
+      // Always made again: a PDF stored earlier may still say UNPAID
+      await generateAndPersistInvoicePdf(updated.id, origin, { rlsContext: postCtx });
+    });
+    await queueAndDispatchBillPrintJob(updated.id, { baseUrl: origin, rlsContext: postCtx }).catch((err) => {
       console.error("[Orders PATCH] Failed non-blocking automation:", err);
     });
   }

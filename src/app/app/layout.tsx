@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { RestaurantTimeZoneProvider } from "@/components/app/RestaurantTimeZone";
+import { FirstOutletProvider } from "@/components/app/FirstOutlet";
 import AppShell from "@/components/app/AppShell";
 import { getSession, getActiveOrgId } from "@/lib/auth";
 import { withRlsTransaction } from "@/lib/rls-context";
@@ -96,14 +97,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         (preferredOutletId ? outletPool.find((o) => o.id === preferredOutletId) : undefined) ||
         outletPool[0] ||
         null;
-      return { tenant, outlet };
+      // Staff tied to one outlet start there; everyone else starts on the outlet in the header
+      const firstOutletId = (mem && mem.role !== "OWNER" && mem.outletId) || outlet?.id || null;
+      return { tenant, outlet, firstOutletId };
     }
   );
   const tenant = resolvedWorkspace.tenant;
   const outlet = resolvedWorkspace.outlet;
   return (
     <RestaurantTimeZoneProvider timeZone={tenant?.timeZone}>
-      <AppShell user={user as unknown as never} tenant={tenant as never} outlet={outlet as never}>{children}</AppShell>
+      <FirstOutletProvider outletId={resolvedWorkspace.firstOutletId}>
+        <AppShell user={user as unknown as never} tenant={tenant as never} outlet={outlet as never}>{children}</AppShell>
+      </FirstOutletProvider>
     </RestaurantTimeZoneProvider>
   );
 }

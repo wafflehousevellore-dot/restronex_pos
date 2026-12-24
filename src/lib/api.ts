@@ -55,6 +55,10 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
   if (e2b && !headers['e2b-traffic-access-token']) headers['e2b-traffic-access-token'] = e2b;
   return fetch(url, { ...init, headers, credentials: 'same-origin' });
 }
+/** The outlet picked in the header on this device, if any. */
+export function pickedOutletId(): string | undefined {
+  return document.cookie.match(/(?:^|; )restronex_outlet=([^;]*)/)?.[1];
+}
 /**
  * The active outlets the signed-in person may use, with the outlet shown in the header first (the one
  * they picked, else the oldest), so a page that starts on the first outlet starts on that one.
@@ -64,7 +68,7 @@ export async function fetchOutlets(): Promise<any[]> {
     const data = await (await apiFetch('/api/outlets?view=list')).json();
     const list = Array.isArray(data) ? data : data?.outlets;
     if (!Array.isArray(list)) return [];
-    const picked = document.cookie.match(/(?:^|; )restronex_outlet=([^;]*)/)?.[1];
+    const picked = pickedOutletId();
     const age = (o: any) => new Date(o.createdAt).getTime() || 0;
     return list
       .filter((o: any) => o.status !== 'INACTIVE')

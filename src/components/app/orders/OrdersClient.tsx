@@ -1,7 +1,7 @@
 "use client";
 
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { apiFetch, fetchOutlets } from "@/lib/api";
 import { orderAudio } from "@/lib/audio-engine";
@@ -95,29 +95,41 @@ export function OrdersClient({
     }
   }, [outlets.length]);
 
-  // Load Orders with current filters
+  // The list is searched once typing pauses, not once per letter
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    if (filters.search === search) return;
+    const timer = setTimeout(() => setSearch(filters.search), filters.search ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [filters.search, search]);
+
+  // Load Orders with current filters. Only the newest request may fill the page: a late reply can
+  // belong to an earlier search or another outlet
+  const { outletId, source, dateRange, paymentStatus } = filters;
+  const latestLoad = useRef(0);
   const loadOrders = useCallback(async (isSilent = false) => {
+    const load = ++latestLoad.current;
     if (!isSilent) setIsLoading(true);
     setIsRefreshing(true);
 
     try {
       const params = new URLSearchParams();
-      if (filters.outletId !== "ALL") params.set("outletId", filters.outletId);
-      if (filters.source !== "ALL") params.set("channel", filters.source);
-      if (filters.search) params.set("search", filters.search);
-      if (filters.paymentStatus === "PAID") params.set("isPaid", "true");
-      if (filters.paymentStatus === "UNPAID") params.set("isPaid", "false");
+      if (outletId !== "ALL") params.set("outletId", outletId);
+      if (source !== "ALL") params.set("channel", source);
+      if (search) params.set("search", search);
+      if (paymentStatus === "PAID") params.set("isPaid", "true");
+      if (paymentStatus === "UNPAID") params.set("isPaid", "false");
 
       // Compute date boundaries
       const today = restaurantToday();
-      if (filters.dateRange === "TODAY") {
+      if (dateRange === "TODAY") {
         params.set("startDate", today);
-      } else if (filters.dateRange === "YESTERDAY") {
+      } else if (dateRange === "YESTERDAY") {
         params.set("startDate", restaurantToday(-1));
         params.set("endDate", restaurantToday(-1));
-      } else if (filters.dateRange === "LAST_7_DAYS") {
+      } else if (dateRange === "LAST_7_DAYS") {
         params.set("startDate", restaurantToday(-7));
-      } else if (filters.dateRange === "THIS_MONTH") {
+      } else if (dateRange === "THIS_MONTH") {
         params.set("startDate", `${today.slice(0, 7)}-01`);
       }
 
@@ -126,7 +138,7 @@ export function OrdersClient({
       const res = await apiFetch(`/api/orders?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data)) {
+        if (load === latestLoad.current && Array.isArray(data)) {
           setOrders(data);
           // If details drawer is open, keep selected order synchronized without refetching on click
           setSelectedOrder((prev) => {
@@ -138,10 +150,12 @@ export function OrdersClient({
     } catch (err) {
       console.warn("[OrdersClient] Error fetching orders:", err);
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (load === latestLoad.current) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
-  }, [filters, restaurantToday]);
+  }, [outletId, source, search, dateRange, paymentStatus, restaurantToday]);
 
   // Initial load & filter change reload
   useEffect(() => {
@@ -216,6 +230,7 @@ export function OrdersClient({
   };
 
   const handleResetFilters = () => {
+    setSearch("");
     setFilters({
       search: "",
       outletId: "ALL",

@@ -208,20 +208,18 @@ export async function POST(req: NextRequest) {
   if (result.isFullyPaid) {
     const origin = req.nextUrl.origin;
     const postCtx = { ...rlsCtx, outletId: result.order.outletId };
-    // The invoice link builds the PDF on demand until it is stored, so only a customer message waits for it
-    const storePdf = () => generateAndPersistInvoicePdf(result.order.id, origin, { rlsContext: postCtx });
-    if (result.order.customerPhone) {
-      await storePdf().catch((e) => console.warn("[Record offline] PDF notice:", e));
-    } else {
-      await runAfterResponse("invoice PDF", storePdf);
-    }
-    const [, print] = await Promise.allSettled([
-      result.order.customerPhone
-        ? queueAndSendWhatsAppInvoice(result.order.id, { baseUrl: origin, rlsContext: postCtx })
-        : null,
-      queueAndDispatchBillPrintJob(result.order.id, { baseUrl: origin, rlsContext: postCtx }),
-    ]);
-    printJob = print.status === "fulfilled" ? print.value : null;
+    // The reply says nothing about the message or the PDF (the invoice link builds it on demand until
+    // it is stored), so the till does not wait for them
+    await runAfterResponse("invoice message and PDF", async () => {
+      if (result.order.customerPhone) {
+        await queueAndSendWhatsAppInvoice(result.order.id, { baseUrl: origin, rlsContext: postCtx });
+      }
+      // Always made again: a PDF stored earlier may still say UNPAID
+      await generateAndPersistInvoicePdf(result.order.id, origin, { rlsContext: postCtx });
+    });
+    printJob = await queueAndDispatchBillPrintJob(result.order.id, { baseUrl: origin, rlsContext: postCtx }).catch(
+      () => null
+    );
   }
 
   return NextResponse.json({
