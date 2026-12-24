@@ -18,7 +18,9 @@ Checked signed out: health and database fine; 13 private addresses refuse (401);
 
 With the owner's approval, `03f852e` is live as `dpl_FFsYaMDhNGY7mTSfkWyzpLN5tHQj` (Dublin) and the database rule is applied to live. The live rules match Staging exactly (315 rules, 79 protected tables). For all 6 active owners the new check returns exactly their own orders and no other restaurant's outlets. Signed-out checks pass: health, 12 private addresses refuse (401), 8 private pages ask for sign-in.
 
-**Not checked:** signed-in use, a sale and page speed on live. No live bill since 20 December.
+**Live signed-in check, 11:15 IST.** The owner signed in and approved one test bill. ORD-20261224-XX26NG, AJAY's Organization, 1 AMBUR, cash ₹153.40: saved once with one payment, one item, one kitchen ticket and a PDF; no message sent. Orders went from 637 to 638. The sale request took 1.7 s (first sale after the update). Lists answered in about 0.3 to 0.6 s. All 8 main screens opened without an error; no server errors logged.
+
+**Not checked:** paper printing (the test browser blocks the print window), a real iPhone, Razorpay with real money, a sale with a customer phone number.
 
 Two independent parts:
 
