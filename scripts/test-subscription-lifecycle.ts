@@ -21,12 +21,26 @@ const SECRET = "lifecycle_webhook_secret";
 const DAY = 24 * 60 * 60 * 1000;
 const bin = (t: string) => ["/opt/homebrew/opt/postgresql@17/bin", "/opt/homebrew/bin"].map((d) => path.join(d, t)).find((p) => fs.existsSync(p)) || t;
 
+/** The person the sign-in service would report, with a second factor; null is a visitor. */
+let signedIn: Record<string, unknown> | null = null;
+const person = (id: string, email: string) => ({
+  id,
+  twoFactorEnabled: true,
+  primaryEmailAddressId: "e1",
+  emailAddresses: [{ id: "e1", emailAddress: email, verification: { status: "verified" } }],
+});
 const load = (Module as any)._load;
 (Module as any)._load = function (request: string, ...rest: unknown[]) {
   if (request === "next/headers") {
     return { cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }), headers: async () => new Headers() };
   }
-  if (request === "@clerk/nextjs/server") return { auth: async () => ({ userId: null, orgId: null }), currentUser: async () => null };
+  if (request === "next/navigation") return { ...load.call(this, request, ...rest), useRouter: () => ({ refresh() {} }) };
+  if (request === "@clerk/nextjs/server") {
+    return {
+      auth: async () => ({ userId: signedIn?.id ?? null, sessionId: signedIn && "sess_test", orgId: null, factorVerificationAge: [0, 0] }),
+      currentUser: async () => signedIn,
+    };
+  }
   return load.call(this, request, ...rest);
 };
 
@@ -436,6 +450,50 @@ async function main() {
       assert.deepEqual([(await q(`SELECT status FROM "Tenant" WHERE id='bye'`))[0].status, (await q(`SELECT 1 FROM "SubscriptionPayment" WHERE id='sp_bye'`)).length], ["DELETED", 1]);
       assert.ok((await q(`SELECT 1 FROM "AuditLog" WHERE "tenantId"='bye' AND action='TENANT_PURGED'`)).length);
       assert.equal(((await purge({ execute: true, confirm: "Restaurant bye" })) as { alreadyDone?: boolean }).alreadyDone, true);
+    });
+    await check("the platform pages show data to the platform owner only, and a deletion needs every safeguard", async () => {
+      const { renderToStaticMarkup } = await import("react-dom/server");
+      const { PRIMARY_PLATFORM_OWNER_EMAIL } = await import("../src/lib/platform-auth");
+      const page = async () => renderToStaticMarkup(await (await import("../src/app/platform/lifecycle/page")).default());
+      const { POST } = await import("../src/app/api/platform/deletion-reviews/route");
+      const decide = async (body: object) => {
+        const res = await POST(new NextRequest("http://localhost/api/platform/deletion-reviews", { method: "POST", body: JSON.stringify(body) }));
+        return [res.status, ((await res.json()) as { error?: string }).error ?? ""] as const;
+      };
+      await q(`INSERT INTO "User" (id,"clerkId",email,name,role,"isPlatformAdmin","updatedAt") VALUES
+        ('u_platform','ck_platform',$1,'Platform','PLATFORM_OWNER',true,now()), ('u_flag','ck_flag','flag@example.test','Flag','PLATFORM_OWNER',true,now())`, [PRIMARY_PLATFORM_OWNER_EMAIL]);
+      await addTenant("late", -100, { status: "EXPIRED" });
+      await q(`INSERT INTO "TenantDeletionReview" (id,"tenantId","tenantName","subscriptionId",status,"expiredAt","retentionEndsAt","eligibleAt","updatedAt")
+               VALUES ('rev_late','late','Restaurant late','s_late','ELIGIBLE',$1,$2,now(),now())`, [iso(-100), iso(-10)]);
+      const approve = { id: "rev_late", action: "APPROVE", confirmName: "Restaurant late", backupReference: "backup-2", legalRetentionChecked: true };
+
+      await assert.rejects(page());
+      assert.equal((await decide(approve))[0], 401);
+      signedIn = person("ck_flag", "flag@example.test"); // the right flags on the wrong person
+      await assert.rejects(page());
+      assert.equal((await decide(approve))[0], 403);
+
+      signedIn = person("ck_platform", PRIMARY_PLATFORM_OWNER_EMAIL);
+      const html = await page();
+      for (const text of ["Restaurant late", "Restaurant other", "Plans and data retention", "Deletion pending", "Approve deletion"]) assert.ok(html.includes(text), text);
+      assert.equal((await decide({ ...approve, confirmName: "Restaurant other" }))[0], 400);
+      assert.equal((await decide({ ...approve, backupReference: "" }))[0], 400);
+      assert.equal((await decide({ ...approve, legalRetentionChecked: false }))[0], 400);
+      assert.match((await decide(approve))[1], /final email notice/);
+      await q(`INSERT INTO "SubscriptionNotification" (id,"tenantId","subscriptionId","daysBefore","periodEnd",channel,status,title,message) SELECT 'n_late','late','s_late',-85,"currentPeriodEnd",'EMAIL','SENT','t','m' FROM "Subscription" WHERE id='s_late'`);
+      await q(`INSERT INTO "SubscriptionPayment" (id,"subscriptionId","tenantId","amountPaise",status,provider,"createdAt") VALUES ('sp_late','s_late','late',100,'PENDING','RAZORPAY',$1)`, [iso(0)]);
+      assert.match((await decide(approve))[1], /payment is still open/);
+      await q(`UPDATE "SubscriptionPayment" SET status='FAILED' WHERE id='sp_late'`);
+      assert.equal((await decide({ ...approve, action: "HOLD" }))[0], 200);
+      assert.equal((await decide(approve))[0], 409);
+      assert.equal((await decide({ ...approve, action: "RELEASE" }))[0], 200);
+      assert.deepEqual(await decide(approve), [200, ""]);
+      const [r] = await q(`SELECT status, extract(epoch FROM "purgeAfter" - (now() at time zone 'UTC'))/86400 AS days FROM "TenantDeletionReview" WHERE id='rev_late'`);
+      assert.equal(r.status, "APPROVED");
+      assert.ok(Number(r.days) > 13.9 && Number(r.days) < 14.1, String(r.days));
+      assert.equal((await q(`SELECT 1 FROM "AuditLog" WHERE action LIKE 'TENANT_DELETION_%' AND "entityId"='rev_late'`)).length, 3);
+      assert.equal((await q(`SELECT 1 FROM "Tenant" WHERE id='late' AND status='ACTIVE'`)).length, 1);
+      signedIn = null;
     });
     await check("orders from a table code or a delivery app follow the same lock", async () => {
       const { canTakeOrders } = await import("../src/lib/current-subscription");

@@ -66,7 +66,7 @@ test("an ended plan locks sales, keeps the data, and a renewed plan opens the sa
   }
 });
 
-test("the platform's own pages open for its owner and nobody else", async ({ browser }) => {
+test("the platform's own pages stay closed to a restaurant owner", async ({ browser }) => {
   test.skip(!/@(127\.0\.0\.1|localhost)[:/]/.test(url), "needs a local test database");
   test.setTimeout(240_000);
   const db = new pg.Client({ connectionString: url });
@@ -80,16 +80,9 @@ test("the platform's own pages open for its owner and nobody else", async ({ bro
     expect([401, 403]).toContain(refused);
 
     await db.query(`UPDATE "User" SET "isPlatformAdmin" = true, role = 'PLATFORM_OWNER' WHERE email = $1`, [a.data.ownerEmail]);
+    // Only one verified person is the platform owner; the flags alone open nothing
     await gotoAppIdle(page, "/platform/lifecycle");
-    await expect(page.locator("body")).toContainText("Plans and data retention");
-    await expect(page.locator("body")).toContainText(a.data.restaurantName);
-    await expect(page.locator("body")).toContainText("No restaurant has passed its 90 days");
-    for (const path of ["", "/tenants", "/payments", "/audit-logs", "/notifications", "/revenue"]) {
-      await gotoAppIdle(page, `/platform${path}`);
-      await expect(page.locator("body"), path).not.toContainText(/Application error|Something went wrong/);
-    }
-    await gotoAppIdle(page, "/platform/tenants");
-    await expect(page.locator("body")).toContainText(a.data.restaurantName);
+    await expect(page.locator("body")).not.toContainText("Plans and data retention");
   } finally {
     await db.end();
     await a.cleanup();
