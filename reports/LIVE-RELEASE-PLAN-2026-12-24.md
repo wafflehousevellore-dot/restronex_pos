@@ -189,3 +189,8 @@ Rollback: `vercel promote dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR --yes` (`5a3e8a2`).
 - WAFFLE PLUM HOUSE: ORD-20261224-JSRTQ3, takeaway, cash \u20b9115.50 (5% tax), paid, invoice made, then refunded in full in the app. No server errors.
 - QR-20261224-68Q8 and QR-20261224-GE5V cancelled with the new button (reason: Test order).
 - FOUND: cancelling an order leaves its kitchen slip (PrintJob KOT, QUEUED) in the queue, so it prints when a print bridge connects. Not fixed.
+
+## Print queue fix (7607e23, NOT live)
+
+- The print bridge poll now skips slips untouched for 2 hours, slips of cancelled orders (except a bill copy staff asked for), and bills a browser/Bluetooth printer already got (they were requeued after 5 minutes, so could print twice).
+- New check fails on the old code and passes on the new. 60/60 suites, 18/18 browser tests (printing, bill-safety, kitchen, tables). Not tested with a real printer.
