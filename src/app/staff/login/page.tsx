@@ -104,7 +104,7 @@ function StaffLoginContent() {
           appearance={{
             ...authAppearance,
             // Staff join by invitation only, so there is no "create account" link here
-            elements: { ...authAppearance.elements, footerAction: "hidden" },
+            elements: { ...authAppearance.elements, footerAction: { display: "none" } },
           }}
         />
       </ClerkFormCard>

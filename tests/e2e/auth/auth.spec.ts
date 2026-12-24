@@ -57,6 +57,16 @@ test.describe("A. Authentication, Protected Routes & Roles", () => {
     await assertNoUnexpectedBrowserErrors(diagnostics);
   });
 
+  test("admin copies and the payment test page ask visitors to sign in", async ({ request }) => {
+    for (const path of ["/dashboard/staff", "/dashboard/kitchen", "/dashboard/settings/integrations", "/checkout/standard", "/standard-checkout"]) {
+      const res = await request.get(path, { maxRedirects: 0 });
+      expect(res.status(), path).toBe(307);
+      expect(res.headers().location, path).toContain("/owner/login");
+    }
+    // The plan checkout stays open to visitors
+    expect((await request.get("/checkout", { maxRedirects: 0 })).status()).toBe(200);
+  });
+
   test("unauthenticated /api/marketplace returns 401 instead of 500", async ({ request }) => {
     const res = await request.get("/api/marketplace");
     expect(res.status()).toBe(401);

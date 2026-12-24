@@ -23,6 +23,20 @@ interface ExpectedRule {
   statuses: Set<number>;
 }
 
+/**
+ * Clerk Protect (Clerk's bot check) loads one script and sends background probes on every page with
+ * Clerk. Leaving the page while they are in flight cancels them. Chromium calls that
+ * net::ERR_ABORTED (already ignored below); Firefox and WebKit use other words, and WebKit also
+ * reports the cancelled probe as a page error. Only these exact cancellations are ignored, and only
+ * within LEAVE_MS of a main-frame navigation. A script that is really blocked (Content-Security-Policy,
+ * DNS, network) gives a different failure text or a console error, and still fails the test.
+ */
+const LEAVE_MS = 1_000;
+const CLERK_PROTECT_SCRIPT = /^https:\/\/cdn\.protect\.clerk\.com\/ins_\w+\/(c\/[\w-]+\/)?bootstrap\.js(\?|$)/;
+const CANCELLED = new Set(["NS_BINDING_ABORTED", "cancelled"]);
+const CLERK_PROTECT_PROBE_CANCELLED =
+  /^\/[\w-]+\.client\.protect\.clerk\.com(:\d+)?\/ins_\w+\/(c\/[\w-]+\/)?probe(\?\S*)? due to access control checks\.$/;
+
 export class PageDiagnostics {
   readonly pageErrors: string[] = [];
   readonly consoleErrors: ConsoleIssue[] = [];
@@ -52,8 +66,38 @@ export class PageDiagnostics {
   }
 
   attach(page: Page): void {
+    let lastNavigation = 0;
+    let undoOnLeave: { at: number; undo: () => void }[] = [];
+    // Firefox and WebKit report the cancellation just before the navigation that caused it, so record
+    // the issue and take it back only if the page is in fact being left.
+    const pushUnlessLeaving = <T>(list: T[], entry: T): void => {
+      const now = Date.now();
+      if (now - lastNavigation <= LEAVE_MS) return;
+      list.push(entry);
+      undoOnLeave.push({
+        at: now,
+        undo: () => {
+          const idx = list.indexOf(entry);
+          if (idx >= 0) list.splice(idx, 1);
+        },
+      });
+    };
+    page.on("request", (req) => {
+      if (!req.isNavigationRequest() || req.frame() !== page.mainFrame()) return;
+      lastNavigation = Date.now();
+      for (const { at, undo } of undoOnLeave) {
+        if (lastNavigation - at <= LEAVE_MS) undo();
+      }
+      undoOnLeave = [];
+    });
+
     page.on("pageerror", (err) => {
-      this.pageErrors.push(`${page.url()} :: ${err.message}`);
+      const entry = `${page.url()} :: ${err.message}`;
+      if (CLERK_PROTECT_PROBE_CANCELLED.test(err.message)) {
+        pushUnlessLeaving(this.pageErrors, entry);
+        return;
+      }
+      this.pageErrors.push(entry);
     });
 
     page.on("console", (msg) => {
@@ -81,11 +125,12 @@ export class PageDiagnostics {
       if (failureText === "net::ERR_ABORTED") return;
       if (failedUrl.includes(".client.protect.clerk.com")) return;
       if (failedUrl.includes("/api/kds/stream")) return;
-      this.requestFailures.push({
-        url: failedUrl.split("?")[0],
-        method: req.method(),
-        failureText,
-      });
+      const issue: RequestFailureIssue = { url: failedUrl.split("?")[0], method: req.method(), failureText };
+      if (CLERK_PROTECT_SCRIPT.test(failedUrl) && CANCELLED.has(failureText)) {
+        pushUnlessLeaving(this.requestFailures, issue);
+        return;
+      }
+      this.requestFailures.push(issue);
     });
 
     page.on("response", (res) => {

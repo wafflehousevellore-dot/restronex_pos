@@ -8,7 +8,16 @@ import { verifyLegacySession } from "@/lib/security/jwt";
 // able to view the plan summary and sign-up/sign-in CTAs (CheckoutClient itself
 // guards order creation and redirects to sign-up). Payment verification APIs
 // (/api/checkout/verify, /api/checkout/create-order) remain authenticated.
-const PROTECTED = ["/app", "/platform", "/platform-admin", "/organization"];
+const PROTECTED = [
+  "/app",
+  "/platform",
+  "/platform-admin",
+  "/organization",
+  "/dashboard",
+  // The Razorpay test page is for the owner, not for visitors
+  "/checkout/standard",
+  "/standard-checkout",
+];
 const PUBLIC_STAFF_ROUTES = ["/staff/login", "/staff/accept-invitation", "/staff/auth-callback"];
 const PUBLIC_OWNER_ROUTES = ["/owner/login", "/owner/signup", "/login"];
 
@@ -29,11 +38,6 @@ const clerkHandler = clerkMiddleware(async (auth, req) => {
     PUBLIC_STAFF_ROUTES.some((p) => pathname === p || pathname.startsWith(p + "/")) ||
     PUBLIC_OWNER_ROUTES.some((p) => pathname === p || pathname.startsWith(p + "/"))
   ) {
-    return;
-  }
-
-  // Standard Razorpay checkout test page is public
-  if (pathname === "/checkout/standard" || pathname === "/standard-checkout") {
     return;
   }
 
