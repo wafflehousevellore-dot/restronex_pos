@@ -2,6 +2,43 @@
 
 **Nothing here has been run. Every step marked "Approval" needs its own yes from the owner.** This replaces the three-release order in `dark-redesign/INTEGRATION-PLAN.md`. The commands are in section 8 of `RELEASE-READINESS-REPORT-2026-12-22.md`; use the commits below.
 
+> **Update, 24 December, about 10:00 IST.** The version to release is now `5d25356`: `756d493` plus the speed fixes below.
+
+## Speed: cause, fix and result
+
+The live app runs in Washington and its database is in Ireland, so every small database trip crosses the Atlantic. Each click made 25 to 40 trips, one after another.
+
+- `vercel.json` moves the app to Dublin, next to the live database.
+- API requests make about 9 fewer trips each. All sign-in and permission checks still run.
+- Kitchen, Inventory, Reports, Customers and Settings are fetched before the click. The clicked page is highlighted at once.
+- Fixed on the way: Tables reloaded non-stop while a table was open. Inventory and Tables could show another outlet's late reply.
+
+Staging `dpl` at `restronex-staging-6cst0hbon`, same city as its database (Mumbai, changed for Staging only):
+
+| Action | Before | After |
+|---|---|---|
+| POS | 3.4 to 5 s | 0.24 s |
+| Orders | over 6 s | 0.5 s |
+| Home | 4.6 s | 0.29 s |
+| Inventory data | about 5 s | 0.45 s |
+| Cash sale | about 11 s | 0.3 to 1.3 s |
+
+One set of clicks and three sales, not a load test. Live is not measured yet and will be somewhat slower for users in India, because Dublin is farther than Mumbai.
+
+Tests on `5d25356`: 59 of 59 suites; every desktop, tablet and phone browser test (99) has passed. Some first failed when this Mac's internet connection dropped, and passed when rerun.
+
+## Live database backup: taken and restored, 24 December, 09:45 IST
+
+Folder: `~/restronex-backups/20261224-0942`, with checksums. Contains customer data.
+
+| | Live | Restored copy |
+|---|---|---|
+| Restaurants, users, memberships | 6, 12, 8 | 6, 12, 8 |
+| Orders, payments | 637, 82 | 637, 82 |
+| Protected tables, rules | 79, 315 | 79, 315 |
+
+The order totals also match. Supabase's own sign-in tables are empty on live and were left out of the test restore. The 136 uploaded files are listed in the backup but the files themselves were not copied. The release does not touch them.
+
 ## Two releases instead of three
 
 | # | Release | Commit | What restaurants notice |

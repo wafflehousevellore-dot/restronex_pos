@@ -7,7 +7,7 @@ test("menu clicks open without waiting for the server, and an open table does no
   const sandbox = await provisionSandboxTenant(browser, { prefix: "fastclick" });
   const page = sandbox.ownerPage;
   try {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 1280, height: 1700 });
     await gotoAppIdle(page, "/app/orders");
     await page.waitForTimeout(1500);
 
