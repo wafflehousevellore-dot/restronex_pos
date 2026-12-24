@@ -243,5 +243,17 @@ The owner signed up as a new customer ("briyani"), chose Business monthly and pa
 
 Why it matters: the plan started because the customer's browser confirmed the payment. A new customer who closes the page right after
 paying depends on Razorpay's message; the daily recovery only covers restaurants that already exist. The address itself answers and
-refuses unsigned or wrongly signed messages, so the likely causes are in the Razorpay account: no webhook, a disabled one, or a
-different secret. Not confirmed. The live site's webhook was not checked.
+refuses unsigned or wrongly signed messages.
+
+**Cause, seen in the owner's Razorpay dashboard (24 Dec 21:58, only looked, nothing changed):**
+
+| Webhook | State | Deliveries in the last 7 days |
+| --- | --- | --- |
+| Test, Staging | **Disabled**, last updated 19 Dec 17:30; 10 events, correct address | The latest 25, up to 20 Dec 10:46, all got error 400 |
+| Live, www.restronexpos.com | Enabled, correct address, 9 events (`subscription.completed` is not among them) | 2 payments on 18 Dec; the latest 50 attempts, up to 19 Dec 19:41, all got error 400. None since |
+
+The live version (`5a3e8a2`) answers 400 "Unable to resolve target tenant" when a correctly signed message is about someone who has no
+restaurant yet, which is every new customer. That fits these refusals; Razorpay did not keep the reply text, so it is not proven for each one.
+This branch starts the plan in that case. Razorpay probably switched the Staging webhook off itself after repeated failures (not confirmed);
+the live one could go the same way.
+Still NOT TESTED: a Razorpay message accepted by this version on Staging. Not checked: whether the two live customers of 18 Dec got their plans.
