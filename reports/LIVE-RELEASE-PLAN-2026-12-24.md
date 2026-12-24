@@ -31,7 +31,7 @@ Release 1 was already checked on Staging, except for payment.
 | # | What | Who |
 |---|---|---|
 | 1 | Release 1 has run without problems, and a fresh backup is restored and checked | Owner and Claude |
-| 2 | Commit `756d493` on Staging and checked. Staging has `1aa97db`, which lacks the kitchen fix | Approval |
+| 2 | Commit `756d493` on Staging and checked | Done 24 December |
 | 3 | Razorpay payment and refund with test keys | Owner's test account |
 | 4 | Real EC58B printer, scanner, Android phone and iPhone | Owner |
 | 5 | AJAY's Organization extended past 26 December, so sign-in can be checked on the live site | Owner |
