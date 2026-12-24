@@ -927,20 +927,62 @@ model SubscriptionNotification {
   id              String   @id @default(cuid())
   subscriptionId  String
   tenantId        String
-  daysBefore      Int      // 7, 3, 1, 0
+  daysBefore      Int      // days until the plan ends; negative once it has ended
   channel         String   @default("IN_APP") // IN_APP | EMAIL
   title           String
   message         String
-  status          String   @default("SENT") // SENT | PENDING | FAILED
+  status          String   @default("SENT") // SENT | DELIVERED | PENDING | SENDING | FAILED | BOUNCED | SKIPPED
   sentAt          DateTime @default(now())
   metadataJson    String?
   createdAt       DateTime @default(now())
+  periodEnd         DateTime? // the billing period this reminder belongs to
+  attempts          Int       @default(0)
+  nextRetryAt       DateTime?
+  lastError         String?
+  providerMessageId String?
+  deliveredAt       DateTime?
 
   subscription    Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   tenant          Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@unique([subscriptionId, daysBefore, channel])
+  @@unique([subscriptionId, periodEnd, daysBefore, channel], map: "SubscriptionNotification_period_checkpoint_key")
   @@index([tenantId])
+  @@index([providerMessageId])
+}
+
+/// A restaurant whose data is past its retention period, waiting for a person to decide.
+/// No relation to Tenant: this record must outlive it.
+model TenantDeletionReview {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenantName      String
+  subscriptionId  String
+  status          String    @default("ELIGIBLE") // ELIGIBLE | ON_HOLD | APPROVED | CANCELLED | PURGED
+  expiredAt       DateTime
+  retentionEndsAt DateTime
+  eligibleAt      DateTime  @default(now())
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  purgeAfter      DateTime?
+  backupReference String?
+  note            String?
+  purgedAt        DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  @@index([status, eligibleAt])
+}
+
+model BackgroundJobRun {
+  id          String   @id @default(cuid())
+  job         String
+  status      String // OK | PARTIAL | FAILED
+  startedAt   DateTime
+  finishedAt  DateTime @default(now())
+  summaryJson String?
+  error       String?
+
+  @@index([job, startedAt(sort: Desc)])
 }
 
 model SubscriptionPayment {
@@ -962,6 +1004,7 @@ model SubscriptionPayment {
   @@index([subscriptionId])
   @@index([providerPaymentId])
   @@index([razorpayPaymentId])
+  @@index([razorpayOrderId])
 }
 
 model WebhookEvent {

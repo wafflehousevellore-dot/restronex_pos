@@ -129,6 +129,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: "inventory.purchase",
     });
@@ -285,6 +286,7 @@ export async function PATCH(req: NextRequest) {
     if (!resolvedPoId) return NextResponse.json({ error: "poId required" }, { status: 400 });
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: action === "RECEIVE_PO" ? "inventory.approve" : "inventory.purchase",
     });
@@ -459,6 +461,7 @@ export async function DELETE(req: NextRequest) {
     if (!poId) return NextResponse.json({ error: "poId required" }, { status: 400 });
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
       roles: ["OWNER"],
     });

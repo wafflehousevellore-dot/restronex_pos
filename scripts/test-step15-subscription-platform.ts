@@ -10,7 +10,6 @@ import {
   calculateSubscriptionArrPaise,
   calculateGstBreakdownPaise,
   generateSaaSInvoiceNumber,
-  GRACE_PERIOD_DAYS,
 } from "../src/lib/subscription-plans-config";
 
 import {
@@ -89,18 +88,28 @@ async function runTests() {
   assert(activeEval.canOperatePOS === true, "Active sub can operate POS");
   assert(activeEval.canCreateOutlets === true, "Active sub can create outlets");
 
-  // In grace period: expired 3 days ago, within 7 days
+  // Sold under the older 7-day rule: ended 3 days ago, the stored end of access is still ahead
   const graceEnd = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
   const graceEval = evaluateSubscriptionLifecycle({
     status: "PAST_DUE",
     currentPeriodStart: new Date(now.getTime() - 33 * 24 * 60 * 60 * 1000),
     currentPeriodEnd: graceEnd,
+    gracePeriodEndsAt: new Date(graceEnd.getTime() + 7 * 24 * 60 * 60 * 1000),
   });
-  assert(graceEval.effectiveStatus === "GRACE_PERIOD", "3-day overdue sub evaluates as GRACE_PERIOD");
+  assert(graceEval.effectiveStatus === "GRACE_PERIOD", "A period sold with 7 extra days keeps them");
   assert(graceEval.canOperatePOS === true, "Grace period permits temporary operational POS checkout");
   assert(graceEval.canCreateOutlets === false, "Grace period prevents adding new outlets");
 
-  // Expired: expired 10 days ago (past 7-day grace)
+  // Nothing extra stored: access ends with the final day
+  const lockedEval = evaluateSubscriptionLifecycle({
+    status: "ACTIVE",
+    currentPeriodStart: new Date(now.getTime() - 32 * 24 * 60 * 60 * 1000),
+    currentPeriodEnd: new Date(now.getTime() - 25 * 60 * 60 * 1000),
+  });
+  assert(lockedEval.effectiveStatus === "EXPIRED", "The day after the plan ends it is EXPIRED");
+  assert(lockedEval.canOperatePOS === false, "The day after the plan ends the POS is locked");
+
+  // Expired: ended 10 days ago
   const pastGraceEnd = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
   const expiredEval = evaluateSubscriptionLifecycle({
     status: "ACTIVE",

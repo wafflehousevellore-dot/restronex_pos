@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
     const { action } = body;
     const isPosValidation = action === "VALIDATE_COUPON";
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: typeof body?.tenantId === "string" ? body.tenantId : undefined,
       ...(isPosValidation
         ? { permission: "pos.apply_discount" }

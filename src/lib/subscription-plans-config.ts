@@ -50,8 +50,6 @@ export interface CentralSubscriptionPlan {
 }
 
 export const RESTRO_NEX_GST_RATE_BPS = 1800; // 18% GST (9% CGST + 9% SGST)
-export const GRACE_PERIOD_DAYS = 7;
-export const REMINDER_CHECKPOINTS_DAYS = [7, 3, 1, 0] as const;
 
 export const CENTRAL_SUBSCRIPTION_PLANS: CentralSubscriptionPlan[] = [
   {

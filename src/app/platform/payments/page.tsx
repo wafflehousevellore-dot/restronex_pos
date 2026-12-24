@@ -1,35 +1,37 @@
 export const dynamic = "force-dynamic";
-import { prisma } from "@/lib/db";
+import { platformQuery } from "@/lib/platform-query";
 import PaymentsAdminClient from "./PaymentsAdminClient";
 
 export default async function PlatformPaymentsPage() {
-  const [payments, aggregate, completedAgg, refundsAgg] = await Promise.all([
-    prisma.subscriptionPayment.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: {
-        subscription: {
-          include: {
-            tenant: { select: { id: true, name: true, email: true, slug: true } },
-            plan: { select: { id: true, name: true, slug: true } },
+  const [payments, aggregate, completedAgg, refundsAgg] = await platformQuery("platform.payments.view", (tx) =>
+    Promise.all([
+      tx.subscriptionPayment.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: {
+          subscription: {
+            include: {
+              tenant: { select: { id: true, name: true, email: true, slug: true } },
+              plan: { select: { id: true, name: true, slug: true } },
+            },
           },
         },
-      },
-    }),
-    prisma.subscriptionPayment.aggregate({
-      _count: true,
-      _sum: { amountPaise: true },
-    }),
-    prisma.subscriptionPayment.aggregate({
-      where: { status: "COMPLETED" },
-      _count: true,
-      _sum: { amountPaise: true },
-    }),
-    prisma.paymentRefund.aggregate({
-      where: { status: "PROCESSED" },
-      _sum: { amountPaise: true },
-    }),
-  ]);
+      }),
+      tx.subscriptionPayment.aggregate({
+        _count: true,
+        _sum: { amountPaise: true },
+      }),
+      tx.subscriptionPayment.aggregate({
+        where: { status: "COMPLETED" },
+        _count: true,
+        _sum: { amountPaise: true },
+      }),
+      tx.paymentRefund.aggregate({
+        where: { status: "PROCESSED" },
+        _sum: { amountPaise: true },
+      }),
+    ])
+  );
 
   return (
     <PaymentsAdminClient

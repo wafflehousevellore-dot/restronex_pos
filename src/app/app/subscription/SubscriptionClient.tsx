@@ -110,7 +110,8 @@ export default function SubscriptionClient() {
               }),
             });
             const vj = await vRes.json();
-            if (vRes.ok) {
+            // "deduped": our server had already recorded this payment, so the plan is active
+            if (vRes.ok || vj.deduped) {
               setActionMsg({ type: "success", text: "✓ Subscription renewed successfully! Period extended." });
               loadData();
             } else {
@@ -132,7 +133,7 @@ export default function SubscriptionClient() {
   }
 
   async function handleCancelSubscription() {
-    if (!confirm("Are you sure you want to cancel? Your restaurant will retain access until the end of your billing cycle and 7-day grace period.")) return;
+    if (!confirm("Are you sure you want to cancel? Your restaurant will retain access until the end of your billing cycle. Your data is then kept for 90 days, and you can renew at any time.")) return;
 
     setCancelling(true);
     setActionMsg(null);
@@ -193,8 +194,8 @@ export default function SubscriptionClient() {
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-warning shrink-0" />
             <div>
-              <strong>Grace Period Active:</strong> Your plan expired, but operational access is protected for{" "}
-              <strong>{ent.graceDaysRemaining} more days</strong>. Renew now to prevent POS interruption.
+              <strong>Your plan has ended:</strong> billing stops in{" "}
+              <strong>{ent.graceDaysRemaining <= 1 ? "less than a day" : `${ent.graceDaysRemaining} days`}</strong>. Renew now to keep the POS open.
             </div>
           </div>
           <Button

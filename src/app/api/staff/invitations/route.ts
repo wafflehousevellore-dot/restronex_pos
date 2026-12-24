@@ -292,6 +292,7 @@ export async function POST(req: NextRequest) {
 
     // Require staff.invite permission
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: requestedTenantId,
       permission: "staff.invite",
     });

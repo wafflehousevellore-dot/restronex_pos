@@ -162,6 +162,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: action === "CANCEL" || action === "REFUND" ? "pos.refund" : "inventory.manage",
     });

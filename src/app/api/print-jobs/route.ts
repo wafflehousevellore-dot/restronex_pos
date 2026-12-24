@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
     const { printerId, orderId, jobType = "TEST", paperWidth } = body;
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: "pos.view",
     });

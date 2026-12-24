@@ -123,6 +123,11 @@ async function main() {
       VALUES
         ('ten_59f_a', 'org_59f_a', 'Tenant 59F A', 'ten-59f-a', 'Cafe', 'a@59f.test', '+919000000101', 'ACTIVE', now()),
         ('ten_59f_b', 'org_59f_b', 'Tenant 59F B', 'ten-59f-b', 'Cafe', 'b@59f.test', '+919000000102', 'ACTIVE', now());
+      INSERT INTO "SubscriptionPlan" ("id", "name", "slug", "priceMonthlyPaise", "priceAnnualPaise", "maxOutlets", "maxUsers", "featuresJson")
+      VALUES ('plan_59f', 'Growth', 'growth', 19900, 199000, 9, 50, '[]');
+      INSERT INTO "Subscription" ("id","tenantId","planId","status","billingCycle","currentPeriodStart","currentPeriodEnd","updatedAt") VALUES
+        ('sub_fix_a','ten_59f_a','plan_59f','ACTIVE','MONTHLY',(NOW() AT TIME ZONE 'UTC') - interval '5 days',(NOW() AT TIME ZONE 'UTC') + interval '25 days',(NOW() AT TIME ZONE 'UTC')),
+        ('sub_fix_b','ten_59f_b','plan_59f','ACTIVE','MONTHLY',(NOW() AT TIME ZONE 'UTC') - interval '5 days',(NOW() AT TIME ZONE 'UTC') + interval '25 days',(NOW() AT TIME ZONE 'UTC'));
       INSERT INTO "Outlet" ("id", "tenantId", "name", "slug", "address", "city", "phone", "status", "updatedAt")
       VALUES
         ('out_59f_a1', 'ten_59f_a', 'Main A1', 'a1', 'Addr', 'BLR', '900101', 'ACTIVE', now()),

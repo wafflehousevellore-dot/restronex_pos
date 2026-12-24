@@ -1,22 +1,24 @@
 export const dynamic = "force-dynamic";
-import { prisma } from "@/lib/db";
+import { platformQuery } from "@/lib/platform-query";
 import { calculateGstBreakdownPaise, generateSaaSInvoiceNumber } from "@/lib/subscription-plans-config";
 import InvoicesAdminClient from "./InvoicesAdminClient";
 
 export default async function PlatformInvoicesPage() {
-  const payments = await prisma.subscriptionPayment.findMany({
-    where: { status: "COMPLETED" },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    include: {
-      subscription: {
-        include: {
-          tenant: true,
-          plan: true,
+  const payments = await platformQuery("platform.payments.view", (tx) =>
+    tx.subscriptionPayment.findMany({
+      where: { status: "COMPLETED" },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      include: {
+        subscription: {
+          include: {
+            tenant: true,
+            plan: true,
+          },
         },
       },
-    },
-  });
+    })
+  );
 
   const invoices = payments.map((p, index) => {
     const subtotal = Math.round((p.amountPaise * 100) / 118);

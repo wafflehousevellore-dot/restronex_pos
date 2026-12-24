@@ -174,6 +174,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: "tables.manage",
     });
@@ -241,6 +242,7 @@ export async function PATCH(req: NextRequest) {
 
     const isTransfer = action === "MOVE_ORDER" || action === "MERGE_TABLES";
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: isTransfer ? "tables.transfer" : "tables.manage",
     });
@@ -553,6 +555,7 @@ export async function DELETE(req: NextRequest) {
     if (!tableId) return NextResponse.json({ error: "tableId required" }, { status: 400 });
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
       roles: ["OWNER"],
     });

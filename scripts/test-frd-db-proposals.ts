@@ -67,10 +67,10 @@ async function main() {
     type Sub = { status: string; end: number; grace?: number | null; start?: number; cancelled?: number };
     const cases: Array<[string, Sub[], boolean]> = [
       ["paid and active", [{ status: "ACTIVE", end: 10 }], true],
-      ["active, period ended 1 day ago (default 7-day grace)", [{ status: "ACTIVE", end: -1 }], true],
-      ["active, period ended 6 days ago", [{ status: "ACTIVE", end: -6 }], true],
-      ["active, period ended 8 days ago (grace over)", [{ status: "ACTIVE", end: -8 }], false],
-      ["past due, 3 days after period end (grace)", [{ status: "PAST_DUE", end: -3 }], true],
+      ["active, period ended the day before yesterday", [{ status: "ACTIVE", end: -2 }], false],
+      ["sold with 7 extra days, ended 6 days ago", [{ status: "ACTIVE", end: -6, grace: 1 }], true],
+      ["active, period ended 8 days ago (long over)", [{ status: "ACTIVE", end: -8 }], false],
+      ["past due, 3 days after period end, extra days still running", [{ status: "PAST_DUE", end: -3, grace: 4 }], true],
       ["past due, 9 days after period end", [{ status: "PAST_DUE", end: -9 }], false],
       ["past due but still inside the paid period", [{ status: "PAST_DUE", end: 5 }], false],
       ["pending (never paid)", [{ status: "PENDING", end: 10 }], false],

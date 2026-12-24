@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
+import { withRlsTransaction } from "@/lib/rls-context";
 import { getSession, resolveTenantId } from "@/lib/auth";
 import { PageShell } from "@/components/marketing/PageShell";
 import CheckoutClient from "./CheckoutClient";
@@ -70,15 +71,17 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     let tenantOnboardingComplete = false;
 
     if (tenantId) {
-      const activeTenant = await prisma.tenant.findUnique({
-        where: { id: tenantId },
-        include: {
-          subscriptions: {
-            where: { status: "ACTIVE", currentPeriodEnd: { gte: new Date() } },
-            include: { plan: true },
+      const activeTenant = await withRlsTransaction({ userId, tenantId, accessMode: "tenant_member" }, (tx) =>
+        tx.tenant.findUnique({
+          where: { id: tenantId! },
+          include: {
+            subscriptions: {
+              where: { status: "ACTIVE", currentPeriodEnd: { gte: new Date() } },
+              include: { plan: true },
+            },
           },
-        },
-      });
+        })
+      );
       activeSub = activeTenant?.subscriptions?.[0] || null;
       tenantOnboardingComplete = !!activeTenant?.onboardingComplete;
     }

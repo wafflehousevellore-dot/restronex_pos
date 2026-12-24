@@ -1,19 +1,19 @@
 export const dynamic = "force-dynamic";
-import { prisma } from "@/lib/db";
+import { platformQuery } from "@/lib/platform-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 export default async function PlatformIntegrationsPage() {
-  const configs = await prisma.integrationConfig.findMany({
-    include: { tenant: { select: { name: true, slug: true } } },
-    orderBy: { lastSyncAt: "desc" },
-    take: 50,
-  });
-
-  const webhookEvents = await prisma.webhookEvent.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 10,
-  });
+  const [configs, webhookEvents] = await platformQuery("platform.organizations.view", (tx) =>
+    Promise.all([
+      tx.integrationConfig.findMany({
+        include: { tenant: { select: { name: true, slug: true } } },
+        orderBy: { lastSyncAt: "desc" },
+        take: 50,
+      }),
+      tx.webhookEvent.findMany({ orderBy: { createdAt: "desc" }, take: 10 }),
+    ])
+  );
 
   const totalConnected = configs.filter((c) => c.status === "CONNECTED").length;
   const totalError = configs.filter((c) => c.status === "ERROR").length;

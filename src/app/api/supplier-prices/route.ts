@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: "inventory.manage",
     });

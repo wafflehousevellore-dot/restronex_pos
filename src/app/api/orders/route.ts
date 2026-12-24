@@ -286,7 +286,7 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
     const d = parsed.data;
 
-    // FRD-SUB-01: new sales need an active subscription (paid period or 7-day grace) on every
+    // FRD-SUB-01: new sales need an active subscription (until the end of its final day) on every
     // client — web POS, Android app and direct API calls — not only on the web POS page.
     const { user, membership } = await requireStaffContext({
       tenantId: body.tenantId || undefined,
@@ -977,6 +977,8 @@ async function applyOrderStatusTransition(params: {
 
   const { user, membership } = await requireStaffContext({
     tenantId: tenantHint || undefined,
+    // Cancelling stays possible after the plan has ended, like a refund
+    requireSubscription: !isCancel,
     permission: isCancel ? "orders.cancel" : "orders.update",
   });
   if (requireDeletePermission) {

@@ -747,7 +747,7 @@ async function main() {
           assert.equal(r.status, 200, "Concurrent burst on PG_POOL_MAX=1 resolved without deadlock");
         }
 
-        // 13. FRD-SUB-01: an expired subscription (past the 7-day grace) cannot create new sales
+        // 13. FRD-SUB-01: an expired subscription (past its final day) cannot create new sales
         // through the API (web POS, Android app or direct calls); an active tenant still can.
         await adminPool.query(
           `UPDATE "Subscription" SET "status" = 'ACTIVE', "currentPeriodEnd" = NOW() - interval '30 days',

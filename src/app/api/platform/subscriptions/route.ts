@@ -5,7 +5,7 @@ import {
   logPlatformAdminAction,
   requirePlatformPermissionApi,
 } from "@/lib/platform-auth";
-import { GRACE_PERIOD_DAYS } from "@/lib/subscription";
+import { endOfFinalDay } from "@/lib/subscription-rules";
 
 export async function GET(_req: NextRequest) {
   const guard = await requirePlatformPermissionApi("platform.subscriptions.view");
@@ -172,7 +172,7 @@ export async function PATCH(req: NextRequest) {
           const baseDate = existing.currentPeriodEnd > new Date() ? existing.currentPeriodEnd : new Date();
           const newEnd = new Date(baseDate.getTime() + extendDays * 24 * 60 * 60 * 1000);
           updateData.currentPeriodEnd = newEnd;
-          updateData.gracePeriodEndsAt = new Date(newEnd.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000);
+          updateData.gracePeriodEndsAt = endOfFinalDay(newEnd, existing.tenant?.timeZone);
         }
 
         const updated = await tx.subscription.update({

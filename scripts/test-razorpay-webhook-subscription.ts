@@ -137,7 +137,7 @@ async function main() {
     const bizAfter3 = subsAfter3.rows.find((r: any) => r.id === "sub_business_paid");
     const growthAfter3 = subsAfter3.rows.find((r: any) => r.id === "sub_growth_pending");
     assert.equal(bizAfter3.status, "ACTIVE", "Paid Business subscription must remain ACTIVE");
-    assert.equal(growthAfter3.status, "PAST_DUE", "Linked Growth subscription becomes PAST_DUE");
+    assert.equal(growthAfter3.status, "PENDING", "A plan that was never paid stays unpaid");
     const spGrowthAfter3 = await adminPool.query(
       `SELECT status FROM "SubscriptionPayment" WHERE id = 'sp_growth_pending'`
     );

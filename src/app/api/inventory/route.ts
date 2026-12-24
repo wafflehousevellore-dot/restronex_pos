@@ -261,6 +261,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: "inventory.create",
     });
@@ -441,6 +442,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: action ? "inventory.adjust_stock" : "inventory.manage",
     });
@@ -724,6 +726,7 @@ export async function DELETE(req: NextRequest) {
     if (!itemId) return NextResponse.json({ error: "itemId required" }, { status: 400 });
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
       roles: ["OWNER"],
     });

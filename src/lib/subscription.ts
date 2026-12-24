@@ -1,8 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { findCurrentSubscription } from "@/lib/current-subscription";
+import { accessEndsAt } from "@/lib/subscription-rules";
 import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
-
-export const GRACE_PERIOD_DAYS = 7;
 
 export interface SubscriptionEntitlements {
   hasAccess: boolean;
@@ -76,10 +75,7 @@ export async function getTenantSubscriptionEntitlements(
   const msRemaining = periodEnd.getTime() - now.getTime();
   const daysRemaining = Math.max(0, Math.ceil(msRemaining / (1000 * 60 * 60 * 24)));
 
-  let gracePeriodEnd = subscription.gracePeriodEndsAt;
-  if (!gracePeriodEnd) {
-    gracePeriodEnd = new Date(periodEnd.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000);
-  }
+  const gracePeriodEnd = accessEndsAt(subscription);
   const graceMsRemaining = gracePeriodEnd.getTime() - now.getTime();
   const graceDaysRemaining = Math.max(0, Math.ceil(graceMsRemaining / (1000 * 60 * 60 * 24)));
 

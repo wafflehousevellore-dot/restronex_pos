@@ -171,7 +171,7 @@ export default function SubscriptionsAdminClient() {
               <Clock className="h-3.5 w-3.5 text-warning" />
             </div>
             <div className="text-xl font-black text-warning mt-1">{metrics.pastDueSubscriptions || 0}</div>
-            <div className="text-[11px] text-muted-foreground mt-0.5">3-day grace period</div>
+            <div className="text-[11px] text-muted-foreground mt-0.5">Final day of the plan</div>
           </CardContent>
         </Card>
 
@@ -340,7 +340,7 @@ export default function SubscriptionsAdminClient() {
                           ) : s.status === "ACTIVE" ? (
                             <span className="text-success text-[11px] font-semibold">Active & in good standing</span>
                           ) : (
-                            <span className="text-muted-foreground text-[11px]">Standard grace</span>
+                            <span className="text-muted-foreground text-[11px]">Ends with the plan</span>
                           )}
                         </td>
                         <td className="py-3.5 px-4">

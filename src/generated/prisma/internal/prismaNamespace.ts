@@ -439,6 +439,8 @@ export const ModelName = {
   SubscriptionPlan: 'SubscriptionPlan',
   Subscription: 'Subscription',
   SubscriptionNotification: 'SubscriptionNotification',
+  TenantDeletionReview: 'TenantDeletionReview',
+  BackgroundJobRun: 'BackgroundJobRun',
   SubscriptionPayment: 'SubscriptionPayment',
   WebhookEvent: 'WebhookEvent',
   TenantPaymentGatewayConfig: 'TenantPaymentGatewayConfig',
@@ -491,7 +493,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "platformMfaCredential" | "tenant" | "membership" | "outlet" | "staffProfile" | "outletMember" | "staffInvitation" | "restaurantSetting" | "outletWhatsAppConfig" | "taxConfig" | "menuCategory" | "menuItem" | "menuVariant" | "menuModifier" | "addonGroup" | "addonOption" | "productAddonGroup" | "orderItemAddon" | "table" | "order" | "orderItem" | "kitchenTicket" | "payment" | "paymentRefund" | "cashierShift" | "inventoryItem" | "recipe" | "recipeIngredient" | "supplier" | "purchaseOrder" | "purchaseOrderItem" | "stockMovement" | "bulkSale" | "bulkSaleItem" | "stockTransfer" | "stockTransferItem" | "customer" | "loyaltyTxn" | "subscriptionPlan" | "subscription" | "subscriptionNotification" | "subscriptionPayment" | "webhookEvent" | "tenantPaymentGatewayConfig" | "paymentAttempt" | "paymentReconciliationLog" | "integrationConfig" | "token" | "reservation" | "feedback" | "expense" | "supplierPrice" | "dayEndSummary" | "auditLog" | "demoRequest" | "pendingRegistration" | "qrOrderingSession" | "printerDevice" | "printerRoutingRule" | "printJob" | "customerConsent" | "whatsAppDeliveryLog" | "invoiceRecord" | "customerMessageLog" | "featureUsage" | "whatsAppMessageQueue" | "marketplaceService" | "organizationServiceActivation" | "serviceActivationEvent" | "aggregatorConnection" | "aggregatorOutletMapping" | "aggregatorMenuMapping" | "aggregatorOrderReference" | "aggregatorWebhookEvent" | "aggregatorSyncJob" | "aggregatorExceptionQueue" | "platformCoupon" | "platformCouponRedemption"
+    modelProps: "user" | "platformMfaCredential" | "tenant" | "membership" | "outlet" | "staffProfile" | "outletMember" | "staffInvitation" | "restaurantSetting" | "outletWhatsAppConfig" | "taxConfig" | "menuCategory" | "menuItem" | "menuVariant" | "menuModifier" | "addonGroup" | "addonOption" | "productAddonGroup" | "orderItemAddon" | "table" | "order" | "orderItem" | "kitchenTicket" | "payment" | "paymentRefund" | "cashierShift" | "inventoryItem" | "recipe" | "recipeIngredient" | "supplier" | "purchaseOrder" | "purchaseOrderItem" | "stockMovement" | "bulkSale" | "bulkSaleItem" | "stockTransfer" | "stockTransferItem" | "customer" | "loyaltyTxn" | "subscriptionPlan" | "subscription" | "subscriptionNotification" | "tenantDeletionReview" | "backgroundJobRun" | "subscriptionPayment" | "webhookEvent" | "tenantPaymentGatewayConfig" | "paymentAttempt" | "paymentReconciliationLog" | "integrationConfig" | "token" | "reservation" | "feedback" | "expense" | "supplierPrice" | "dayEndSummary" | "auditLog" | "demoRequest" | "pendingRegistration" | "qrOrderingSession" | "printerDevice" | "printerRoutingRule" | "printJob" | "customerConsent" | "whatsAppDeliveryLog" | "invoiceRecord" | "customerMessageLog" | "featureUsage" | "whatsAppMessageQueue" | "marketplaceService" | "organizationServiceActivation" | "serviceActivationEvent" | "aggregatorConnection" | "aggregatorOutletMapping" | "aggregatorMenuMapping" | "aggregatorOrderReference" | "aggregatorWebhookEvent" | "aggregatorSyncJob" | "aggregatorExceptionQueue" | "platformCoupon" | "platformCouponRedemption"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -3600,6 +3602,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.SubscriptionNotificationCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.SubscriptionNotificationCountAggregateOutputType> | number
+        }
+      }
+    }
+    TenantDeletionReview: {
+      payload: Prisma.$TenantDeletionReviewPayload<ExtArgs>
+      fields: Prisma.TenantDeletionReviewFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TenantDeletionReviewFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TenantDeletionReviewFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload>
+        }
+        findFirst: {
+          args: Prisma.TenantDeletionReviewFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TenantDeletionReviewFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload>
+        }
+        findMany: {
+          args: Prisma.TenantDeletionReviewFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload>[]
+        }
+        create: {
+          args: Prisma.TenantDeletionReviewCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload>
+        }
+        createMany: {
+          args: Prisma.TenantDeletionReviewCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TenantDeletionReviewCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload>[]
+        }
+        delete: {
+          args: Prisma.TenantDeletionReviewDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload>
+        }
+        update: {
+          args: Prisma.TenantDeletionReviewUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload>
+        }
+        deleteMany: {
+          args: Prisma.TenantDeletionReviewDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TenantDeletionReviewUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TenantDeletionReviewUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload>[]
+        }
+        upsert: {
+          args: Prisma.TenantDeletionReviewUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantDeletionReviewPayload>
+        }
+        aggregate: {
+          args: Prisma.TenantDeletionReviewAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTenantDeletionReview>
+        }
+        groupBy: {
+          args: Prisma.TenantDeletionReviewGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TenantDeletionReviewGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TenantDeletionReviewCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TenantDeletionReviewCountAggregateOutputType> | number
+        }
+      }
+    }
+    BackgroundJobRun: {
+      payload: Prisma.$BackgroundJobRunPayload<ExtArgs>
+      fields: Prisma.BackgroundJobRunFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BackgroundJobRunFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BackgroundJobRunFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload>
+        }
+        findFirst: {
+          args: Prisma.BackgroundJobRunFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BackgroundJobRunFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload>
+        }
+        findMany: {
+          args: Prisma.BackgroundJobRunFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload>[]
+        }
+        create: {
+          args: Prisma.BackgroundJobRunCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload>
+        }
+        createMany: {
+          args: Prisma.BackgroundJobRunCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BackgroundJobRunCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload>[]
+        }
+        delete: {
+          args: Prisma.BackgroundJobRunDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload>
+        }
+        update: {
+          args: Prisma.BackgroundJobRunUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload>
+        }
+        deleteMany: {
+          args: Prisma.BackgroundJobRunDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BackgroundJobRunUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BackgroundJobRunUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload>[]
+        }
+        upsert: {
+          args: Prisma.BackgroundJobRunUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BackgroundJobRunPayload>
+        }
+        aggregate: {
+          args: Prisma.BackgroundJobRunAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBackgroundJobRun>
+        }
+        groupBy: {
+          args: Prisma.BackgroundJobRunGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BackgroundJobRunGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BackgroundJobRunCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BackgroundJobRunCountAggregateOutputType> | number
         }
       }
     }
@@ -7141,10 +7291,51 @@ export const SubscriptionNotificationScalarFieldEnum = {
   status: 'status',
   sentAt: 'sentAt',
   metadataJson: 'metadataJson',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  periodEnd: 'periodEnd',
+  attempts: 'attempts',
+  nextRetryAt: 'nextRetryAt',
+  lastError: 'lastError',
+  providerMessageId: 'providerMessageId',
+  deliveredAt: 'deliveredAt'
 } as const
 
 export type SubscriptionNotificationScalarFieldEnum = (typeof SubscriptionNotificationScalarFieldEnum)[keyof typeof SubscriptionNotificationScalarFieldEnum]
+
+
+export const TenantDeletionReviewScalarFieldEnum = {
+  id: 'id',
+  tenantId: 'tenantId',
+  tenantName: 'tenantName',
+  subscriptionId: 'subscriptionId',
+  status: 'status',
+  expiredAt: 'expiredAt',
+  retentionEndsAt: 'retentionEndsAt',
+  eligibleAt: 'eligibleAt',
+  reviewedBy: 'reviewedBy',
+  reviewedAt: 'reviewedAt',
+  purgeAfter: 'purgeAfter',
+  backupReference: 'backupReference',
+  note: 'note',
+  purgedAt: 'purgedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TenantDeletionReviewScalarFieldEnum = (typeof TenantDeletionReviewScalarFieldEnum)[keyof typeof TenantDeletionReviewScalarFieldEnum]
+
+
+export const BackgroundJobRunScalarFieldEnum = {
+  id: 'id',
+  job: 'job',
+  status: 'status',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt',
+  summaryJson: 'summaryJson',
+  error: 'error'
+} as const
+
+export type BackgroundJobRunScalarFieldEnum = (typeof BackgroundJobRunScalarFieldEnum)[keyof typeof BackgroundJobRunScalarFieldEnum]
 
 
 export const SubscriptionPaymentScalarFieldEnum = {
@@ -8106,6 +8297,8 @@ export type GlobalOmitConfig = {
   subscriptionPlan?: Prisma.SubscriptionPlanOmit
   subscription?: Prisma.SubscriptionOmit
   subscriptionNotification?: Prisma.SubscriptionNotificationOmit
+  tenantDeletionReview?: Prisma.TenantDeletionReviewOmit
+  backgroundJobRun?: Prisma.BackgroundJobRunOmit
   subscriptionPayment?: Prisma.SubscriptionPaymentOmit
   webhookEvent?: Prisma.WebhookEventOmit
   tenantPaymentGatewayConfig?: Prisma.TenantPaymentGatewayConfigOmit

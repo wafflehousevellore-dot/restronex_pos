@@ -698,20 +698,21 @@ async function runStagingValidation() {
     // ----------------------------------------------------------------------
     // 16. Subscription Lifecycle & Grace Period
     // ----------------------------------------------------------------------
-    await recordStep(16, "Subscription Renewal, 7-Day Grace Period & Expiry Invariants", async () => {
+    await recordStep(16, "Subscription Renewal, Final Day & Expiry Invariants", async () => {
       const now = new Date();
-      // Past due by 3 days (within 7-day grace period)
+      // Ended 3 days ago, sold with 7 extra days under the older rule
       const graceSub = evaluateSubscriptionLifecycle({
         status: "PAST_DUE",
         currentPeriodStart: new Date(now.getTime() - 33 * 24 * 60 * 60 * 1000),
         currentPeriodEnd: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000),
+        gracePeriodEndsAt: new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000),
       });
 
-      // Expired past 7 days
+      // Ended the day before yesterday, nothing extra stored
       const expiredSub = evaluateSubscriptionLifecycle({
         status: "PAST_DUE",
         currentPeriodStart: new Date(now.getTime() - 40 * 24 * 60 * 60 * 1000),
-        currentPeriodEnd: new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000),
+        currentPeriodEnd: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000),
       });
 
       const graceValid = graceSub.effectiveStatus === "GRACE_PERIOD" && graceSub.canOperatePOS === true;
@@ -719,7 +720,7 @@ async function runStagingValidation() {
 
       return {
         passed: graceValid && expiredValid,
-        evidence: `Grace period allows POS (${graceSub.canOperatePOS}). Expired past 7 days blocks POS checkout (${expiredSub.canOperatePOS}).`,
+        evidence: `Grace period allows POS (${graceSub.canOperatePOS}). After the final day the plan blocks POS checkout (${expiredSub.canOperatePOS}).`,
       };
     });
 

@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 import { normalizeTimeZone } from "@/lib/timezone";
-import { prisma } from "@/lib/db";
+import { platformQuery } from "@/lib/platform-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatINR } from "@/lib/money";
 import {
@@ -22,33 +22,35 @@ import Link from "next/link";
 import { calculatePlatformFinancialMetrics } from "@/lib/platform-revenue";
 
 export default async function PlatformOverview() {
-  const [metrics, recentTenants, recentPayments] = await Promise.all([
-    calculatePlatformFinancialMetrics(),
-    prisma.tenant.findMany({
-      take: 6,
-      orderBy: { createdAt: "desc" },
-      include: {
-        subscriptions: {
-          include: { plan: true },
-          orderBy: { createdAt: "desc" },
-          take: 1,
+  const [metrics, recentTenants, recentPayments] = await platformQuery("platform.dashboard.view", (tx) =>
+    Promise.all([
+      calculatePlatformFinancialMetrics({ tx }),
+      tx.tenant.findMany({
+        take: 6,
+        orderBy: { createdAt: "desc" },
+        include: {
+          subscriptions: {
+            include: { plan: true },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+          outlets: true,
         },
-        outlets: true,
-      },
-    }),
-    prisma.subscriptionPayment.findMany({
-      take: 6,
-      orderBy: { createdAt: "desc" },
-      include: {
-        subscription: {
-          include: {
-            tenant: { select: { id: true, name: true, slug: true } },
-            plan: { select: { name: true, slug: true } },
+      }),
+      tx.subscriptionPayment.findMany({
+        take: 6,
+        orderBy: { createdAt: "desc" },
+        include: {
+          subscription: {
+            include: {
+              tenant: { select: { id: true, name: true, slug: true } },
+              plan: { select: { name: true, slug: true } },
+            },
           },
         },
-      },
-    }),
-  ]);
+      }),
+    ])
+  );
 
   return (
     <div className="space-y-8 text-foreground">

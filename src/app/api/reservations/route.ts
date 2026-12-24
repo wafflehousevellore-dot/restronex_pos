@@ -129,6 +129,7 @@ export async function POST(req: NextRequest) {
     const outletId = String(body.outletId);
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       outletId,
       permission: "tables.manage",
@@ -196,6 +197,7 @@ export async function PATCH(req: NextRequest) {
     if (!reservationId) return NextResponse.json({ error: "reservationId required" }, { status: 400 });
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: "tables.manage",
     });

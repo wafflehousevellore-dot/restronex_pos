@@ -228,6 +228,17 @@ export type Subscription = Prisma.SubscriptionModel
  */
 export type SubscriptionNotification = Prisma.SubscriptionNotificationModel
 /**
+ * Model TenantDeletionReview
+ * A restaurant whose data is past its retention period, waiting for a person to decide.
+ * No relation to Tenant: this record must outlive it.
+ */
+export type TenantDeletionReview = Prisma.TenantDeletionReviewModel
+/**
+ * Model BackgroundJobRun
+ * 
+ */
+export type BackgroundJobRun = Prisma.BackgroundJobRunModel
+/**
  * Model SubscriptionPayment
  * 
  */

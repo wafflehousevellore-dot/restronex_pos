@@ -110,6 +110,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: "inventory.manage",
     });
@@ -224,6 +225,7 @@ export async function DELETE(req: NextRequest) {
     if (!recipeId) return NextResponse.json({ error: "recipeId required" }, { status: 400 });
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: req.nextUrl.searchParams.get("tenantId") || undefined,
       roles: ["OWNER"],
     });

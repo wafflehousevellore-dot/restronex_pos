@@ -107,6 +107,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params;
     const body = await req.json();
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: typeof body?.tenantId === "string" ? body.tenantId : undefined,
       permission: "pos.view",
     });

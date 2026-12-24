@@ -11,7 +11,7 @@
 -- subscription that is:
 --   ACTIVE and now <= currentPeriodEnd                                   -> allowed (paid period)
 --   ACTIVE or PAST_DUE and now > currentPeriodEnd and now <= grace end   -> allowed (grace)
---     grace end = gracePeriodEndsAt, else currentPeriodEnd + 7 days
+--     grace end = gracePeriodEndsAt, else the end of the plan's final day in India
 --   anything else (no subscription, PENDING, CANCELLED, EXPIRED, ...)    -> not allowed
 -- An unpaid checkout never hides a paid plan. A CANCELLED plan that would have run longer ends access,
 -- unless the other plan was paid for after the cancellation.
@@ -39,7 +39,9 @@ AS $function$
         AND ((s."status" = 'ACTIVE' AND pg_catalog.now() <= s."currentPeriodEnd")
           OR (s."status" IN ('ACTIVE', 'PAST_DUE')
               AND pg_catalog.now() > s."currentPeriodEnd"
-              AND pg_catalog.now() <= COALESCE(s."gracePeriodEndsAt", s."currentPeriodEnd" + INTERVAL '7 days')))
+              AND pg_catalog.now() <= COALESCE(s."gracePeriodEndsAt",
+                (pg_catalog.date_trunc('day', s."currentPeriodEnd" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')
+                  + INTERVAL '1 day' - INTERVAL '1 millisecond') AT TIME ZONE 'Asia/Kolkata' AT TIME ZONE 'UTC')))
         AND NOT EXISTS (
           SELECT 1 FROM public."Subscription" c
           WHERE c."tenantId" = p_tenant_id
@@ -51,7 +53,7 @@ AS $function$
 $function$;
 
 COMMENT ON FUNCTION public.get_public_qr_ordering_entitlement(text) IS
-  'FRD-SUB-02: true when the tenant may accept new guest QR orders (paid period or 7-day grace). Same rule as src/lib/entitlements.ts.';
+  'FRD-SUB-02: true when the tenant may accept new guest QR orders (until the end of the final day). Same rule as src/lib/entitlements.ts.';
 
 -- Same ACL as get_public_qr_gateway_summary: no PUBLIC, application role + service role only.
 REVOKE ALL ON FUNCTION public.get_public_qr_ordering_entitlement(text) FROM PUBLIC;

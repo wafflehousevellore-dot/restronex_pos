@@ -9,6 +9,7 @@ import { generateAndPersistInvoicePdf } from "@/lib/invoice-storage";
 import { resolveTenantGateway } from "@/lib/tenant-gateway";
 import { verifyOrderPaymentViaRazorpayApi, verifyPaymentSignature } from "@/lib/razorpay";
 import { checkPhonePeStatus } from "@/lib/phonepe";
+import { canTakeOrders } from "@/lib/current-subscription";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { isPhonePeEnvConfigured, normalizeValidUpiVpa } from "@/lib/upi";
@@ -320,6 +321,15 @@ export async function POST(
         message: "Order already received (idempotent replay)",
       });
     }
+  }
+
+  // The guest's own database context cannot read the plan
+  const open = await withRlsTransaction({ tenantId, accessMode: "cron_system" }, (tx) => canTakeOrders(tx, tenantId));
+  if (!open) {
+    return NextResponse.json(
+      { error: "This restaurant is not taking online orders right now. Please ask the staff." },
+      { status: 403 }
+    );
   }
 
   const pricingResult = await validateAndPriceCartItems({

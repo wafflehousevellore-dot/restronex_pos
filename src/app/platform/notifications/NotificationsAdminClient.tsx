@@ -57,7 +57,7 @@ export default function NotificationsAdminClient({
         <div>
           <h1 className="text-2xl font-black text-foreground">Platform Notifications &amp; Alert Center</h1>
           <p className="text-sm text-muted-foreground">
-            Automated lifecycle digests, renewal reminders (7d, 3d, 1d, 0d), and transactional alerts.
+            Automated lifecycle digests, renewal reminders (7, 5, 3, 1 and 0 days before, 1 to 85 days after), and transactional alerts.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -129,7 +129,13 @@ export default function NotificationsAdminClient({
                     <span className="rounded-full bg-surface-secondary border border-border px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
                       {n.channel}
                     </span>
-                    <span className="rounded-full bg-success/10 text-success border border-success/30 px-2 py-0.5 text-[11px] font-bold">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+                        n.status === "SENT" || n.status === "DELIVERED"
+                          ? "bg-success/10 text-success border-success/30"
+                          : "bg-warning/10 text-warning border-warning/30"
+                      }`}
+                    >
                       {n.status}
                     </span>
                   </div>
@@ -142,7 +148,7 @@ export default function NotificationsAdminClient({
                     <span>{n.tenant.name}</span>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    {new Date(n.sentAt).toLocaleString("en-IN", {
+                    {new Date(n.status === "SENT" || n.status === "DELIVERED" ? n.sentAt : n.createdAt).toLocaleString("en-IN", {
                       dateStyle: "medium",
                       timeStyle: "short",
                     })}

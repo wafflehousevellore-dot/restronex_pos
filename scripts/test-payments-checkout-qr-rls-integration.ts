@@ -378,6 +378,10 @@ async function main() {
         ('plan_growth', 'Growth', 'growth', 19900, 199000, 3, 20, '[]', 2, true),
         ('plan_business', 'Business', 'business', 29900, 299000, 10, 100, '[]', 3, true);
 
+      INSERT INTO "Subscription" ("id","tenantId","planId","status","billingCycle","currentPeriodStart","currentPeriodEnd","updatedAt") VALUES
+        ('sub_fix_a','tenant_a','plan_starter','ACTIVE','MONTHLY',(NOW() AT TIME ZONE 'UTC') - interval '5 days',(NOW() AT TIME ZONE 'UTC') + interval '25 days',(NOW() AT TIME ZONE 'UTC')),
+        ('sub_fix_b','tenant_b','plan_starter','ACTIVE','MONTHLY',(NOW() AT TIME ZONE 'UTC') - interval '5 days',(NOW() AT TIME ZONE 'UTC') + interval '25 days',(NOW() AT TIME ZONE 'UTC'));
+
       INSERT INTO "TaxConfig" ("id", "tenantId", "name", "rateBps") VALUES
         ('tax_a_cgst', 'tenant_a', 'CGST', 250),
         ('tax_a_sgst', 'tenant_a', 'SGST', 250);
@@ -1003,7 +1007,8 @@ async function main() {
       (
         await q(
           `SELECT s.*, ROUND(EXTRACT(EPOCH FROM ("currentPeriodEnd" - (NOW() AT TIME ZONE 'UTC')))/86400)::int AS days,
-             ROUND(EXTRACT(EPOCH FROM ("gracePeriodEndsAt" - "currentPeriodEnd"))/86400)::int AS grace
+             ("gracePeriodEndsAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') =
+               date_trunc('day', "currentPeriodEnd" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') + interval '1 day' - interval '1 millisecond' AS "endsWithFinalDay"
            FROM "Subscription" s WHERE "tenantId" = $1 AND "planId" = $2`,
           [tenant, plan]
         )
@@ -1037,6 +1042,7 @@ async function main() {
       );
     };
 
+    await adminPool.query(`DELETE FROM "Subscription" WHERE id = 'sub_fix_b'`);
     await adminPool.query(`INSERT INTO "Subscription" ("id","tenantId","planId","status","billingCycle","currentPeriodStart","currentPeriodEnd","createdAt","updatedAt")
       VALUES ('sub_b_starter','tenant_b','plan_starter','ACTIVE','MONTHLY',(NOW() AT TIME ZONE 'UTC') - interval '20 days',(NOW() AT TIME ZONE 'UTC') + interval '10 days',(NOW() AT TIME ZONE 'UTC') - interval '20 days',(NOW() AT TIME ZONE 'UTC'))`);
     setAuth("clk_owner_b", "org_b");
@@ -1069,7 +1075,7 @@ async function main() {
       const v = await payAndVerify("order_b_renew", { planSlug: "starter", billingCycle: j.plan.billingCycle, outletCount: j.outletCount });
       assert.equal(v.status, 200, await v.text());
       const s = await subOf("tenant_b", "plan_starter");
-      assert.deepEqual([s.status, s.days, s.grace], ["ACTIVE", 40, 7]);
+      assert.deepEqual([s.status, s.days, s.endsWithFinalDay], ["ACTIVE", 40, true]);
     });
     await check("paying for a better plan gives that plan, even if the old one ends later", async () => {
       gatewayMockState.nextRzpOrderId = "order_b_upgrade";
@@ -1080,7 +1086,7 @@ async function main() {
       const e = await getEntitlements("tenant_b", { userId: "user_owner_b" });
       assert.deepEqual([e.hasActiveSubscription, e.planSlug], [true, "business"]);
     });
-    await check("a renewal confirmed only by the webhook keeps remaining days and the 7 grace days", async () => {
+    await check("a renewal confirmed only by the webhook keeps remaining days and access to the end of the final day", async () => {
       const amount = gatewayMockState.rzpOrders.get("order_b_upgrade").amount;
       await q(`UPDATE "Subscription" SET "gracePeriodEndsAt" = "currentPeriodStart" WHERE "tenantId" = 'tenant_b' AND "planId" = 'plan_business'`);
       const notes = { tenantId: "tenant_b", userId: "user_owner_b", planSlug: "business", billingCycle: "MONTHLY", outletCount: "1", coupon: "", type: "SUBSCRIPTION_RENEWAL" };
@@ -1090,7 +1096,7 @@ async function main() {
       const r = await webhook({ event: "payment.captured", payload: { payment: { entity } } }, "evt_b_hook");
       assert.equal(r.status, 200, await r.text());
       const s = await subOf("tenant_b", "plan_business");
-      assert.deepEqual([s.status, s.days, s.grace], ["ACTIVE", 60, 7]);
+      assert.deepEqual([s.status, s.days, s.endsWithFinalDay], ["ACTIVE", 60, true]);
     });
     await check("a declined renewal does not switch off a plan the platform activated", async () => {
       await q(`DELETE FROM "SubscriptionPayment" WHERE "tenantId" = 'tenant_b'`);

@@ -212,9 +212,10 @@ export default function CheckoutClient({
           }),
         });
         const vj = await v.json();
-        if (!v.ok) { setMsg({type:"error", text: vj.error || "Verification failed"}); setStep("summary"); return; }
+        // "deduped": our server had already recorded this payment, so the plan is active
+        if (!v.ok && !vj.deduped) { setMsg({type:"error", text: vj.error || "Verification failed"}); setStep("summary"); return; }
         setPaymentId(vj.subscriptionPaymentId || response.razorpay_payment_id);
-        setMsg({type:"success", text: `✓ Payment verified server-side. Subscription ${vj.subscriptionId} ACTIVE.`});
+        setMsg({type:"success", text: `✓ Payment verified server-side. ${vj.subscriptionId ? `Subscription ${vj.subscriptionId}` : "Your subscription is"} ACTIVE.`});
         setStep("success");
         setTimeout(()=> router.push(vj.next || "/app/onboarding"), 1200);
       },

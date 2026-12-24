@@ -1,10 +1,10 @@
 export const dynamic = "force-dynamic";
 import { normalizeTimeZone } from "@/lib/timezone";
-import { prisma } from "@/lib/db";
+import { platformQuery } from "@/lib/platform-query";
 import { Card, CardContent } from "@/components/ui/card";
 
 export default async function PlatformAuditLogs(){
-  const logs = await prisma.auditLog.findMany({ orderBy:{ createdAt:"desc"}, take:50 });
+  const logs = await platformQuery("platform.audit.view", (tx) => tx.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 50 }));
 
   return (
     <div className="space-y-6 text-foreground">

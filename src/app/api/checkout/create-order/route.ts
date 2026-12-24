@@ -125,6 +125,8 @@ export async function POST(req: NextRequest) {
     billingCycle: normalizedCycle,
     outletCount: String(safeOutletCount),
     coupon: coupon ? String(coupon).trim().toUpperCase() : "",
+    // The price the customer agreed to, honoured even if the plan changes before they pay
+    amountPaise: String(totals.totalPaise),
   };
   if (isRazorpayTestMockEnabled()) {
     order = createStagingMockRazorpayOrder({

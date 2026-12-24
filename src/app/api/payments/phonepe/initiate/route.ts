@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
     let staffCtx: Awaited<ReturnType<typeof requireStaffContext>>;
     try {
       staffCtx = await requireStaffContext({
+        requireSubscription: true,
         tenantId: typeof body.tenantId === "string" && body.tenantId.trim() ? body.tenantId.trim() : undefined,
         permission: "pos.process_payment",
       });

@@ -9,6 +9,7 @@ import {
 } from "@/lib/razorpay";
 import { calcCheckoutTotals } from "@/lib/checkout";
 import { recordCouponRedemption, resolveDbCouponDiscount } from "@/lib/coupon-service";
+import { agreedAmountPaise, fetchGatewayOrder } from "@/lib/subscription-settlement";
 import { ensureSeedPlans } from "@/lib/seed";
 import { brand } from "@/lib/brand";
 import { applyTransactionRlsContext, withRlsTransaction } from "@/lib/rls-context";
@@ -147,7 +148,8 @@ export async function POST(req: NextRequest) {
     keySecret: getRazorpayKeySecret(),
     razorpayOrderId: razorpay_order_id,
     razorpayPaymentId: razorpay_payment_id,
-    expectedAmountPaise: expected.totalPaise,
+    // The price agreed when the order was opened, even if the plan or coupon changed since
+    expectedAmountPaise: agreedAmountPaise(await fetchGatewayOrder(razorpay_order_id)) ?? expected.totalPaise,
     expectedCurrency: "INR",
   });
 

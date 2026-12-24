@@ -5,7 +5,7 @@ import {
   withOptionalRlsTransaction,
   type RlsContextParams,
 } from "@/lib/rls-context";
-import { GRACE_PERIOD_DAYS } from "@/lib/subscription";
+import { accessEndsAt } from "@/lib/subscription-rules";
 
 export type CustomerJourneyStatus =
   | "NEEDS_PAYMENT"
@@ -205,9 +205,7 @@ export async function resolveUserCustomerJourney(
 
     if (activeSub && activeSub.plan) {
       const periodEnd = new Date(activeSub.currentPeriodEnd);
-      const graceEnd =
-        activeSub.gracePeriodEndsAt ||
-        new Date(periodEnd.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000);
+      const graceEnd = accessEndsAt(activeSub, tenant.timeZone);
 
       const isCurrentActive = activeSub.status === "ACTIVE" && now <= periodEnd;
       const isWithinGrace = now > periodEnd && now <= graceEnd;
@@ -227,7 +225,7 @@ export async function resolveUserCustomerJourney(
             onboardingStep: tenant.onboardingStep,
             onboardingComplete: true,
             message: isWithinGrace
-              ? "Subscription in grace period. Please renew soon."
+              ? "Your plan ends today. Please renew to keep billing."
               : "Active subscription verified. POS ready.",
           };
         } else {

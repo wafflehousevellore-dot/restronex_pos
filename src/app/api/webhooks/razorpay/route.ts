@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { activatePaidSubscription } from "@/lib/current-subscription";
 import crypto from "crypto";
 import { getWebhookSecret, verifyWebhookSignature } from "@/lib/razorpay";
-import { calcCheckoutTotals } from "@/lib/checkout";
-import { recordCouponRedemption, resolveDbCouponDiscount } from "@/lib/coupon-service";
+import { resolveTenantId } from "@/lib/auth";
+import {
+  agreedAmountPaise,
+  cleanNotes,
+  fetchGatewayOrder,
+  settleOrderForOwner,
+  settleTenantPayment,
+} from "@/lib/subscription-settlement";
 import { decryptSecret } from "@/lib/encryption";
 import { appCache } from "@/lib/cache";
 import { withRlsTransaction } from "@/lib/rls-context";
@@ -56,12 +61,24 @@ export async function POST(req: NextRequest) {
   const subscriptionEntity = payload.payload?.subscription?.entity;
   const refundEntity = payload.payload?.refund?.entity;
 
-  const notes =
-    paymentEntity?.notes ||
-    orderEntity?.notes ||
-    subscriptionEntity?.notes ||
-    refundEntity?.notes ||
-    {};
+  const gatewayOrderId: string | null = orderEntity?.id || paymentEntity?.order_id || null;
+  // What our server wrote on the order wins over what came with the payment, which a browser can fill in
+  let notes: Record<string, any> = {
+    ...cleanNotes(refundEntity?.notes),
+    ...cleanNotes(subscriptionEntity?.notes),
+    ...cleanNotes(paymentEntity?.notes),
+    ...cleanNotes(orderEntity?.notes),
+  };
+  // Razorpay does not copy an order's notes to its payment, so this event may not say what it is for.
+  // Ask Razorpay, but only for a message that Razorpay really signed.
+  const platformSecret = getWebhookSecret();
+  const signedByPlatform = Boolean(platformSecret && verifyWebhookSignature(bodyText, signature, platformSecret));
+  let trustedOrder = orderEntity as { amount?: unknown; notes?: unknown } | null | undefined;
+  if (signedByPlatform && gatewayOrderId && !orderEntity && !notes.orderId && !notes.order_id) {
+    trustedOrder = await fetchGatewayOrder(gatewayOrderId);
+    notes = { ...notes, ...cleanNotes(trustedOrder?.notes) };
+  }
+  const orderedNote = (key: string) => (typeof notes[key] === "string" ? notes[key] : undefined);
 
   const notesTenantId = notes.tenantId || notes.tenant_id || null;
   const planSlug = notes.planSlug || notes.plan_slug || null;
@@ -169,6 +186,41 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Someone who paid for their first plan has no restaurant yet, and may have closed the browser
+  if (
+    !tenantId &&
+    isSubscriptionEvent &&
+    (eventType === "payment.captured" || eventType === "order.paid") &&
+    paymentEntity?.id &&
+    gatewayOrderId &&
+    trustedOrder &&
+    orderedNote("userId")
+  ) {
+    const buyerId = orderedNote("userId")!;
+    try {
+      const settled = await settleOrderForOwner({
+        userId: buyerId,
+        order: {
+          id: gatewayOrderId,
+          amount: Number(trustedOrder.amount),
+          currency: "INR",
+          status: "paid",
+          notes: cleanNotes(trustedOrder.notes),
+        },
+        payment: {
+          id: String(paymentEntity.id),
+          amount: Number(paymentEntity.amount),
+          currency: String(paymentEntity.currency || "").toUpperCase(),
+        },
+        resolveTenantId: () => resolveTenantId(buyerId, undefined, { skipCache: true }),
+      });
+      return NextResponse.json({ ok: true, processed: true, deduped: settled.deduped });
+    } catch (err: any) {
+      console.error("Webhook could not start a new customer's plan:", gatewayOrderId, err?.message || err);
+      return NextResponse.json({ ok: false, error: "Webhook processing failed" }, { status: err?.statusCode ?? 500 });
+    }
+  }
+
   if (!tenantId) {
     return NextResponse.json(
       { error: "Unable to resolve target tenant for webhook event" },
@@ -179,6 +231,7 @@ export async function POST(req: NextRequest) {
   // 2. Deterministic Durable Event ID Deduplication
   const headerEventId = req.headers.get("x-razorpay-event-id")?.trim();
   const primaryId =
+    (eventType.startsWith("refund.") && refundEntity?.id) ||
     paymentEntity?.id ||
     orderEntity?.id ||
     subscriptionEntity?.id ||
@@ -247,104 +300,22 @@ export async function POST(req: NextRequest) {
           }
 
           if (planSlug) {
-            const plan = await tx.subscriptionPlan.findUnique({ where: { slug: planSlug } });
-            if (plan) {
-              const baseTotals = calcCheckoutTotals({
-                planSlug,
-                billingCycle,
-                outletCount,
-                planPricingOverride: plan,
-              });
-              const couponRes = await resolveDbCouponDiscount(tx, {
-                code: notes.coupon,
-                subtotalPaise: baseTotals.subtotal,
-                planSlug,
-                billingCycle,
-                tenantId,
-              });
-              const expectedTotals = calcCheckoutTotals({
-                planSlug,
-                billingCycle,
-                outletCount,
-                couponDiscountPaise: couponRes.discountPaise,
-                planPricingOverride: plan,
-              });
-
-              if (currency !== "INR" || amountPaise !== expectedTotals.totalPaise) {
-                const mismatchErr = new Error("Subscription payment amount or currency mismatch");
-                (mismatchErr as any).statusCode = 400;
-                throw mismatchErr;
-              }
-
-              await tx.webhookEvent.create({
-                data: {
-                  provider: "RAZORPAY",
-                  eventId: settlementLockId,
-                  eventType: "SUBSCRIPTION_SETTLEMENT_LOCK",
-                  tenantId,
-                  payloadJson: bodyText,
-                  processed: true,
-                  status: "PROCESSED",
-                  processedAt: now,
-                },
-              });
-
-              const sub = await activatePaidSubscription(tx, {
-                tenantId: tenantId,
-                planId: plan.id,
-                billingCycle,
-                now,
-              });
-
-              const existingOrderPay = orderEntity?.id
-                ? await tx.subscriptionPayment.findFirst({
-                    where: { providerPaymentId: orderEntity.id },
-                  })
-                : null;
-
-              if (existingOrderPay) {
-                await tx.subscriptionPayment.update({
-                  where: { id: existingOrderPay.id },
-                  data: {
-                    status: "COMPLETED",
-                    amountPaise,
-                    providerPaymentId: paymentId,
-                    razorpayPaymentId: paymentId,
-                    razorpayOrderId: orderEntity?.id || null,
-                  },
-                });
-              } else {
-                await tx.subscriptionPayment.create({
-                  data: {
-                    subscriptionId: sub.id,
-                    tenantId,
-                    amountPaise,
-                    status: "COMPLETED",
-                    provider: "RAZORPAY",
-                    providerPaymentId: paymentId,
-                    razorpayPaymentId: paymentId,
-                    razorpayOrderId: orderEntity?.id || null,
-                  },
-                });
-              }
-
-              await recordCouponRedemption(tx, {
-                couponCode: notes.coupon,
-                tenantId,
-                razorpayOrderId: orderEntity?.id || paymentId,
-                discountPaise: couponRes.discountPaise,
-              });
-
-              await tx.auditLog.create({
-                data: {
-                  tenantId,
-                  action: "SUBSCRIPTION_ACTIVATED_VIA_WEBHOOK",
-                  entity: "Subscription",
-                  entityId: sub.id,
-                  metadataJson: JSON.stringify({ eventId, paymentId, amountPaise, planSlug }),
-                },
-              });
-            }
+            await settleTenantPayment(tx, {
+              tenantId,
+              planSlug,
+              billingCycle,
+              outletCount,
+              coupon: orderedNote("coupon"),
+              amountPaise,
+              currency,
+              agreedPaise: agreedAmountPaise(trustedOrder),
+              paymentId,
+              orderId: gatewayOrderId,
+              source: "webhook",
+              now,
+              payloadJson: bodyText,
+              auditMeta: { eventId },
+            });
           }
         } else if (eventType === "payment.failed" || eventType === "subscription.halted") {
           const failedOrderId = paymentEntity?.order_id || orderEntity?.id || null;
@@ -397,8 +368,10 @@ export async function POST(req: NextRequest) {
               targetSub.status === "ACTIVE" &&
               targetSub.currentPeriodEnd > now &&
               eventType === "payment.failed";
+            // A failed attempt changes nothing for a plan that was never paid or has already ended
+            const hasNothingToLose = ["PENDING", "EXPIRED", "CANCELLED"].includes(targetSub.status);
 
-            if (!isPaidUnexpiredActive && targetSub.status !== "CANCELLED") {
+            if (!isPaidUnexpiredActive && !hasNothingToLose) {
               await tx.subscription.update({
                 where: { id: targetSub.id },
                 data: { status: "PAST_DUE" },
@@ -409,13 +382,40 @@ export async function POST(req: NextRequest) {
           eventType === "subscription.cancelled" ||
           eventType === "subscription.completed"
         ) {
-          const sub = await tx.subscription.findFirst({
-            where: { tenantId, status: "ACTIVE" },
-          });
+          // Only the plan this mandate belongs to: a plan paid for separately must not end with it
+          const sub = subscriptionEntity?.id
+            ? await tx.subscription.findFirst({
+                where: { tenantId, status: "ACTIVE", razorpaySubscriptionId: subscriptionEntity.id },
+              })
+            : null;
           if (sub) {
             await tx.subscription.update({
               where: { id: sub.id },
               data: { status: "CANCELLED", cancelledAt: now },
+            });
+          }
+        } else if ((eventType === "refund.processed" || eventType === "refund.created") && refundEntity?.payment_id) {
+          // Recorded for the accounts. Whether the plan also ends is a decision for Platform Admin.
+          const refunded = await tx.subscriptionPayment.findFirst({
+            where: {
+              tenantId,
+              OR: [{ razorpayPaymentId: refundEntity.payment_id }, { providerPaymentId: refundEntity.payment_id }],
+            },
+          });
+          if (refunded && eventType === "refund.processed") {
+            const totalRefunded = Number(paymentEntity?.amount_refunded || refundEntity.amount || 0);
+            await tx.subscriptionPayment.update({
+              where: { id: refunded.id },
+              data: { status: totalRefunded >= refunded.amountPaise ? "REFUNDED" : "PARTIALLY_REFUNDED" },
+            });
+            await tx.auditLog.create({
+              data: {
+                tenantId,
+                action: "SUBSCRIPTION_PAYMENT_REFUNDED",
+                entity: "SubscriptionPayment",
+                entityId: refunded.id,
+                metadataJson: JSON.stringify({ refundId: refundEntity.id, amountPaise: Number(refundEntity.amount || 0), totalRefunded }),
+              },
             });
           }
         }

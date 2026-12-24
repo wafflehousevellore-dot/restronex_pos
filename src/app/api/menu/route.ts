@@ -143,6 +143,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
     });
@@ -339,6 +340,7 @@ export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
     });
@@ -563,6 +565,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
     });
@@ -760,6 +763,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: searchParams.get("tenantId") || undefined,
       roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
     });

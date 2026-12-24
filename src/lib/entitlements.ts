@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { accessEndsAt } from "@/lib/subscription-rules";
 import { withOptionalRlsTransaction } from "./rls-context";
 import { findCurrentSubscription } from "@/lib/current-subscription";
 import type { Prisma } from "@/generated/prisma/client";
@@ -69,9 +70,9 @@ async function getEntitlementsUncached(
   }
   const now = new Date();
   const periodEnd = new Date(sub.currentPeriodEnd);
-  const graceEnd = sub.gracePeriodEndsAt || new Date(periodEnd.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const graceEnd = accessEndsAt(sub);
   
-  // Free trials completely removed — subscription must be verified paid ACTIVE or within 7-day grace period
+  // Free trials completely removed — subscription must be verified paid ACTIVE or still on the final day of the plan
   const isPaidActive = sub.status === "ACTIVE" && now <= periodEnd;
   const isGraceActive = (sub.status === "ACTIVE" || sub.status === "PAST_DUE") && now > periodEnd && now <= graceEnd;
   const hasActive = isPaidActive || isGraceActive;

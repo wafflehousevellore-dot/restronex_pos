@@ -3,7 +3,7 @@ import { withRlsTransaction } from "@/lib/rls-context";
 import { findCurrentSubscription } from "@/lib/current-subscription";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 import { calcCheckoutTotals } from "@/lib/checkout";
-import { createMockOrder, getRazorpayKeyId, isRazorpayConfigured, isRazorpayTestMockEnabled } from "@/lib/razorpay";
+import { createMockOrder, getRazorpayKeyId, getRazorpayKeySecret, isRazorpayConfigured, isRazorpayTestMockEnabled } from "@/lib/razorpay";
 import { ensureSeedPlans } from "@/lib/seed";
 
 export async function POST(req: NextRequest) {
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     if (isRazorpayConfigured()) {
       try {
         const auth = Buffer.from(
-          `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`
+          `${getRazorpayKeyId()}:${getRazorpayKeySecret()}`
         ).toString("base64");
         const r = await fetch("https://api.razorpay.com/v1/orders", {
           method: "POST",
@@ -80,6 +80,7 @@ export async function POST(req: NextRequest) {
               billingCycle,
               outletCount: String(Math.max(1, outletsCount)),
               type: "SUBSCRIPTION_MANUAL_RENEWAL",
+              amountPaise: String(totals.totalPaise),
             },
           }),
         });

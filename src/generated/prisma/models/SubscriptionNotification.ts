@@ -28,10 +28,12 @@ export type AggregateSubscriptionNotification = {
 
 export type SubscriptionNotificationAvgAggregateOutputType = {
   daysBefore: number | null
+  attempts: number | null
 }
 
 export type SubscriptionNotificationSumAggregateOutputType = {
   daysBefore: number | null
+  attempts: number | null
 }
 
 export type SubscriptionNotificationMinAggregateOutputType = {
@@ -46,6 +48,12 @@ export type SubscriptionNotificationMinAggregateOutputType = {
   sentAt: Date | null
   metadataJson: string | null
   createdAt: Date | null
+  periodEnd: Date | null
+  attempts: number | null
+  nextRetryAt: Date | null
+  lastError: string | null
+  providerMessageId: string | null
+  deliveredAt: Date | null
 }
 
 export type SubscriptionNotificationMaxAggregateOutputType = {
@@ -60,6 +68,12 @@ export type SubscriptionNotificationMaxAggregateOutputType = {
   sentAt: Date | null
   metadataJson: string | null
   createdAt: Date | null
+  periodEnd: Date | null
+  attempts: number | null
+  nextRetryAt: Date | null
+  lastError: string | null
+  providerMessageId: string | null
+  deliveredAt: Date | null
 }
 
 export type SubscriptionNotificationCountAggregateOutputType = {
@@ -74,16 +88,24 @@ export type SubscriptionNotificationCountAggregateOutputType = {
   sentAt: number
   metadataJson: number
   createdAt: number
+  periodEnd: number
+  attempts: number
+  nextRetryAt: number
+  lastError: number
+  providerMessageId: number
+  deliveredAt: number
   _all: number
 }
 
 
 export type SubscriptionNotificationAvgAggregateInputType = {
   daysBefore?: true
+  attempts?: true
 }
 
 export type SubscriptionNotificationSumAggregateInputType = {
   daysBefore?: true
+  attempts?: true
 }
 
 export type SubscriptionNotificationMinAggregateInputType = {
@@ -98,6 +120,12 @@ export type SubscriptionNotificationMinAggregateInputType = {
   sentAt?: true
   metadataJson?: true
   createdAt?: true
+  periodEnd?: true
+  attempts?: true
+  nextRetryAt?: true
+  lastError?: true
+  providerMessageId?: true
+  deliveredAt?: true
 }
 
 export type SubscriptionNotificationMaxAggregateInputType = {
@@ -112,6 +140,12 @@ export type SubscriptionNotificationMaxAggregateInputType = {
   sentAt?: true
   metadataJson?: true
   createdAt?: true
+  periodEnd?: true
+  attempts?: true
+  nextRetryAt?: true
+  lastError?: true
+  providerMessageId?: true
+  deliveredAt?: true
 }
 
 export type SubscriptionNotificationCountAggregateInputType = {
@@ -126,6 +160,12 @@ export type SubscriptionNotificationCountAggregateInputType = {
   sentAt?: true
   metadataJson?: true
   createdAt?: true
+  periodEnd?: true
+  attempts?: true
+  nextRetryAt?: true
+  lastError?: true
+  providerMessageId?: true
+  deliveredAt?: true
   _all?: true
 }
 
@@ -227,6 +267,12 @@ export type SubscriptionNotificationGroupByOutputType = {
   sentAt: Date
   metadataJson: string | null
   createdAt: Date
+  periodEnd: Date | null
+  attempts: number
+  nextRetryAt: Date | null
+  lastError: string | null
+  providerMessageId: string | null
+  deliveredAt: Date | null
   _count: SubscriptionNotificationCountAggregateOutputType | null
   _avg: SubscriptionNotificationAvgAggregateOutputType | null
   _sum: SubscriptionNotificationSumAggregateOutputType | null
@@ -264,6 +310,12 @@ export type SubscriptionNotificationWhereInput = {
   sentAt?: Prisma.DateTimeFilter<"SubscriptionNotification"> | Date | string
   metadataJson?: Prisma.StringNullableFilter<"SubscriptionNotification"> | string | null
   createdAt?: Prisma.DateTimeFilter<"SubscriptionNotification"> | Date | string
+  periodEnd?: Prisma.DateTimeNullableFilter<"SubscriptionNotification"> | Date | string | null
+  attempts?: Prisma.IntFilter<"SubscriptionNotification"> | number
+  nextRetryAt?: Prisma.DateTimeNullableFilter<"SubscriptionNotification"> | Date | string | null
+  lastError?: Prisma.StringNullableFilter<"SubscriptionNotification"> | string | null
+  providerMessageId?: Prisma.StringNullableFilter<"SubscriptionNotification"> | string | null
+  deliveredAt?: Prisma.DateTimeNullableFilter<"SubscriptionNotification"> | Date | string | null
   subscription?: Prisma.XOR<Prisma.SubscriptionScalarRelationFilter, Prisma.SubscriptionWhereInput>
   tenant?: Prisma.XOR<Prisma.TenantScalarRelationFilter, Prisma.TenantWhereInput>
 }
@@ -280,13 +332,19 @@ export type SubscriptionNotificationOrderByWithRelationInput = {
   sentAt?: Prisma.SortOrder
   metadataJson?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  periodEnd?: Prisma.SortOrderInput | Prisma.SortOrder
+  attempts?: Prisma.SortOrder
+  nextRetryAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  providerMessageId?: Prisma.SortOrderInput | Prisma.SortOrder
+  deliveredAt?: Prisma.SortOrderInput | Prisma.SortOrder
   subscription?: Prisma.SubscriptionOrderByWithRelationInput
   tenant?: Prisma.TenantOrderByWithRelationInput
 }
 
 export type SubscriptionNotificationWhereUniqueInput = Prisma.AtLeast<{
   id?: string
-  subscriptionId_daysBefore_channel?: Prisma.SubscriptionNotificationSubscriptionIdDaysBeforeChannelCompoundUniqueInput
+  subscriptionId_periodEnd_daysBefore_channel?: Prisma.SubscriptionNotificationSubscriptionIdPeriodEndDaysBeforeChannelCompoundUniqueInput
   AND?: Prisma.SubscriptionNotificationWhereInput | Prisma.SubscriptionNotificationWhereInput[]
   OR?: Prisma.SubscriptionNotificationWhereInput[]
   NOT?: Prisma.SubscriptionNotificationWhereInput | Prisma.SubscriptionNotificationWhereInput[]
@@ -300,9 +358,15 @@ export type SubscriptionNotificationWhereUniqueInput = Prisma.AtLeast<{
   sentAt?: Prisma.DateTimeFilter<"SubscriptionNotification"> | Date | string
   metadataJson?: Prisma.StringNullableFilter<"SubscriptionNotification"> | string | null
   createdAt?: Prisma.DateTimeFilter<"SubscriptionNotification"> | Date | string
+  periodEnd?: Prisma.DateTimeNullableFilter<"SubscriptionNotification"> | Date | string | null
+  attempts?: Prisma.IntFilter<"SubscriptionNotification"> | number
+  nextRetryAt?: Prisma.DateTimeNullableFilter<"SubscriptionNotification"> | Date | string | null
+  lastError?: Prisma.StringNullableFilter<"SubscriptionNotification"> | string | null
+  providerMessageId?: Prisma.StringNullableFilter<"SubscriptionNotification"> | string | null
+  deliveredAt?: Prisma.DateTimeNullableFilter<"SubscriptionNotification"> | Date | string | null
   subscription?: Prisma.XOR<Prisma.SubscriptionScalarRelationFilter, Prisma.SubscriptionWhereInput>
   tenant?: Prisma.XOR<Prisma.TenantScalarRelationFilter, Prisma.TenantWhereInput>
-}, "id" | "subscriptionId_daysBefore_channel">
+}, "id" | "subscriptionId_periodEnd_daysBefore_channel">
 
 export type SubscriptionNotificationOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -316,6 +380,12 @@ export type SubscriptionNotificationOrderByWithAggregationInput = {
   sentAt?: Prisma.SortOrder
   metadataJson?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  periodEnd?: Prisma.SortOrderInput | Prisma.SortOrder
+  attempts?: Prisma.SortOrder
+  nextRetryAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  providerMessageId?: Prisma.SortOrderInput | Prisma.SortOrder
+  deliveredAt?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.SubscriptionNotificationCountOrderByAggregateInput
   _avg?: Prisma.SubscriptionNotificationAvgOrderByAggregateInput
   _max?: Prisma.SubscriptionNotificationMaxOrderByAggregateInput
@@ -338,6 +408,12 @@ export type SubscriptionNotificationScalarWhereWithAggregatesInput = {
   sentAt?: Prisma.DateTimeWithAggregatesFilter<"SubscriptionNotification"> | Date | string
   metadataJson?: Prisma.StringNullableWithAggregatesFilter<"SubscriptionNotification"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"SubscriptionNotification"> | Date | string
+  periodEnd?: Prisma.DateTimeNullableWithAggregatesFilter<"SubscriptionNotification"> | Date | string | null
+  attempts?: Prisma.IntWithAggregatesFilter<"SubscriptionNotification"> | number
+  nextRetryAt?: Prisma.DateTimeNullableWithAggregatesFilter<"SubscriptionNotification"> | Date | string | null
+  lastError?: Prisma.StringNullableWithAggregatesFilter<"SubscriptionNotification"> | string | null
+  providerMessageId?: Prisma.StringNullableWithAggregatesFilter<"SubscriptionNotification"> | string | null
+  deliveredAt?: Prisma.DateTimeNullableWithAggregatesFilter<"SubscriptionNotification"> | Date | string | null
 }
 
 export type SubscriptionNotificationCreateInput = {
@@ -350,6 +426,12 @@ export type SubscriptionNotificationCreateInput = {
   sentAt?: Date | string
   metadataJson?: string | null
   createdAt?: Date | string
+  periodEnd?: Date | string | null
+  attempts?: number
+  nextRetryAt?: Date | string | null
+  lastError?: string | null
+  providerMessageId?: string | null
+  deliveredAt?: Date | string | null
   subscription: Prisma.SubscriptionCreateNestedOneWithoutNotificationsInput
   tenant: Prisma.TenantCreateNestedOneWithoutSubscriptionNotificationsInput
 }
@@ -366,6 +448,12 @@ export type SubscriptionNotificationUncheckedCreateInput = {
   sentAt?: Date | string
   metadataJson?: string | null
   createdAt?: Date | string
+  periodEnd?: Date | string | null
+  attempts?: number
+  nextRetryAt?: Date | string | null
+  lastError?: string | null
+  providerMessageId?: string | null
+  deliveredAt?: Date | string | null
 }
 
 export type SubscriptionNotificationUpdateInput = {
@@ -378,6 +466,12 @@ export type SubscriptionNotificationUpdateInput = {
   sentAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadataJson?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  periodEnd?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  nextRetryAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   subscription?: Prisma.SubscriptionUpdateOneRequiredWithoutNotificationsNestedInput
   tenant?: Prisma.TenantUpdateOneRequiredWithoutSubscriptionNotificationsNestedInput
 }
@@ -394,6 +488,12 @@ export type SubscriptionNotificationUncheckedUpdateInput = {
   sentAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadataJson?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  periodEnd?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  nextRetryAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type SubscriptionNotificationCreateManyInput = {
@@ -408,6 +508,12 @@ export type SubscriptionNotificationCreateManyInput = {
   sentAt?: Date | string
   metadataJson?: string | null
   createdAt?: Date | string
+  periodEnd?: Date | string | null
+  attempts?: number
+  nextRetryAt?: Date | string | null
+  lastError?: string | null
+  providerMessageId?: string | null
+  deliveredAt?: Date | string | null
 }
 
 export type SubscriptionNotificationUpdateManyMutationInput = {
@@ -420,6 +526,12 @@ export type SubscriptionNotificationUpdateManyMutationInput = {
   sentAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadataJson?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  periodEnd?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  nextRetryAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type SubscriptionNotificationUncheckedUpdateManyInput = {
@@ -434,6 +546,12 @@ export type SubscriptionNotificationUncheckedUpdateManyInput = {
   sentAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadataJson?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  periodEnd?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  nextRetryAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type SubscriptionNotificationListRelationFilter = {
@@ -446,8 +564,9 @@ export type SubscriptionNotificationOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
-export type SubscriptionNotificationSubscriptionIdDaysBeforeChannelCompoundUniqueInput = {
+export type SubscriptionNotificationSubscriptionIdPeriodEndDaysBeforeChannelCompoundUniqueInput = {
   subscriptionId: string
+  periodEnd: Date | string
   daysBefore: number
   channel: string
 }
@@ -464,10 +583,17 @@ export type SubscriptionNotificationCountOrderByAggregateInput = {
   sentAt?: Prisma.SortOrder
   metadataJson?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  periodEnd?: Prisma.SortOrder
+  attempts?: Prisma.SortOrder
+  nextRetryAt?: Prisma.SortOrder
+  lastError?: Prisma.SortOrder
+  providerMessageId?: Prisma.SortOrder
+  deliveredAt?: Prisma.SortOrder
 }
 
 export type SubscriptionNotificationAvgOrderByAggregateInput = {
   daysBefore?: Prisma.SortOrder
+  attempts?: Prisma.SortOrder
 }
 
 export type SubscriptionNotificationMaxOrderByAggregateInput = {
@@ -482,6 +608,12 @@ export type SubscriptionNotificationMaxOrderByAggregateInput = {
   sentAt?: Prisma.SortOrder
   metadataJson?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  periodEnd?: Prisma.SortOrder
+  attempts?: Prisma.SortOrder
+  nextRetryAt?: Prisma.SortOrder
+  lastError?: Prisma.SortOrder
+  providerMessageId?: Prisma.SortOrder
+  deliveredAt?: Prisma.SortOrder
 }
 
 export type SubscriptionNotificationMinOrderByAggregateInput = {
@@ -496,10 +628,17 @@ export type SubscriptionNotificationMinOrderByAggregateInput = {
   sentAt?: Prisma.SortOrder
   metadataJson?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  periodEnd?: Prisma.SortOrder
+  attempts?: Prisma.SortOrder
+  nextRetryAt?: Prisma.SortOrder
+  lastError?: Prisma.SortOrder
+  providerMessageId?: Prisma.SortOrder
+  deliveredAt?: Prisma.SortOrder
 }
 
 export type SubscriptionNotificationSumOrderByAggregateInput = {
   daysBefore?: Prisma.SortOrder
+  attempts?: Prisma.SortOrder
 }
 
 export type SubscriptionNotificationCreateNestedManyWithoutTenantInput = {
@@ -596,6 +735,12 @@ export type SubscriptionNotificationCreateWithoutTenantInput = {
   sentAt?: Date | string
   metadataJson?: string | null
   createdAt?: Date | string
+  periodEnd?: Date | string | null
+  attempts?: number
+  nextRetryAt?: Date | string | null
+  lastError?: string | null
+  providerMessageId?: string | null
+  deliveredAt?: Date | string | null
   subscription: Prisma.SubscriptionCreateNestedOneWithoutNotificationsInput
 }
 
@@ -610,6 +755,12 @@ export type SubscriptionNotificationUncheckedCreateWithoutTenantInput = {
   sentAt?: Date | string
   metadataJson?: string | null
   createdAt?: Date | string
+  periodEnd?: Date | string | null
+  attempts?: number
+  nextRetryAt?: Date | string | null
+  lastError?: string | null
+  providerMessageId?: string | null
+  deliveredAt?: Date | string | null
 }
 
 export type SubscriptionNotificationCreateOrConnectWithoutTenantInput = {
@@ -653,6 +804,12 @@ export type SubscriptionNotificationScalarWhereInput = {
   sentAt?: Prisma.DateTimeFilter<"SubscriptionNotification"> | Date | string
   metadataJson?: Prisma.StringNullableFilter<"SubscriptionNotification"> | string | null
   createdAt?: Prisma.DateTimeFilter<"SubscriptionNotification"> | Date | string
+  periodEnd?: Prisma.DateTimeNullableFilter<"SubscriptionNotification"> | Date | string | null
+  attempts?: Prisma.IntFilter<"SubscriptionNotification"> | number
+  nextRetryAt?: Prisma.DateTimeNullableFilter<"SubscriptionNotification"> | Date | string | null
+  lastError?: Prisma.StringNullableFilter<"SubscriptionNotification"> | string | null
+  providerMessageId?: Prisma.StringNullableFilter<"SubscriptionNotification"> | string | null
+  deliveredAt?: Prisma.DateTimeNullableFilter<"SubscriptionNotification"> | Date | string | null
 }
 
 export type SubscriptionNotificationCreateWithoutSubscriptionInput = {
@@ -665,6 +822,12 @@ export type SubscriptionNotificationCreateWithoutSubscriptionInput = {
   sentAt?: Date | string
   metadataJson?: string | null
   createdAt?: Date | string
+  periodEnd?: Date | string | null
+  attempts?: number
+  nextRetryAt?: Date | string | null
+  lastError?: string | null
+  providerMessageId?: string | null
+  deliveredAt?: Date | string | null
   tenant: Prisma.TenantCreateNestedOneWithoutSubscriptionNotificationsInput
 }
 
@@ -679,6 +842,12 @@ export type SubscriptionNotificationUncheckedCreateWithoutSubscriptionInput = {
   sentAt?: Date | string
   metadataJson?: string | null
   createdAt?: Date | string
+  periodEnd?: Date | string | null
+  attempts?: number
+  nextRetryAt?: Date | string | null
+  lastError?: string | null
+  providerMessageId?: string | null
+  deliveredAt?: Date | string | null
 }
 
 export type SubscriptionNotificationCreateOrConnectWithoutSubscriptionInput = {
@@ -718,6 +887,12 @@ export type SubscriptionNotificationCreateManyTenantInput = {
   sentAt?: Date | string
   metadataJson?: string | null
   createdAt?: Date | string
+  periodEnd?: Date | string | null
+  attempts?: number
+  nextRetryAt?: Date | string | null
+  lastError?: string | null
+  providerMessageId?: string | null
+  deliveredAt?: Date | string | null
 }
 
 export type SubscriptionNotificationUpdateWithoutTenantInput = {
@@ -730,6 +905,12 @@ export type SubscriptionNotificationUpdateWithoutTenantInput = {
   sentAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadataJson?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  periodEnd?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  nextRetryAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   subscription?: Prisma.SubscriptionUpdateOneRequiredWithoutNotificationsNestedInput
 }
 
@@ -744,6 +925,12 @@ export type SubscriptionNotificationUncheckedUpdateWithoutTenantInput = {
   sentAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadataJson?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  periodEnd?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  nextRetryAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type SubscriptionNotificationUncheckedUpdateManyWithoutTenantInput = {
@@ -757,6 +944,12 @@ export type SubscriptionNotificationUncheckedUpdateManyWithoutTenantInput = {
   sentAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadataJson?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  periodEnd?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  nextRetryAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type SubscriptionNotificationCreateManySubscriptionInput = {
@@ -770,6 +963,12 @@ export type SubscriptionNotificationCreateManySubscriptionInput = {
   sentAt?: Date | string
   metadataJson?: string | null
   createdAt?: Date | string
+  periodEnd?: Date | string | null
+  attempts?: number
+  nextRetryAt?: Date | string | null
+  lastError?: string | null
+  providerMessageId?: string | null
+  deliveredAt?: Date | string | null
 }
 
 export type SubscriptionNotificationUpdateWithoutSubscriptionInput = {
@@ -782,6 +981,12 @@ export type SubscriptionNotificationUpdateWithoutSubscriptionInput = {
   sentAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadataJson?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  periodEnd?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  nextRetryAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   tenant?: Prisma.TenantUpdateOneRequiredWithoutSubscriptionNotificationsNestedInput
 }
 
@@ -796,6 +1001,12 @@ export type SubscriptionNotificationUncheckedUpdateWithoutSubscriptionInput = {
   sentAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadataJson?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  periodEnd?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  nextRetryAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type SubscriptionNotificationUncheckedUpdateManyWithoutSubscriptionInput = {
@@ -809,6 +1020,12 @@ export type SubscriptionNotificationUncheckedUpdateManyWithoutSubscriptionInput 
   sentAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadataJson?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  periodEnd?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attempts?: Prisma.IntFieldUpdateOperationsInput | number
+  nextRetryAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 
@@ -825,6 +1042,12 @@ export type SubscriptionNotificationSelect<ExtArgs extends runtime.Types.Extensi
   sentAt?: boolean
   metadataJson?: boolean
   createdAt?: boolean
+  periodEnd?: boolean
+  attempts?: boolean
+  nextRetryAt?: boolean
+  lastError?: boolean
+  providerMessageId?: boolean
+  deliveredAt?: boolean
   subscription?: boolean | Prisma.SubscriptionDefaultArgs<ExtArgs>
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["subscriptionNotification"]>
@@ -841,6 +1064,12 @@ export type SubscriptionNotificationSelectCreateManyAndReturn<ExtArgs extends ru
   sentAt?: boolean
   metadataJson?: boolean
   createdAt?: boolean
+  periodEnd?: boolean
+  attempts?: boolean
+  nextRetryAt?: boolean
+  lastError?: boolean
+  providerMessageId?: boolean
+  deliveredAt?: boolean
   subscription?: boolean | Prisma.SubscriptionDefaultArgs<ExtArgs>
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["subscriptionNotification"]>
@@ -857,6 +1086,12 @@ export type SubscriptionNotificationSelectUpdateManyAndReturn<ExtArgs extends ru
   sentAt?: boolean
   metadataJson?: boolean
   createdAt?: boolean
+  periodEnd?: boolean
+  attempts?: boolean
+  nextRetryAt?: boolean
+  lastError?: boolean
+  providerMessageId?: boolean
+  deliveredAt?: boolean
   subscription?: boolean | Prisma.SubscriptionDefaultArgs<ExtArgs>
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["subscriptionNotification"]>
@@ -873,9 +1108,15 @@ export type SubscriptionNotificationSelectScalar = {
   sentAt?: boolean
   metadataJson?: boolean
   createdAt?: boolean
+  periodEnd?: boolean
+  attempts?: boolean
+  nextRetryAt?: boolean
+  lastError?: boolean
+  providerMessageId?: boolean
+  deliveredAt?: boolean
 }
 
-export type SubscriptionNotificationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "subscriptionId" | "tenantId" | "daysBefore" | "channel" | "title" | "message" | "status" | "sentAt" | "metadataJson" | "createdAt", ExtArgs["result"]["subscriptionNotification"]>
+export type SubscriptionNotificationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "subscriptionId" | "tenantId" | "daysBefore" | "channel" | "title" | "message" | "status" | "sentAt" | "metadataJson" | "createdAt" | "periodEnd" | "attempts" | "nextRetryAt" | "lastError" | "providerMessageId" | "deliveredAt", ExtArgs["result"]["subscriptionNotification"]>
 export type SubscriptionNotificationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   subscription?: boolean | Prisma.SubscriptionDefaultArgs<ExtArgs>
   tenant?: boolean | Prisma.TenantDefaultArgs<ExtArgs>
@@ -907,6 +1148,12 @@ export type $SubscriptionNotificationPayload<ExtArgs extends runtime.Types.Exten
     sentAt: Date
     metadataJson: string | null
     createdAt: Date
+    periodEnd: Date | null
+    attempts: number
+    nextRetryAt: Date | null
+    lastError: string | null
+    providerMessageId: string | null
+    deliveredAt: Date | null
   }, ExtArgs["result"]["subscriptionNotification"]>
   composites: {}
 }
@@ -1343,6 +1590,12 @@ export interface SubscriptionNotificationFieldRefs {
   readonly sentAt: Prisma.FieldRef<"SubscriptionNotification", 'DateTime'>
   readonly metadataJson: Prisma.FieldRef<"SubscriptionNotification", 'String'>
   readonly createdAt: Prisma.FieldRef<"SubscriptionNotification", 'DateTime'>
+  readonly periodEnd: Prisma.FieldRef<"SubscriptionNotification", 'DateTime'>
+  readonly attempts: Prisma.FieldRef<"SubscriptionNotification", 'Int'>
+  readonly nextRetryAt: Prisma.FieldRef<"SubscriptionNotification", 'DateTime'>
+  readonly lastError: Prisma.FieldRef<"SubscriptionNotification", 'String'>
+  readonly providerMessageId: Prisma.FieldRef<"SubscriptionNotification", 'String'>
+  readonly deliveredAt: Prisma.FieldRef<"SubscriptionNotification", 'DateTime'>
 }
     
 

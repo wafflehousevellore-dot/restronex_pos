@@ -133,6 +133,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { action } = body;
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: typeof body?.tenantId === "string" ? body.tenantId : undefined,
       roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
     });

@@ -101,6 +101,7 @@ export async function POST(req: NextRequest) {
     const { action } = body;
     const isAdminAction = ["UPDATE_CONFIG", "ADJUST", "REVERSE"].includes(String(action));
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: typeof body?.tenantId === "string" ? body.tenantId : undefined,
       ...(isAdminAction
         ? { roles: ["OWNER", "MANAGER", "HEAD_OFFICE"] }

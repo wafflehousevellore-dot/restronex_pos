@@ -57,6 +57,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       outletId: String(body.outletId),
       roles: ["OWNER", "MANAGER", "ACCOUNTANT", "HEAD_OFFICE"],

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ZomatoIntegrationProvider } from "@/lib/integrations/providers/zomato/adapter";
 import { AggregatorOrderIngestionService } from "@/lib/integrations/services/order-ingestion-service";
 import { AggregatorConnectionService } from "@/lib/integrations/services/connection-service";
+import { canTakeOrders } from "@/lib/current-subscription";
 import { withRlsTransaction } from "@/lib/rls-context";
 
 export const dynamic = "force-dynamic";
@@ -119,6 +120,10 @@ export async function POST(req: NextRequest) {
       });
 
       if (eventType === "ORDER_PLACED" || payload.items) {
+        // Kept in the exception list, so the order is not lost silently
+        if (!(await canTakeOrders(tx, resolvedTenantId))) {
+          throw new Error("The restaurant's RestroNex plan has ended, so new orders are not accepted");
+        }
         const normalized = provider.parseOrderPayload(rawBody);
         await AggregatorOrderIngestionService.processOrder(normalized, {
           expectedTenantId: resolvedTenantId,

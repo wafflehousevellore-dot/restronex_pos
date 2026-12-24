@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
     const requestedTenantId = formData.get("tenantId") as string | null;
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: requestedTenantId || undefined,
       roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
     });

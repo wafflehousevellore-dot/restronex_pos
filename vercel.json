@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/cleanup-rate-limits",
       "schedule": "17 3 * * *"
+    },
+    {
+      "path": "/api/cron/subscription-lifecycle",
+      "schedule": "30 2 * * *"
     }
   ],
   "regions": [

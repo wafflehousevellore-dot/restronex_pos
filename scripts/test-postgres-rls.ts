@@ -198,6 +198,7 @@ async function main() {
       await adminPool.query(couponsMigrationSql);
       const outletRlsFixSql = fs.readFileSync(OUTLET_RLS_FIX_MIGRATION_PATH, "utf8");
       await adminPool.query(outletRlsFixSql);
+      await adminPool.query(fs.readFileSync(path.join(ROOT_DIR, "supabase/migrations/20261224120000_subscription_lifecycle.sql"), "utf8"));
 
       // Grant LOGIN + password to restronex_app ONLY inside ephemeral test DB
       await adminPool.query(`ALTER ROLE restronex_app WITH LOGIN PASSWORD 'isolated_rls_pass';`);
@@ -292,14 +293,14 @@ async function main() {
         JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public' AND c.relkind = 'r'
       `);
-      assert.equal(rlsSummary.rows[0].total_tables, 79);
-      assert.equal(rlsSummary.rows[0].rls_enabled, 79, "All 79 tables must have ENABLE ROW LEVEL SECURITY");
-      assert.equal(rlsSummary.rows[0].rls_forced, 79, "All 79 tables must have FORCE ROW LEVEL SECURITY");
+      assert.equal(rlsSummary.rows[0].total_tables, 81);
+      assert.equal(rlsSummary.rows[0].rls_enabled, 81, "All 81 tables must have ENABLE ROW LEVEL SECURITY");
+      assert.equal(rlsSummary.rows[0].rls_forced, 81, "All 81 tables must have FORCE ROW LEVEL SECURITY");
 
       const policyCountRes = await adminPool.query(`
         SELECT count(*)::int AS cnt FROM pg_policies WHERE schemaname = 'public'
       `);
-      assert.equal(policyCountRes.rows[0].cnt, 314, "All 79 tables must have explicit RLS policies (314 total)");
+      assert.equal(policyCountRes.rows[0].cnt, 319, "All 81 tables must have explicit RLS policies (319 total)");
 
       const roleCheck = await adminPool.query(`
         SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = 'restronex_app'

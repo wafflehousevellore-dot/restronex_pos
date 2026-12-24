@@ -89,6 +89,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       outletId: String(fromOutletId),
       permission: "inventory.manage",
@@ -165,6 +166,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: body.tenantId || undefined,
       permission: "inventory.manage",
     });

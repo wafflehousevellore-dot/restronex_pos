@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { findCurrentSubscription } from "@/lib/current-subscription";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
-import { GRACE_PERIOD_DAYS } from "@/lib/subscription";
+import { endOfFinalDay } from "@/lib/subscription-rules";
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
         }
 
         const periodEnd = new Date(subscription.currentPeriodEnd);
-        const graceEnd = new Date(periodEnd.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000);
+        const graceEnd = endOfFinalDay(periodEnd, membership.tenant.timeZone);
 
         const updated = await tx.subscription.update({
           where: { id: subscription.id },

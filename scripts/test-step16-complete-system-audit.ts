@@ -12,7 +12,6 @@ import {
   calculateSubscriptionArrPaise,
   calculateGstBreakdownPaise,
   generateSaaSInvoiceNumber,
-  GRACE_PERIOD_DAYS,
 } from "../src/lib/subscription-plans-config";
 
 import {
@@ -294,7 +293,7 @@ async function runSystemAudit() {
     "Workflow G (Subscription)",
     "Expired Subscription Restricts POS But Retains Data",
     evalExpired.effectiveStatus === "EXPIRED" && evalExpired.canOperatePOS === false,
-    `Subscription past 7-day grace period evaluates to EXPIRED; canOperatePOS: false, zero records deleted.`
+    `Subscription past its final day evaluates to EXPIRED; canOperatePOS: false, zero records deleted.`
   );
 
   // ========================================================================

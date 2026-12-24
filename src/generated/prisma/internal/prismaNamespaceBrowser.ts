@@ -93,6 +93,8 @@ export const ModelName = {
   SubscriptionPlan: 'SubscriptionPlan',
   Subscription: 'Subscription',
   SubscriptionNotification: 'SubscriptionNotification',
+  TenantDeletionReview: 'TenantDeletionReview',
+  BackgroundJobRun: 'BackgroundJobRun',
   SubscriptionPayment: 'SubscriptionPayment',
   WebhookEvent: 'WebhookEvent',
   TenantPaymentGatewayConfig: 'TenantPaymentGatewayConfig',
@@ -909,10 +911,51 @@ export const SubscriptionNotificationScalarFieldEnum = {
   status: 'status',
   sentAt: 'sentAt',
   metadataJson: 'metadataJson',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  periodEnd: 'periodEnd',
+  attempts: 'attempts',
+  nextRetryAt: 'nextRetryAt',
+  lastError: 'lastError',
+  providerMessageId: 'providerMessageId',
+  deliveredAt: 'deliveredAt'
 } as const
 
 export type SubscriptionNotificationScalarFieldEnum = (typeof SubscriptionNotificationScalarFieldEnum)[keyof typeof SubscriptionNotificationScalarFieldEnum]
+
+
+export const TenantDeletionReviewScalarFieldEnum = {
+  id: 'id',
+  tenantId: 'tenantId',
+  tenantName: 'tenantName',
+  subscriptionId: 'subscriptionId',
+  status: 'status',
+  expiredAt: 'expiredAt',
+  retentionEndsAt: 'retentionEndsAt',
+  eligibleAt: 'eligibleAt',
+  reviewedBy: 'reviewedBy',
+  reviewedAt: 'reviewedAt',
+  purgeAfter: 'purgeAfter',
+  backupReference: 'backupReference',
+  note: 'note',
+  purgedAt: 'purgedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TenantDeletionReviewScalarFieldEnum = (typeof TenantDeletionReviewScalarFieldEnum)[keyof typeof TenantDeletionReviewScalarFieldEnum]
+
+
+export const BackgroundJobRunScalarFieldEnum = {
+  id: 'id',
+  job: 'job',
+  status: 'status',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt',
+  summaryJson: 'summaryJson',
+  error: 'error'
+} as const
+
+export type BackgroundJobRunScalarFieldEnum = (typeof BackgroundJobRunScalarFieldEnum)[keyof typeof BackgroundJobRunScalarFieldEnum]
 
 
 export const SubscriptionPaymentScalarFieldEnum = {

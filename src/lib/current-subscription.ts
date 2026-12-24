@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { accessEndsAt, endOfFinalDay } from "@/lib/subscription-rules";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const GRACE_DAYS = 7;
 
 type SubscriptionPeriod = {
   status: string;
@@ -27,13 +27,13 @@ function endedByCancellation(sub: SubscriptionPeriod, all: SubscriptionPeriod[])
   );
 }
 
-/** 0 = paid period running, 1 = in grace, 2 = ended, 3 = checkout never paid. */
+/** 0 = paid period running, 1 = rest of the final day, 2 = ended, 3 = checkout never paid. */
 function rank(sub: SubscriptionPeriod, now: number, all: SubscriptionPeriod[]): number {
   if (sub.status === "PENDING") return 3;
   if (endedByCancellation(sub, all)) return 2;
   const end = ms(sub.currentPeriodEnd);
   if (sub.status === "ACTIVE" && end >= now) return 0;
-  const graceEnd = sub.gracePeriodEndsAt ? ms(sub.gracePeriodEndsAt) : end + GRACE_DAYS * DAY_MS;
+  const graceEnd = accessEndsAt(sub).getTime();
   if ((sub.status === "ACTIVE" || sub.status === "PAST_DUE") && end < now && graceEnd >= now) return 1;
   return 2;
 }
@@ -74,16 +74,22 @@ export async function activatePaidSubscription(
   const stillRunning = existing?.status === "ACTIVE" && existing.currentPeriodEnd > now;
   const from = stillRunning ? existing.currentPeriodEnd : now;
   const currentPeriodEnd = new Date(from.getTime() + (billingCycle === "ANNUAL" ? 365 : 30) * DAY_MS);
+  const tenant = await tx.tenant.findUnique({ where: { id: tenantId }, select: { timeZone: true } });
   const data = {
     status: "ACTIVE",
     billingCycle,
     currentPeriodStart: now,
     currentPeriodEnd,
-    gracePeriodEndsAt: new Date(currentPeriodEnd.getTime() + GRACE_DAYS * DAY_MS),
+    gracePeriodEndsAt: endOfFinalDay(currentPeriodEnd, tenant?.timeZone),
     cancelAtPeriodEnd: false,
     cancelledAt: null,
     trialEndsAt: null,
   };
+  // Paying again takes the restaurant out of the deletion queue
+  await tx.tenantDeletionReview.updateMany({
+    where: { tenantId, status: { in: ["ELIGIBLE", "ON_HOLD", "APPROVED"] } },
+    data: { status: "CANCELLED", note: "Renewed", purgeAfter: null },
+  });
   // The restaurant's other unpaid checkouts are over. Not CANCELLED: that means access was ended
   await tx.subscription.updateMany({
     where: { tenantId, status: "PENDING", ...(existing ? { id: { not: existing.id } } : {}) },
@@ -92,4 +98,14 @@ export async function activatePaidSubscription(
   return existing
     ? tx.subscription.update({ where: { id: existing.id }, data })
     : tx.subscription.create({ data: { tenantId, planId, ...data } });
+}
+
+/**
+ * For orders that reach the kitchen without staff (table QR, delivery apps): may this restaurant take
+ * new orders now? Needs a context that can read subscriptions, such as cron_system or webhook_system.
+ */
+export async function canTakeOrders(tx: Prisma.TransactionClient, tenantId: string): Promise<boolean> {
+  const subs = await tx.subscription.findMany({ where: { tenantId } });
+  const now = Date.now();
+  return subs.some((s) => rank(s, now, subs) < 2);
 }

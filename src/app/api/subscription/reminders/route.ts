@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
+import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { processSubscriptionRenewalReminders } from "@/lib/renewal-reminders";
 import { logPlatformAdminAction, requirePlatformOwnerApi } from "@/lib/platform-auth";
@@ -39,9 +40,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   // Allow verified Platform Owner via Clerk or authorized Cron secret
-  const authHeader = req.headers.get("authorization");
-  const cronSecret = process.env.CRON_SECRET;
-  const isCron = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+  const isCron = isAuthorizedCronRequest(req.headers.get("authorization"), process.env.CRON_SECRET);
 
   let adminUserId: string | null = null;
   if (!isCron) {

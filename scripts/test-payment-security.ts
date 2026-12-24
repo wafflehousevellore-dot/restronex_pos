@@ -583,6 +583,7 @@ async function main() {
       },
       updateMany: async () => ({ count: 0 }),
     },
+    tenantDeletionReview: { updateMany: async () => ({ count: 0 }) },
     webhookEvent: {
       findUnique: async ({ where }: any) => store.webhookEvents.get(where.eventId) || null,
       create: async ({ data }: any) => {
@@ -1157,6 +1158,25 @@ async function main() {
 
   // --- TEST 6: QR Endpoint Security (/api/qr/[token]) ---
   resetState();
+  const qrOrder = () =>
+    qrPOST(
+      new NextRequest("http://localhost/api/qr/tok_table_a1_secret", {
+        method: "POST",
+        body: JSON.stringify({ items: [{ menuItemId: "item_dosa", quantity: 1 }] }),
+      }),
+      { params: Promise.resolve({ token: "tok_table_a1_secret" }) }
+    );
+  // 6.0 A restaurant without a running plan takes no guest orders
+  assert.equal((await qrOrder()).status, 403);
+  store.subscriptions.push({
+    id: "sub_qr",
+    tenantId: "tenant_a",
+    planId: "plan_growth",
+    status: "ACTIVE",
+    currentPeriodStart: new Date(Date.now() - 86_400_000),
+    currentPeriodEnd: new Date(Date.now() + 86_400_000),
+    createdAt: new Date(),
+  });
   // 6a. POST with payOnline: true must create UNPAID order (isPaid: false)
   res = await qrPOST(
     new NextRequest("http://localhost/api/qr/tok_table_a1_secret", {

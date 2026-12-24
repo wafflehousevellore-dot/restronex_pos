@@ -335,6 +335,7 @@ export async function POST(req: NextRequest) {
     } = body;
 
     const { user, membership } = await requireStaffContext({
+      requireSubscription: true,
       tenantId: typeof body?.tenantId === "string" ? body.tenantId : undefined,
       permission: "pos.view",
     });

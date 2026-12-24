@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
     // 1. Test Message Ping (uses resolved decrypted credentials strictly server-side)
     if (isTest || testPhone) {
       const { user, membership } = await requireStaffContext({
+        requireSubscription: true,
         tenantId: body.tenantId || undefined,
         outletId: outletId ? String(outletId) : undefined,
         roles: ["OWNER", "HEAD_OFFICE", "OUTLET_MANAGER", "MANAGER"],
