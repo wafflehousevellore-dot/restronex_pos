@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
       defaultLimit: 50,
       maxLimit: 100,
     });
-    const { list, total } = await withRlsTransaction(
+    const { list, total, sumPaise } = await withRlsTransaction(
       {
         userId: user.id,
         clerkUserId: user.clerkUserId ?? null,
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       },
       async (tx) => {
         const where = { tenantId: membership.tenantId, outletId: { in: allowedOutlets } };
-        const [rows, count] = await Promise.all([
+        const [rows, totals] = await Promise.all([
           tx.expense.findMany({
             where,
             include: { outlet: true },
@@ -34,12 +34,14 @@ export async function GET(req: NextRequest) {
             skip,
             take: limit,
           }),
-          tx.expense.count({ where }),
+          tx.expense.aggregate({ where, _count: { id: true }, _sum: { amountPaise: true } }),
         ]);
-        return { list: rows, total: count };
+        return { list: rows, total: totals._count.id, sumPaise: totals._sum.amountPaise || 0 };
       }
     );
-    return NextResponse.json(list, { headers: buildPaginationHeaders({ page, limit, total }) });
+    return NextResponse.json(list, {
+      headers: { ...buildPaginationHeaders({ page, limit, total }), "X-Total-Amount-Paise": String(sumPaise) },
+    });
   } catch (err) {
     return authErrorResponse(err);
   }

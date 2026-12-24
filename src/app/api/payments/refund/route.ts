@@ -207,6 +207,11 @@ export async function POST(req: NextRequest) {
             status: "CANCELLED",
           },
         });
+        // Otherwise the kitchen could finish this ticket and turn the refunded order back into a sale
+        await tx.kitchenTicket.updateMany({
+          where: { orderId: payment.orderId, tenantId, status: { not: "COMPLETED" } },
+          data: { status: "CANCELLED" },
+        });
         // Stock is deliberately NOT restored on refund: a refund returns money, not goods. If the
         // food/ingredients are physically returned or restockable, record it explicitly
         // (inventory CUSTOMER_RETURN). Cancelling an order before preparation restores stock instead.

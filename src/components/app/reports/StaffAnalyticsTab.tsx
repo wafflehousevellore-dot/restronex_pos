@@ -1,13 +1,7 @@
 "use client";
 
 import React from "react";
-import {
-  Users,
-  Clock,
-  ShieldCheck,
-  UserCheck,
-  Award,
-} from "lucide-react";
+import { Users, ShieldCheck } from "lucide-react";
 import { EnterpriseReportingPayload } from "@/lib/enterprise-reporting";
 
 interface StaffAnalyticsTabProps {
@@ -19,32 +13,12 @@ export function StaffAnalyticsTab({ data }: StaffAnalyticsTabProps) {
 
   return (
     <div className="space-y-6">
-      {/* 1. Shift & Working Hours Summary Row */}
+      {/* 1. Billing Activity Summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-muted-foreground uppercase">Completed Shifts</div>
-          <div className="text-2xl font-black text-foreground mt-1">{st.shiftsSummary.completedShifts}</div>
-          <p className="text-[11px] text-muted-foreground mt-0.5">Closed cashier/staff shifts</p>
-        </div>
-
-        <div className="rounded-2xl border border-success/30 bg-success/6 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-success uppercase">Total Hours Worked</div>
-          <div className="text-2xl font-black text-success mt-1">
-            {st.shiftsSummary.totalHoursWorked} hrs
-          </div>
-          <p className="text-[11px] text-success mt-0.5">Across all scheduled rosters</p>
-        </div>
-
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
           <div className="text-[11px] font-bold text-muted-foreground uppercase">Active Cashiers</div>
           <div className="text-2xl font-black text-foreground mt-1">{st.cashiers.length}</div>
           <p className="text-[11px] text-muted-foreground mt-0.5">Staff with billing activity</p>
-        </div>
-
-        <div className="rounded-2xl border border-success/30 bg-success/6 p-4 shadow-xs">
-          <div className="text-[11px] font-bold text-success uppercase">Cash Variance Status</div>
-          <div className="text-2xl font-black text-success mt-1">Balanced</div>
-          <p className="text-[11px] text-success mt-0.5">Reconciled at shift close</p>
         </div>
       </div>
 
@@ -67,7 +41,6 @@ export function StaffAnalyticsTab({ data }: StaffAnalyticsTabProps) {
             <thead className="bg-surface-secondary border-b border-border text-[11px] font-bold uppercase text-muted-foreground">
               <tr>
                 <th className="py-2.5 px-4">Staff Member</th>
-                <th className="py-2.5 px-3">Role</th>
                 <th className="py-2.5 px-3 text-center">Orders Processed</th>
                 <th className="py-2.5 px-3 text-right">Revenue Billed</th>
                 <th className="py-2.5 px-4 text-right">Average Order Value</th>
@@ -76,7 +49,7 @@ export function StaffAnalyticsTab({ data }: StaffAnalyticsTabProps) {
             <tbody className="divide-y divide-border text-foreground">
               {st.cashiers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-xs text-muted-foreground">
+                  <td colSpan={4} className="py-10 text-center text-xs text-muted-foreground">
                     No cashier-attributed orders in this period.
                   </td>
                 </tr>
@@ -88,11 +61,6 @@ export function StaffAnalyticsTab({ data }: StaffAnalyticsTabProps) {
                         {c.name.charAt(0)}
                       </div>
                       <span>{c.name}</span>
-                    </td>
-                    <td className="py-3 px-3">
-                      <span className="rounded-full bg-surface-secondary px-2.5 py-0.5 text-[11px] font-bold text-foreground uppercase">
-                        {c.role}
-                      </span>
                     </td>
                     <td className="py-3 px-3 text-center font-black">{c.ordersProcessed}</td>
                     <td className="py-3 px-3 text-right font-black">

@@ -182,7 +182,7 @@ export function OrderDetailsDrawer({
               </>
             )}
 
-            {order.status === "PREPARING" && (
+            {(order.status === "PREPARING" || order.status === "IN_PROGRESS") && (
               <>
                 <button
                   type="button"

@@ -313,7 +313,7 @@ export function CrmClient() {
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-surface border border-border px-3.5 py-1 text-xs text-muted-foreground font-bold shadow-2xs">
-            {customers.length} Registered Diners
+            {metrics?.totalCustomers ?? customers.length} Registered Diners
           </span>
         </div>
       </div>
@@ -406,15 +406,15 @@ export function CrmClient() {
       {activeTab === "ANALYTICS" && (
         <CustomerAnalyticsView
           customers={customers}
-          metrics={
-            metrics || {
-              totalCustomers: customers.length,
-              totalRevenuePaise: 0,
-              averageOrderValuePaise: 0,
-              repeatCustomerRate: 0,
-              repeatCustomersCount: 0,
-            }
-          }
+          metrics={{
+            averageOrderValuePaise: 0,
+            repeatCustomerRate: 0,
+            repeatCustomersCount: 0,
+            ...metrics,
+            // This view works out segment shares from the listed customers, so its base must be the same list
+            totalCustomers: customers.length,
+            totalRevenuePaise: customers.reduce((sum, c) => sum + (c.totalSpentPaise || 0), 0),
+          }}
         />
       )}
 

@@ -7,12 +7,20 @@ import { formatINR } from "@/lib/money";
 
 export default function Expenses() {
   const [list, setList] = useState<any[]>([]);
+  // Every matching expense, not only the newest ones listed below
+  const [totals, setTotals] = useState<{ count: number; amountPaise: number } | null>(null);
   const [form, setForm] = useState({ outletId: "", category: "Rent", amount: "", note: "" });
   const [outlets, setOutlets] = useState<any[]>([]);
 
   async function load() {
-    const j = await apiFetch("/api/expenses").then((r) => r.json()).catch(() => []);
-    if (Array.isArray(j)) setList(j);
+    const res = await apiFetch("/api/expenses").catch(() => null);
+    const j = await res?.json().catch(() => null);
+    if (!res || !Array.isArray(j)) return;
+    setList(j);
+    setTotals({
+      count: Number(res.headers.get("X-Total-Count")),
+      amountPaise: Number(res.headers.get("X-Total-Amount-Paise")),
+    });
   }
 
   async function loadOutlets() {
@@ -42,8 +50,6 @@ export default function Expenses() {
     setForm({ ...form, amount: "", note: "" });
     load();
   }
-
-  const total = list.reduce((s: any, l: any) => s + l.amountPaise, 0);
 
   return (
     <div className="space-y-6 text-foreground">
@@ -121,7 +127,7 @@ export default function Expenses() {
             <DarkCardTitle className="text-sm font-bold text-muted-foreground">Total Expense</DarkCardTitle>
           </DarkCardHeader>
           <DarkCardContent>
-            <div className="text-2xl font-black text-foreground">{formatINR(total)}</div>
+            <div className="text-2xl font-black text-foreground">{totals ? formatINR(totals.amountPaise) : "–"}</div>
             <div className="text-xs text-muted-foreground mt-1">Day-end P&L = sales - COGS - expense</div>
           </DarkCardContent>
         </DarkCard>
@@ -130,7 +136,7 @@ export default function Expenses() {
             <DarkCardTitle className="text-sm font-bold text-muted-foreground">Entries</DarkCardTitle>
           </DarkCardHeader>
           <DarkCardContent>
-            <div className="text-2xl font-black text-foreground">{list.length}</div>
+            <div className="text-2xl font-black text-foreground">{totals ? totals.count : "–"}</div>
             <div className="text-xs text-muted-foreground mt-1">Recorded expense line items</div>
           </DarkCardContent>
         </DarkCard>

@@ -30,6 +30,7 @@ export function ExportCenterTab({ filters, dateRangeLabel }: ExportCenterTabProp
     if (filters.rangePreset) params.set("rangePreset", filters.rangePreset);
     if (filters.startDate) params.set("startDate", filters.startDate);
     if (filters.endDate) params.set("endDate", filters.endDate);
+    if (filters.orderType && filters.orderType !== "ALL") params.set("orderType", filters.orderType);
     return `/api/reports/export?${params.toString()}`;
   };
 

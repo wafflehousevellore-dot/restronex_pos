@@ -552,6 +552,43 @@ async function main() {
         );
         assert.equal(Number(stockAfterCancel.rows[0].currentStock), 100, "Cancel restored BOM inventory back to 100");
 
+        // The till showed another total (a price or GST change): nothing may be saved
+        setClerk("clk_mgr_a1", "org_a");
+        const tillTotal = (expectedTotalPaise: number, idempotencyKey: string) =>
+          ordersRoute.POST(
+            new NextRequest("http://localhost/api/orders", {
+              method: "POST",
+              body: JSON.stringify({
+                outletId: "outlet_a1",
+                type: "TAKEAWAY",
+                paymentMethod: "CASH",
+                expectedTotalPaise,
+                idempotencyKey,
+                items: [{ menuItemId: "mi_a1", name: "Belgian Waffle", quantity: 1, unitPricePaise: 15000 }],
+              }),
+            })
+          );
+        const staleTotal = await tillTotal(17700, "idem_stale_total");
+        assert.equal(staleTotal.status, 409, "A bill with another total than the till's is refused");
+        const staleSaved = await adminPool.query(`SELECT 1 FROM "Order" WHERE "idempotencyKey" = 'idem_stale_total'`);
+        assert.equal(staleSaved.rowCount, 0, "The refused bill was not saved");
+        const rightTotal = await tillTotal(23600, "idem_right_total");
+        assert.equal(rightTotal.status, 200, "The same bill with the right total is saved");
+
+        // Cancelling closes its kitchen ticket, so the kitchen cannot finish it into a sale
+        const toCancel = (await rightTotal.json()).orderId;
+        setClerk("clk_owner_a", "org_a");
+        const cancelOwn = await ordersRoute.PATCH(
+          new NextRequest("http://localhost/api/orders", {
+            method: "PATCH",
+            body: JSON.stringify({ orderId: toCancel, status: "CANCELLED" }),
+          })
+        );
+        assert.equal(cancelOwn.status, 200);
+        const cancelledTicket = await adminPool.query(`SELECT "status" FROM "KitchenTicket" WHERE "orderId" = $1`, [toCancel]);
+        assert.deepEqual(cancelledTicket.rows.map((r) => r.status), ["CANCELLED"]);
+
+
         // Owner A cancels ord_a1 via DELETE -> restores PaymentAttempt pa_a1 to CANCELLED & frees tbl_a1
         setClerk("clk_owner_a", "org_a");
         const ownerDeleteCancel = await ordersRoute.DELETE(

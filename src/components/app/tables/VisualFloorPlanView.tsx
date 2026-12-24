@@ -318,7 +318,7 @@ export function VisualFloorPlanView({
                             Total Bill
                           </span>
                           <span className="text-base font-black text-foreground">
-                            {formatINR(table.orderTotalPaise || table.activeOrder?.totalAmountPaise || 0)}
+                            {formatINR(table.orderTotalPaise || table.activeOrder?.totalPaise || 0)}
                           </span>
                         </div>
                       </div>

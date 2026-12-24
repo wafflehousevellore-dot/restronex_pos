@@ -201,6 +201,34 @@ export type ReceiptData = {
   printerName?: string | null;
 };
 
+/** What a bill charges for, to tell whether a saved order is the bill on screen. */
+const billContents = (lines: Array<{ menuItemId?: string | null; quantity: number }>) =>
+  lines
+    .map((l) => `${l.menuItemId}×${l.quantity}`)
+    .sort()
+    .join("|");
+
+/** A held bill may be older than the menu, so it is charged at the prices this page has now. */
+const withCurrentPrices = (cart: POSCartItem[], items: MenuItem[]): POSCartItem[] =>
+  cart.map((line) => {
+    const item = items.find((i) => i.id === line.menuItemId);
+    if (!item) return line;
+    const selectedAddons = line.selectedAddons.map((a) => {
+      const option = item.addonLinks
+        ?.find((l) => l.addonGroupId === a.groupId)
+        ?.addonGroup?.options?.find((o) => o.id === a.optionId);
+      return option ? { ...a, pricePaise: option.pricePaise } : a;
+    });
+    const effectiveUnitPricePaise = item.pricePaise + selectedAddons.reduce((sum, a) => sum + a.pricePaise, 0);
+    return {
+      ...line,
+      unitPricePaise: item.pricePaise,
+      selectedAddons,
+      effectiveUnitPricePaise,
+      totalPaise: effectiveUnitPricePaise * line.quantity,
+    };
+  });
+
 const cartLines = (cart: POSCartItem[]) => cart.map((c) => `${c.cartItemId}×${c.quantity}`).join("|");
 
 export default function POSClient({
@@ -325,6 +353,12 @@ export default function POSClient({
   // Order Completion State
   const [posting, setPosting] = useState(false);
   const [checkoutKey, setCheckoutKey] = useState<string>("");
+  // The server answers a repeated key with the first order, so a key must never pass to the next bill
+  useEffect(() => {
+    if (cart.length === 0) setCheckoutKey("");
+  }, [cart]);
+  const [tableCheck, setTableCheck] = useState<{ tableId: string; state: "loading" | "failed" } | null>(null);
+  const [tableCheckRetry, setTableCheckRetry] = useState(0);
   const [lastOrder, setLastOrder] = useState<{ orderNumber: string; total: number } | null>(null);
   const [activeReceipt, setActiveReceipt] = useState<ReceiptData | null>(null);
   const [showReceipt, setShowReceipt] = useState(false);
@@ -457,11 +491,40 @@ export default function POSClient({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  // Digits only: the customer is looked up that way, so spaces would save a second customer
   const getSubmitPhone = () => {
-    const raw = customerPhone.trim();
-    if (!raw) return undefined;
-    return raw.startsWith("+") ? raw : `${countryCode}${raw.replace(/^0+/, "")}`;
+    const digits = customerPhone.replace(/\D/g, "");
+    if (!digits) return undefined;
+    if (customerPhone.trim().startsWith("+")) return `+${digits}`;
+    const local = digits.replace(/^0+/, "");
+    const code = countryCode.replace(/\D/g, "");
+    return local.length === code.length + 10 && local.startsWith(code) ? `+${local}` : `${countryCode}${local}`;
   };
+
+  const outletTables = useMemo(
+    () => tables.filter((t) => !t.outletId || t.outletId === selectedOutlet),
+    [tables, selectedOutlet]
+  );
+
+  const changeOutlet = (outletId: string) => {
+    if (outletId === selectedOutlet) return;
+    setSelectedOutlet(outletId);
+    // A table, and the order loaded from it, belong to one outlet
+    setSelectedTable("");
+    if (tableOrder) {
+      setCart([]);
+      setTableOrder(null);
+    }
+  };
+
+  // The Tables page opens the POS for one table
+  useEffect(() => {
+    const table = tables.find((t) => t.id === new URLSearchParams(window.location.search).get("tableId"));
+    if (!table) return;
+    if (table.outletId && outlets.some((o) => o.id === table.outletId)) setSelectedOutlet(table.outletId);
+    setOrderType("DINE_IN");
+    setSelectedTable(table.id);
+  }, [tables, outlets]);
 
   const offerCheckRef = useRef(0);
   const clearOffer = () => {
@@ -519,15 +582,21 @@ export default function POSClient({
 
   // Load Table Order if selected table has active order
   useEffect(() => {
+    setTableCheck(null);
     if (!selectedTable || orderType !== "DINE_IN") return;
     const tableObj = tables.find((t) => t.id === selectedTable);
     if (!tableObj || !tableObj.currentOrderId) return;
 
+    let stale = false;
+    setTableCheck({ tableId: tableObj.id, state: "loading" });
     (async () => {
       try {
         const res = await apiFetch(`/api/orders?orderId=${tableObj.currentOrderId}`);
-        if (res.ok) {
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        {
           const data = await res.json();
+          if (stale) return;
+          setTableCheck(null);
           const order = Array.isArray(data) ? data[0] : data;
           if (!order || order.isPaid || ["CANCELLED", "REJECTED"].includes(order.status)) return;
           if (order.items && order.items.length > 0) {
@@ -573,9 +642,19 @@ export default function POSClient({
             });
           }
         }
-      } catch {}
+      } catch {
+        if (stale) return;
+        setTableCheck({ tableId: tableObj.id, state: "failed" });
+        setMsg({
+          type: "error",
+          text: `Could not check whether Table ${tableObj.number} has an unpaid order. Press pay to check again.`,
+        });
+      }
     })();
-  }, [selectedTable, orderType, tables]);
+    return () => {
+      stale = true;
+    };
+  }, [selectedTable, orderType, tables, tableCheckRetry]);
 
   // Cart Management Handlers
   const handleSelectItem = (item: MenuItem) => {
@@ -790,7 +869,7 @@ export default function POSClient({
       setMsg({ type: "error", text: "This held bill could not be resumed. It may be open in another tab." });
       return;
     }
-    setCart(held.cart);
+    setCart(withCurrentPrices(held.cart, items));
     setTableOrder(null);
     clearOffer();
     setOrderType(held.orderType);
@@ -922,6 +1001,11 @@ export default function POSClient({
   const getBillProblem = (): string | null => {
     if (cart.length === 0) return "Cart is empty. Add products to bill.";
     if (orderType === "DINE_IN" && !selectedTable) return "Please select a dining table for Dine-in orders.";
+    // Its food could be billed twice if an unpaid order there went unnoticed
+    if (orderType === "DINE_IN" && tableCheck?.tableId === selectedTable) {
+      if (tableCheck.state === "failed") setTableCheckRetry((n) => n + 1);
+      return "Checking this table for an unpaid order. Press pay again in a moment.";
+    }
     if (
       tableOrder &&
       isTableOrder &&
@@ -1005,7 +1089,7 @@ export default function POSClient({
           outletId: selectedOutlet,
           idempotencyKey,
           type: orderType,
-          tableId: selectedTable || undefined,
+          tableId: (orderType === "DINE_IN" && selectedTable) || undefined,
           customerName: customerName.trim() || undefined,
           customerPhone: normalizedSubmitPhone,
           whatsappConsent: !!(normalizedSubmitPhone && whatsappConsent),
@@ -1023,6 +1107,7 @@ export default function POSClient({
             notes: c.notes,
           })),
           discountPaise: totalDiscountPaise,
+          expectedTotalPaise: grandTotalPaise,
           couponCode: appliedOffer && offerPaise > 0 ? appliedOffer.code : undefined,
           loyaltyPointsRedeemed: redeemPoints ? maxPointsCanRedeem : undefined,
           paymentMethod: finalMethod,
@@ -1037,10 +1122,30 @@ export default function POSClient({
         return;
       }
 
+      // The first try was saved although its reply was lost, and the bill was changed since then
+      if (data.replayed) {
+        const savedPayments: Array<{ method: string; amountPaise: number }> = data.payments ?? [];
+        const savedTotal: number = data.totals?.total ?? 0;
+        const paidWith = (parts: Array<{ method: string; amountPaise: number }>) =>
+          parts.map((p) => `${p.method}:${p.amountPaise}`).sort().join("|");
+        const same =
+          savedTotal === grandTotalPaise &&
+          billContents(data.items ?? []) === billContents(cart) &&
+          paidWith(savedPayments) ===
+            paidWith(splitPaymentsPayload ?? [{ method: finalMethod, amountPaise: grandTotalPaise }]);
+        if (!same) {
+          setMsg({
+            type: "error",
+            text: `${data.orderNumber} was already saved for ${formatINR(savedTotal)} (${savedPayments.map((p) => p.method).join(" + ")}). Your later changes were not saved. Clear this bill, then bill only what is extra.`,
+          });
+          return;
+        }
+      }
+
       const orderNumber = data.orderNumber || "ORD-OK";
       const invoiceNumber = data.invoiceNumber || `INV-${orderNumber.replace("ORD-", "")}`;
       const outletObj = outlets.find((o) => o.id === selectedOutlet);
-      const tableObj = tables.find((t) => t.id === selectedTable);
+      const tableObj = orderType === "DINE_IN" ? tables.find((t) => t.id === selectedTable) : undefined;
 
       const serverSubtotalPaise =
         typeof data.totals?.subtotal === "number" ? data.totals.subtotal : subtotalPaise;
@@ -1175,8 +1280,12 @@ export default function POSClient({
       setSplitResult(null);
       setCheckoutKey("");
       setMsg({ type: "success", text: isTableOrder ? `Payment recorded for ${orderNumber}.` : `Bill ${orderNumber} completed & KOT dispatched.` });
-    } catch (err: any) {
-      setMsg({ type: "error", text: err.message || "Network error while completing order." });
+    } catch (err) {
+      console.warn("[POS] Checkout reply lost:", err);
+      setMsg({
+        type: "error",
+        text: "The connection dropped, so this bill may already be saved. Press pay again without changing it, or check Recent Orders before you clear it.",
+      });
     } finally {
       postingRef.current = false;
       setPosting(false);
@@ -1504,7 +1613,7 @@ export default function POSClient({
     >
       <PhoneHeader
         title="POS"
-        picker={<PhoneSelect label="Outlet" value={selectedOutlet} options={outlets} onChange={setSelectedOutlet} />}
+        picker={<PhoneSelect label="Outlet" value={selectedOutlet} options={outlets} onChange={changeOutlet} />}
       >
         <button
           type="button"
@@ -1547,7 +1656,7 @@ export default function POSClient({
             <span className="text-xs text-muted-foreground shrink-0">•</span>
             <select
               value={selectedOutlet}
-              onChange={(e) => setSelectedOutlet(e.target.value)}
+              onChange={(e) => changeOutlet(e.target.value)}
               className="bg-surface-secondary border border-border rounded-xl px-2.5 py-1 text-xs font-bold text-foreground focus:outline-none focus:border-primary min-w-0 max-w-full flex-1 sm:flex-initial sm:max-w-[320px] truncate"
             >
               {outlets.map((o) => (
@@ -1730,7 +1839,7 @@ export default function POSClient({
                     className="w-full h-8 rounded-xl border border-border bg-surface-secondary px-2.5 text-xs font-bold text-foreground focus:outline-none focus:border-primary"
                   >
                     <option value="">Select Table...</option>
-                    {tables.map((t) => (
+                    {outletTables.map((t) => (
                       <option key={t.id} value={t.id}>
                         Table {t.number} ({t.area}) {t.status === "OCCUPIED" ? "🔴 Occupied" : "🟢 Free"}
                       </option>
@@ -2049,7 +2158,7 @@ export default function POSClient({
                       className="w-full h-9 rounded-xl border border-border bg-surface-secondary px-2.5 text-xs font-bold text-foreground focus:outline-none focus:border-primary"
                     >
                       <option value="">Select Table...</option>
-                      {tables.map((t) => (
+                      {outletTables.map((t) => (
                         <option key={t.id} value={t.id}>
                           Table {t.number} ({t.area})
                         </option>

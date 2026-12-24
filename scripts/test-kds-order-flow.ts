@@ -349,8 +349,8 @@ async function runKdsComprehensiveSuite() {
     if (prepRes.event) broadcastKdsEvent(prepRes.event);
     assert(prepRes.ok === true && prepRes.ticket.status === "PREPARING", "Ticket moved to PREPARING");
     const orderAfterPrep = await prisma.order.findUnique({ where: { id: targetTicket.orderId } });
-    assert(orderAfterPrep?.status === "IN_PROGRESS" && orderAfterPrep?.kotStatus === "PREPARING", "Order synced to IN_PROGRESS");
-    console.log("  ✓ PASS: Ticket transitioned to PREPARING and Order status synced to IN_PROGRESS");
+    assert(orderAfterPrep?.status === "PREPARING" && orderAfterPrep?.kotStatus === "PREPARING", "Order synced to PREPARING");
+    console.log("  ✓ PASS: Ticket transitioned to PREPARING and Order status synced to PREPARING");
     passed++;
 
     // SCENARIO 12: Employee marks the order ready

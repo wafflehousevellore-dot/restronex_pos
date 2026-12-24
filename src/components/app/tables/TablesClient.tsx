@@ -72,7 +72,7 @@ export function TablesClient() {
         requestedOutlet.current = outletId;
         const q = new URLSearchParams();
         if (outletId) q.set("outletId", outletId);
-        return apiFetch(`/api/tables?${q.toString()}`).then((r) => r.json()).catch(() => []);
+        return apiFetch(`/api/tables?${q.toString()}`).then((r) => r.json()).catch(() => null);
       };
       const outletsLoad = fetchOutlets();
       const loadFirstTables = async () => {
@@ -103,6 +103,8 @@ export function TablesClient() {
         setTables(tList);
         // If drawer is open, keep drawerTable updated with latest order items
         setDrawerTable((open: any) => (open && tList.find((t: any) => t.id === open.id)) || open);
+      } else {
+        showToast("error", "Could not load the tables. Trying again in 15 seconds.");
       }
 
       if (Array.isArray(mList) && mList.length > 0) {
@@ -253,11 +255,16 @@ export function TablesClient() {
   // Update status handler
   const handleUpdateStatus = async (tableId: string, status: string) => {
     try {
-      await apiFetch("/api/tables", {
+      const res = await apiFetch("/api/tables", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tableId, status }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        showToast("error", j.error || "Failed to update status");
+        return;
+      }
       showToast("success", `Table status updated to ${status}`);
       loadData();
     } catch {
@@ -268,11 +275,16 @@ export function TablesClient() {
   // Close / release table handler
   const handleCloseTable = async (tableId: string) => {
     try {
-      await apiFetch("/api/tables", {
+      const res = await apiFetch("/api/tables", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "CLOSE_TABLE", tableId }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        showToast("error", j.error || "Failed to release table");
+        return;
+      }
       showToast("success", "Table cleared & released as Available");
       loadData();
     } catch {
@@ -348,7 +360,7 @@ export function TablesClient() {
               (item: any) => `
             <div class="item-row">
               <span>${escapeHtml(item.quantity)}x ${escapeHtml(item.name || "Item")}</span>
-              ${type === "BILL" ? `<span>${formatINR(item.pricePaise * item.quantity)}</span>` : ""}
+              ${type === "BILL" ? `<span>${formatINR(item.totalPaise)}</span>` : ""}
             </div>
           `
             )
@@ -358,8 +370,8 @@ export function TablesClient() {
             type === "BILL"
               ? `
             <div class="item-row bold">
-              <span>TOTAL DUE:</span>
-              <span>${formatINR(table.orderTotalPaise || order.totalAmountPaise || 0)}</span>
+              <span>${order.isPaid ? "PAID:" : "TOTAL DUE:"}</span>
+              <span>${formatINR(order.totalPaise)}</span>
             </div>
             <div class="center" style="margin-top: 12px;">Thank you for dining with us!</div>
           `

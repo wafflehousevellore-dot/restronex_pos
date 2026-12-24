@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import {
+  addDaysToDateString,
   getTimeZoneDateString,
   getTimeZoneHour,
   getTimeZoneRangeBoundsUtc,
@@ -255,17 +256,10 @@ export interface EnterpriseReportingPayload {
     cashiers: Array<{
       staffId: string;
       name: string;
-      role: string;
       ordersProcessed: number;
       revenuePaise: number;
       aovPaise: number;
     }>;
-    shiftsSummary: {
-      totalShifts: number;
-      activeShifts: number;
-      completedShifts: number;
-      totalHoursWorked: number;
-    };
   };
 
   customerAnalytics: {
@@ -280,10 +274,60 @@ export interface EnterpriseReportingPayload {
   };
 }
 
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+
+/** First day of a month as YYYY-MM-DD; the month (1-12) may run over into another year. */
+const firstOfMonth = (year: number, month: number) => new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 10);
+
+/**
+ * Calendar dates of the week, month, quarter and year presets. A period still running ends today and
+ * is compared with the same number of days from the start of the period before it.
+ */
+function resolveCalendarPeriod(preset: DateRangePreset, todayStr: string) {
+  const [y, m] = todayStr.split("-").map(Number);
+  const toDate = (label: string, start: string, prevStart: string) => {
+    const sameDay = addDaysToDateString(prevStart, daysBetween(start, todayStr));
+    const prevLast = addDaysToDateString(start, -1);
+    return { label, start, end: todayStr, prevStart, prevEnd: sameDay < prevLast ? sameDay : prevLast };
+  };
+  const monday = addDaysToDateString(todayStr, -((new Date(`${todayStr}T00:00:00Z`).getUTCDay() + 6) % 7));
+
+  switch (preset) {
+    case "THIS_WEEK":
+      return toDate("This Week", monday, addDaysToDateString(monday, -7));
+    case "LAST_WEEK":
+      return {
+        label: "Last Week",
+        start: addDaysToDateString(monday, -7),
+        end: addDaysToDateString(monday, -1),
+        prevStart: addDaysToDateString(monday, -14),
+        prevEnd: addDaysToDateString(monday, -8),
+      };
+    case "THIS_MONTH":
+      return toDate("This Month", firstOfMonth(y, m), firstOfMonth(y, m - 1));
+    case "LAST_MONTH":
+      return {
+        label: "Last Month",
+        start: firstOfMonth(y, m - 1),
+        end: addDaysToDateString(firstOfMonth(y, m), -1),
+        prevStart: firstOfMonth(y, m - 2),
+        prevEnd: addDaysToDateString(firstOfMonth(y, m - 1), -1),
+      };
+    case "THIS_QUARTER": {
+      const first = m - ((m - 1) % 3);
+      return toDate("This Quarter", firstOfMonth(y, first), firstOfMonth(y, first - 3));
+    }
+    case "THIS_YEAR":
+      return toDate("This Year", firstOfMonth(y, 1), firstOfMonth(y - 1, 1));
+    default:
+      return null;
+  }
+}
+
 /**
  * Calculates start and end Date objects in UTC for a given preset in a specified timezone.
  */
-function resolvePresetDateBounds(
+export function resolvePresetDateBounds(
   preset: DateRangePreset = "LAST_30_DAYS",
   timeZone: string,
   now: Date = new Date(),
@@ -303,7 +347,6 @@ function resolvePresetDateBounds(
 } {
   const tz = normalizeTimeZone(timeZone);
   const todayStr = getTimeZoneDateString(now, tz);
-  const [curY, curM, curD] = todayStr.split("-").map(Number);
 
   if (preset === "CUSTOM" && customStart && customEnd) {
     const sBounds = getTimeZoneDayBoundsUtc(customStart, tz, now);
@@ -371,27 +414,26 @@ function resolvePresetDateBounds(
     };
   }
 
+  const calendar = resolveCalendarPeriod(preset, todayStr);
+  if (calendar) {
+    const { start, end, prevStart, prevEnd } = calendar;
+    return {
+      startDate: getTimeZoneDayBoundsUtc(start, tz, now).startOfDay,
+      endDate: getTimeZoneDayBoundsUtc(end, tz, now).endOfDay,
+      prevStartDate: getTimeZoneDayBoundsUtc(prevStart, tz, now).startOfDay,
+      prevEndDate: getTimeZoneDayBoundsUtc(prevEnd, tz, now).endOfDay,
+      startStr: start,
+      endStr: end,
+      prevStartStr: prevStart,
+      prevEndStr: prevEnd,
+      periodDays: daysBetween(start, end) + 1,
+      label: calendar.label,
+    };
+  }
+
   if (preset === "LAST_7_DAYS") {
     days = 7;
     label = "Last 7 Days";
-  } else if (preset === "THIS_WEEK") {
-    days = 7;
-    label = "This Week";
-  } else if (preset === "LAST_WEEK") {
-    days = 7;
-    label = "Last Week";
-  } else if (preset === "THIS_MONTH") {
-    days = Math.max(1, curD);
-    label = "This Month";
-  } else if (preset === "LAST_MONTH") {
-    days = 30;
-    label = "Last Month";
-  } else if (preset === "THIS_QUARTER") {
-    days = 90;
-    label = "This Quarter";
-  } else if (preset === "THIS_YEAR") {
-    days = 365;
-    label = "This Year";
   }
 
   const range = getTimeZoneRangeBoundsUtc(days, tz, now);
@@ -1309,17 +1351,10 @@ export async function computeEnterpriseReport(
       cashiers: Array.from(cashierBuckets.entries()).map(([sId, val]) => ({
         staffId: sId,
         name: `Staff Member #${sId.slice(-4)}`,
-        role: "Cashier",
         ordersProcessed: val.orders,
         revenuePaise: val.revenuePaise,
         aovPaise: val.orders > 0 ? Math.round(val.revenuePaise / val.orders) : 0,
       })),
-      shiftsSummary: {
-        totalShifts: dayEndsList.length,
-        activeShifts: 0,
-        completedShifts: dayEndsList.length,
-        totalHoursWorked: dayEndsList.length * 8,
-      },
     },
 
     customerAnalytics: {

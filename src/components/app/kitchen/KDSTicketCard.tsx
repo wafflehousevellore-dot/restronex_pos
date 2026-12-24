@@ -36,7 +36,7 @@ export interface KitchenTicketRecord {
   tenantId: string;
   outletId: string;
   station: string;
-  status: "RECEIVED" | "ACCEPTED" | "PREPARING" | "READY" | "COMPLETED";
+  status: "RECEIVED" | "ACCEPTED" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
   priority: number;
   reprintCount: number;
   acknowledgedAt?: string | null;
@@ -46,6 +46,7 @@ export interface KitchenTicketRecord {
   order: {
     id: string;
     orderNumber: string;
+    status?: string;
     type: string;
     serviceMode?: string;
     customerName?: string | null;

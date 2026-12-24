@@ -53,6 +53,7 @@ export async function closeOutletDayEnd(params: DayEndCloseParams) {
               "OPEN",
               "PLACED",
               "ACCEPTED",
+              "IN_PROGRESS",
               "PREPARING",
               "READY",
               "SERVED",
@@ -61,7 +62,7 @@ export async function closeOutletDayEnd(params: DayEndCloseParams) {
             ],
           },
           // A bill paid at the POS keeps the status BILLED, so only unpaid ones are still open
-          NOT: { status: "BILLED", isPaid: true },
+          NOT: { status: { in: ["BILLED", "IN_PROGRESS"] }, isPaid: true },
           ...(params.date ? { createdAt: { lte: bounds.endOfDay } } : {}),
         },
       });

@@ -373,7 +373,7 @@ export function OrderTable({
                         <Play className="w-2.5 h-2.5 fill-current" /> Cook
                       </button>
                     )}
-                    {order.status === "PREPARING" && (
+                    {(order.status === "PREPARING" || order.status === "IN_PROGRESS") && (
                       <button
                         type="button"
                         onClick={() => onQuickStatusChange(order.id, "READY")}
@@ -605,7 +605,7 @@ export function OrderTable({
                             Cook
                           </button>
                         )}
-                        {order.status === "PREPARING" && (
+                        {(order.status === "PREPARING" || order.status === "IN_PROGRESS") && (
                           <button
                             type="button"
                             onClick={() => onQuickStatusChange(order.id, "READY")}

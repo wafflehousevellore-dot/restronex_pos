@@ -3,8 +3,10 @@ import {
   requireStaffContext,
   getTenantOutletScope,
   requireOutletAccess,
+  hasPermission,
   authErrorResponse,
 } from "@/lib/server-auth";
+import type { Prisma } from "@/generated/prisma/client";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 
 function httpError(status: number, message: string): Error & { status: number } {
@@ -46,6 +48,35 @@ export interface StaffShiftItem {
 
 const SHIFTS_PROVIDER = "staff_shifts_roster";
 
+/** What a register took since it was opened, counted the same way as the day-end report. */
+async function getDrawerFigures(
+  tx: Prisma.TransactionClient,
+  drawer: { tenantId: string; outletId: string; openedAt: Date; openingPaise: number }
+) {
+  const rows = await tx.payment.groupBy({
+    by: ["method"],
+    where: {
+      tenantId: drawer.tenantId,
+      outletId: drawer.outletId,
+      status: { in: ["COMPLETED", "PARTIALLY_REFUNDED"] },
+      order: { status: { not: "CANCELLED" } },
+      createdAt: { gte: drawer.openedAt },
+    },
+    _sum: { amountPaise: true, refundedPaise: true },
+  });
+  const net = (method: string) =>
+    rows
+      .filter((r) => r.method.toUpperCase() === method)
+      .reduce((sum, r) => sum + Math.max(0, (r._sum.amountPaise || 0) - (r._sum.refundedPaise || 0)), 0);
+  const cashSalesPaise = net("CASH");
+  return {
+    cashSalesPaise,
+    cardSalesPaise: net("CARD"),
+    upiSalesPaise: net("UPI"),
+    expectedCashPaise: drawer.openingPaise + cashSalesPaise,
+  };
+}
+
 /**
  * GET /api/staff/shifts?outletId=...&date=...
  * Retrieves scheduled shifts and active cashier shifts for the tenant.
@@ -64,7 +95,9 @@ export async function GET(req: NextRequest) {
     const allowedOutlets = await getTenantOutletScope(membership, outletId);
     const allowedSet = new Set(allowedOutlets);
 
-    const { config, cashierShifts } = await withRlsTransaction(
+    const canCloseRegister = hasPermission(membership, "shifts.manage");
+
+    const { shifts, cashierShifts } = await withRlsTransaction(
       {
         userId: user.id,
         clerkUserId: user.clerkUserId ?? null,
@@ -87,26 +120,39 @@ export async function GET(req: NextRequest) {
           orderBy: { openedAt: "desc" },
           take: 50,
         });
-        return { config: cfg, cashierShifts: cs };
+
+        let roster: StaffShiftItem[] = [];
+        if (cfg?.configJson) {
+          try {
+            roster = JSON.parse(cfg.configJson);
+          } catch {
+            roster = [];
+          }
+        }
+
+        // Filter shifts by allowed outlet scope
+        roster = roster.filter((s) => allowedSet.has(s.outletId));
+
+        // Filter shifts by date if specified
+        if (dateParam) {
+          roster = roster.filter((s) => s.scheduledDate === dateParam);
+        }
+
+        // Live takings of open registers, only for people who may close one
+        const openIds = roster.flatMap((s) => (s.status === "ACTIVE" && s.cashierShiftId ? [s.cashierShiftId] : []));
+        if (canCloseRegister && openIds.length > 0) {
+          const drawers = await tx.cashierShift.findMany({
+            where: { id: { in: openIds }, tenantId, outletId: { in: allowedOutlets }, status: "OPEN" },
+          });
+          for (const drawer of drawers) {
+            const shift = roster.find((s) => s.cashierShiftId === drawer.id);
+            if (shift) Object.assign(shift, await getDrawerFigures(tx, drawer));
+          }
+        }
+
+        return { shifts: roster, cashierShifts: cs };
       }
     );
-
-    let shifts: StaffShiftItem[] = [];
-    if (config?.configJson) {
-      try {
-        shifts = JSON.parse(config.configJson);
-      } catch {
-        shifts = [];
-      }
-    }
-
-    // Filter shifts by allowed outlet scope
-    shifts = shifts.filter((s) => allowedSet.has(s.outletId));
-
-    // Filter shifts by date if specified
-    if (dateParam) {
-      shifts = shifts.filter((s) => s.scheduledDate === dateParam);
-    }
 
     return NextResponse.json({
       ok: true,
@@ -287,11 +333,6 @@ export async function PATCH(req: NextRequest) {
       status,
       breakMinutes,
       closingPaise,
-      cashSalesPaise,
-      cardSalesPaise,
-      upiSalesPaise,
-      expectedCashPaise,
-      cashDifferencePaise,
       reconciliationNotes,
       tenantId: requestedTenantId,
     } = body;
@@ -354,26 +395,39 @@ export async function PATCH(req: NextRequest) {
       }
 
       if (closingPaise !== undefined) {
-        shift.closingPaise = Number(closingPaise);
-        shift.cashSalesPaise = Number(cashSalesPaise) || 0;
-        shift.cardSalesPaise = Number(cardSalesPaise) || 0;
-        shift.upiSalesPaise = Number(upiSalesPaise) || 0;
-        shift.expectedCashPaise = Number(expectedCashPaise) || 0;
-        shift.cashDifferencePaise = Number(cashDifferencePaise) || 0;
+        const countedPaise = closingPaise === null ? NaN : Math.round(Number(closingPaise));
+        if (!Number.isFinite(countedPaise) || countedPaise < 0) {
+          throw httpError(400, "Enter the cash counted in the register");
+        }
+        const drawer = shift.cashierShiftId
+          ? await tx.cashierShift.findFirst({
+              where: { id: shift.cashierShiftId, tenantId, outletId: shift.outletId },
+            })
+          : null;
+        if (!drawer) {
+          throw httpError(400, "This shift has no cash register to close");
+        }
+        if (drawer.status !== "OPEN") {
+          throw httpError(409, "This cash register is already closed");
+        }
+
+        // Totals always come from recorded payments, never from the browser
+        const figures = await getDrawerFigures(tx, drawer);
+        Object.assign(shift, figures);
+        shift.closingPaise = countedPaise;
+        shift.cashDifferencePaise = countedPaise - figures.expectedCashPaise;
         shift.reconciliationNotes = reconciliationNotes || undefined;
         shift.status = "COMPLETED";
         shift.actualEndTime = new Date().toISOString();
 
-        if (shift.cashierShiftId) {
-          await tx.cashierShift.updateMany({
-            where: { id: shift.cashierShiftId, tenantId, outletId: shift.outletId },
-            data: {
-              closingPaise: Number(closingPaise),
-              status: "CLOSED",
-              closedAt: new Date(),
-            },
-          });
-        }
+        await tx.cashierShift.updateMany({
+          where: { id: drawer.id, tenantId, outletId: shift.outletId },
+          data: {
+            closingPaise: countedPaise,
+            status: "CLOSED",
+            closedAt: new Date(),
+          },
+        });
       }
 
       roster[shiftIndex] = shift;
@@ -395,8 +449,16 @@ export async function PATCH(req: NextRequest) {
           entityId: shiftId,
           metadataJson: JSON.stringify({
             status: shift.status,
-            closingPaise,
-            cashDifferencePaise,
+            ...(closingPaise !== undefined
+              ? {
+                  closingPaise: shift.closingPaise,
+                  cashSalesPaise: shift.cashSalesPaise,
+                  cardSalesPaise: shift.cardSalesPaise,
+                  upiSalesPaise: shift.upiSalesPaise,
+                  expectedCashPaise: shift.expectedCashPaise,
+                  cashDifferencePaise: shift.cashDifferencePaise,
+                }
+              : {}),
             employeeName: shift.employeeName,
           }),
         },

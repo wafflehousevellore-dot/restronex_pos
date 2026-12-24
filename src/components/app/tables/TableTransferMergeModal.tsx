@@ -140,7 +140,7 @@ export function TableTransferMergeModal({
             <div className="text-right">
               <span className="text-[11px] font-semibold text-muted-foreground uppercase">Current Bill</span>
               <div className="text-sm font-black text-foreground">
-                {formatINR(sourceTable.orderTotalPaise || sourceTable.activeOrder?.totalAmountPaise || 0)}
+                {formatINR(sourceTable.orderTotalPaise || sourceTable.activeOrder?.totalPaise || 0)}
               </div>
             </div>
           </div>

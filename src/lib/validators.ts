@@ -71,6 +71,8 @@ export const orderCreateSchema = z.object({
   discountReason: z.string().optional(),
   couponCode: z.string().trim().min(1).max(40).optional(),
   loyaltyPointsRedeemed: z.number().int().min(0).optional().default(0),
+  /** The total the till showed; the bill is refused if the server works out another one */
+  expectedTotalPaise: z.number().int().min(0).optional(),
   idempotencyKey: z.string().optional(),
   customerId: z.string().optional(),
   paymentMethod: z.enum(["CASH", "UPI", "CARD", "SPLIT", "RAZORPAY_ONLINE"]).optional().default("CASH"),

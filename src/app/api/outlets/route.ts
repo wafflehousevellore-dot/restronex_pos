@@ -437,7 +437,7 @@ export async function DELETE(req: NextRequest) {
       const outlet = await tx.outlet.findUnique({
         where: { id: outletId },
         include: {
-          orders: { where: { status: { in: ["OPEN", "PLACED", "PREPARING", "READY"] } } },
+          orders: { where: { status: { in: ["OPEN", "PLACED", "ACCEPTED", "IN_PROGRESS", "PREPARING", "READY"] } } },
         },
       });
       if (!outlet) return { status: 404 as const, error: "Outlet not found", outlet: null };

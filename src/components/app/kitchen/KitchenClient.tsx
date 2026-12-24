@@ -110,7 +110,9 @@ export function KitchenClient({
       // A late reply for an outlet or station that is no longer selected
       if (view !== currentViewRef.current) return;
       // Separate active vs completed
-      const active = data.filter((t) => t.status !== "COMPLETED");
+      const cancelled = (t: KitchenTicketRecord) =>
+        t.status === "CANCELLED" || ["CANCELLED", "REJECTED"].includes(t.order?.status ?? "");
+      const active = data.filter((t) => t.status !== "COMPLETED" && !cancelled(t));
       const completed = data.filter((t) => t.status === "COMPLETED");
       setTickets(active);
       setCompletedTickets(completed);

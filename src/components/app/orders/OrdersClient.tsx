@@ -24,7 +24,7 @@ import { countHeldOrders } from "@/lib/held-orders";
 import { PhoneChips, PhoneHeader, PhoneSelect, phoneIconButton } from "@/components/app/phone/PhoneUI";
 import { PhoneOrderList } from "@/components/app/phone/PhoneOrderList";
 
-const RUNNING_STATUSES = ["OPEN", "PLACED", "PENDING", "ACCEPTED", "PREPARING"];
+const RUNNING_STATUSES = ["OPEN", "PLACED", "PENDING", "ACCEPTED", "IN_PROGRESS", "PREPARING"];
 
 interface OrdersClientProps {
   /** Restaurant this page was rendered for; null shows no held bills */
@@ -43,6 +43,7 @@ export function OrdersClient({
   const [outlets, setOutlets] = useState<Array<{ id: string; name: string }>>(initialOutlets);
   const [isLoading, setIsLoading] = useState(initialOrders.length === 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // Tab & Filters State
   const [activeTab, setActiveTab] = useState("ALL");
@@ -136,9 +137,11 @@ export function OrdersClient({
       params.set("limit", "150");
 
       const res = await apiFetch(`/api/orders?${params.toString()}`);
-      if (res.ok) {
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      {
         const data = await res.json();
         if (load === latestLoad.current && Array.isArray(data)) {
+          setLoadFailed(false);
           setOrders(data);
           // If details drawer is open, keep selected order synchronized without refetching on click
           setSelectedOrder((prev) => {
@@ -149,6 +152,7 @@ export function OrdersClient({
       }
     } catch (err) {
       console.warn("[OrdersClient] Error fetching orders:", err);
+      if (load === latestLoad.current) setLoadFailed(true);
     } finally {
       if (load === latestLoad.current) {
         setIsLoading(false);
@@ -258,7 +262,7 @@ export function OrdersClient({
         newCount++;
       } else if (st === "ACCEPTED") {
         accepted++;
-      } else if (st === "PREPARING") {
+      } else if (st === "PREPARING" || st === "IN_PROGRESS") {
         preparing++;
       } else if (st === "READY" || st === "SERVED") {
         ready++;
@@ -298,7 +302,7 @@ export function OrdersClient({
       return orders.filter((o) => o.status === "ACCEPTED");
     }
     if (activeTab === "PREPARING") {
-      return orders.filter((o) => o.status === "PREPARING");
+      return orders.filter((o) => o.status === "PREPARING" || o.status === "IN_PROGRESS");
     }
     if (activeTab === "READY") {
       return orders.filter((o) => o.status === "READY" || o.status === "SERVED");
@@ -646,6 +650,22 @@ export function OrdersClient({
         totalFilteredCount={filteredOrders.length}
       />
       </div>
+
+      {loadFailed && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-foreground"
+        >
+          <span>The latest orders could not be loaded. This list may be out of date.</span>
+          <button
+            type="button"
+            onClick={() => loadOrders(false)}
+            className="shrink-0 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-bold hover:bg-surface-hover"
+          >
+            Try again
+          </button>
+        </div>
+      )}
 
       {/* 5. Main Order Table (Section 4) */}
       <div className="max-md:hidden">

@@ -39,7 +39,8 @@ export function TableOrderDrawer({
 
   const order = table.activeOrder;
   const items = order?.items || [];
-  const totalAmountPaise = table.orderTotalPaise || order?.totalAmountPaise || 0;
+  const totalAmountPaise = order?.totalPaise ?? table.orderTotalPaise ?? 0;
+  const canRelease = Boolean(order) || !["AVAILABLE", "RESERVED"].includes(table.status);
   
   // Elapsed time calculation
   const getElapsedMinutes = (dateStr?: string | Date) => {
@@ -174,7 +175,7 @@ export function TableOrderDrawer({
 
                         <div className="text-right">
                           <span className="text-xs font-bold text-foreground">
-                            {formatINR(item.pricePaise * item.quantity)}
+                            {formatINR(item.totalPaise)}
                           </span>
                         </div>
                       </div>
@@ -187,10 +188,20 @@ export function TableOrderDrawer({
               <div className="bg-surface-secondary rounded-2xl p-3.5 space-y-2 border border-border">
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>Subtotal</span>
-                  <span>{formatINR(totalAmountPaise)}</span>
+                  <span>{formatINR(order.subtotalPaise)}</span>
+                </div>
+                {order.discountPaise > 0 && (
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>Discount</span>
+                    <span>-{formatINR(order.discountPaise)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>GST</span>
+                  <span>{formatINR(order.taxPaise)}</span>
                 </div>
                 <div className="border-t border-border pt-2 flex justify-between items-baseline">
-                  <span className="text-xs font-black uppercase text-foreground">Total Due</span>
+                  <span className="text-xs font-black uppercase text-foreground">{order.isPaid ? "Paid" : "Total Due"}</span>
                   <span className="text-lg font-black text-foreground">{formatINR(totalAmountPaise)}</span>
                 </div>
               </div>
@@ -198,7 +209,7 @@ export function TableOrderDrawer({
           ) : (
             <div className="text-center py-12 space-y-3">
               <Utensils className="h-10 w-10 text-muted-foreground opacity-30 mx-auto" />
-              <div className="text-sm font-bold text-foreground">Table is Currently Available</div>
+              <div className="text-sm font-bold text-foreground">{canRelease ? "No Unpaid Order" : "Table is Currently Available"}</div>
               <p className="text-xs text-muted-foreground max-w-xs mx-auto">
                 No active running order on Table {table.number}. Click below to take an order in the POS terminal.
               </p>
@@ -282,7 +293,7 @@ export function TableOrderDrawer({
               )}
 
               {/* Release Table button */}
-              {order && (
+              {canRelease && (
                 <button
                   type="button"
                   onClick={() => setConfirmClear(true)}

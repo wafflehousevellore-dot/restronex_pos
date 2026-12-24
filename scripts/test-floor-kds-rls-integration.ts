@@ -692,12 +692,27 @@ async function main() {
         const prep = await kdsRoute.PATCH(mk("/api/kds", "PATCH", { ticketId: "kt_a1", status: "PREPARING" }));
         assert.equal(prep.status, 200);
         const [ordAfterPrep] = await rows(`SELECT "status", "kotStatus" FROM "Order" WHERE "id" = 'ord_a1'`);
-        assert.deepEqual([ordAfterPrep.status, ordAfterPrep.kotStatus], ["IN_PROGRESS", "PREPARING"]);
+        assert.deepEqual([ordAfterPrep.status, ordAfterPrep.kotStatus], ["PREPARING", "PREPARING"]);
         const reprint = await kdsRoute.PATCH(mk("/api/kds", "PATCH", { ticketId: "kt_a1", action: "REPRINT_KOT" }));
         assert.equal(reprint.status, 200);
         const [pj] = await rows(`SELECT COUNT(*)::int AS c FROM "PrintJob" WHERE "orderId" = 'ord_a1' AND "outletId" = 'outlet_a1'`);
         assert.equal(pj.c, 1, "Reprint job created in ticket outlet");
         pass("Invalid KDS transitions rejected (409); ACK/PREPARING/REPRINT valid and order synced");
+
+        // 15b. The kitchen never settles a bill, and never brings a cancelled order back
+        const kitchen = async (status: string) =>
+          (await kdsRoute.PATCH(mk("/api/kds", "PATCH", { ticketId: "kt_a1", status }))).status;
+        const orderNow = async () => (await rows(`SELECT "status", "isPaid" FROM "Order" WHERE "id" = 'ord_a1'`))[0];
+        assert.deepEqual([await kitchen("READY"), await kitchen("COMPLETED")], [200, 200]);
+        assert.deepEqual(await orderNow(), { status: "SERVED", isPaid: false }, "Unpaid order stays open after the bump");
+        await adminPool.query(`UPDATE "Order" SET "status" = 'BILLED', "isPaid" = true WHERE "id" = 'ord_a1'`);
+        assert.deepEqual([await kitchen("PREPARING"), (await orderNow()).status], [200, "BILLED"], "Cooking keeps a paid bill closed");
+        assert.deepEqual([await kitchen("READY"), await kitchen("COMPLETED"), (await orderNow()).status], [200, 200, "BILLED"]);
+        await adminPool.query(`UPDATE "Order" SET "status" = 'CANCELLED' WHERE "id" = 'ord_a1'`);
+        assert.deepEqual([await kitchen("PREPARING"), (await orderNow()).status], [409, "CANCELLED"], "Cancelled order stays cancelled");
+        await adminPool.query(`UPDATE "Order" SET "status" = 'PREPARING', "isPaid" = false WHERE "id" = 'ord_a1'`);
+        await adminPool.query(`UPDATE "KitchenTicket" SET "status" = 'PREPARING' WHERE "id" = 'kt_a1'`);
+        pass("Kitchen bump leaves unpaid orders open, paid bills closed and cancelled orders cancelled");
 
         // 16. Suspended memberships fail closed
         setClerk("clk_susp_a", "org_a");

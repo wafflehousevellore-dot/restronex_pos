@@ -98,12 +98,13 @@ export async function GET(req: NextRequest) {
     });
 
     // Full customer list query within single transaction-scoped RLS block
-    const { customers, totalCustomersCount, consents, metaMap, offersConfig, latestOrders } = await withRlsTransaction(
+    const { customers, totalCustomersCount, totals, consents, metaMap, offersConfig, latestOrders } = await withRlsTransaction(
       rlsContext,
       async (tx) => {
+        const where = { tenantId };
         const [custRows, custCount] = await Promise.all([
           tx.customer.findMany({
-            where: { tenantId },
+            where,
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             skip: isExport ? 0 : skip,
             take: isExport ? 1000 : limit,
@@ -111,8 +112,23 @@ export async function GET(req: NextRequest) {
               loyaltyTxns: { orderBy: { createdAt: "desc" }, take: 3 },
             },
           }),
-          tx.customer.count({ where: { tenantId } }),
+          tx.customer.count({ where }),
         ]);
+        // The cards describe every customer, not only this page
+        const [spend, loyalty, repeatCount, optInCount] = isExport
+          ? [null, null, 0, 0]
+          : await Promise.all([
+              tx.customer.aggregate({ where, _sum: { totalSpentPaise: true, visitCount: true } }),
+              tx.customer.aggregate({
+                where: { ...where, loyaltyPoints: { gt: 0 } },
+                _count: { id: true },
+                _sum: { loyaltyPoints: true },
+              }),
+              tx.customer.count({ where: { ...where, visitCount: { gt: 1 } } }),
+              tx.customer.count({
+                where: { ...where, consents: { some: { channel: "WHATSAPP", marketingOptIn: true } } },
+              }),
+            ]);
         const phones = custRows.map((c) => c.phone).filter(Boolean);
         const custIds = custRows.map((c) => c.id);
         const consentRows = phones.length
@@ -137,6 +153,7 @@ export async function GET(req: NextRequest) {
         return {
           customers: custRows,
           totalCustomersCount: custCount,
+          totals: { spend, loyalty, repeatCount, optInCount },
           consents: consentRows,
           metaMap: custMetaMap,
           offersConfig: offers,
@@ -261,15 +278,15 @@ export async function GET(req: NextRequest) {
     }
 
     // High-level aggregates
-    const totalCustomers = customers.length;
-    const activeLoyaltyMembers = customers.filter((c) => c.loyaltyPoints > 0).length;
-    const totalPointsInCirculation = customers.reduce((sum, c) => sum + Math.max(0, c.loyaltyPoints), 0);
-    const totalRevenuePaise = customers.reduce((sum, c) => sum + (c.totalSpentPaise || 0), 0);
-    const totalVisits = customers.reduce((sum, c) => sum + (c.visitCount || 0), 0);
+    const totalCustomers = totalCustomersCount;
+    const activeLoyaltyMembers = totals.loyalty?._count.id || 0;
+    const totalPointsInCirculation = totals.loyalty?._sum.loyaltyPoints || 0;
+    const totalRevenuePaise = totals.spend?._sum.totalSpentPaise || 0;
+    const totalVisits = totals.spend?._sum.visitCount || 0;
     const averageOrderValuePaise = totalVisits > 0 ? Math.round(totalRevenuePaise / totalVisits) : 0;
-    const repeatCustomersCount = customers.filter((c) => c.visitCount > 1).length;
+    const repeatCustomersCount = totals.repeatCount;
     const repeatCustomerRate = totalCustomers > 0 ? Math.round((repeatCustomersCount / totalCustomers) * 100) : 0;
-    const marketingOptInCount = enriched.filter((c) => c.marketingOptIn).length;
+    const marketingOptInCount = totals.optInCount;
     const marketingOptInRate = totalCustomers > 0 ? Math.round((marketingOptInCount / totalCustomers) * 100) : 0;
 
     return NextResponse.json(

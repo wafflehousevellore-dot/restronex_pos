@@ -5,13 +5,29 @@ import { apiFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { taxIdError } from "@/lib/tax-ids";
 
-/** Shows the GST rate bills are charged at, and lets the owner or a manager correct it. */
+type Notice = { ok: boolean; text: string } | null;
+
+function NoticeText({ msg }: { msg: Notice }) {
+  if (!msg) return null;
+  return (
+    <p role="status" className={msg.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>
+      {msg.text}
+    </p>
+  );
+}
+
+/** Shows the GST rate and the tax numbers used on bills, and lets the owner or a manager correct them. */
 export function GstRateCard() {
   const [current, setCurrent] = useState<number | null>(null);
   const [rate, setRate] = useState("");
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<Notice>(null);
+  const [gstin, setGstin] = useState("");
+  const [fssai, setFssai] = useState("");
+  const [savedIds, setSavedIds] = useState({ gstin: "", fssai: "" });
+  const [idsMsg, setIdsMsg] = useState<Notice>(null);
 
   useEffect(() => {
     apiFetch("/api/tax")
@@ -20,6 +36,10 @@ export function GstRateCard() {
         if (!data) return;
         setCurrent(data.totalRateBps / 100);
         setRate(String(data.totalRateBps / 100));
+        const ids = { gstin: data.policy?.gstNumber || "", fssai: data.fssaiNumber || "" };
+        setSavedIds(ids);
+        setGstin(ids.gstin);
+        setFssai(ids.fssai);
       })
       .catch(() => {});
   }, []);
@@ -48,6 +68,34 @@ export function GstRateCard() {
     }
   }
 
+  async function saveIds(e: React.FormEvent) {
+    e.preventDefault();
+    const ids = { gstin: gstin.replace(/\s/g, "").toUpperCase(), fssai: fssai.replace(/\s/g, "") };
+    const problem = taxIdError(ids.gstin, ids.fssai);
+    if (problem) return setIdsMsg({ ok: false, text: problem });
+    setSaving(true);
+    setIdsMsg(null);
+    try {
+      const res = await apiFetch("/api/tax", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gstNumber: ids.gstin, fssaiNumber: ids.fssai }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return setIdsMsg({ ok: false, text: data.error || "The numbers could not be saved." });
+      setSavedIds(ids);
+      setGstin(ids.gstin);
+      setFssai(ids.fssai);
+      setIdsMsg({ ok: true, text: "Saved. Reload POS on every device that has it open." });
+    } catch {
+      setIdsMsg({ ok: false, text: "Network error. The numbers may not be saved." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const savedProblem = taxIdError(savedIds.gstin, savedIds.fssai);
+
   return (
     <Card className="bg-surface border-border shadow-xs">
       <CardHeader>
@@ -66,11 +114,25 @@ export function GstRateCard() {
             {saving ? "Saving..." : "Save rate"}
           </Button>
         </form>
-        {msg && (
-          <p role="status" className={msg.ok ? "font-semibold text-primary" : "font-semibold text-destructive"}>
-            {msg.text}
-          </p>
-        )}
+        <NoticeText msg={msg} />
+        <form onSubmit={saveIds} className="space-y-3 border-t border-border pt-4">
+          <p>These numbers are printed on every bill. Leave a box empty to leave that line off.</p>
+          {savedProblem && !idsMsg && <NoticeText msg={{ ok: false, text: `Bills print a wrong number now. ${savedProblem}` }} />}
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <Label htmlFor="gstin">GST number (GSTIN)</Label>
+              <Input id="gstin" autoComplete="off" autoCapitalize="characters" maxLength={20} value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} className="mt-1 h-11 w-56" />
+            </div>
+            <div>
+              <Label htmlFor="fssai">FSSAI licence number</Label>
+              <Input id="fssai" autoComplete="off" inputMode="numeric" maxLength={20} value={fssai} onChange={(e) => setFssai(e.target.value)} className="mt-1 h-11 w-48" />
+            </div>
+            <Button type="submit" className="h-11" disabled={saving || (gstin === savedIds.gstin && fssai === savedIds.fssai)}>
+              {saving ? "Saving..." : "Save numbers"}
+            </Button>
+          </div>
+          <NoticeText msg={idsMsg} />
+        </form>
       </CardContent>
     </Card>
   );

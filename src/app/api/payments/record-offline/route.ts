@@ -93,8 +93,8 @@ export async function POST(req: NextRequest) {
       }
 
       const alreadyPaid = freshOrder.payments
-        .filter((p) => p.status === "COMPLETED")
-        .reduce((sum, p) => sum + p.amountPaise, 0);
+        .filter((p) => p.status === "COMPLETED" || p.status === "PARTIALLY_REFUNDED")
+        .reduce((sum, p) => sum + p.amountPaise - (p.refundedPaise ?? 0), 0);
 
       if (freshOrder.isPaid || alreadyPaid >= freshOrder.totalPaise) {
         return {

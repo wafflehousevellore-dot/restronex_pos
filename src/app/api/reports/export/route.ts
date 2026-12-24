@@ -89,6 +89,7 @@ export async function GET(req: NextRequest) {
     const rangePreset = (req.nextUrl.searchParams.get("rangePreset") || "LAST_30_DAYS") as DateRangePreset;
     const startDate = req.nextUrl.searchParams.get("startDate") || undefined;
     const endDate = req.nextUrl.searchParams.get("endDate") || undefined;
+    const orderType = req.nextUrl.searchParams.get("orderType") || "ALL";
 
     const { tenant, report, stockItems } = await withRlsTransaction(rlsContext, async (tx) => {
       const tenant = await tx.tenant.findUnique({
@@ -103,6 +104,7 @@ export async function GET(req: NextRequest) {
           rangePreset,
           startDate,
           endDate,
+          orderType,
         },
         { tx, rlsContext }
       );

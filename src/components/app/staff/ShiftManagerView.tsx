@@ -44,6 +44,12 @@ export function ShiftManagerView({
   const [actualCountedCash, setActualCountedCash] = useState("");
   const [reconciliationNotes, setReconciliationNotes] = useState("");
   const [submittingReconcile, setSubmittingReconcile] = useState(false);
+  const [figuresError, setFiguresError] = useState(false);
+  const expectedCashPaise = reconcilingShift?.expectedCashPaise;
+  const cashDifferencePaise =
+    expectedCashPaise !== undefined && actualCountedCash
+      ? Math.round(parseFloat(actualCountedCash) * 100) - expectedCashPaise
+      : null;
 
   // Filter shifts
   const filteredShifts = shifts.filter((s) => {
@@ -88,19 +94,46 @@ export function ShiftManagerView({
     }
   }
 
+  async function handleEndShift(shift: StaffShiftItem) {
+    if (!confirm(`End the shift of ${shift.employeeName}?`)) return;
+
+    try {
+      const res = await fetch("/api/staff/shifts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shiftId: shift.id, status: "COMPLETED" }),
+      });
+      if (res.ok) onRefresh();
+      else alert("Failed to end shift");
+    } catch {
+      alert("Failed to end shift");
+    }
+  }
+
+  // The register's takings are read fresh from the server each time the dialog opens
+  async function openReconcile(shift: StaffShiftItem) {
+    setFiguresError(false);
+    setActualCountedCash("");
+    setReconciliationNotes("");
+    setReconcilingShift({ ...shift, expectedCashPaise: undefined });
+    try {
+      const params = new URLSearchParams({ outletId: shift.outletId, date: shift.scheduledDate });
+      const res = await fetch(`/api/staff/shifts?${params.toString()}`);
+      const j = res.ok ? await res.json() : null;
+      const fresh = j?.shifts?.find((s: StaffShiftItem) => s.id === shift.id);
+      if (fresh?.expectedCashPaise === undefined) throw new Error("No register figures");
+      setReconcilingShift((current) => (current?.id === shift.id ? fresh : current));
+    } catch {
+      setFiguresError(true);
+    }
+  }
+
   async function handleCloseRegisterSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!reconcilingShift) return;
+    if (!reconcilingShift || expectedCashPaise === undefined) return;
 
     const countedRupees = parseFloat(actualCountedCash || "0");
     const countedPaise = Math.round(countedRupees * 100);
-
-    // Simulated sales calculation if not preset
-    const cashSalesPaise = reconcilingShift.cashSalesPaise || 1245000; // ₹12,450
-    const cardSalesPaise = reconcilingShift.cardSalesPaise || 890000;  // ₹8,900
-    const upiSalesPaise = reconcilingShift.upiSalesPaise || 2150000;   // ₹21,500
-    const expectedCashPaise = (reconcilingShift.openingPaise || 0) + cashSalesPaise;
-    const cashDifferencePaise = countedPaise - expectedCashPaise;
 
     setSubmittingReconcile(true);
 
@@ -111,11 +144,6 @@ export function ShiftManagerView({
         body: JSON.stringify({
           shiftId: reconcilingShift.id,
           closingPaise: countedPaise,
-          cashSalesPaise,
-          cardSalesPaise,
-          upiSalesPaise,
-          expectedCashPaise,
-          cashDifferencePaise,
           reconciliationNotes: reconciliationNotes.trim() || undefined,
           status: "COMPLETED",
         }),
@@ -367,11 +395,11 @@ export function ShiftManagerView({
                               </button>
 
                               <button
-                                onClick={() => setReconcilingShift(shift)}
+                                onClick={() => (shift.cashierShiftId ? openReconcile(shift) : handleEndShift(shift))}
                                 className="flex items-center gap-1 rounded bg-warning px-2 py-1 text-[11px] font-bold text-warning-foreground hover:bg-warning/85 shadow-xs"
                               >
                                 <CheckCircle2 className="h-3 w-3" />
-                                <span>Close & Reconcile</span>
+                                <span>{shift.cashierShiftId ? "Close & Reconcile" : "End Shift"}</span>
                               </button>
                             </>
                           )}
@@ -422,6 +450,31 @@ export function ShiftManagerView({
                     <span className="font-semibold text-foreground">{reconcilingShift.outletName}</span>
                   </div>
                 </div>
+                {expectedCashPaise !== undefined ? (
+                  <div className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-[11px]">
+                    {(
+                      [
+                        ["Cash Sales", reconcilingShift.cashSalesPaise],
+                        ["Card Sales", reconcilingShift.cardSalesPaise],
+                        ["UPI Sales", reconcilingShift.upiSalesPaise],
+                        ["Expected Cash", expectedCashPaise],
+                      ] as const
+                    ).map(([label, paise]) => (
+                      <div key={label}>
+                        <span className="text-muted-foreground">{label}:</span>{" "}
+                        <span className="font-mono font-bold text-foreground">
+                          ₹{((paise || 0) / 100).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={`text-[11px] ${figuresError ? "text-destructive" : "text-muted-foreground"}`}>
+                    {figuresError
+                      ? "The register's sales could not be loaded. Close this window and try again."
+                      : "Loading the register's sales..."}
+                  </div>
+                )}
               </div>
 
               {/* Counted Cash Input */}
@@ -431,7 +484,8 @@ export function ShiftManagerView({
                 </label>
                 <input
                   type="number"
-                  step="1"
+                  step="0.01"
+                  min="0"
                   required
                   placeholder="e.g. 17450"
                   value={actualCountedCash}
@@ -444,14 +498,16 @@ export function ShiftManagerView({
               </div>
 
               {/* Variance Live Feedback */}
-              {actualCountedCash && (
+              {cashDifferencePaise !== null && (
                 <div className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-[11px] text-warning space-y-1">
                   <div className="font-bold flex items-center gap-1">
                     <AlertTriangle className="h-3.5 w-3.5 text-warning" />
                     Register Settlement Calculation
                   </div>
                   <div className="font-mono">
-                    Expected in Register: ₹{(((reconcilingShift.openingPaise || 0) + 1245000) / 100).toLocaleString("en-IN")}
+                    {cashDifferencePaise === 0
+                      ? "Count matches the expected cash"
+                      : `${cashDifferencePaise > 0 ? "Overage: +" : "Shortage: "}₹${Math.abs(cashDifferencePaise / 100).toLocaleString("en-IN")}`}
                   </div>
                   <div className="text-[11px] text-warning">
                     Calculated variance will be stamped in permanent audit records.
@@ -475,7 +531,7 @@ export function ShiftManagerView({
               <div className="flex gap-2 pt-2">
                 <button
                   type="submit"
-                  disabled={submittingReconcile}
+                  disabled={submittingReconcile || expectedCashPaise === undefined}
                   className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-xs font-bold text-primary-foreground shadow-xs hover:bg-primary-hover disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />

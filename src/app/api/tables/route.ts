@@ -15,7 +15,23 @@ import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams }
 import { appCache, getOrSetCache } from "@/lib/cache";
 import crypto from "crypto";
 
-const ACTIVE_ORDER_STATUSES = ["OPEN", "PLACED", "PREPARING", "READY", "SERVED", "BILLED"];
+// IN_PROGRESS: older kitchen updates saved this instead of PREPARING
+const ACTIVE_ORDER_STATUSES = [
+  "OPEN",
+  "PLACED",
+  "ACCEPTED",
+  "IN_PROGRESS",
+  "PREPARING",
+  "READY",
+  "SERVED",
+  "BILL_REQUESTED",
+  "BILLED",
+];
+// A paid bill keeps the status BILLED, so it is no longer the table's open order
+const OPEN_ORDER = {
+  status: { in: ACTIVE_ORDER_STATUSES },
+  NOT: { status: "BILLED", isPaid: true },
+} satisfies Prisma.OrderWhereInput;
 const OCCUPIED_TABLE_STATUSES = ["OCCUPIED", "BILLING", "BILLED"];
 const ALLOWED_TABLE_STATUSES = ["AVAILABLE", "OCCUPIED", "RESERVED", "BILLING", "BILLED", "CLEANING"];
 
@@ -95,7 +111,7 @@ export async function GET(req: NextRequest) {
               outlet: { select: { id: true, name: true, slug: true } },
               tenant: { select: { id: true, name: true } },
               orders: {
-                where: { status: { in: ACTIVE_ORDER_STATUSES } },
+                where: OPEN_ORDER,
                 include: {
                   items: { include: { addons: true } },
                   payments: {
@@ -288,7 +304,7 @@ export async function PATCH(req: NextRequest) {
               tableId: table.id,
               tenantId,
               outletId: table.outletId,
-              status: { in: [...ACTIVE_ORDER_STATUSES] },
+              ...OPEN_ORDER,
             },
             data: { tableId: targetTable.id },
           });
@@ -326,7 +342,11 @@ export async function PATCH(req: NextRequest) {
 
           const targetUpdate = await tx.table.updateMany({
             where: { id: targetTable.id, tenantId, outletId: table.outletId, status: targetTable.status },
-            data: { status: "OCCUPIED", orderTotalPaise: combinedTotalPaise },
+            data: {
+              status: "OCCUPIED",
+              orderTotalPaise: combinedTotalPaise,
+              currentOrderId: targetTable.currentOrderId ?? table.currentOrderId,
+            },
           });
           if (targetUpdate.count !== 1) throw httpError(409, "Target table changed concurrently");
 
@@ -347,7 +367,7 @@ export async function PATCH(req: NextRequest) {
               tableId: table.id,
               tenantId,
               outletId: table.outletId,
-              status: { in: [...ACTIVE_ORDER_STATUSES] },
+              ...OPEN_ORDER,
             },
             data: { tableId: targetTable.id },
           });

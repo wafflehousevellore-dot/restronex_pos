@@ -1,3 +1,4 @@
+import { taxIdError } from "@/lib/tax-ids";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
@@ -241,6 +242,11 @@ export async function PATCH(req: NextRequest) {
       fssaiNumber,
     } = body;
 
+    const cleanGstin = gstNumber === undefined ? undefined : String(gstNumber ?? "").replace(/\s/g, "").toUpperCase() || null;
+    const cleanFssai = fssaiNumber === undefined ? undefined : String(fssaiNumber ?? "").replace(/\s/g, "") || null;
+    const idError = taxIdError(cleanGstin, cleanFssai);
+    if (idError) return NextResponse.json({ error: idError }, { status: 400 });
+
     const policy = await withRlsTransaction(rlsCtx, async (tx) => {
       const existingConfig = await tx.integrationConfig.findUnique({
         where: { tenantId_provider: { tenantId, provider: TAX_SETTINGS_PROVIDER } },
@@ -257,7 +263,7 @@ export async function PATCH(req: NextRequest) {
 
       if (pricingMode) nextPolicy.pricingMode = pricingMode;
       if (gstScheme) nextPolicy.gstScheme = gstScheme;
-      if (gstNumber !== undefined) nextPolicy.gstNumber = gstNumber?.trim() || null;
+      if (cleanGstin !== undefined) nextPolicy.gstNumber = cleanGstin;
       if (legalEntityName !== undefined) nextPolicy.legalEntityName = legalEntityName?.trim() || null;
       if (defaultSacCode) nextPolicy.defaultSacCode = defaultSacCode.trim();
       if (enableCgstSgstSplit !== undefined) nextPolicy.enableCgstSgstSplit = !!enableCgstSgstSplit;
@@ -279,18 +285,18 @@ export async function PATCH(req: NextRequest) {
         },
       });
 
-      if (gstNumber !== undefined || fssaiNumber !== undefined || serviceChargePct !== undefined) {
+      if (cleanGstin !== undefined || cleanFssai !== undefined || serviceChargePct !== undefined) {
         await tx.restaurantSetting.upsert({
           where: { tenantId },
           create: {
             tenantId,
-            gstNumber: gstNumber?.trim() || null,
-            fssaiNumber: fssaiNumber?.trim() || null,
+            gstNumber: cleanGstin ?? null,
+            fssaiNumber: cleanFssai ?? null,
             serviceChargePct: Number(serviceChargePct) || 0,
           },
           update: {
-            ...(gstNumber !== undefined ? { gstNumber: gstNumber?.trim() || null } : {}),
-            ...(fssaiNumber !== undefined ? { fssaiNumber: fssaiNumber?.trim() || null } : {}),
+            ...(cleanGstin !== undefined ? { gstNumber: cleanGstin } : {}),
+            ...(cleanFssai !== undefined ? { fssaiNumber: cleanFssai } : {}),
             ...(serviceChargePct !== undefined ? { serviceChargePct: Number(serviceChargePct) || 0 } : {}),
           },
         });

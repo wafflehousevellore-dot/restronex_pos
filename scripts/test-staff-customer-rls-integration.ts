@@ -568,6 +568,41 @@ async function main() {
         );
         assert.equal(crossShiftClose.status, 404, "Tenant B cannot close Tenant A shift");
 
+        // Closing a register counts recorded payments, whatever figures the browser sends
+        await adminPool.query(`
+          INSERT INTO "Order" ("id", "tenantId", "outletId", "orderNumber", "type", "serviceMode", "status", "totalPaise", "isPaid", "updatedAt") VALUES
+            ('ord_reg_1', 'tenant_a', 'outlet_a1', 'ORD-REG-1', 'TAKEAWAY', 'TAKEAWAY', 'BILLED', 45000, true, NOW()),
+            ('ord_reg_2', 'tenant_a', 'outlet_a1', 'ORD-REG-2', 'TAKEAWAY', 'TAKEAWAY', 'CANCELLED', 99000, true, NOW());
+          INSERT INTO "Payment" ("id", "orderId", "tenantId", "outletId", "method", "amountPaise", "refundedPaise", "status", "createdAt") VALUES
+            ('pay_reg_1', 'ord_reg_1', 'tenant_a', 'outlet_a1', 'CASH', 30000, 5000, 'PARTIALLY_REFUNDED', (NOW() AT TIME ZONE 'UTC') + INTERVAL '1 second'),
+            ('pay_reg_2', 'ord_reg_1', 'tenant_a', 'outlet_a1', 'UPI', 15000, 0, 'COMPLETED', (NOW() AT TIME ZONE 'UTC') + INTERVAL '1 second'),
+            ('pay_reg_3', 'ord_reg_2', 'tenant_a', 'outlet_a1', 'CASH', 99000, 0, 'COMPLETED', (NOW() AT TIME ZONE 'UTC') + INTERVAL '1 second');
+        `);
+        setClerk("clk_mgr_a1", "org_a");
+        const closeRegister = () =>
+          shiftsRoute.PATCH(
+            new NextRequest("http://localhost/api/staff/shifts", {
+              method: "PATCH",
+              body: JSON.stringify({
+                shiftId: openShiftJson.shift.id,
+                status: "COMPLETED",
+                closingPaise: 74000,
+                cashSalesPaise: 1245000,
+                expectedCashPaise: 1295000,
+              }),
+            })
+          );
+        const closed = await closeRegister();
+        assert.equal(closed.status, 200);
+        const { shift: closedShift } = await closed.json();
+        assert.deepEqual(
+          [closedShift.cashSalesPaise, closedShift.cardSalesPaise, closedShift.upiSalesPaise, closedShift.expectedCashPaise, closedShift.cashDifferencePaise],
+          [25000, 0, 15000, 75000, -1000],
+          "Register totals come from recorded payments"
+        );
+        assert.equal((await closeRegister()).status, 409, "A closed register cannot be closed again");
+        await adminPool.query(`DELETE FROM "Payment" WHERE "id" LIKE 'pay_reg_%'; DELETE FROM "Order" WHERE "id" LIKE 'ord_reg_%'`);
+
         setClerk("clk_owner_a", "org_a");
         const rolesPost = await rolesRoute.POST(
           new NextRequest("http://localhost/api/staff/roles", {

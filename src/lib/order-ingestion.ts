@@ -678,6 +678,13 @@ export async function updateKitchenTicketStatus(
   if (existing.order.tenantId !== tenantId || existing.order.outletId !== outletId) {
     return { ok: false, httpStatus: 403, error: "Kitchen ticket order does not belong to this outlet" };
   }
+  // Payments and cancellations lock the order too, so none of them can cross this change
+  await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${existing.orderId} FOR UPDATE`;
+  const order = await tx.order.findFirst({ where: { id: existing.orderId, tenantId, outletId } });
+  if (!order) return { ok: false, httpStatus: 404, error: "Kitchen ticket order not found" };
+  if (["CANCELLED", "REJECTED"].includes(order.status)) {
+    return { ok: false, httpStatus: 409, error: `Order ${order.orderNumber} was cancelled` };
+  }
   const allowed = KITCHEN_TICKET_TRANSITIONS[existing.status] ?? [];
   if (!allowed.includes(status as KitchenTicketStatus)) {
     return { ok: false, httpStatus: 409, error: `Invalid kitchen ticket transition ${existing.status} -> ${status}` };
@@ -694,23 +701,26 @@ export async function updateKitchenTicketStatus(
   });
   if (updated.count !== 1) return { ok: false, httpStatus: 409, error: "Kitchen ticket changed concurrently" };
 
-  let orderStatus = existing.order.status;
-  let kotStatus = existing.order.kotStatus;
-  let aggregatorStatus = existing.order.aggregatorStatus;
+  // The kitchen never settles a bill: an unpaid order stays open until its payment is taken,
+  // and a paid bill stays closed while its food is cooked.
+  const billClosed = order.isPaid && ["BILLED", "PAID", "CLOSED", "COMPLETED"].includes(order.status);
+  let orderStatus = order.status;
+  let kotStatus = order.kotStatus;
+  let aggregatorStatus = order.aggregatorStatus;
 
   if (status === "ACCEPTED") {
     kotStatus = "ACCEPTED";
     aggregatorStatus = "CONFIRMED";
   } else if (status === "PREPARING") {
     kotStatus = "PREPARING";
-    orderStatus = "IN_PROGRESS";
+    if (!billClosed) orderStatus = "PREPARING";
     aggregatorStatus = "PREPARING";
   } else if (status === "READY") {
     kotStatus = "READY";
     aggregatorStatus = "READY_FOR_PICKUP";
   } else if (status === "COMPLETED") {
     kotStatus = "SERVED";
-    orderStatus = "BILLED";
+    if (!billClosed) orderStatus = order.isPaid || order.aggregatorOrderId ? "BILLED" : "SERVED";
     aggregatorStatus = "DELIVERED";
   }
 

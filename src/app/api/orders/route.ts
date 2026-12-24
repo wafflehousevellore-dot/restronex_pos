@@ -446,6 +446,13 @@ export async function POST(req: NextRequest) {
             taxRateBps: taxRates.totalBps,
             serviceChargeBps: 0,
           });
+          // The cashier collected the amount on the till, so a bill with another total is never saved
+          if (d.expectedTotalPaise !== undefined && d.expectedTotalPaise !== totals.total) {
+            throw httpError(
+              409,
+              `Prices or GST have changed. This bill is now ₹${(totals.total / 100).toFixed(2)}, not ₹${(d.expectedTotalPaise / 100).toFixed(2)}. Nothing was saved. Hold the bill, reload this page and resume it to get the new prices.`
+            );
+          }
           const taxBreakdown = calcTaxBreakdown(totals.afterDiscount, taxRates);
           const effectiveDiscountPaise = Math.min(Math.max(0, d.discountPaise || 0), totals.subtotal);
 
@@ -929,6 +936,8 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   PLACED: ["ACCEPTED", "PREPARING", "CANCELLED"],
   ACCEPTED: ["PREPARING", "READY", "CANCELLED"],
   PREPARING: ["READY", "CANCELLED"],
+  // Older kitchen updates saved this instead of PREPARING
+  IN_PROGRESS: ["PREPARING", "READY", "CANCELLED"],
   READY: ["SERVED", "BILLED", "PAID", "CLOSED", "COMPLETED", "CANCELLED"],
   SERVED: ["BILL_REQUESTED", "BILLED", "PAID", "CLOSED", "COMPLETED", "CANCELLED"],
   BILL_REQUESTED: ["BILLED", "PAID", "CLOSED", "COMPLETED", "CANCELLED"],
@@ -1074,18 +1083,27 @@ async function applyOrderStatusTransition(params: {
           data: { status: "CANCELLED", lastError: "Order cancelled before delivery" },
         });
 
+        await tx.kitchenTicket.updateMany({
+          where: { orderId: order.id, tenantId: order.tenantId, outletId: order.outletId, status: { not: "COMPLETED" } },
+          data: { status: "CANCELLED" },
+        });
+
         if (order.tableId) {
-          await tx.table.updateMany({
-            where: { id: order.tableId, tenantId: order.tenantId, outletId: order.outletId },
-            data: { status: "AVAILABLE", currentOrderId: null, orderTotalPaise: 0 },
+          await releaseTableAfterPayment(tx, {
+            tableId: order.tableId,
+            tenantId: order.tenantId,
+            outletId: order.outletId,
+            paidOrderId: order.id,
           });
         }
       }
 
       if ((nextStatus === "CLOSED" || nextStatus === "COMPLETED") && order.tableId) {
-        await tx.table.updateMany({
-          where: { id: order.tableId, tenantId: order.tenantId, outletId: order.outletId },
-          data: { status: "AVAILABLE", currentOrderId: null, orderTotalPaise: 0 },
+        await releaseTableAfterPayment(tx, {
+          tableId: order.tableId,
+          tenantId: order.tenantId,
+          outletId: order.outletId,
+          paidOrderId: order.id,
         });
       }
 
