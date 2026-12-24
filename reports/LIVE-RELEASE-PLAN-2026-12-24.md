@@ -14,11 +14,15 @@ Checked signed out: health and database fine; 13 private addresses refuse (401);
 
 > **Update, 24 December, about 10:00 IST.** The version to release is now `5d25356`: `756d493` plus the speed fixes below.
 
-## Next live update: `03f852e` (ready, NOT released, needs the owner's yes)
+## Second live update: `03f852e`, released 24 December, 10:57 IST
+
+With the owner's approval, `03f852e` is live as `dpl_FFsYaMDhNGY7mTSfkWyzpLN5tHQj` (Dublin) and the database rule is applied to live. The live rules match Staging exactly (315 rules, 79 protected tables). For all 6 active owners the new check returns exactly their own orders and no other restaurant's outlets. Signed-out checks pass: health, 12 private addresses refuse (401), 8 private pages ask for sign-in.
+
+**Not checked:** signed-in use, a sale and page speed on live. No live bill since 20 December.
 
 Two independent parts:
 
-1. **App `03f852e`.** Tables and Inventory load the right outlet first time; sales with a phone number no longer wait for the PDF; lighter order list; `/dashboard/*` and the payment test page need sign-in; staff "Sign up" link hidden; offline text fixed. Folder `release-live-03f852e/` (Dublin, not linked to live).
+1. **App `03f852e`.** Tables and Inventory load the right outlet first time; sales with a phone number no longer wait for the PDF; lighter order list; `/dashboard/*` and the payment test page need sign-in; staff "Sign up" link hidden; offline text fixed. Folder `release-live-03f852e/` (Dublin).
 2. **Database rule `20261224000001_rls_fast_path.sql`.** The access check ran for every row; now once per query. The original rules are kept in full behind it. No data or tables change.
 
 | Check | Result |
