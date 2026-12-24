@@ -162,3 +162,13 @@ Replaces `7dfeb00` as the version proposed for live. No database, environment or
 - Staging sale ORD-20261224-HPHXLE ₹116.82 CASH paid; no error logs.
 - Android `android-build-1.2.3/out/RestroNex-Mobile-1.2.3.apk` (versionCode 6, same signing key as 1.2.2, SHA-256 `1e9260eec469d857c7fd81d395b1d3b101636075d70a4dbbddc684a3a7e2b583`): updates 1.2.2 on the emulator and opens. NOT tested: signed-in screens, a real phone, printing. Not published.
 - Still open: unpaid orders count in sales; report breakdowns stop at 5,000 orders; the global `* { border-color }` rule in globals.css cancels coloured borders site-wide (forced on the POS card only).
+
+## LIVE 24 Dec 19:10 IST: `5a3e8a2`
+
+Owner approved ("Yes, go live"). `dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR` (dub1), folder `release-live-5a3e8a2`. No database, package or settings change.
+
+- Before the switch: 8 paths gave the same status as live, health OK, live sign-in key.
+- After: www and the bare domain both point at it; 9 paths correct; health OK; no warning/error logs in the first minutes (little traffic).
+- NOT checked: signed-in pages and a sale on live (Chrome extension was not connected).
+- Rollback: `vercel promote dpl_FFsYaMDhNGY7mTSfkWyzpLN5tHQj --yes` (`03f852e`).
+- Android section above: 1.2.3 reached the sign-in page on the emulator.
