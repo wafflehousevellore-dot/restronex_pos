@@ -1,0 +1,190 @@
+# RestroNex production readiness: final report (24 Dec 2026)
+
+Branch `feat/production-readiness`, based on `5a3e8a2`. **Nothing here is pushed, deployed or applied to a real database.**
+The live site still runs `03f852e`. The findings before the fixes are in `PRODUCTION-READINESS-AUDIT-2026-12-24.md`.
+
+Status words: PASS, FAIL, PARTIAL, NOT TESTED, BLOCKED.
+
+## 1. Overall health: PARTIAL, not production-ready yet
+
+The code passes its tests on this computer. It cannot be called production-ready, because:
+
+1. No reminder email can be delivered until there is an email provider and a sending domain (BLOCKED).
+2. The database change and the new code have not run on Staging or Production (NOT TESTED).
+3. No real Razorpay payment was made with this code (NOT TESTED).
+4. 5,000 simultaneous users is not shown. On this computer it failed (FAIL, see 14).
+5. The GST number printed on subscription receipts looks like a placeholder.
+
+## 2. Modules audited
+
+Sign-in and roles, tenants and outlets, POS, held orders, tables, QR ordering, kitchen, orders, menu, inventory, recipes,
+purchasing, customers, offers, reservations, tokens, expenses, reports, bills and printing, WhatsApp, marketplaces, payments,
+subscriptions, notifications, Platform Admin, scheduled jobs, PWA. Method: code review plus the suites below.
+
+## 3 to 5. Tests executed, passed, failed
+
+| Group | Executed | Passed | Failed or not run |
+| --- | --- | --- | --- |
+| Script suites | 92 | 81 | 11, listed below |
+| Browser tests, full run | 119 | 113 | 2 failed, 4 opt-in speed tests skipped |
+| The 2 failed browser tests, after correction | 2 | 2 | 0 |
+| All POS browser tests again, final build | 18 | 18 | 0 |
+| Opt-in speed tests, run on their own | 3 of 4 | 3 | 1 not run (`sale-speed` needs a delay tool) |
+| Subscription lifecycle checks (one of the 92) | 28 | 28 | 0 |
+| Voice matching checks (one of the 92) | 263 | 263 | 0 |
+
+- 75 suites passed in the full run. Six more passed after their needs were met: a free port (2), made-up restaurants (2),
+  a local database setting (1), the Staging realtime address (1).
+- The 2 browser failures: the new Voice button pushed the menu down on a tablet (**fixed**), and the platform page test
+  expected a made-up user to get in, while the app rightly allows only the real owner (**test corrected**; the page itself is
+  covered by the lifecycle suite with a stand-in sign-in).
+
+The 11 suites that do not pass also did not pass on the unchanged code, with the same counts:
+
+| Suite | Why |
+| --- | --- |
+| aggregator-overview-audit, step16-complete-system-audit, marketplace-e2e, stage2-four-slot-routing | Look for named demo restaurants or catalogue rows that a fresh database lacks |
+| integrations-suite | 9 of 10; the Swiggy connection label is "Not connected". Same on old code. **Unresolved** |
+| menu-images | Needs real file storage |
+| razorpay-standard-integration, production-handover-audit (2 checks), all-pipelines | Need Razorpay test keys or a set test address |
+| mobile-ux-perf | Needs the mobile project's packages |
+| full-e2e | 30 of 35 on a local server. 1 needs demo data, 2 need Razorpay, 2 use one restaurant's sign-in on another's data and are rightly refused |
+
+### An accident to know about
+
+`test-full-e2e` used **the live site** (`restronex.vercel.app`) when no address was set. I ran it six times today before
+noticing. Four runs stopped after opening public pages. Two (18:58) also sent one guest order, one recipe, one customer and one
+payment order request each. **All of these were refused** (unknown table, or 401 not signed in), so no order, customer or payment was
+created. The test and one load script now default to this computer.
+
+## 6. Issues fixed
+
+All 17 audit findings except the GST number (17), and email delivery (2), which is built but BLOCKED. Main ones:
+
+- New billing periods lock the day after they end, in the restaurant's time zone, on every paid write and on QR orders. Data stays readable.
+- Reminders run daily, per billing period, before and after the end date, with retries and honest statuses.
+- A payment confirmed first by Razorpay no longer shows the customer an error; closing the browser after paying no longer loses the
+  restaurant; the price shown at checkout is honoured; refund, failed and cancel events touch only their own record.
+- Eleven Platform Admin pages that showed nothing now show data to the platform owner only.
+- Changes reach other devices at once instead of after 15 to 30 seconds.
+
+## 7. Issues unresolved
+
+| Issue | Severity |
+| --- | --- |
+| Email provider and sending domain missing | High |
+| GST number `33AAACR1234F1Z5` on subscription receipts looks like a placeholder | High (legal) |
+| A Razorpay **test** key secret is written in two test scripts. Make a new one in Razorpay, then remove it. No live key was found | Medium |
+| 4 dependency warnings from `npm audit` (1 high in `es-toolkit`, 2 moderate, 1 low). Updates exist; not installed, because this copy shares its packages with another session | Medium |
+| Every sale makes its PDF bill at once; that is the largest single processor cost under load | Medium |
+| Swiggy connection label test (above) | Low |
+
+## 8. Subscription: PASS locally
+
+Ended plan: writes answer 402, QR orders 403, reading works, row counts unchanged, the neighbour restaurant unaffected, and a
+renewed plan opens the same restaurant. In the browser test the renewal was a date change, not a payment.
+
+## 9. Payment: PARTIAL
+
+PASS with signed test events: server-side verification, repeated events, wrong signatures, refunds, missed-payment recovery.
+NOT TESTED: a real Razorpay payment, and Razorpay's own calls to a deployed copy of this code. Mock success is not counted as proof.
+
+## 10. Retention (90 days): PASS locally
+
+After 90 days a restaurant is only listed for review. Removal needs the owner's approval, a named backup, a 14-day wait and a manual
+command that is a dry run by default. Nothing is ever deleted by itself. The legal period for keeping bills needs the owner's decision.
+
+## 11. Email: BLOCKED
+
+Schedule, no duplicates, retries, and failure not harming subscriptions: PASS with a stand-in provider. Real delivery: BLOCKED.
+
+## 12. Realtime: PASS locally, NOT TESTED deployed
+
+| Measured | Target | Result |
+| --- | --- | --- |
+| Signal through the real Staging realtime service | P95 under 1 s | 40 of 40 arrived once, P95 105 ms |
+| Order appears on the kitchen screen | under 1 s | median 96 ms, slowest of 12: 250 ms |
+| Duplicates, other restaurant hears anything | none | none |
+| Order made while a device was offline | appears once after reconnect | yes |
+
+Staging lacks `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`; without them the app falls back to its old timed refresh.
+
+## 13. Voice POS: PARTIAL
+
+PASS: matching (P95 7.9 ms with 200 dishes), spoken confirmation for tapped and spoken dishes, never places an order or payment,
+consent notice first, POS works normally with no speech support or a refused microphone. The browser's speech service was faked.
+NOT TESTED: a real microphone, kitchen noise, real Tamil and Hindi speech.
+
+## 14. Security: PASS locally, with the open items in 7
+
+Database row security (81 tables, 319 policies), isolation between restaurants, roles, forgery protection (missing or foreign origin
+refused), webhook signatures, scheduled job refused without its secret (401), live channel refused without sign-in (401).
+Under every load level no answer contained another restaurant's rows.
+
+## 15. Performance and load: PARTIAL. 5,000 users: FAIL on this computer
+
+One Mac ran 4 app servers, the database and the load generator together, with 100 made-up restaurants. One "device" asks for something
+about every 10 seconds; 12% of requests are sales. Outside services were stand-ins.
+
+| Open devices | Requests/s | Failed | Slowest P95 of any read | P95 saving a sale |
+| --- | --- | --- | --- | --- |
+| 200 | 12 | 0% | 110 ms | 122 ms |
+| 1,000 | 65 | 0.03% (1 request) | 135 ms | 217 ms |
+| 2,000 | 80 | 0.06% | 10.3 s | 13.0 s |
+| 3,000 | 76 | 46% | 20 s (time limit) | 20 s |
+| 5,000 | 122 | 57% | 20 s (time limit) | 20 s |
+
+- The target of P95 under 500 ms holds at 1,000 devices and is lost by 2,000. The app servers' processor was the limit, not the database.
+- After the 200 to 5,000 runs, all 1,592 saved orders had unique numbers, right totals and a kitchen ticket; no line belonged to another
+  restaurant.
+- This says nothing certain about Vercel, which adds servers but shares one database. A Staging load test is needed.
+- POS taps (search and 5 dishes): slowest 48 ms, target P95 under 200 ms: PASS.
+- Phone-sized screen: a tapped page responds in about 30 ms and is ready within 0.35 s: PASS.
+- One server: 100 guests loading the QR menu at once, 825 requests a second, P95 232 ms, no errors. Staff reads with 24 waiting at once:
+  P95 634 ms, over the 500 ms target. 40 sales sent in the same instant from one browser: all saved, but P95 5.9 s.
+- 25 copies of one sale sent at once made 1 order. 71 orders expected, 71 stored. The same check for guest orders proved nothing in this
+  run, because the rate limit refused all 10 copies.
+
+## 16. Migration: PASS locally, NOT APPLIED anywhere else
+
+`supabase/migrations/20261224120000_subscription_lifecycle.sql` only adds columns, tables and indexes, and replaces one index with a wider one.
+Tested on 2,309 orders: backup restored in full, change applied, applied twice safely, rolled back, applied again, no rows lost. The unchanged
+older code passed its 5 most related suites with the new tables in place. The rollback leaves the added columns, which are harmless.
+
+## 17. Deployment readiness: NOT READY
+
+In this order, each needing the owner's approval:
+
+1. Staging: set the two realtime values, back up, apply the migration, deploy, run the browser tests and one Razorpay test payment.
+2. Set `RESEND_API_KEY`, `EMAIL_FROM` and `RESEND_WEBHOOK_SECRET`, and send a real reminder to a test address.
+3. Staging load test in rising steps.
+4. Production: verified backup, migration **before** the code, then deploy. Way back: the earlier deployment; the database change can stay.
+
+## 18. Remaining risks and actions
+
+- **New billing periods lock right after their final day**, without the old 7 extra days. A plan that already has extra days stored keeps
+  them (one known restaurant's end about 26 December), and is locked after that. Check the list of ending plans before release.
+- Monthly plans cost ₹1 on the live site, by the owner's decision of 24 December.
+- Voice may send speech to the browser's maker; the notice says so.
+- Owner to supply: email provider, GST number, legal retention period, a new Razorpay test key.
+
+## Acceptance criteria
+
+| Criterion | Status |
+| --- | --- |
+| Existing look unchanged (only the Voice button and panel, sizes on the staff POS, and the platform lifecycle page are new) | PASS |
+| POS features work | PASS |
+| Lifecycle, lock, data preserved | PASS locally |
+| Renewal restores the same restaurant | PASS locally (no real payment) |
+| Payments verified on the server; repeated webhooks safe | PASS locally |
+| Reminders on schedule; email retry | PARTIAL (delivery BLOCKED) |
+| 90-day retention; deletion safeguards | PASS locally |
+| Web and mobile sync; offline and reconnect | PASS locally |
+| Voice selection | PARTIAL (real microphone NOT TESTED) |
+| Spoken confirmation; manual POS without voice | PASS (faked speech service) |
+| Restaurant isolation; row security | PASS |
+| Payment and billing tests | PARTIAL (Razorpay suites need keys) |
+| Migration safe | PASS locally |
+| Performance measured | PASS (measured); 5,000 users FAIL |
+| Deployment configuration verified | PARTIAL (Staging values missing) |
+| Regression | PARTIAL (81 of 92 suites; the other 11 fail the same way on the old code) |
