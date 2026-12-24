@@ -1795,17 +1795,19 @@ export default function POSClient({
           {/* Voice */}
           <button
             type="button"
+            aria-label={voice.listening ? "Listening" : "Voice"}
+            title="Choose dishes by voice"
             aria-expanded={voiceOpen}
             onClick={() => setVoiceOpen(!voiceOpen)}
             className={cn(
-              "max-md:hidden rounded-xl border px-3 py-1.5 text-xs font-bold shadow-2xs transition flex items-center gap-1.5",
+              "max-md:hidden rounded-xl border p-1.5 xl:px-3 text-xs font-bold shadow-2xs transition flex items-center gap-1.5",
               voice.listening
                 ? "bg-primary/12 border-primary/30 text-primary"
                 : "border-border bg-surface-elevated hover:bg-surface-hover text-foreground"
             )}
           >
-            <Mic className="h-3.5 w-3.5 text-primary" />
-            <span>{voice.listening ? "Listening" : "Voice"}</span>
+            <Mic className="h-4 w-4 xl:h-3.5 xl:w-3.5 text-primary" />
+            <span className="max-xl:hidden">{voice.listening ? "Listening" : "Voice"}</span>
           </button>
 
           {/* Shortcuts Help */}

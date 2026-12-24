@@ -11,7 +11,7 @@ const errorRate = new Rate("error_rate");
 const ordersCreated = new Counter("orders_placed_total");
 
 // Environment configurations
-const BASE_URL = __ENV.BASE_URL || "https://restronex.vercel.app";
+const BASE_URL = __ENV.BASE_URL || "http://localhost:3000";
 const TARGET_VUS = parseInt(__ENV.VUS || "500", 10);
 const DURATION = __ENV.DURATION || "20s";
 

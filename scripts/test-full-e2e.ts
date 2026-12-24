@@ -3,7 +3,8 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { prisma } from "../src/lib/db";
 
-const BASE_URL = process.env.TEST_APP_URL || "https://restronex.vercel.app";
+// This test places orders and creates customers, so it never picks the live site by itself
+const BASE_URL = process.env.TEST_APP_URL || "http://localhost:3000";
 const JWT_SECRET = process.env.JWT_SECRET || "";
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_TwEoFI71eS2MXB";
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "pToxExFNcb5bMi4E76MbuRbZ";
@@ -69,6 +70,8 @@ async function main() {
     Cookie: `restronex_session=${token}; restronex_session_js=${token}`,
     "x-auth-token": token,
     "Content-Type": "application/json",
+    // A browser always says which site a change comes from; the app refuses changes without it
+    Origin: new URL(BASE_URL).origin,
   };
 
   // -------------------------------------------------------------------------
