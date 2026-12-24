@@ -11,7 +11,7 @@ The code passes its tests on this computer. It cannot be called production-ready
 
 1. No reminder email can be delivered until there is an email provider and a sending domain (BLOCKED).
 2. Staging is checked, signed in as an owner, but updates between devices take 3.4 s there (see 19). Production: NOT TESTED.
-3. No real Razorpay payment was made with this code (NOT TESTED).
+3. A Razorpay test payment on Staging worked, but Razorpay's own message about it never arrived (FAIL, see 20).
 4. 5,000 simultaneous users is not shown. On this computer it failed (FAIL, see 14).
 5. The GST number printed on subscription receipts looks like a placeholder.
 
@@ -87,7 +87,8 @@ renewed plan opens the same restaurant. In the browser test the renewal was a da
 ## 9. Payment: PARTIAL
 
 PASS with signed test events: server-side verification, repeated events, wrong signatures, refunds, missed-payment recovery.
-NOT TESTED: a real Razorpay payment, and Razorpay's own calls to a deployed copy of this code. Mock success is not counted as proof.
+PASS on Staging: one Razorpay test payment by the owner. FAIL on Staging: Razorpay's own message did not arrive (see 20).
+NOT TESTED: a payment with real money, a declined card. Mock success is not counted as proof.
 
 ## 10. Retention (90 days): PASS locally
 
@@ -156,7 +157,7 @@ older code passed its 5 most related suites with the new tables in place. The ro
 
 In this order, each needing the owner's approval:
 
-1. Staging: backup, migration, deployment and signed-in checks DONE. Still open: one Razorpay test payment.
+1. Staging: backup, migration, deployment and signed-in checks DONE. Razorpay test payment DONE. Still open: Razorpay's messages to Staging.
 2. Set `RESEND_API_KEY`, `EMAIL_FROM` and `RESEND_WEBHOOK_SECRET`, and send a real reminder to a test address.
 3. Staging load test in rising steps.
 4. Production: verified backup, migration **before** the code, then deploy. Way back: the earlier deployment; the database change can stay.
@@ -203,7 +204,7 @@ In this order, each needing the owner's approval:
 
 ### Signed-in checks with one temporary restaurant
 
-The owner approved adding one made-up restaurant and deleting it. Its plan was set in the database, so **payment is still NOT TESTED**.
+The owner approved adding one made-up restaurant and deleting it. Its plan was set in the database, so these checks say nothing about payment (see 20).
 Everything else was set up through the app's own onboarding.
 
 | Check on Staging | Result |
@@ -226,3 +227,21 @@ the same before and after.
 
 The runbook's restore steps fail on Supabase's `auth` tables in a plain database image; load only the `public` tables, as done here.
 23 of the 51 Staging subscriptions had already ended, so those restaurants are locked there now.
+
+## 20. Razorpay test payment on Staging, 24 Dec 20:09: PARTIAL
+
+The owner signed up as a new customer ("briyani"), chose Business monthly and paid through Razorpay's test bank page.
+
+| Check | Result |
+| --- | --- |
+| Restaurants, plans, payments, owners and outlets created | PASS: exactly 1 of each |
+| Amount | PASS: Rs 352.82 (Rs 299 + 18% GST) |
+| Plan | PASS: active 24 Dec to 23 Jan, open until the end of that day in India |
+| Setup opens after payment | PASS (owner's screenshot) |
+| Razorpay's own message | **FAIL: none within 3 minutes.** The last one reached Staging on 18 Dec. The payment of 19 Dec got none either, so this began before this version |
+| Declined payment | NOT TESTED |
+
+Why it matters: the plan started because the customer's browser confirmed the payment. A new customer who closes the page right after
+paying depends on Razorpay's message; the daily recovery only covers restaurants that already exist. The address itself answers and
+refuses unsigned or wrongly signed messages, so the likely causes are in the Razorpay account: no webhook, a disabled one, or a
+different secret. Not confirmed. The live site's webhook was not checked.
