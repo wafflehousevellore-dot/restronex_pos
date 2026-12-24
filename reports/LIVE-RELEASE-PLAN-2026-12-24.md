@@ -178,3 +178,8 @@ Owner approved ("Yes, go live"). `dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR` (dub1), fold
 - Ready/served/billed unpaid orders had no Cancel button on the Orders page (the API allowed it). Added; hidden once money was taken. 15/15 browser tests (bill-safety, tables, kitchen).
 - Clerk webhooks have never been accepted on live: CLERK_WEBHOOK_SIGNING_SECRET looks malformed (value not seen). Owner must paste it again, then redeploy.
 - Live test orders QR-20261224-68Q8 and QR-20261224-GE5V are the owner's, unpaid, waiting for this fix.
+
+## LIVE 24 Dec 20:08 IST: `5a47b5e`
+
+Owner approved ("Yes, go live"). `dpl_649vgLxpJfWfm8iHeB57M7uLA4WJ` (dub1), folder `release-live-5a47b5e`. Only app change since `5a3e8a2`: the Cancel button. Not run on Staging (another session's version is there). 8 paths correct before and after the switch, health OK. NOT checked: signed-in pages and a sale on live.
+Rollback: `vercel promote dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR --yes` (`5a3e8a2`).
