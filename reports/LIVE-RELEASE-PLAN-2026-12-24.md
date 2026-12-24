@@ -20,6 +20,8 @@ With the owner's approval, `03f852e` is live as `dpl_FFsYaMDhNGY7mTSfkWyzpLN5tHQ
 
 **Live signed-in check, 11:15 IST.** The owner signed in and approved one test bill. ORD-20261224-XX26NG, AJAY's Organization, 1 AMBUR, cash ₹153.40: saved once with one payment, one item, one kitchen ticket and a PDF; no message sent. Orders went from 637 to 638. The sale request took 1.7 s (first sale after the update). Lists answered in about 0.3 to 0.6 s. All 8 main screens opened without an error; no server errors logged.
 
+**Second live bill, 11:19 IST, owner approved.** ORD-20261224-U3DEAF, WAFFLE PLUM HOUSE, Main Counter, 1 TEST 1, cash ₹1.05 (5% tax): saved once with one payment, one item, one kitchen ticket and a PDF; no message sent. Orders went from 638 to 639. The sale request took 1.5 s, lists mostly 0.45 to 0.9 s (one 1.06 s), all 8 main screens opened without an error. One harmless font-cache notice in the server log.
+
 **Not checked:** paper printing (the test browser blocks the print window), a real iPhone, Razorpay with real money, a sale with a customer phone number.
 
 Two independent parts:
