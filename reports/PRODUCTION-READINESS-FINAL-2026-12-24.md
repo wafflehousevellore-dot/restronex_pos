@@ -10,7 +10,7 @@ Status words: PASS, FAIL, PARTIAL, NOT TESTED, BLOCKED.
 The code passes its tests on this computer. It cannot be called production-ready, because:
 
 1. No reminder email can be delivered until there is an email provider and a sending domain (BLOCKED).
-2. On Staging only the parts that need no sign-in are checked (PARTIAL, see 19). Production: NOT TESTED.
+2. Staging is checked, signed in as an owner, but updates between devices take 3.4 s there (see 19). Production: NOT TESTED.
 3. No real Razorpay payment was made with this code (NOT TESTED).
 4. 5,000 simultaneous users is not shown. On this computer it failed (FAIL, see 14).
 5. The GST number printed on subscription receipts looks like a placeholder.
@@ -98,7 +98,7 @@ command that is a dry run by default. Nothing is ever deleted by itself. The leg
 
 Schedule, no duplicates, retries, and failure not harming subscriptions: PASS with a stand-in provider. Real delivery: BLOCKED.
 
-## 12. Realtime: PASS locally, NOT TESTED deployed
+## 12. Realtime: PASS locally. On Staging it works but is too slow (PARTIAL, see 19)
 
 | Measured | Target | Result |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ older code passed its 5 most related suites with the new tables in place. The ro
 
 In this order, each needing the owner's approval:
 
-1. Staging: backup, migration and deployment DONE. Still open: signed-in checks and one Razorpay test payment.
+1. Staging: backup, migration, deployment and signed-in checks DONE. Still open: one Razorpay test payment.
 2. Set `RESEND_API_KEY`, `EMAIL_FROM` and `RESEND_WEBHOOK_SECRET`, and send a real reminder to a test address.
 3. Staging load test in rising steps.
 4. Production: verified backup, migration **before** the code, then deploy. Way back: the earlier deployment; the database change can stay.
@@ -180,7 +180,7 @@ In this order, each needing the owner's approval:
 | Payments verified on the server; repeated webhooks safe | PASS locally |
 | Reminders on schedule; email retry | PARTIAL (delivery BLOCKED) |
 | 90-day retention; deletion safeguards | PASS locally |
-| Web and mobile sync; offline and reconnect | PASS locally |
+| Web and mobile sync; offline and reconnect | PASS; under 1 s only locally |
 | Voice selection | PARTIAL (real microphone NOT TESTED) |
 | Spoken confirmation; manual POS without voice | PASS (faked speech service) |
 | Restaurant isolation; row security | PASS |
@@ -198,8 +198,31 @@ In this order, each needing the owner's approval:
 | Database change | Tried on the restored copy, then applied. Staging then matched the copy exactly (columns, rules, indexes), 9,316 rows, 81 protected tables, 320 policies. The previous version kept working on it |
 | Deployment | `75a81d7` as `dpl_4ydnXVVPE5cKCSBnNC3zzGGBQxit`. Way back: `dpl_4dA9hEJUe5YsEHzesjTiKmwf4ApM` (`5a3e8a2`); the database change can stay |
 | Without signing in | PASS: pages open; protected addresses 401; unsigned payment and email messages 401; daily job refused without its secret; microphone allowed for the site itself |
-| Signed-in browser tests | **BLOCKED**, 6 of 6. They stop when creating a restaurant, because Staging refuses a payment signed with this Mac's Razorpay test key. No restaurant, payment or order was created. Left behind: 7 made-up users and 7 unfinished sign-ups (`pw.owner…@example.com`) |
-| Server errors after the deployment | None logged |
+| Ready-made browser tests | **BLOCKED**, 6 of 6. They stop when creating a restaurant, because Staging refuses a payment signed with this Mac's Razorpay test key. No restaurant, payment or order was created. Left behind: 7 made-up users and 7 unfinished sign-ups (`pw.owner…@example.com`) |
+| Server errors after the deployment | One, expected: a restaurant owner was refused the platform page |
+
+### Signed-in checks with one temporary restaurant
+
+The owner approved adding one made-up restaurant and deleting it. Its plan was set in the database, so **payment is still NOT TESTED**.
+Everything else was set up through the app's own onboarding.
+
+| Check on Staging | Result |
+| --- | --- |
+| Voice: chooses dishes, speaks, never orders or pays; POS works without speech or with the microphone refused (faked speech service) | PASS, 2 of 2 |
+| Live updates: 12 sales reach the kitchen phone, sold-out reaches the open POS and its bill stays, a sale made while offline appears once | PASS |
+| Time until the kitchen shows a sale (target under 1 s) | **FAIL: median 3.4 s, slowest 4.0 s** |
+| Reading requests (target P95 under 500 ms) | **FAIL: 2.0 to 4.2 s**; one sale took 8.6 s |
+| Ended plan: sales, menu, tables, POS catalogue refused (402), QR order refused (403), old orders readable, renew button shown | PASS |
+| Plan dates moved forward: same restaurant opens and sells again | PASS |
+| 14 sales: 14 different numbers, 14 kitchen tickets, 14 bills | PASS |
+| A second restaurant hears nothing | NOT TESTED on Staging (only one was approved); PASS locally |
+
+The slowness comes from distance: Staging's servers are in Dublin and its database is in Mumbai. Re-reading the kitchen list alone takes
+3.4 s; pages that skip the database answer in 0.3 s. The live site's database is in Ireland, beside its servers, so it should be much
+faster, but this version was not measured there.
+
+**Removed afterwards:** the restaurant, its 14 sales and bill files, its user and its sign-in. The other restaurants' 5,520 rows were
+the same before and after.
 
 The runbook's restore steps fail on Supabase's `auth` tables in a plain database image; load only the `public` tables, as done here.
 23 of the 51 Staging subscriptions had already ended, so those restaurants are locked there now.
