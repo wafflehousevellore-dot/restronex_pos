@@ -1,7 +1,7 @@
 # RestroNex production readiness: final report (24 Dec 2026)
 
-Branch `feat/production-readiness`, based on `5a3e8a2`. **Nothing here is pushed, deployed or applied to a real database.**
-The live site still runs `03f852e`. The findings before the fixes are in `PRODUCTION-READINESS-AUDIT-2026-12-24.md`.
+Branch `feat/production-readiness`, based on `5a3e8a2`. **On Staging since 24 Dec, about 19:30 (see 19). Not pushed, not live.**
+The live site runs `5a3e8a2`, released by another session at 19:10. The findings before the fixes are in `PRODUCTION-READINESS-AUDIT-2026-12-24.md`.
 
 Status words: PASS, FAIL, PARTIAL, NOT TESTED, BLOCKED.
 
@@ -10,7 +10,7 @@ Status words: PASS, FAIL, PARTIAL, NOT TESTED, BLOCKED.
 The code passes its tests on this computer. It cannot be called production-ready, because:
 
 1. No reminder email can be delivered until there is an email provider and a sending domain (BLOCKED).
-2. The database change and the new code have not run on Staging or Production (NOT TESTED).
+2. On Staging only the parts that need no sign-in are checked (PARTIAL, see 19). Production: NOT TESTED.
 3. No real Razorpay payment was made with this code (NOT TESTED).
 4. 5,000 simultaneous users is not shown. On this computer it failed (FAIL, see 14).
 5. The GST number printed on subscription receipts looks like a placeholder.
@@ -107,7 +107,8 @@ Schedule, no duplicates, retries, and failure not harming subscriptions: PASS wi
 | Duplicates, other restaurant hears anything | none | none |
 | Order made while a device was offline | appears once after reconnect | yes |
 
-Staging lacks `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`; without them the app falls back to its old timed refresh.
+Correction: Staging already has `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. An earlier version of this report said it did
+not; that came from a settings file on this Mac.
 
 ## 13. Voice POS: PARTIAL
 
@@ -145,7 +146,7 @@ about every 10 seconds; 12% of requests are sales. Outside services were stand-i
 - 25 copies of one sale sent at once made 1 order. 71 orders expected, 71 stored. The same check for guest orders proved nothing in this
   run, because the rate limit refused all 10 copies.
 
-## 16. Migration: PASS locally, NOT APPLIED anywhere else
+## 16. Migration: PASS locally and on Staging, NOT APPLIED to Production
 
 `supabase/migrations/20261224120000_subscription_lifecycle.sql` only adds columns, tables and indexes, and replaces one index with a wider one.
 Tested on 2,309 orders: backup restored in full, change applied, applied twice safely, rolled back, applied again, no rows lost. The unchanged
@@ -155,7 +156,7 @@ older code passed its 5 most related suites with the new tables in place. The ro
 
 In this order, each needing the owner's approval:
 
-1. Staging: set the two realtime values, back up, apply the migration, deploy, run the browser tests and one Razorpay test payment.
+1. Staging: backup, migration and deployment DONE. Still open: signed-in checks and one Razorpay test payment.
 2. Set `RESEND_API_KEY`, `EMAIL_FROM` and `RESEND_WEBHOOK_SECRET`, and send a real reminder to a test address.
 3. Staging load test in rising steps.
 4. Production: verified backup, migration **before** the code, then deploy. Way back: the earlier deployment; the database change can stay.
@@ -186,5 +187,18 @@ In this order, each needing the owner's approval:
 | Payment and billing tests | PARTIAL (Razorpay suites need keys) |
 | Migration safe | PASS locally |
 | Performance measured | PASS (measured); 5,000 users FAIL |
-| Deployment configuration verified | PARTIAL (Staging values missing) |
+| Deployment configuration verified | PARTIAL (Staging runs; email values missing) |
 | Regression | PARTIAL (81 of 92 suites; the other 11 fail the same way on the old code) |
+
+## 19. Staging, 24 Dec evening: PARTIAL
+
+| Step | Result |
+| --- | --- |
+| Backup | Kept on this Mac in `~/restronex-backups/staging-20261224-pre-lifecycle`. The app's tables restored into an empty database: 9,316 of 9,316 rows. Supabase's own sign-in and file tables are in the backup, but restoring them was not tested; the app signs in with Clerk |
+| Database change | Tried on the restored copy, then applied. Staging then matched the copy exactly (columns, rules, indexes), 9,316 rows, 81 protected tables, 320 policies. The previous version kept working on it |
+| Deployment | `75a81d7` as `dpl_4ydnXVVPE5cKCSBnNC3zzGGBQxit`. Way back: `dpl_4dA9hEJUe5YsEHzesjTiKmwf4ApM` (`5a3e8a2`); the database change can stay |
+| Without signing in | PASS: pages open; protected addresses 401; unsigned payment and email messages 401; daily job refused without its secret; microphone allowed for the site itself |
+| Signed-in browser tests | **BLOCKED**, 6 of 6. They stop when creating a restaurant, because Staging refuses a payment signed with this Mac's Razorpay test key. No restaurant or order was created |
+
+The runbook's restore steps fail on Supabase's `auth` tables in a plain database image; load only the `public` tables, as done here.
+23 of the 51 Staging subscriptions had already ended, so those restaurants are locked there now.
