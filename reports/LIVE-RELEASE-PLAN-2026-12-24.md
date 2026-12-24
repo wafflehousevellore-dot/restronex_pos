@@ -183,3 +183,9 @@ Owner approved ("Yes, go live"). `dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR` (dub1), fold
 
 Owner approved ("Yes, go live"). `dpl_649vgLxpJfWfm8iHeB57M7uLA4WJ` (dub1), folder `release-live-5a47b5e`. Only app change since `5a3e8a2`: the Cancel button. Not run on Staging (another session's version is there). 8 paths correct before and after the switch, health OK. NOT checked: signed-in pages and a sale on live.
 Rollback: `vercel promote dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR --yes` (`5a3e8a2`).
+
+## Live sale test 24 Dec 20:13 IST (owner approved)
+
+- WAFFLE PLUM HOUSE: ORD-20261224-JSRTQ3, takeaway, cash \u20b9115.50 (5% tax), paid, invoice made, then refunded in full in the app. No server errors.
+- QR-20261224-68Q8 and QR-20261224-GE5V cancelled with the new button (reason: Test order).
+- FOUND: cancelling an order leaves its kitchen slip (PrintJob KOT, QUEUED) in the queue, so it prints when a print bridge connects. Not fixed.
