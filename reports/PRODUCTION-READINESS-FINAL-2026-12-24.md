@@ -198,7 +198,8 @@ In this order, each needing the owner's approval:
 | Database change | Tried on the restored copy, then applied. Staging then matched the copy exactly (columns, rules, indexes), 9,316 rows, 81 protected tables, 320 policies. The previous version kept working on it |
 | Deployment | `75a81d7` as `dpl_4ydnXVVPE5cKCSBnNC3zzGGBQxit`. Way back: `dpl_4dA9hEJUe5YsEHzesjTiKmwf4ApM` (`5a3e8a2`); the database change can stay |
 | Without signing in | PASS: pages open; protected addresses 401; unsigned payment and email messages 401; daily job refused without its secret; microphone allowed for the site itself |
-| Signed-in browser tests | **BLOCKED**, 6 of 6. They stop when creating a restaurant, because Staging refuses a payment signed with this Mac's Razorpay test key. No restaurant or order was created |
+| Signed-in browser tests | **BLOCKED**, 6 of 6. They stop when creating a restaurant, because Staging refuses a payment signed with this Mac's Razorpay test key. No restaurant, payment or order was created. Left behind: 7 made-up users and 7 unfinished sign-ups (`pw.owner…@example.com`) |
+| Server errors after the deployment | None logged |
 
 The runbook's restore steps fail on Supabase's `auth` tables in a plain database image; load only the `public` tables, as done here.
 23 of the 51 Staging subscriptions had already ended, so those restaurants are locked there now.
