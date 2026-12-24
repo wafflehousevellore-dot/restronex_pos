@@ -27,6 +27,8 @@ One set of clicks and three sales, not a load test. Live is not measured yet and
 
 Tests on `5d25356`: 59 of 59 suites; every desktop, tablet and phone browser test (99) has passed. Some first failed when this Mac's internet connection dropped, and passed when rerun.
 
+**Not passing:** the 6 Firefox and Safari-engine checks. Each reports a script from Clerk (the sign-in service) that the browser cancelled or blocked while changing page, not an error in our code. They were not part of earlier runs, so it is not known when this began. Sign in once on a real iPhone.
+
 ## Live database backup: taken and restored, 24 December, 09:45 IST
 
 Folder: `~/restronex-backups/20261224-0942`, with checksums. Contains customer data.
