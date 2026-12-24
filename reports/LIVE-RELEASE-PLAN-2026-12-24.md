@@ -150,3 +150,15 @@ Fixes from the four-part logic audit: POS bills after a lost reply, till total c
 Tests: 60/60 suites; browser 109 passed, 0 failed, 4 optional speed tests skipped. Staging: sale 0.68 s (first after upload 2.8 s), kitchen steps keep a paid bill closed, wrong total refused, no log errors.
 No database change. Go back: promote `dpl_FFsYaMDhNGY7mTSfkWyzpLN5tHQj` (`03f852e`).
 Known and not fixed: Half/Full variants are billed at the base price at the POS; unpaid orders count in sales; customer spend is not reversed on refund; Orders cards cover the newest 150 orders; kitchen slips for QR orders do not print by themselves; online payment on top of a part payment can overpay; mobile app reports show 0.
+
+## Update 18:00: `5a3e8a2` on Staging, Android 1.2.3 built (nothing live)
+
+Replaces `7dfeb00` as the version proposed for live. No database, environment or package change.
+
+- POS menu: larger cards, names, prices, + buttons and category rows; quantity shown on the card; each size (Half/Full) has its own card and price; upright-tablet layout fixed.
+- Online payment is refused once part of a bill is paid; online money arriving after a cash settlement is recorded once so it can be refunded.
+- Cancel/refund takes the bill off the customer's spend, visits and points. QR kitchen slips are queued for the print bridge. Orders page totals cover all orders. Dashboard 7/30 days are whole days.
+- Tests on `5a3e8a2`: 60/60 suites; 66/66 browser tests (pos, tables, payments, dashboard, responsive), plus kitchen, printing and reports 8/8 on the same code. The other groups passed on `6f7ff1c`; 4 optional perf tests skipped.
+- Staging sale ORD-20261224-HPHXLE ₹116.82 CASH paid; no error logs.
+- Android `android-build-1.2.3/out/RestroNex-Mobile-1.2.3.apk` (versionCode 6, same signing key as 1.2.2, SHA-256 `1e9260eec469d857c7fd81d395b1d3b101636075d70a4dbbddc684a3a7e2b583`): updates 1.2.2 on the emulator and opens. NOT tested: signed-in screens, a real phone, printing. Not published.
+- Still open: unpaid orders count in sales; report breakdowns stop at 5,000 orders; the global `* { border-color }` rule in globals.css cancels coloured borders site-wide (forced on the POS card only).
