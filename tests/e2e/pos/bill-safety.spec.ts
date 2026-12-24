@@ -106,4 +106,49 @@ test.describe("A bill on the till is the bill that is saved", () => {
       await sb.cleanup();
     }
   });
+
+  test("a served order nobody paid for can be cancelled on the Orders page, but not once cash was taken", async ({ browser, playwright }) => {
+    test.setTimeout(120_000);
+    const sb = await provisionSandboxTenant(browser, { prefix: "pos-cancel" });
+    const guest = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
+    try {
+      const p = sb.ownerPage;
+      const placed = await guest.post(`/api/qr/${sb.table1QrToken}`, {
+        data: { items: [{ menuItemId: sb.pizzaItemId, quantity: 1 }], customerName: "QA Guest", idempotencyKey: `cxl-${sb.tag}` },
+      });
+      expect(placed.ok()).toBe(true);
+      const { orderId, orderNumber } = await placed.json();
+      const saved = () => p.evaluate(async (id) => (await fetch(`/api/orders?orderId=${id}`)).json(), orderId);
+      for (const status of ["ACCEPTED", "PREPARING", "READY", "SERVED"]) {
+        const code = await p.evaluate(
+          async (body) =>
+            (await fetch("/api/orders", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).status,
+          { orderId, status },
+        );
+        expect(code, status).toBe(200);
+      }
+
+      await gotoAppIdle(p, "/app/orders");
+      await p.getByText(orderNumber).filter({ visible: true }).first().click();
+      await p.getByRole("button", { name: "Cancel", exact: true }).filter({ visible: true }).click();
+      await p.getByRole("button", { name: "Confirm Cancellation" }).click();
+      await expect.poll(async () => (await saved()).status).toBe("CANCELLED");
+      await expect(p.getByText(/^Cancelled: /).filter({ visible: true })).toBeVisible();
+
+      // A paid bill is refunded, not cancelled here
+      await gotoAppIdle(p, "/app/pos");
+      await takeaway(p);
+      await p.locator(`text="${sb.data.menu.margheritaName}"`).first().click();
+      await payCash(p);
+      await expect.poll(async () => (await orders(p, sb.outlet1Id)).length).toBe(2);
+      const bill = (await orders(p, sb.outlet1Id)).find((o) => o.isPaid);
+      await gotoAppIdle(p, "/app/orders");
+      await p.getByText(bill.orderNumber).filter({ visible: true }).first().click();
+      await expect(p.getByText("Ordered Items (1)")).toBeVisible();
+      await expect(p.getByRole("button", { name: "Cancel", exact: true }).filter({ visible: true })).toHaveCount(0);
+    } finally {
+      await guest.dispose();
+      await sb.cleanup();
+    }
+  });
 });
