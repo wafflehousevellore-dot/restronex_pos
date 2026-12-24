@@ -194,3 +194,8 @@ Rollback: `vercel promote dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR --yes` (`5a3e8a2`).
 
 - The print bridge poll now skips slips untouched for 2 hours, slips of cancelled orders (except a bill copy staff asked for), and bills a browser/Bluetooth printer already got (they were requeued after 5 minutes, so could print twice).
 - New check fails on the old code and passes on the new. 60/60 suites, 18/18 browser tests (printing, bill-safety, kitchen, tables). Not tested with a real printer.
+
+## LIVE 24 Dec 21:58 IST: `7607e23`
+
+Owner approved ("Yes, go live"). `dpl_FFWrUiRBZ5Mm3qrKLYocosk1HXua` (dub1), folder `release-live-7607e23`. Only app change since `5a47b5e`: the print bridge poll. 8 paths correct before and after the switch, health OK. NOT tested with a real print bridge or printer.
+Rollback: `vercel promote dpl_649vgLxpJfWfm8iHeB57M7uLA4WJ --yes` (`5a47b5e`).
