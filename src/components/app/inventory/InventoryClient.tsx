@@ -19,6 +19,7 @@ import { InventoryTabsNav, InventoryTabType } from "./InventoryTabsNav";
 import { IngredientsTable } from "./IngredientsTable";
 import { IngredientModal } from "./IngredientModal";
 import { cn } from "@/lib/utils";
+import { useLiveRefresh } from "@/lib/live-client";
 import { PhoneChips, PhoneHeader, PhoneSelect, phoneIconButton } from "@/components/app/phone/PhoneUI";
 import { PhoneStockList, StockMovementList } from "@/components/app/phone/PhoneStock";
 
@@ -179,6 +180,7 @@ export function InventoryClient() {
     const interval = setInterval(loadData, 20000);
     return () => clearInterval(interval);
   }, [loadData, selectedOutlet]);
+  useLiveRefresh(["stock", "orders"], loadData);
 
   // Save Ingredient
   const handleSaveIngredient = async (payload: any) => {

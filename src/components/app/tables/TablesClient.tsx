@@ -27,6 +27,7 @@ import { ReservationsManager } from "./ReservationsManager";
 import { WalkInWaitlist } from "./WalkInWaitlist";
 import { TableAnalyticsModal } from "./TableAnalyticsModal";
 import { formatINR } from "@/lib/money";
+import { useLiveRefresh } from "@/lib/live-client";
 
 export function TablesClient() {
   const [activeTab, setActiveTab] = useState<"FLOOR" | "RESERVATIONS" | "WAITLIST">("FLOOR");
@@ -65,13 +66,14 @@ export function TablesClient() {
   const firstOutletId = useFirstOutletId();
   // The outlet the newest request asked for, so choosing the first outlet does not load it twice
   const requestedOutlet = useRef("");
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (fresh?: boolean) => {
     const load = ++latestLoad.current;
     try {
       const loadTables = (outletId: string) => {
         requestedOutlet.current = outletId;
         const q = new URLSearchParams();
         if (outletId) q.set("outletId", outletId);
+        if (fresh === true) q.set("fresh", "1");
         return apiFetch(`/api/tables?${q.toString()}`).then((r) => r.json()).catch(() => null);
       };
       const outletsLoad = fetchOutlets();
@@ -124,6 +126,7 @@ export function TablesClient() {
     const interval = setInterval(loadData, 15000);
     return () => clearInterval(interval);
   }, [loadData, selectedOutlet]);
+  useLiveRefresh(["tables", "orders"], () => loadData(true));
 
   // Dynamic unique areas from tables
   const areas = useMemo(() => {
@@ -453,7 +456,7 @@ export function TablesClient() {
           {/* Refresh Button */}
           <button
             type="button"
-            onClick={loadData}
+            onClick={() => loadData()}
             className="p-2 rounded-full border border-border bg-surface-elevated text-muted-foreground hover:text-foreground shadow-xs transition cursor-pointer"
             title="Refresh floor status"
           >

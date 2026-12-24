@@ -48,6 +48,7 @@ import {
   ExternalLink,
   MessageSquare,
   Send,
+  Mic,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import Link from "next/link";
@@ -69,6 +70,10 @@ import { POSSplitPaymentModal, SplitPaymentResult } from "./pos/POSSplitPaymentM
 import { POSRecentOrdersDrawer, RecentPOSOrder } from "./pos/POSRecentOrdersDrawer";
 import { POSShortcutsHelpModal } from "./pos/POSShortcutsHelpModal";
 import { cn } from "@/lib/utils";
+import { useLiveRefresh } from "@/lib/live-client";
+import { describeCartChange } from "@/lib/voice/phrases";
+import { VoicePanel } from "@/components/app/pos/VoicePanel";
+import { usePosVoice } from "@/components/app/pos/usePosVoice";
 
 /** Each size of an item is a card of its own, so it is always charged at its own price. */
 const VARIANT_SEPARATOR = "::";
@@ -280,8 +285,21 @@ export default function POSClient({
     }
     return `Taxes (${parts.join(" + ")})`;
   }, [taxRates]);
-  const [items] = useState<MenuItem[]>(initialItems);
-  const [tables] = useState<Table[]>(initialTables);
+  const [items, setItems] = useState<MenuItem[]>(initialItems);
+  const [tables, setTables] = useState<Table[]>(initialTables);
+  // Prices, sold-out marks and tables changed on another device; the bill on screen stays as it is
+  useLiveRefresh(["menu", "tables"], async () => {
+    try {
+      const res = await apiFetch("/api/pos/catalog");
+      if (!res.ok) return;
+      const now = await res.json();
+      const own = new Set(initialOutlets.map((o) => o.id));
+      setItems(now.items);
+      setTables(now.tables.filter((t: Table) => !t.outletId || own.has(t.outletId)));
+    } catch {
+      // Offline: the dishes already on screen stay usable
+    }
+  });
   const [outlets] = useState<Outlet[]>(initialOutlets);
   // Phone layout: search and the printer/held/recent tools open from the header buttons
   const [phoneSearchOpen, setPhoneSearchOpen] = useState(false);
@@ -311,7 +329,12 @@ export default function POSClient({
     return counts;
   }, [cart]);
   const cartRef = useRef<POSCartItem[]>([]);
+  // Set by the buttons and by voice, so only those changes are spoken, not a loaded or cleared bill
+  const cartEdited = useRef(false);
+  const speakRef = useRef<(before: POSCartItem[], after: POSCartItem[]) => void>(() => {});
   useEffect(() => {
+    if (cartEdited.current) speakRef.current(cartRef.current, cart);
+    cartEdited.current = false;
     cartRef.current = cart;
   }, [cart]);
 
@@ -531,7 +554,10 @@ export default function POSClient({
   };
 
   // The Tables page opens the POS for one table
+  const openedTable = useRef(false);
   useEffect(() => {
+    if (openedTable.current) return;
+    openedTable.current = true;
     const table = tables.find((t) => t.id === new URLSearchParams(window.location.search).get("tableId"));
     if (!table) return;
     if (table.outletId && outlets.some((o) => o.id === table.outletId)) setSelectedOutlet(table.outletId);
@@ -671,10 +697,12 @@ export default function POSClient({
     return () => {
       stale = true;
     };
-  }, [selectedTable, orderType, tables, tableCheckRetry]);
+    // Not when the tables are only read again: the check belongs to choosing a table
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTable, orderType, tableCheckRetry]);
 
   // Cart Management Handlers
-  const handleSelectItem = (item: MenuItem) => {
+  const handleSelectItem = (item: MenuItem, quantity = 1) => {
     if (item.addonLinks && item.addonLinks.length > 0) {
       // Open Customisation Modal
       const initialSel: Record<string, string[]> = {};
@@ -688,16 +716,17 @@ export default function POSClient({
       setCustomiseItem({
         product: item,
         editingCartItemId: null,
-        initialQuantity: 1,
+        initialQuantity: quantity,
         initialSelections: initialSel,
       });
     } else {
       // Instant Quick Add
-      handleQuickAdd(item);
+      handleQuickAdd(item, quantity);
     }
   };
 
-  const handleQuickAdd = (item: MenuItem) => {
+  const handleQuickAdd = (item: MenuItem, quantity = 1) => {
+    cartEdited.current = true;
     setCart((prev) => {
       const existing = prev.find((c) => c.menuItemId === item.id && c.selectedAddons.length === 0);
       if (existing) {
@@ -705,8 +734,8 @@ export default function POSClient({
           c.cartItemId === existing.cartItemId
             ? {
                 ...c,
-                quantity: c.quantity + 1,
-                totalPaise: c.effectiveUnitPricePaise * (c.quantity + 1),
+                quantity: c.quantity + quantity,
+                totalPaise: c.effectiveUnitPricePaise * (c.quantity + quantity),
               }
             : c
         );
@@ -716,11 +745,11 @@ export default function POSClient({
         cartItemId: `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         menuItemId: item.id,
         name: item.name,
-        quantity: 1,
+        quantity,
         unitPricePaise: item.pricePaise,
         selectedAddons: [],
         effectiveUnitPricePaise: item.pricePaise,
-        totalPaise: item.pricePaise,
+        totalPaise: item.pricePaise * quantity,
         isVeg: item.isVeg,
       };
 
@@ -734,6 +763,7 @@ export default function POSClient({
     notes?: string;
   }) => {
     if (!customiseItem) return;
+    cartEdited.current = true;
 
     setCart((prev) => {
       if (customiseItem.editingCartItemId) {
@@ -798,6 +828,7 @@ export default function POSClient({
   };
 
   const updateQuantity = (cartItemId: string, delta: number) => {
+    cartEdited.current = true;
     setCart((prev) =>
       prev
         .map((c) => {
@@ -817,8 +848,31 @@ export default function POSClient({
   };
 
   const removeCartItem = (cartItemId: string) => {
+    cartEdited.current = true;
     setCart((prev) => prev.filter((c) => c.cartItemId !== cartItemId));
   };
+
+  // Voice chooses dishes and says what changed. It has no way to place an order or take a payment.
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const voice = usePosVoice<MenuItem>({
+    items,
+    blocked: posting || showUpiModal || showSplitModal || showClearConfirm || showHoldOrdersModal || customiseItem !== null,
+    onPick: (item, quantity) => {
+      handleSelectItem(item, quantity);
+      return item.addonLinks && item.addonLinks.length > 0 ? "options" : "added";
+    },
+    onRemove: (item) => {
+      const line = cartRef.current.findLast((c) => c.menuItemId === item.id);
+      if (line) removeCartItem(line.cartItemId);
+      return Boolean(line);
+    },
+  });
+  useEffect(() => {
+    speakRef.current = (before, after) => {
+      const text = describeCartChange(before, after, voice.settings.language);
+      if (text) voice.speak(text);
+    };
+  });
 
   const handleHoldCurrentOrder = () => {
     if (cart.length === 0) {
@@ -1648,6 +1702,15 @@ export default function POSClient({
         </button>
         <button
           type="button"
+          aria-label="Voice"
+          aria-expanded={voiceOpen}
+          className={cn(phoneIconButton, (voiceOpen || voice.listening) && "border-primary text-primary-text")}
+          onClick={() => setVoiceOpen(!voiceOpen)}
+        >
+          <Mic className="h-4.5 w-4.5" />
+        </button>
+        <button
+          type="button"
           aria-label="More actions"
           aria-expanded={phoneToolsOpen}
           className={cn(phoneIconButton, phoneToolsOpen && "border-primary text-primary-text")}
@@ -1729,6 +1792,22 @@ export default function POSClient({
             <span>Recent Orders</span>
           </button>
 
+          {/* Voice */}
+          <button
+            type="button"
+            aria-expanded={voiceOpen}
+            onClick={() => setVoiceOpen(!voiceOpen)}
+            className={cn(
+              "max-md:hidden rounded-xl border px-3 py-1.5 text-xs font-bold shadow-2xs transition flex items-center gap-1.5",
+              voice.listening
+                ? "bg-primary/12 border-primary/30 text-primary"
+                : "border-border bg-surface-elevated hover:bg-surface-hover text-foreground"
+            )}
+          >
+            <Mic className="h-3.5 w-3.5 text-primary" />
+            <span>{voice.listening ? "Listening" : "Voice"}</span>
+          </button>
+
           {/* Shortcuts Help */}
           <button
             type="button"
@@ -1740,6 +1819,8 @@ export default function POSClient({
           </button>
         </div>
       </div>
+
+      {(voiceOpen || voice.choices) && <VoicePanel voice={voice} onClose={() => { voice.stop(); voice.dismissChoices(); setVoiceOpen(false); }} />}
 
       {/* Alert / Notice Message */}
       {msg && (
@@ -1815,7 +1896,7 @@ export default function POSClient({
           <div className="flex-1 min-h-0">
             <POSProductGrid
               items={filteredProducts}
-              onSelectItem={handleSelectItem}
+              onSelectItem={(item) => handleSelectItem(item)}
               searchQuery={productSearchQuery}
               onSearchChange={setProductSearchQuery}
               searchInputRef={searchInputRef}

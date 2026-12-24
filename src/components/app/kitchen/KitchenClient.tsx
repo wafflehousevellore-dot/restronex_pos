@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { apiFetch, fetchOutlets } from "@/lib/api";
 import { orderAudio } from "@/lib/audio-engine";
 import { dispatchClientPrintJob } from "@/lib/client-print";
+import { useLiveRefresh } from "@/lib/live-client";
 import { KDSHeader } from "./KDSHeader";
 import { KDSMetricsSummary, KdsMetrics } from "./KDSMetricsSummary";
 import { KDSTicketCard, KitchenTicketRecord } from "./KDSTicketCard";
@@ -95,13 +96,16 @@ export function KitchenClient({
   }, [outlets.length]);
 
   // Load Kitchen Tickets
-  const loadTickets = useCallback(async (isSilent = false) => {
+  const listedRef = useRef<{ view: string; ids: Set<string> }>({ view: "", ids: new Set() });
+  const loadTickets = useCallback(async (isSilent = false, fresh = false) => {
     const view = `${selectedOutletId}|${selectedStation}`;
     if (!isSilent) setIsRefreshing(true);
     try {
       const params = new URLSearchParams();
       if (selectedOutletId !== "ALL") params.set("outletId", selectedOutletId);
       if (selectedStation !== "ALL") params.set("station", selectedStation);
+
+      if (fresh) params.set("fresh", "1");
 
       const res = await apiFetch(`/api/kds?${params.toString()}`);
       if (!res.ok) throw new Error(`Status ${res.status}`);
@@ -115,6 +119,12 @@ export function KitchenClient({
       const active = data.filter((t) => t.status !== "COMPLETED" && !cancelled(t));
       const completed = data.filter((t) => t.status === "COMPLETED");
       setTickets(active);
+      // The bell must also ring for an order saved by another server, which the stream does not carry
+      if (listedRef.current.view === view) {
+        const added = active.find((t) => !listedRef.current.ids.has(t.id));
+        if (added) orderAudio.playNewOrderChime(added.order?.id ?? added.id);
+      }
+      listedRef.current = { view, ids: new Set(data.map((t) => t.id)) };
       setCompletedTickets(completed);
       setLoadedView(view);
       setLoadFailed(false);
@@ -192,6 +202,7 @@ export function KitchenClient({
       clearInterval(pollInterval);
     };
   }, [selectedOutletId, loadTickets]);
+  useLiveRefresh(["orders"], () => loadTickets(true, true));
 
   // Fullscreen Controller
   const handleToggleFullscreen = () => {

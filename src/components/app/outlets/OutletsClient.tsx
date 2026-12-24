@@ -3,6 +3,7 @@
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
+import { useLiveRefresh } from "@/lib/live-client";
 import { 
   Building2, 
   RefreshCw, 
@@ -93,6 +94,7 @@ export function OutletsClient() {
     const interval = setInterval(loadData, 25000);
     return () => clearInterval(interval);
   }, [loadData]);
+  useLiveRefresh(["orders", "stock"], loadData);
 
   // Select outlet and switch context
   const handleSelectOutlet = (outletId: string) => {

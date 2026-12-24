@@ -5,6 +5,7 @@ import POSClient from "@/components/app/POSClient";
 import { getEntitlements } from "@/lib/entitlements";
 import { pricingPlans } from "@/lib/brand";
 import { ensureSeedPlans } from "@/lib/seed";
+import { readPosMenu, toPosItems, toPosTables } from "@/lib/pos-catalog";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { normalizeValidUpiVpa } from "@/lib/upi";
 import { resolveTenantTaxRates } from "@/lib/money";
@@ -42,28 +43,7 @@ export default async function POSPage(){
     }
     const outlets = await tx.outlet.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" } });
     const tables = await tx.table.findMany({ where: { tenantId }, orderBy: { number: "asc" } });
-    const menuItems = await tx.menuItem.findMany({
-      where: { tenantId, isActive: true },
-      include: {
-        category: true,
-        variants: { where: { isActive: true }, orderBy: { pricePaise: "asc" } },
-        addonLinks: {
-          where: { isActive: true },
-          include: {
-            addonGroup: {
-              include: {
-                options: {
-                  where: { isActive: true },
-                  orderBy: { sortOrder: "asc" },
-                },
-              },
-            },
-          },
-          orderBy: { sortOrder: "asc" },
-        },
-      },
-      orderBy: { name: "asc" },
-    });
+    const menuItems = await readPosMenu(tx, tenantId);
     const setting = await tx.restaurantSetting.findUnique({
       where: { tenantId },
       select: { receiptHeader: true, gstNumber: true, fssaiNumber: true },
@@ -205,40 +185,8 @@ export default async function POSPage(){
     redirect("/app/onboarding");
   }
   const { outlets, tables, menuItems, setting, paymentGateway, taxConfigs } = pageData.data!;
-  const items = menuItems.flatMap((m) => {
-    const card = {
-      id: m.id,
-      name: m.name,
-      pricePaise: m.pricePaise,
-      categoryId: m.categoryId,
-      isVeg: m.isVeg,
-      imageUrl: m.imageUrl,
-      description: m.description,
-      isSoldOut: m.isSoldOut,
-      category: m.category ? { name: m.category.name } : undefined,
-      addonLinks: m.addonLinks,
-    };
-    // Every size has its own card and price. The id format is read back in POSClient (VARIANT_SEPARATOR).
-    return m.variants.length === 0
-      ? [card]
-      : m.variants.map((v) => ({
-          ...card,
-          id: `${m.id}::${v.id}`,
-          name: `${m.name} (${v.name})`,
-          baseName: m.name,
-          variantName: v.name,
-          pricePaise: v.pricePaise,
-        }));
-  });
-  const tableData = tables.map(t=> ({
-    id: t.id,
-    number: t.number,
-    status: t.status,
-    area: t.area,
-    currentOrderId: t.currentOrderId,
-    orderTotalPaise: t.orderTotalPaise,
-    outletId: t.outletId,
-  }));
+  const items = toPosItems(menuItems);
+  const tableData = toPosTables(tables);
   const outletData = outlets.map(o=> ({ id:o.id, name:o.name }));
   const brandSettings = {
     restaurantName: setting?.receiptHeader?.trim() || tenant.name?.trim() || null,

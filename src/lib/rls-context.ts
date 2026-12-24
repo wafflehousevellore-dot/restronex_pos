@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { signalCommitted, watchWrites, type LiveKind } from "@/lib/live-signal";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 
 export function isPostgreSqlBackend(): boolean {
@@ -89,10 +90,15 @@ export async function withRlsTransaction<T>(
     timeout: options?.timeout ?? 20_000,
   };
 
-  return db.$transaction(async (tx) => {
+  let changed = new Set<LiveKind>();
+  const result = await db.$transaction(async (tx) => {
     await applyTransactionRlsContext(tx, ctx);
-    return fn(tx);
+    const watched = watchWrites(tx);
+    changed = watched.kinds;
+    return fn(watched.tx);
   }, txOpts);
+  await signalCommitted(ctx.tenantId, changed);
+  return result;
 }
 
 /**

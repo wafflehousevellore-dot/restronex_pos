@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { redirect } from "next/navigation";
+import { readPosMenu, toPosItems, toPosTables } from "@/lib/pos-catalog";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext } from "@/lib/server-auth";
 import { normalizeValidUpiVpa } from "@/lib/upi";
@@ -84,27 +85,7 @@ export default async function StaffPOSPage() {
           where: { tenantId, outletId: { in: authorizedOutletIds } },
           orderBy: { number: "asc" },
         }),
-        tx.menuItem.findMany({
-          where: { tenantId, isActive: true },
-          include: {
-            category: true,
-            addonLinks: {
-              where: { isActive: true },
-              include: {
-                addonGroup: {
-                  include: {
-                    options: {
-                      where: { isActive: true },
-                      orderBy: { sortOrder: "asc" },
-                    },
-                  },
-                },
-              },
-              orderBy: { sortOrder: "asc" },
-            },
-          },
-          orderBy: { name: "asc" },
-        }),
+        readPosMenu(tx, tenantId),
         tx.restaurantSetting.findUnique({
           where: { tenantId },
           select: { receiptHeader: true, gstNumber: true, fssaiNumber: true },
@@ -122,28 +103,8 @@ export default async function StaffPOSPage() {
     }
   );
 
-  const items = menuItems.map((m) => ({
-    id: m.id,
-    name: m.name,
-    pricePaise: m.pricePaise,
-    categoryId: m.categoryId,
-    isVeg: m.isVeg,
-    imageUrl: m.imageUrl,
-    description: m.description,
-    isSoldOut: m.isSoldOut,
-    category: m.category ? { name: m.category.name } : undefined,
-    addonLinks: m.addonLinks,
-  }));
-
-  const tableData = tables.map((t) => ({
-    id: t.id,
-    number: t.number,
-    status: t.status,
-    area: t.area,
-    currentOrderId: t.currentOrderId,
-    orderTotalPaise: t.orderTotalPaise,
-    outletId: t.outletId,
-  }));
+  const items = toPosItems(menuItems);
+  const tableData = toPosTables(tables);
 
   const outletData = outlets.map((o) => ({ id: o.id, name: o.name }));
   const brandSettings = {

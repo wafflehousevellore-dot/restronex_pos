@@ -90,7 +90,9 @@ export async function GET(req: NextRequest) {
 
     // Single-flight coalescing cache (3s TTL) across all KDS screens in this outlet/station
     const cacheKey = `kds_${tenantId}_${allowedOutletIds.join(",")}_${station || "ALL"}_${status || "ALL"}_p${page}_l${limit}`;
-    const { tickets, total } = await getOrSetCache(
+    // After a live signal the screen wants what was just saved, also when another server saved it
+    const readShared: typeof getOrSetCache = req.nextUrl.searchParams.has("fresh") ? (_key, read) => read() : getOrSetCache;
+    const { tickets, total } = await readShared(
       cacheKey,
       () =>
         withRlsTransaction(rlsCtx, async (tx) => {

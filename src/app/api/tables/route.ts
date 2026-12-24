@@ -101,7 +101,9 @@ export async function GET(req: NextRequest) {
       outletId: allowedOutletIds.length === 1 ? allowedOutletIds[0] : null,
     };
 
-    const enriched = await getOrSetCache(
+    // After a live signal the screen wants what was just saved, also when another server saved it
+    const readShared: typeof getOrSetCache = req.nextUrl.searchParams.has("fresh") ? (_key, read) => read() : getOrSetCache;
+    const enriched = await readShared(
       cacheKey,
       () =>
         withRlsTransaction(rlsCtx, async (tx) => {

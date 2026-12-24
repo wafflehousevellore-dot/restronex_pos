@@ -21,6 +21,7 @@ const OrderCancelModal = dynamic(
 import { ShoppingBag, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { countHeldOrders } from "@/lib/held-orders";
+import { useLiveRefresh } from "@/lib/live-client";
 import { PhoneChips, PhoneHeader, PhoneSelect, phoneIconButton } from "@/components/app/phone/PhoneUI";
 import { PhoneOrderList } from "@/components/app/phone/PhoneOrderList";
 
@@ -110,6 +111,7 @@ export function OrdersClient({
   // belong to an earlier search or another outlet
   const { outletId, source, dateRange, paymentStatus } = filters;
   const latestLoad = useRef(0);
+  const listed = useRef<{ load: unknown; ids: Set<string> }>({ load: null, ids: new Set() });
   const loadOrders = useCallback(async (isSilent = false) => {
     const load = ++latestLoad.current;
     if (!isSilent) setIsLoading(true);
@@ -148,6 +150,12 @@ export function OrdersClient({
           const totals = res.headers.get("X-Order-Summary");
           setSummary(totals ? JSON.parse(totals) : null);
           setOrders(data);
+          // The bell must also ring for an order saved by another server, which the stream does not carry
+          if (listed.current.load === loadOrders) {
+            const fresh = data.find((o) => !listed.current.ids.has(o.id) && o.status !== "CANCELLED" && Date.now() - new Date(o.createdAt).getTime() < 120_000);
+            if (fresh) orderAudio.playNewOrderChime(fresh.id);
+          }
+          listed.current = { load: loadOrders, ids: new Set(data.map((o) => o.id)) };
           // If details drawer is open, keep selected order synchronized without refetching on click
           setSelectedOrder((prev) => {
             if (!prev) return prev;
@@ -221,6 +229,7 @@ export function OrdersClient({
       clearInterval(pollInterval);
     };
   }, [filters.outletId, loadOrders]);
+  useLiveRefresh(["orders"], () => loadOrders(true));
 
   // Toggle Sound Notifications
   const handleToggleSound = () => {
