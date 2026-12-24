@@ -1,6 +1,16 @@
 # Live release plan, 24 December 2026
 
-**Nothing here has been run. Every step marked "Approval" needs its own yes from the owner.** This replaces the three-release order in `dark-redesign/INTEGRATION-PLAN.md`. The commands are in section 8 of `RELEASE-READINESS-REPORT-2026-12-22.md`; use the commits below.
+## Released: 24 December, 09:59 IST
+
+With the owner's approval, `5d25356` is live on www.restronexpos.com as `dpl_G3TbR8Sv9685cPfBHESKfxpN9CiJ`, in Dublin. It includes the security hotfix, so the two releases below became one. No database or settings change.
+
+**To go back:** `vercel promote dpl_EfncKRPBeiAPnkbxj5DBw4uBuGvo` (`ab7f8b7`, Washington). That brings back the slowness and the security holes.
+
+Checked signed out: health and database fine; 13 private addresses refuse (401); owner, staff and platform pages send you to sign in; old sign-up closed (410); unsigned Clerk and Razorpay messages refused (401). The only logged error was the unsigned test message.
+
+**Not checked yet:** owner sign-in on live, a live sale, signed-in speed, Razorpay, printers, scanner, real phones.
+
+**Written before the release. Every step marked "Approval" needs its own yes from the owner.** This replaces the three-release order in `dark-redesign/INTEGRATION-PLAN.md`. The commands are in section 8 of `RELEASE-READINESS-REPORT-2026-12-22.md`; use the commits below.
 
 > **Update, 24 December, about 10:00 IST.** The version to release is now `5d25356`: `756d493` plus the speed fixes below.
 
