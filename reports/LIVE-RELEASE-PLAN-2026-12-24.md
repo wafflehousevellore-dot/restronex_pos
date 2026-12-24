@@ -41,6 +41,16 @@ Two independent parts:
 **Not tested:** a sale with a phone number on Staging (it would send a real message); real iPhone, printers, Razorpay; a signed-in live check.
 **Owner's decision, 24 December:** monthly plans stay at ₹1 for now.
 
+## Handover state, 24 December, 11:30 IST
+
+**Done on live, in the app, at WAFFLE PLUM HOUSE:** Shift Cashier changed from Owner to Cashier; TEST 1 archived (15 active items left); 14 paid kitchen tickets cleared (1 test, 13 old from 22 Nov to 20 Dec). Bills and payments unchanged, 639 orders.
+
+**Blocks handover:**
+- WAFFLE PLUM HOUSE prints a placeholder GST number and possibly a placeholder FSSAI number on bills. The real ones must come from the client. No screen edits them after onboarding (only `PATCH /api/tax`).
+- Maruthi's Organization has no outlet and no menu; onboarding is unfinished.
+
+**Not blocking:** 470 unpaid QR orders from 14 to 17 November at WAFFLE PLUM HOUSE (looks like test data, Rs 79,815.20, not touched); a saved messaging credential there cannot be decrypted and WhatsApp shows DISCONNECTED; invitation email not tested on live.
+
 ## Speed: cause, fix and result
 
 The live app runs in Washington and its database is in Ireland, so every small database trip crosses the Atlantic. Each click made 25 to 40 trips, one after another.
