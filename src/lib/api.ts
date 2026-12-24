@@ -61,7 +61,7 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
  */
 export async function fetchOutlets(): Promise<any[]> {
   try {
-    const data = await (await apiFetch('/api/outlets')).json();
+    const data = await (await apiFetch('/api/outlets?view=list')).json();
     const list = Array.isArray(data) ? data : data?.outlets;
     if (!Array.isArray(list)) return [];
     const picked = document.cookie.match(/(?:^|; )restronex_outlet=([^;]*)/)?.[1];

@@ -41,7 +41,7 @@ export function OrdersClient({
   const restaurantToday = useRestaurantToday();
   const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
   const [outlets, setOutlets] = useState<Array<{ id: string; name: string }>>(initialOutlets);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(initialOrders.length === 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Tab & Filters State

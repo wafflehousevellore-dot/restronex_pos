@@ -18,6 +18,8 @@ export async function GET(req: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
     const userId = user.id;
 
+    // Pages that only need outlet names skip the all-time sales totals and the plan
+    const namesOnly = req.nextUrl.searchParams.get("view") === "list";
     let tenantId = await resolveTenantId(userId, req.nextUrl.searchParams.get("tenantId"));
     if (!tenantId) {
       tenantId = await getActiveOrgId();
@@ -50,7 +52,7 @@ export async function GET(req: NextRequest) {
           },
           orderBy: { createdAt: "desc" },
         });
-        const agg = await tx.order.groupBy({
+        const agg = namesOnly ? [] : await tx.order.groupBy({
           by: ["outletId"],
           where: {
             tenantId: tenantId!,
@@ -60,7 +62,7 @@ export async function GET(req: NextRequest) {
           _count: { id: true },
           _sum: { totalPaise: true },
         });
-        const entRes = await getEntitlements(tenantId!, { tx, userId, clerkUserId: user.clerkUserId ?? null });
+        const entRes = namesOnly ? null : await getEntitlements(tenantId!, { tx, userId, clerkUserId: user.clerkUserId ?? null });
         return { oList, agg, entRes };
       });
       outlets = res.oList;
@@ -108,7 +110,7 @@ export async function GET(req: NextRequest) {
             },
             orderBy: { createdAt: "desc" },
           });
-          const agg = await tx.order.groupBy({
+          const agg = namesOnly ? [] : await tx.order.groupBy({
             by: ["outletId"],
             where: {
               tenantId: m.tenantId,
@@ -118,7 +120,7 @@ export async function GET(req: NextRequest) {
             _count: { id: true },
             _sum: { totalPaise: true },
           });
-          const e = !ent ? await getEntitlements(m.tenantId, { tx, userId, clerkUserId: user.clerkUserId ?? null }) : null;
+          const e = !ent && !namesOnly ? await getEntitlements(m.tenantId, { tx, userId, clerkUserId: user.clerkUserId ?? null }) : null;
           return { oList, agg, e };
         });
         outlets.push(...part.oList);

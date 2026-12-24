@@ -77,7 +77,7 @@ async function main() {
   await check("W-1: panel only derives outlets from GET /api/outlets (RLS-scoped) via the helper", () => {
     const src = read("src/components/app/WhatsAppSettingsPanel.tsx");
     assert.match(src, /fetchOutlets\(\)/);
-    assert.match(read("src/lib/api.ts"), /function fetchOutlets[\s\S]{0,120}apiFetch\('\/api\/outlets'\)/);
+    assert.match(read("src/lib/api.ts"), /function fetchOutlets[\s\S]{0,120}apiFetch\('\/api\/outlets(\?view=list)?'\)/);
     assert.match(src, /resolveOutletSelection\(cur, list\)/);
   });
 

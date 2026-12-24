@@ -64,36 +64,15 @@ async function getAuthenticatedUserUncached(): Promise<AuthenticatedUser | null>
     return null;
   }
 
-  const dbUser = await withRlsTransaction(
-    {
-      userId: session.userId,
-      clerkUserId: session.clerkUserId ?? null,
-      accessMode: "tenant_discovery",
-    },
-    (tx) =>
-      tx.user.findUnique({
-        where: { id: session.userId! },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          avatarUrl: true,
-          clerkId: true,
-          isPlatformAdmin: true,
-          role: true,
-        },
-      })
-  );
-
-  if (!dbUser) return null;
-
+  // getSession read this user's row moments ago in this same request, so it is not read again.
+  // Its isPlatformAdmin is already true only when the database flag is set too.
   return {
-    id: dbUser.id,
-    email: dbUser.email,
-    name: dbUser.name,
-    avatarUrl: dbUser.avatarUrl,
-    clerkUserId: effectiveClerkId(dbUser.clerkId) || session.clerkUserId,
-    isPlatformAdmin: Boolean(session.user.isPlatformAdmin && dbUser.isPlatformAdmin),
+    id: session.user.id,
+    email: session.user.email,
+    name: session.user.name,
+    avatarUrl: session.user.avatarUrl,
+    clerkUserId: effectiveClerkId(session.clerkId) || session.clerkUserId,
+    isPlatformAdmin: Boolean(session.user.isPlatformAdmin),
   };
 }
 
@@ -495,7 +474,8 @@ export async function requireStaffContext(options?: {
 }): Promise<{
   user: AuthenticatedUser;
   membership: OrganizationMembership;
-  entitlements: Entitlements;
+  /** Read only when requireSubscription is set. */
+  entitlements: Entitlements | null;
 }> {
   const user = await getAuthenticatedUser();
   if (!user) {
@@ -531,16 +511,16 @@ export async function requireStaffContext(options?: {
   }
 
   // Independent reads, so they run side by side. A refused outlet is still reported first.
-  const entitlementsRead = checkSubscriptionEntitlement(membership.tenantId, {
-    userId: user.id,
-    clerkUserId: user.clerkUserId,
-  });
-  entitlementsRead.catch(() => {});
+  // The subscription is read only for the routes that ask for it.
+  const entitlementsRead = options?.requireSubscription
+    ? checkSubscriptionEntitlement(membership.tenantId, { userId: user.id, clerkUserId: user.clerkUserId })
+    : null;
+  entitlementsRead?.catch(() => {});
   if (options?.outletId) {
     await requireOutletAccess(membership, options.outletId);
   }
-  const entitlements = await entitlementsRead;
-  if (options?.requireSubscription && !entitlements.hasActiveSubscription) {
+  const entitlements = entitlementsRead ? await entitlementsRead : null;
+  if (options?.requireSubscription && !entitlements?.hasActiveSubscription) {
     const err: any = new Error("Payment Required: organization subscription is inactive or expired");
     err.status = 402;
     throw err;

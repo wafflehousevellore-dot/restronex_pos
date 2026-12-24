@@ -23,6 +23,7 @@ import {
 export function CrmClient() {
   const [activeTab, setActiveTab] = useState<CrmTabKey>("DIRECTORY");
   const [loading, setLoading] = useState(true);
+  const [loadingRest, setLoadingRest] = useState(true);
 
   // Core Data
   const [customers, setCustomers] = useState<any[]>([]);
@@ -156,12 +157,14 @@ export function CrmClient() {
     }
   }, []);
 
-  // Master Initial Load
+  // Master Initial Load: the customer list first, then what the other tabs need
   const loadAll = useCallback(async () => {
     setLoading(true);
+    setLoadingRest(true);
     try {
+      await loadCustomers();
+      setLoading(false);
       await Promise.all([
-        loadCustomers(),
         loadLoyalty(),
         loadOffers(),
         loadFeedback(),
@@ -170,6 +173,7 @@ export function CrmClient() {
       ]);
     } finally {
       setLoading(false);
+      setLoadingRest(false);
     }
   }, [loadCustomers, loadLoyalty, loadOffers, loadFeedback, loadCampaigns, loadOutlets]);
 
@@ -351,7 +355,7 @@ export function CrmClient() {
           stats={loyaltyStats}
           transactions={loyaltyTransactions}
           onSaveConfig={handleSaveLoyaltyConfig}
-          loading={loading}
+          loading={loadingRest}
         />
       )}
 
@@ -364,7 +368,7 @@ export function CrmClient() {
           onToggleCoupon={handleToggleCoupon}
           onDeleteCoupon={handleDeleteCoupon}
           outlets={outlets}
-          loading={loading}
+          loading={loadingRest}
         />
       )}
 
@@ -387,7 +391,7 @@ export function CrmClient() {
           }
           onResolveComplaint={handleResolveComplaint}
           onRefresh={loadFeedback}
-          loading={loading}
+          loading={loadingRest}
         />
       )}
 
@@ -396,7 +400,7 @@ export function CrmClient() {
           campaigns={campaigns}
           segmentCounts={segmentCounts}
           onCreateCampaign={handleCreateCampaign}
-          loading={loading}
+          loading={loadingRest}
         />
       )}
 

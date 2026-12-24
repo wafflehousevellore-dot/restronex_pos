@@ -192,6 +192,8 @@ async function getSessionUncached(): Promise<{
   user: SessionUser | null;
   userId: string | null;
   clerkUserId?: string | null;
+  /** The Clerk ID stored on the user row read for this request (may be a placeholder: use effectiveClerkId). */
+  clerkId?: string | null;
   orgId?: string | null;
   authErrorCode?: AuthDiagnosticCode;
 }> {
@@ -612,6 +614,7 @@ async function getSessionUncached(): Promise<{
         },
         userId: dbUser.id,
         clerkUserId,
+        clerkId: dbUser.clerkId,
         orgId,
       };
     }
@@ -644,6 +647,7 @@ async function getSessionUncached(): Promise<{
         isPlatformAdmin: false,
       },
       userId: dbUser.id,
+      clerkId: dbUser.clerkId,
     };
   } catch { return { user: null, userId: null }; }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiFetch, fetchOutlets } from "@/lib/api";
 import {
@@ -132,7 +132,10 @@ export function InventoryClient() {
     };
   }, []);
 
+  // Only the newest request may fill the page: a late reply can belong to another outlet
+  const latestLoad = useRef(0);
   const loadData = useCallback(async () => {
+    const load = ++latestLoad.current;
     try {
       const q = new URLSearchParams();
       if (selectedOutlet) q.set("outletId", selectedOutlet);
@@ -140,6 +143,7 @@ export function InventoryClient() {
       const invRes = await apiFetch(`/api/inventory?${q.toString()}`)
         .then((r) => r.json())
         .catch(() => ({}));
+      if (load !== latestLoad.current) return;
 
       if (invRes.items && Array.isArray(invRes.items)) {
         setItems(invRes.items);
@@ -153,7 +157,7 @@ export function InventoryClient() {
     } catch {
       showToast("error", "Failed to sync inventory data");
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
   }, [selectedOutlet]);
 

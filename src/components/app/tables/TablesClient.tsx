@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { apiFetch, fetchOutlets } from "@/lib/api";
 import { escapeHtml } from "@/lib/html-escape";
 import { 
@@ -59,7 +59,10 @@ export function TablesClient() {
     }, 4000);
   };
 
+  // Only the newest request may fill the page: a late reply can belong to another outlet
+  const latestLoad = useRef(0);
   const loadData = useCallback(async () => {
+    const load = ++latestLoad.current;
     try {
       const q = new URLSearchParams();
       if (selectedOutlet) q.set("outletId", selectedOutlet);
@@ -69,6 +72,8 @@ export function TablesClient() {
         apiFetch(`/api/tables?${q.toString()}`).then((r) => r.json()).catch(() => []),
         apiFetch("/api/tenants").then((r) => r.json()).catch(() => []),
       ]);
+
+      if (load !== latestLoad.current) return;
 
       if (Array.isArray(oList)) {
         setOutlets(oList);
@@ -80,10 +85,7 @@ export function TablesClient() {
       if (Array.isArray(tList)) {
         setTables(tList);
         // If drawer is open, keep drawerTable updated with latest order items
-        if (drawerTable) {
-          const fresh = tList.find((t: any) => t.id === drawerTable.id);
-          if (fresh) setDrawerTable(fresh);
-        }
+        setDrawerTable((open: any) => (open && tList.find((t: any) => t.id === open.id)) || open);
       }
 
       if (Array.isArray(mList) && mList.length > 0) {
@@ -93,9 +95,9 @@ export function TablesClient() {
     } catch {
       showToast("error", "Failed to sync tables data");
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
-  }, [selectedOutlet, drawerTable]);
+  }, [selectedOutlet]);
 
   useEffect(() => {
     loadData();

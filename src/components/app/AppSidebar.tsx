@@ -39,6 +39,8 @@ export interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
   exact?: boolean;
+  /** The page itself holds no restaurant data (it loads that after opening), so it can be fetched ahead of the click. */
+  shell?: boolean;
 }
 
 export interface NavGroup {
@@ -69,7 +71,7 @@ export const navigationGroups: NavGroup[] = [
     id: "kitchen",
     title: "Kitchen",
     items: [
-      { label: "KDS Screen", href: "/app/kitchen", icon: ChefHat, badge: "Live" },
+      { label: "KDS Screen", href: "/app/kitchen", icon: ChefHat, badge: "Live", shell: true },
       { label: "Token Management", href: "/app/tokens", icon: Tv2 },
     ],
   },
@@ -84,7 +86,7 @@ export const navigationGroups: NavGroup[] = [
     id: "inventory",
     title: "Inventory",
     items: [
-      { label: "Inventory & Stock", href: "/app/inventory", icon: PackageSearch, exact: true },
+      { label: "Inventory & Stock", href: "/app/inventory", icon: PackageSearch, exact: true, shell: true },
       { label: "Bulk Stock Sales", href: "/app/inventory?tab=BULK_SALES", icon: Store, badge: "Direct" },
       { label: "Suppliers & Purchases", href: "/app/inventory?tab=PURCHASES", icon: Truck },
     ],
@@ -93,7 +95,7 @@ export const navigationGroups: NavGroup[] = [
     id: "finance",
     title: "Finance & Reports",
     items: [
-      { label: "Reports & Analytics", href: "/app/reports", icon: BarChart3 },
+      { label: "Reports & Analytics", href: "/app/reports", icon: BarChart3, shell: true },
       { label: "Payments & Day-End", href: "/app/payments", icon: CreditCard },
       { label: "Subscription", href: "/app/subscription", icon: MessageSquareShare },
     ],
@@ -102,7 +104,7 @@ export const navigationGroups: NavGroup[] = [
     id: "people",
     title: "People",
     items: [
-      { label: "Customers & CRM", href: "/app/customers", icon: Users },
+      { label: "Customers & CRM", href: "/app/customers", icon: Users, shell: true },
       { label: "Staff & Team", href: "/app/staff", icon: ShieldUser },
     ],
   },
@@ -112,7 +114,7 @@ export const navigationGroups: NavGroup[] = [
     items: [
       { label: "Integrations Hub", href: "/app/integrations", icon: Layers },
       { label: "Marketplace", href: "/app/marketplace", icon: Layers, badge: "Add-ons" },
-      { label: "Settings", href: "/app/settings", icon: SlidersHorizontal },
+      { label: "Settings", href: "/app/settings", icon: SlidersHorizontal, shell: true },
       { label: "Audit Logs", href: "/app/audit-logs", icon: History },
     ],
   },
@@ -140,6 +142,10 @@ export function AppSidebar({
   const pathname = usePathname();
   const [activeQuery, setActiveQuery] = React.useState("");
   const [collapsedGroups, setCollapsedGroups] = React.useState<Record<string, boolean>>({});
+
+  // The clicked page is highlighted at once, before the server answers
+  const [pendingHref, setPendingHref] = React.useState<string | null>(null);
+  React.useEffect(() => setPendingHref(null), [pathname]);
 
   React.useEffect(() => {
     setActiveQuery(typeof window !== "undefined" ? window.location.search : "");
@@ -264,14 +270,19 @@ export function AppSidebar({
                 {(!isGroupCollapsed || collapsed) && (
                   <div className="space-y-0.5">
                     {group.items.map((item) => {
-                      const active = isItemActive(item);
+                      const active = pendingHref ? pendingHref === item.href : isItemActive(item);
                       const Icon = item.icon;
 
                       return (
                         <Link
                           key={item.href}
                           href={item.href}
-                          onClick={onCloseMobile}
+                          prefetch={item.shell ? true : undefined}
+                          onClick={(e) => {
+                            const newTab = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+                            if (!newTab && item.href.split("?")[0] !== pathname) setPendingHref(item.href);
+                            onCloseMobile();
+                          }}
                           title={collapsed ? item.label : undefined}
                           className={cn(
                             "flex items-center rounded-xl text-[13px] font-medium transition-colors group relative min-h-[42px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",

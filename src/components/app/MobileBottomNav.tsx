@@ -10,13 +10,15 @@ export interface BottomNavItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  /** The page itself holds no restaurant data, so it can be fetched ahead of the tap. */
+  shell?: boolean;
 }
 
 export const OWNER_NAV_ITEMS: BottomNavItem[] = [
   { label: "Home", href: "/app/dashboard", icon: LayoutDashboard },
   { label: "POS", href: "/app/pos", icon: ShoppingCart },
   { label: "Orders", href: "/app/orders", icon: ReceiptText },
-  { label: "Inventory", href: "/app/inventory", icon: PackageSearch },
+  { label: "Inventory", href: "/app/inventory", icon: PackageSearch, shell: true },
 ];
 
 interface MobileBottomNavProps {
@@ -53,6 +55,7 @@ export function MobileBottomNav({ onOpenDrawer, items = OWNER_NAV_ITEMS }: Mobil
               // Default prefetch only (loading shell, ~free). Full prefetch of these heavy
               // dynamic pages was measured to HURT: a tap during the in-flight prefetch fired a
               // second identical render and both queued on the single DB connection.
+              prefetch={item.shell ? true : undefined}
               onPointerDown={() => setPendingHref(item.href)}
               aria-current={isActive ? "page" : undefined}
               className={cn(
