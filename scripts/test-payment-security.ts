@@ -726,6 +726,10 @@ async function main() {
               existing.count += 1;
               return [{ count: existing.count, resetAt: existing.resetAt }];
             }
+            // Locking one order: the mock runs a transaction in one go, so there is nothing to wait for
+            if (inTx && /^SELECT id FROM "Order" WHERE id =\s+FOR UPDATE$/.test(sqlText.trim())) {
+              return store.orders.has(values[0]) ? [{ id: values[0] }] : [];
+            }
             if (inTx && sqlText.includes("get_public_qr_gateway_summary")) {
               const tenantId = values[0];
               const cfg = store.gatewayConfigs.get(tenantId);

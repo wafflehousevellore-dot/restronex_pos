@@ -620,24 +620,28 @@ export default function POSClient({
               });
               return;
             }
-            const loadedCart: POSCartItem[] = order.items.map((i: any) => ({
-              cartItemId: `loaded_${i.id}`,
-              menuItemId: i.menuItemId,
-              name: i.name,
-              quantity: i.quantity,
-              unitPricePaise: i.unitPricePaise,
-              selectedAddons: (i.addons || []).map((a: any) => ({
-                groupId: a.addonGroupId || "",
-                groupName: a.groupNameSnapshot || "Addon",
-                optionId: a.addonOptionId,
-                name: a.optionNameSnapshot || "Modifier",
-                pricePaise: a.pricePaiseSnapshot,
-              })),
-              effectiveUnitPricePaise: i.totalPaise / i.quantity,
-              totalPaise: i.totalPaise,
-              notes: i.notes || undefined,
-              isVeg: items.find((m) => m.id === i.menuItemId)?.isVeg,
-            }));
+            const loadedCart: POSCartItem[] = order.items.map((i: any) => {
+              const sizes = items.filter((m) => m.id.split(VARIANT_SEPARATOR)[0] === i.menuItemId);
+              const card = sizes.find((m) => (m.variantName ?? "") === (i.variantName ?? ""));
+              return {
+                cartItemId: `loaded_${i.id}`,
+                menuItemId: card?.id ?? i.menuItemId,
+                name: i.variantName ? `${i.name} (${i.variantName})` : i.name,
+                quantity: i.quantity,
+                unitPricePaise: i.unitPricePaise,
+                selectedAddons: (i.addons || []).map((a: any) => ({
+                  groupId: a.addonGroupId || "",
+                  groupName: a.groupNameSnapshot || "Addon",
+                  optionId: a.addonOptionId,
+                  name: a.optionNameSnapshot || "Modifier",
+                  pricePaise: a.pricePaiseSnapshot,
+                })),
+                effectiveUnitPricePaise: i.totalPaise / i.quantity,
+                totalPaise: i.totalPaise,
+                notes: i.notes || undefined,
+                isVeg: sizes[0]?.isVeg,
+              };
+            });
             setCart(loadedCart);
             clearOffer();
             setTableOrder({
@@ -1760,7 +1764,7 @@ export default function POSClient({
       )}
 
       {/* Main Three-Panel Desktop POS Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-[188px_minmax(0,1fr)] lg:grid-cols-[188px_minmax(0,1fr)_280px] xl:grid-cols-[188px_minmax(0,1fr)_330px] 2xl:grid-cols-[200px_minmax(0,1fr)_380px] gap-3 h-[calc(100vh-190px)] min-h-[560px] md:max-lg:h-[calc(100vh-300px)] max-md:h-auto max-md:min-h-0">
+      <div className="grid grid-cols-1 md:grid-cols-[188px_minmax(0,1fr)] lg:grid-cols-[188px_minmax(0,1fr)_280px] xl:grid-cols-[188px_minmax(0,1fr)_330px] 2xl:grid-cols-[200px_minmax(0,1fr)_380px] gap-3 h-[calc(100vh-190px)] min-h-[560px] md:max-lg:h-[calc(100vh-345px)] max-md:h-auto max-md:min-h-0">
         {/* PANEL 1: Category Navigation & Diet Filters */}
         <div className="h-full hidden md:block">
           <POSCategoryNav

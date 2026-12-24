@@ -498,6 +498,8 @@ async function main() {
       updateMany: async () => ({ count: 0 }),
     },
     payment: {
+      count: async ({ where }: any) =>
+        store.payments.filter((p: any) => p.orderId === where.orderId && where.status.in.includes(p.status)).length,
       findFirst: async () => null,
       create: async ({ data }: any) => {
         const p = { id: `pay_${store.payments.length + 1}`, ...data };
