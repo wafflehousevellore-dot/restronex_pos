@@ -33,6 +33,11 @@ export function KitchenClient({
   // System & Connection State
   const [isConnected, setIsConnected] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  // Which outlet and station the tickets on screen belong to; null until the first load succeeds
+  const [loadedView, setLoadedView] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState<boolean>(false);
+  const currentView = `${selectedOutletId}|${selectedStation}`;
+  const currentViewRef = useRef(currentView);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -91,6 +96,7 @@ export function KitchenClient({
 
   // Load Kitchen Tickets
   const loadTickets = useCallback(async (isSilent = false) => {
+    const view = `${selectedOutletId}|${selectedStation}`;
     if (!isSilent) setIsRefreshing(true);
     try {
       const params = new URLSearchParams();
@@ -98,26 +104,34 @@ export function KitchenClient({
       if (selectedStation !== "ALL") params.set("station", selectedStation);
 
       const res = await apiFetch(`/api/kds?${params.toString()}`);
-      if (res.ok) {
-        const data: KitchenTicketRecord[] = await res.json();
-        if (Array.isArray(data)) {
-          // Separate active vs completed
-          const active = data.filter((t) => t.status !== "COMPLETED");
-          const completed = data.filter((t) => t.status === "COMPLETED");
-          setTickets(active);
-          setCompletedTickets(completed);
-        }
-      }
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      const data: KitchenTicketRecord[] = await res.json();
+      if (!Array.isArray(data)) throw new Error("Unexpected reply");
+      // A late reply for an outlet or station that is no longer selected
+      if (view !== currentViewRef.current) return;
+      // Separate active vs completed
+      const active = data.filter((t) => t.status !== "COMPLETED");
+      const completed = data.filter((t) => t.status === "COMPLETED");
+      setTickets(active);
+      setCompletedTickets(completed);
+      setLoadedView(view);
+      setLoadFailed(false);
     } catch (err) {
       console.warn("[KitchenClient] Load error:", err);
+      if (view === currentViewRef.current) setLoadFailed(true);
     } finally {
-      setIsRefreshing(false);
+      if (view === currentViewRef.current) setIsRefreshing(false);
     }
   }, [selectedOutletId, selectedStation]);
 
   useEffect(() => {
+    currentViewRef.current = `${selectedOutletId}|${selectedStation}`;
+    setLoadFailed(false);
+    // Never leave another outlet's orders on screen while this one loads
+    setTickets([]);
+    setCompletedTickets([]);
     loadTickets();
-  }, [loadTickets]);
+  }, [loadTickets, selectedOutletId, selectedStation]);
 
   // Real-time Order Stream via SSE (/api/kds/stream)
   useEffect(() => {
@@ -348,6 +362,25 @@ export function KitchenClient({
     };
   }, [tickets, completedTickets]);
 
+  // "All Clear" only when the orders really loaded and there are none
+  const emptyMessage = loadFailed
+    ? {
+        title: "Orders could not be loaded",
+        detail: "There may be orders waiting. Check the internet connection. Trying again every 20 seconds.",
+      }
+    : loadedView !== currentView
+      ? { title: "Loading orders…", detail: "Please wait a moment." }
+      : tickets.length > 0
+        ? {
+            title: "No orders match this filter",
+            detail: `${tickets.length} open ${tickets.length === 1 ? "order is" : "orders are"} hidden by the search or status you chose.`,
+          }
+        : {
+            title: "Kitchen Queue is All Clear!",
+            detail:
+              "New orders placed via POS, Dine-In Tables, QR Ordering, or Aggregators will appear here instantly.",
+          };
+
   // Filter Tickets for display
   const filteredTickets = useMemo(() => {
     return tickets.filter((t) => {
@@ -493,13 +526,10 @@ export function KitchenClient({
         {filteredTickets.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-border rounded-2xl bg-surface-elevated">
             <ChefHat className="w-16 h-16 text-foreground mb-3 animate-pulse" />
-            <h3 className="text-lg font-black text-muted-foreground">
-              Kitchen Queue is All Clear!
+            <h3 role="status" className="text-lg font-black text-muted-foreground">
+              {emptyMessage.title}
             </h3>
-            <p className="text-xs text-muted-foreground max-w-sm mt-1">
-              New orders placed via POS, Dine-In Tables, QR Ordering, or Aggregators will appear
-              here instantly.
-            </p>
+            <p className="text-xs text-muted-foreground max-w-sm mt-1">{emptyMessage.detail}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5 items-start">

@@ -110,4 +110,62 @@ test.describe("F. Kitchen Display System (KDS)", () => {
       await sandbox.cleanup();
     }
   });
+
+  test("the kitchen says All Clear only when orders loaded and there are none", async ({ browser }) => {
+    const sandbox = await provisionSandboxTenant(browser, { prefix: "kds-empty" });
+    try {
+      const { ownerPage: page, outlet1Id, pizzaItemId, data } = sandbox;
+      const allClear = page.getByText("Kitchen Queue is All Clear!");
+      const list = /\/api\/kds\?/;
+      let mode: "hold" | "fail" | "pass" = "hold";
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route(list, async (route) => {
+        if (mode === "fail") return route.fulfill({ status: 503, json: { error: "down" } });
+        if (mode === "hold") await held;
+        await route.continue();
+      });
+
+      // While loading
+      await page.goto("/app/kitchen");
+      await expect(page.getByText("Loading orders…")).toBeVisible();
+      await expect(allClear).toHaveCount(0);
+      mode = "pass";
+      release();
+      await expect(allClear).toBeVisible(); // a new restaurant really has none
+
+      // When the orders cannot be loaded
+      mode = "fail";
+      await page.locator('button[title="Refresh ticket queue"]').click();
+      await expect(page.getByText("Orders could not be loaded")).toBeVisible();
+      await expect(allClear).toHaveCount(0);
+
+      // When a search hides an open order
+      mode = "pass";
+      const order = await page.evaluate(
+        async ({ outletId, pizzaItemId, name }) => {
+          const r = await fetch("/api/orders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              outletId,
+              type: "TAKEAWAY",
+              paymentMethod: "CASH",
+              items: [{ menuItemId: pizzaItemId, name, quantity: 1, unitPricePaise: 29900 }],
+            }),
+          });
+          return r.json();
+        },
+        { outletId: outlet1Id, pizzaItemId, name: data.menu.margheritaName }
+      );
+      await page.locator('button[title="Refresh ticket queue"]').click();
+      await expect(page.locator("main").getByText(order.orderNumber).first()).toBeVisible();
+      await page.getByPlaceholder("Search KOT / Table...").fill("no-such-order");
+      await expect(page.getByText("No orders match this filter")).toBeVisible();
+      await expect(page.getByText("1 open order is hidden")).toBeVisible();
+      await expect(allClear).toHaveCount(0);
+    } finally {
+      await sandbox.cleanup();
+    }
+  });
 });
