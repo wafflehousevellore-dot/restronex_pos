@@ -307,7 +307,7 @@ async function main() {
     const subRenewRoute = await import("../src/app/api/subscription/manual-renew/route");
 
     let passed = 0;
-    const total = 20;
+    const total = 21;
 
     // 1. Tenant A cannot view Tenant B printers
     setActor("clk_owner_a", "t_a");
@@ -346,6 +346,39 @@ async function main() {
     const pollData1 = await pollRes1.json();
     const pollData2 = await pollRes2.json();
     assert.equal(pollData1.jobs.length + pollData2.jobs.length, 1);
+    passed++;
+
+    // 4b. A bridge gets only slips that are still wanted
+    const printed = async (rows: string) => {
+      await adminPool.query(`DELETE FROM "PrintJob" WHERE "id" LIKE 'pq_%'`);
+      await adminPool.query(
+        `INSERT INTO "PrintJob" ("id","tenantId","outletId","orderId","idempotencyKey","jobType","paperWidth","status","attempts","dispatchedAt","contentJson","createdAt","updatedAt") VALUES ${rows}`
+      );
+      const res = await printPollRoute.GET(makeReq("/api/print-jobs/poll?outletId=o_a1"));
+      assert.equal(res.status, 200);
+      return (await res.json()).jobs.map((j: { id: string }) => j.id).sort();
+    };
+    const utc = `(NOW() AT TIME ZONE 'UTC')`;
+    const ago = (minutes: number) => `${utc} - INTERVAL '${minutes} minutes'`;
+    const slip = (id: string, type: string, status: string, dispatched: string, touched: number, created = touched, key = "NULL") =>
+      `('${id}','t_a','o_a1','ord_a1',${key},'${type}','80mm','${status}',${status === "QUEUED" ? 0 : 1},${dispatched},'{}',${ago(created)},${ago(touched)})`;
+    const slips = [
+      slip("pq_new", "KOT", "QUEUED", "NULL", 1),
+      slip("pq_hour", "KOT", "QUEUED", "NULL", 60),
+      slip("pq_old", "KOT", "QUEUED", "NULL", 180),
+      slip("pq_retried", "BILL", "QUEUED", "NULL", 1, 5000),
+      slip("pq_bridge_stuck", "BILL", "PRINT_REQUESTED", "NULL", 10),
+      slip("pq_bridge_stuck_old", "BILL", "PRINT_REQUESTED", "NULL", 180),
+      slip("pq_browser", "BILL", "PRINT_REQUESTED", ago(10), 10),
+      slip("pq_copy", "BILL", "QUEUED", "NULL", 1, 1, "'bill_reprint_pq'"),
+    ].join(",");
+    assert.deepEqual(await printed(slips), ["pq_bridge_stuck", "pq_copy", "pq_hour", "pq_new", "pq_retried"]);
+
+    const { rows: [before] } = await adminPool.query(`SELECT "status" FROM "Order" WHERE "id" = 'ord_a1'`);
+    await adminPool.query(`UPDATE "Order" SET "status" = 'CANCELLED' WHERE "id" = 'ord_a1'`);
+    assert.deepEqual(await printed(slips), ["pq_copy"], "a cancelled order prints only a copy staff asked for");
+    await adminPool.query(`UPDATE "Order" SET "status" = $1 WHERE "id" = 'ord_a1'`, [before.status]);
+    await adminPool.query(`DELETE FROM "PrintJob" WHERE "id" LIKE 'pq_%'`);
     passed++;
 
     // 5. Duplicate retries do not create duplicate print executions

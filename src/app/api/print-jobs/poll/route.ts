@@ -8,6 +8,9 @@ import {
 
 export const dynamic = "force-dynamic";
 
+/** A slip nobody printed for this long is out of date: a bridge that connects later must not print it. */
+const MAX_WAIT_MS = 2 * 60 * 60 * 1000;
+
 /**
  * Allows a counter POS terminal or Local Print Bridge agent belonging to the active tenant
  * to atomically claim pending QUEUED print jobs strictly scoped to tenant & outlet.
@@ -35,13 +38,17 @@ export async function GET(req: NextRequest) {
       },
       async (tx) => {
         const staleCutoff = new Date(Date.now() - 5 * 60 * 1000);
+        const oldestAllowed = new Date(Date.now() - MAX_WAIT_MS);
         await tx.printJob.updateMany({
           where: {
             tenantId,
             outletId: { in: allowedOutlets },
             status: "PRINT_REQUESTED",
             attempts: { lt: 3 },
-            updatedAt: { lt: staleCutoff },
+            // Set when a browser or Bluetooth printer got the slip; a bridge claim clears it.
+            // Only a bridge's own unfinished slips go back in the queue, or bills print twice.
+            dispatchedAt: null,
+            updatedAt: { gte: oldestAllowed, lt: staleCutoff },
           },
           data: {
             status: "QUEUED",
@@ -55,6 +62,14 @@ export async function GET(req: NextRequest) {
             outletId: { in: allowedOutlets },
             status: "QUEUED",
             attempts: { lt: 3 },
+            // A retry touches the slip, so staff can still print an old one on purpose
+            updatedAt: { gte: oldestAllowed },
+            OR: [
+              { orderId: null },
+              { order: { status: { notIn: ["CANCELLED", "REJECTED"] } } },
+              // Staff asked for a copy of a cancelled bill
+              { jobType: "BILL", idempotencyKey: { contains: "reprint" } },
+            ],
           },
           include: {
             printer: {
@@ -72,6 +87,7 @@ export async function GET(req: NextRequest) {
           UPDATE "PrintJob"
           SET "status" = 'PRINT_REQUESTED',
               "attempts" = "attempts" + 1,
+              "dispatchedAt" = NULL,
               "updatedAt" = NOW()
           WHERE "id" = ANY(${candidateIds}::text[])
             AND "tenantId" = ${tenantId}
