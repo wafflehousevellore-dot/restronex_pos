@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { MobileBottomNav } from "./MobileBottomNav";
@@ -22,27 +23,43 @@ export default function AppShell({
   tenant,
   outlet,
 }: AppShellProps) {
-  const [collapsed, setCollapsed] = React.useState<boolean>(false);
+  const pathname = usePathname();
+  // The user's own choice; until there is one, small laptops and tablets start with the icon rail
+  const [savedCollapsed, setSavedCollapsed] = React.useState<boolean | null>(null);
+  const [smallDesktop, setSmallDesktop] = React.useState<boolean>(false);
+  const [openOverPos, setOpenOverPos] = React.useState<boolean>(false);
   const [mobileOpen, setMobileOpen] = React.useState<boolean>(false);
 
   // Load saved sidebar state from localStorage if available
   React.useEffect(() => {
     try {
       const saved = localStorage.getItem("restronex_sidebar_collapsed");
-      // Until the user chooses, small laptops and tablets start with the icon rail so the POS has room
-      const smallDesktop = window.innerWidth >= 1024 && window.innerWidth < 1280;
-      setCollapsed(saved !== null ? saved === "true" : smallDesktop);
+      if (saved !== null) setSavedCollapsed(saved === "true");
     } catch {}
+    // Follows the window, so turning a tablet or resizing is noticed too
+    const query = window.matchMedia("(min-width: 1024px) and (max-width: 1279.98px)");
+    const update = () => setSmallDesktop(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
   }, []);
 
+  // On a small laptop the POS menu needs the room: the sidebar stays a rail there and opens over the page
+  const railOnPos = smallDesktop && pathname === "/app/pos";
+  const collapsed = railOnPos ? !openOverPos : savedCollapsed ?? smallDesktop;
+
+  React.useEffect(() => setOpenOverPos(false), [pathname, smallDesktop]);
+
   const handleToggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("restronex_sidebar_collapsed", String(next));
-      } catch {}
-      return next;
-    });
+    if (railOnPos) {
+      setOpenOverPos((open) => !open);
+      return;
+    }
+    const next = !collapsed;
+    setSavedCollapsed(next);
+    try {
+      localStorage.setItem("restronex_sidebar_collapsed", String(next));
+    } catch {}
   };
 
   return (
@@ -62,9 +79,10 @@ export default function AppShell({
 
           {/* Main Content Area */}
           <div
+            onClickCapture={openOverPos ? () => setOpenOverPos(false) : undefined}
             className={cn(
               "flex-1 flex flex-col min-h-screen transition-all duration-300 bg-background",
-              collapsed ? "lg:pl-[72px]" : "lg:pl-[260px]"
+              collapsed || railOnPos ? "lg:pl-[72px]" : "lg:pl-[260px]"
             )}
           >
             {/* Top Sticky Navigation */}
