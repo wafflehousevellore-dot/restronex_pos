@@ -257,4 +257,6 @@ restaurant yet, which is every new customer. That fits these refusals; Razorpay 
 This branch starts the plan in that case. Razorpay probably switched the Staging webhook off itself after repeated failures (not confirmed);
 the live one could go the same way.
 The owner approved switching the Staging webhook back on (Test Mode); done 24 Dec 22:01 and shown as Enabled.
-Still NOT TESTED: a Razorpay message accepted by this version on Staging. Not checked: whether the two live customers of 18 Dec got their plans.
+Still NOT TESTED: a Razorpay message accepted by this version on Staging. The two live payments of 18 Dec were Rs 1.18 each, from the same phone number as the owner's Staging test, so they look like the owner's own
+trials (the owner has not confirmed). The live release of 24 Dec 21:58 (`7607e23`) still has the same gap.
+Checked 25 Dec 08:20: no second test payment has reached Staging or Razorpay, in Test or Live Mode, since 24 Dec 20:09.
