@@ -283,3 +283,21 @@ The browser suites were not repeated: only the webhook route changed.
 
 Staging now runs `dpl_5fzg9USGbvwBMYrfxFc8GyZTrvwF` (`8e6059e`); go back to `dpl_4ydnXVVPE5cKCSBnNC3zzGGBQxit`. My 3 test restaurants and
 5 made-up owners were deleted; "briyani" was kept. The live site (`7607e23`) has none of these fixes.
+
+## 22. Combined with the live version, 25 Dec: `45f0ed7`
+
+`45f0ed7` = live `e98e476` + this branch, merged without conflicts. Staging runs it as `dpl_ATMypV5SSTTSb2HoqSjyMkBMAU6c`
+(go back: `dpl_5fzg9USGbvwBMYrfxFc8GyZTrvwF`). Not live, not pushed. Release steps: `LIVE-RELEASE-STEPS-45f0ed7.md`.
+
+| Check | Result |
+| --- | --- |
+| Type check, build | PASS |
+| Script suites | 76 of 92 pass. The other 16 failed in the round before the merge too; no new failure |
+| Browser tests (local) | 122 tests: 118 pass, 0 fail, 4 skipped (speed measurements, only run on request) |
+| Staging: test payment with the page closed | PASS |
+| Staging: POS at 1100 px, cash sale with tax, Cancel on a served unpaid order, no Cancel on a paid bill | PASS, no server errors |
+
+The first browser round had 46 failures, all "user quota exceeded": the Clerk test account allows 100 sign-ins and holds 93, mostly
+leftovers of older tests. All 46 passed when run fewer at a time. Not tested: a real printer, real reminder emails, real money.
+Local tests' sign-ins are copied by Clerk into Staging's user list; this morning's copies were deleted (51 restaurants, 86 orders,
+3,465 users, the same as before).
