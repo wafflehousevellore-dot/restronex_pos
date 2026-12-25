@@ -23,7 +23,7 @@ test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             step: 4,
-            gstNumber: "29ABCDE1234F1Z9",
+            gstNumber: "29ABCDE1234F1ZW",
             fssaiNumber: "11223344556677",
             cgstRate: 900,
             sgstRate: 900,
@@ -86,7 +86,8 @@ test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
 
       const printable = ownerPage.locator("#thermal-receipt-printable");
       await expect(printable).toContainText(data.restaurantName);
-      await expect(printable).toContainText("29ABCDE1234F1Z9");
+      await expect(printable).toContainText("29ABCDE1234F1ZW");
+      await expect(printable).toContainText("TAX INVOICE / CASH BILL");
       await expect(printable).toContainText("11223344556677");
       await expect(printable).toContainText(longItemName);
       await expect(printable).not.toContainText("33AAACW1234F1Z5");
@@ -171,7 +172,9 @@ test.describe("I. Thermal Printing (58mm/80mm) & GST Invoice PDF", () => {
       const publicPage = await publicCtx.newPage();
       try {
         await gotoAppIdle(publicPage, `/invoice/${publicToken}`);
-        await expect(publicPage.locator("body")).toContainText("Verified Tax Invoice");
+        // This restaurant has no GST number, so its bill must not call itself a tax invoice
+        await expect(publicPage.locator("body")).toContainText("Verified Bill");
+        await expect(publicPage.locator("body")).not.toContainText(/tax invoice/i);
         await expect(publicPage.locator("body")).toContainText(data.restaurantName);
 
         const pdfHref = await publicPage.locator('a:has-text("PDF")').getAttribute("href");
