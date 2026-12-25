@@ -105,7 +105,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const tenant = resolvedWorkspace.tenant;
   const outlet = resolvedWorkspace.outlet;
   return (
-    <RestaurantTimeZoneProvider timeZone={tenant?.timeZone}>
+    <RestaurantTimeZoneProvider timeZone={tenant?.timeZone} name={tenant?.name}>
       <FirstOutletProvider outletId={resolvedWorkspace.firstOutletId}>
         <AppShell user={user as unknown as never} tenant={tenant as never} outlet={outlet as never}>{children}</AppShell>
       </FirstOutletProvider>

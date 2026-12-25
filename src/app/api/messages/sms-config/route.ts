@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
           accountSid: parsed.accountSid ? `****${parsed.accountSid.slice(-4)}` : "",
           authToken: parsed.authToken ? "********" : "",
           fromNumber: parsed.fromNumber || "",
-          status: configRow.status || "CONNECTED",
+          status: parsed.provider === "MOCK" ? "NOT_CONNECTED" : configRow.status || "CONNECTED",
         };
       } catch {}
     }

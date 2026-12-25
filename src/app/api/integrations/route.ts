@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
+import { shownWhatsAppStatus } from "@/lib/whatsapp-gateway";
 import {
   requireStaffContext,
   assertOutletOwnedByTenant,
@@ -135,7 +136,7 @@ export async function GET(req: NextRequest) {
         lastVerifiedAt: paymentConfig?.updatedAt || null,
       },
       whatsapp: {
-        status: whatsAppConfig?.status === "CONNECTED" ? "CONNECTED" : (whatsAppConfig?.phoneNumberId ? "PENDING_CONFIGURATION" : "NOT_CONNECTED"),
+        status: whatsAppConfig && shownWhatsAppStatus(whatsAppConfig.status, whatsAppConfig) === "CONNECTED" ? "CONNECTED" : (whatsAppConfig?.phoneNumberId ? "PENDING_CONFIGURATION" : "NOT_CONNECTED"),
         displayPhone: whatsAppConfig?.displayPhone || null,
         phoneNumberId: whatsAppConfig?.phoneNumberId || null,
         wabaId: whatsAppConfig?.wabaId || null,

@@ -486,34 +486,6 @@ export function OrdersClient({
   };
 
   // Send WhatsApp Invoice
-  const handleSendWhatsApp = async (order: OrderRecord) => {
-    if (!order.customerPhone) {
-      alert("No customer phone number recorded for this order.");
-      return;
-    }
-
-    try {
-      const res = await apiFetch("/api/whatsapp/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderId: order.id,
-          phone: order.customerPhone,
-        }),
-      });
-
-      if (res.ok) {
-        orderAudio.playActionTone();
-        alert(`WhatsApp bill dispatched to ${order.customerPhone}`);
-      } else {
-        const err = await res.json().catch(() => ({}));
-        alert(err.error || "WhatsApp delivery notice: Ensure WhatsApp credentials are configured.");
-      }
-    } catch {
-      alert("Network error dispatching WhatsApp bill.");
-    }
-  };
-
   // Export Filtered Orders to CSV
   const handleExportCsv = () => {
     if (filteredOrders.length === 0) {
@@ -706,7 +678,6 @@ export function OrdersClient({
         onRequestCancel={(ord) => setCancelModalOrder(ord)}
         onReprintBill={handleReprintBill}
         onPrintKot={handlePrintKot}
-        onSendWhatsApp={handleSendWhatsApp}
       />
 
       {/* 7. Cancellation Confirmation Modal (Section 6) */}

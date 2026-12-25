@@ -61,7 +61,7 @@ export default function SmsSettingsPanel() {
       const data = await res.json();
       if (res.ok) {
         setMsg({ type: "success", text: "SMS provider configuration saved successfully!" });
-        setStatus("CONNECTED");
+        setStatus(provider === "MOCK" ? "NOT_CONNECTED" : "CONNECTED");
       } else {
         setMsg({ type: "error", text: data.error || "Failed to save SMS settings." });
       }
@@ -260,7 +260,7 @@ export default function SmsSettingsPanel() {
 
           {provider === "MOCK" && (
             <div className="p-3 bg-warning/10 rounded-2xl border border-warning/30 text-warning text-xs">
-              <strong>Mock Mode Active:</strong> Outgoing SMS messages will be simulated and logged in the Delivery Logs without calling third-party telecom APIs. Ideal for sandbox testing.
+              <strong>Mock Mode Active:</strong> No text messages are sent to customers. Choose a real SMS provider to send them.
             </div>
           )}
 
