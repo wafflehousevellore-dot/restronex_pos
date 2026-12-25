@@ -15,6 +15,7 @@ export interface HeldOrder {
   tableName?: string;
   customerName?: string;
   customerPhone?: string;
+  whatsappConsent?: boolean;
   heldAt: string;
   totalPaise: number;
 }

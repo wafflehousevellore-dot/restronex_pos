@@ -367,7 +367,7 @@ export default function POSClient({
   const [customerName, setCustomerName] = useState("");
   const [countryCode, setCountryCode] = useState("+91");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [whatsappConsent, setWhatsappConsent] = useState(true);
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [customerLoyalty, setCustomerLoyalty] = useState<{
     id: string;
     name: string;
@@ -528,6 +528,12 @@ export default function POSClient({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
+
+  // A tick belongs to one customer, so another number always starts without it
+  const changeCustomerPhone = (phone: string, agreed = false) => {
+    setCustomerPhone(phone);
+    setWhatsappConsent(agreed);
+  };
 
   // Digits only: the customer is looked up that way, so spaces would save a second customer
   const getSubmitPhone = () => {
@@ -906,6 +912,7 @@ export default function POSClient({
       tableName: orderType === "DINE_IN" ? tableObj?.number : undefined,
       customerName: customerName || undefined,
       customerPhone: customerPhone || undefined,
+      whatsappConsent: !!(customerPhone && whatsappConsent),
       heldAt: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
       totalPaise: grandTotalPaise,
     };
@@ -919,7 +926,7 @@ export default function POSClient({
     setTableOrder(null);
     setSelectedTable("");
     setCustomerName("");
-    setCustomerPhone("");
+    changeCustomerPhone("");
     clearOffer();
     setMsg({ type: "success", text: appliedOffer
         ? `Order parked: "${holdLabel}". Apply offer ${appliedOffer.code} again when you resume it.`
@@ -949,7 +956,7 @@ export default function POSClient({
     // Set even when empty: the last customer or table must not end up on this bill
     setSelectedTable((held.orderType === "DINE_IN" && held.tableId) || "");
     setCustomerName(held.customerName ?? "");
-    setCustomerPhone(held.customerPhone ?? "");
+    changeCustomerPhone(held.customerPhone ?? "", held.whatsappConsent === true);
     setMsg({ type: "info", text: `Resumed order "${held.label}".` });
   };
 
@@ -957,6 +964,19 @@ export default function POSClient({
     removeHeldOrder(heldScope, heldId);
     setHeldOrders(readHeldOrders(heldScope));
   };
+
+  // Not for a table's running order: that bill keeps the choice made when it was placed
+  const whatsappConsentBox = customerPhone.trim() && !tableOrder && (
+    <label className="flex items-center gap-2 min-h-9 px-1 text-xs font-medium text-foreground cursor-pointer">
+      <input
+        type="checkbox"
+        checked={whatsappConsent}
+        onChange={(e) => setWhatsappConsent(e.target.checked)}
+        className="h-4 w-4 shrink-0 rounded accent-primary"
+      />
+      <span>Customer agreed to get this bill on WhatsApp</span>
+    </label>
+  );
 
   // Bill & Tax Calculations
   const subtotalPaise = useMemo(() => {
@@ -1348,7 +1368,7 @@ export default function POSClient({
       setShowMobileCartDrawer(false);
       setSelectedTable("");
       setCustomerName("");
-      setCustomerPhone("");
+      changeCustomerPhone("");
       clearOffer();
       setRedeemPoints(false);
       setSplitResult(null);
@@ -1966,12 +1986,14 @@ export default function POSClient({
                 <input
                   type="tel"
                   value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  onChange={(e) => changeCustomerPhone(e.target.value)}
                   placeholder="Customer Phone..."
                   className="w-full h-8 rounded-xl border border-border bg-surface-secondary px-2.5 text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary"
                 />
               </div>
             </div>
+
+            {whatsappConsentBox}
 
             {/* Customer Loyalty Points Card */}
             {customerLoyalty && (
@@ -2284,12 +2306,14 @@ export default function POSClient({
                   <input
                     type="tel"
                     value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    onChange={(e) => changeCustomerPhone(e.target.value)}
                     placeholder="Customer Mobile..."
                     className="w-full h-9 rounded-xl border border-border bg-surface-secondary px-2.5 text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
+
+              {whatsappConsentBox}
 
               {/* Cart Items List */}
               <div className="space-y-2.5">

@@ -493,9 +493,8 @@ export async function queueAndSendWhatsAppInvoice(
       });
 
       const explicitlyOptedOut = consentRecord?.optIn === false || rawConsent?.optIn === false;
-      const hasConsent =
-        !explicitlyOptedOut &&
-        (order.whatsappConsent === true || consentRecord?.optIn === true || rawConsent?.optIn === true);
+      // The choice made on this bill decides; an earlier yes does not cover a bill left unticked
+      const hasConsent = !explicitlyOptedOut && order.whatsappConsent === true;
 
       if (!hasConsent) {
         const reasonMsg = explicitlyOptedOut

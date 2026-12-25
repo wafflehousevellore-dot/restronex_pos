@@ -380,6 +380,10 @@ async function run12ScenarioEmbeddedSignupSuite() {
       phone: "+91 9876500000",
       consent: false,
     });
+    // A yes on an earlier bill does not cover this one
+    await prisma.customerConsent.create({
+      data: { tenantId: orgA.tenant.id, phone: "919876500000", channel: "WHATSAPP", optIn: true, optInSource: "POS_BILLING" },
+    });
     const sendsBefore = sentPayloads.length;
     const resNoConsent = await queueAndSendWhatsAppInvoice(ordNoConsent.id, { transport: mockSend });
     assert(resNoConsent.queued === false && resNoConsent.status === "OPTED_OUT", "Must not queue without consent");
