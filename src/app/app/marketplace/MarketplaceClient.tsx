@@ -102,6 +102,9 @@ const ICON_MAP: Record<string, any> = {
   FileSpreadsheet,
 };
 
+/** The catalogue calls the top level SCALE; the plan on sale is called Business. */
+const tierLabel = (tier: string) => (tier === "SCALE" ? "BUSINESS" : tier);
+
 interface MarketplaceServiceDTO {
   id: string;
   name: string;
@@ -279,7 +282,7 @@ export default function MarketplaceClient() {
               <div className="flex items-center gap-1.5 justify-end mt-0.5">
                 <span className="text-sm font-black text-foreground">{data.planName}</span>
                 <span className="rounded-full bg-primary/12 border border-primary/30 px-2 py-0.5 text-[11px] font-bold text-primary">
-                  {data.planTier}
+                  {tierLabel(data.planTier)}
                 </span>
               </div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
@@ -493,7 +496,7 @@ export default function MarketplaceClient() {
                       ) : svc.isRestricted ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 border border-destructive/30 px-2.5 py-0.5 text-[11px] font-bold text-destructive">
                           <Lock className="h-3 w-3" />
-                          <span>{svc.requiredPlanTier} PLAN</span>
+                          <span>{tierLabel(svc.requiredPlanTier)} PLAN</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-surface-secondary border border-border px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
@@ -612,7 +615,7 @@ export default function MarketplaceClient() {
       <Card className="bg-surface border-border">
         <CardContent className="pt-5 pb-5 text-xs text-muted-foreground leading-relaxed flex flex-col md:flex-row items-center justify-between gap-4">
           <div>
-            <strong className="text-foreground">RestroNex Module Entitlement Policy:</strong> Core POS, floor tables, day-end reconciliation, and basic reporting are active by default on all plans. Growth tier grants any 5 advanced add-ons free. Scale tier unlocks all 40+ POS add-ons with zero individual connector fees.
+            <strong className="text-foreground">RestroNex Module Entitlement Policy:</strong> Core POS, floor tables, day-end reconciliation, and basic reporting are active by default on all plans. Growth tier grants any 5 advanced add-ons free. Business tier unlocks all 40+ POS add-ons with zero individual connector fees.
           </div>
           <Link
             href="/app/subscription"

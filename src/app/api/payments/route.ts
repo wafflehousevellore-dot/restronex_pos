@@ -80,6 +80,7 @@ export async function GET(req: NextRequest) {
   let cashPaise = 0;
   let cardTerminalPaise = 0;
   let upiManualPaise = 0;
+  let otherPaise = 0;
   let totalSuccessfulCount = 0;
 
   for (const group of aggregate) {
@@ -98,6 +99,9 @@ export async function GET(req: NextRequest) {
       cardTerminalPaise += sum;
     } else if (group.method === "UPI" || group.method === "MANUAL_UPI") {
       upiManualPaise += sum;
+    } else {
+      // Swiggy, Zomato and other payments that have no card of their own on the page
+      otherPaise += sum;
     }
   }
 
@@ -112,6 +116,7 @@ export async function GET(req: NextRequest) {
         cashPaise,
         cardTerminalPaise,
         upiManualPaise,
+        otherPaise,
         totalSuccessfulCount,
         totalRefundsPaise,
         totalRefundsCount,

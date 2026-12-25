@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { authErrorResponse } from "@/lib/server-auth";
 import { resolveMarketplaceAccess } from "@/lib/marketplace-access";
+import { findMarketplacePlan } from "@/lib/marketplace-plan";
 
 export const dynamic = "force-dynamic";
 
@@ -15,36 +16,21 @@ export async function GET(req: NextRequest) {
 
     const { tenantId, isOwnerOrManager, rlsCtx } = access.ctx;
 
-    const { activeSub, allServices, activations } = await withRlsTransaction(
+    const { plan, allServices, activations } = await withRlsTransaction(
       rlsCtx,
       async (tx) => {
-        const activeSub = await tx.subscription.findFirst({
-          where: {
-            tenantId,
-            status: "ACTIVE",
-            currentPeriodEnd: { gte: new Date() },
-          },
-          include: {
-            plan: true,
-          },
-          orderBy: { createdAt: "desc" },
-        });
+        const plan = await findMarketplacePlan(tx, tenantId);
         const allServices = await tx.marketplaceService.findMany({
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
         });
         const activations = await tx.organizationServiceActivation.findMany({
           where: { tenantId },
         });
-        return { activeSub, allServices, activations };
+        return { plan, allServices, activations };
       }
     );
 
-    const planSlug = activeSub?.plan?.slug?.toUpperCase() || "STARTER";
-    const planTier = planSlug.includes("SCALE")
-      ? "SCALE"
-      : planSlug.includes("GROWTH")
-      ? "GROWTH"
-      : "STARTER";
+    const planTier = plan.tier;
 
     const activationMap = new Map(activations.map((a) => [a.serviceId, a]));
 
@@ -103,7 +89,7 @@ export async function GET(req: NextRequest) {
       services: enrichedServices,
       totalCount: enrichedServices.length,
       planTier,
-      planName: activeSub?.plan?.name || "Starter Plan",
+      planName: plan.name || "Starter Plan",
       activeAddonsCount,
       allowedAddonsLimit,
       isOwnerOrManager,

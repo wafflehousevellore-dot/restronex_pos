@@ -360,7 +360,7 @@ export default function InvoicePage() {
             <div className="pt-2 flex flex-wrap justify-center gap-3">
               <Link href="/get-started">
                 <button className="rounded-xl bg-primary text-primary-foreground px-8 py-3 text-xs font-black hover:bg-primary-hover shadow-sm transition cursor-pointer">
-                  Start Free Trial →
+                  Get Started →
                 </button>
               </Link>
               <Link href="/contact">

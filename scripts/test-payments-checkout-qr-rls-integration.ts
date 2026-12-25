@@ -1404,12 +1404,22 @@ async function main() {
         assert.equal(m.cashPaise, before.cashPaise - refunded);
         assert.equal(m.totalRefundsPaise, before.totalRefundsPaise + refunded);
         assert.equal(m.totalSuccessfulCount, count);
-        assert.equal(m.onlineGatewayPaise + m.cashPaise + m.cardTerminalPaise + m.upiManualPaise, m.netSalesPaise);
+        assert.equal(m.onlineGatewayPaise + m.cashPaise + m.cardTerminalPaise + m.upiManualPaise + m.otherPaise, m.netSalesPaise);
       };
       assert.equal((await post(refundPOST, "/api/payments/refund", { paymentId: p.id, amountPaise: 5000 })).status, 200);
       await expectAfter(5000, before.totalSuccessfulCount);
       assert.equal((await post(refundPOST, "/api/payments/refund", { paymentId: p.id })).status, 200);
       await expectAfter(p.paid, before.totalSuccessfulCount - 1);
+    });
+    await check("delivery app money is named, so the payment types add up to net revenue", async () => {
+      const before = await takings();
+      await q(`INSERT INTO "Payment" (id, "orderId", "tenantId", "outletId", method, "amountPaise", status)
+        SELECT 'pay_swiggy', "orderId", "tenantId", "outletId", 'SWIGGY_PAY', 199000, 'COMPLETED' FROM "Payment" WHERE "tenantId" = 'tenant_a' AND "outletId" = 'outlet_a1' LIMIT 1`);
+      const m = await takings();
+      assert.equal(m.netSalesPaise, before.netSalesPaise + 199000);
+      assert.equal(m.otherPaise, before.otherPaise + 199000);
+      assert.equal(m.onlineGatewayPaise + m.cashPaise + m.cardTerminalPaise + m.upiManualPaise + m.otherPaise, m.netSalesPaise);
+      await q(`DELETE FROM "Payment" WHERE id = 'pay_swiggy'`);
     });
     await check("only people who may see reports get the takings", async () => {
       const outletSales = async () => {

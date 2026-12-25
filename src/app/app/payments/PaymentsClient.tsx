@@ -254,6 +254,7 @@ export default function PaymentsClient() {
     cashPaise: 0,
     cardTerminalPaise: 0,
     upiManualPaise: 0,
+    otherPaise: 0,
     totalSuccessfulCount: 0,
     totalRefundsPaise: 0,
   };
@@ -305,6 +306,9 @@ export default function PaymentsClient() {
             <div className="text-[11px] font-bold text-muted-foreground uppercase">Net Revenue</div>
             <div className="text-xl font-black text-foreground mt-1">{formatINR(metrics.netSalesPaise)}</div>
             <div className="text-[11px] text-muted-foreground mt-0.5">{metrics.totalSuccessfulCount} total transactions</div>
+            {metrics.otherPaise > 0 && (
+              <div className="text-[11px] text-muted-foreground mt-0.5">Includes {formatINR(metrics.otherPaise)} from delivery apps and others</div>
+            )}
           </CardContent>
         </Card>
 
