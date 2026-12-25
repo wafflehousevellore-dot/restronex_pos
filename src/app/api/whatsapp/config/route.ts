@@ -11,6 +11,11 @@ import {
   verifyConnectedWhatsAppNumber,
 } from "@/lib/meta-whatsapp-onboarding";
 import { resolveWhatsAppConfig } from "@/lib/whatsapp-invoice";
+import {
+  isPlatformWhatsAppReady,
+  PLATFORM_WHATSAPP_NOT_READY,
+  shownWhatsAppStatus,
+} from "@/lib/whatsapp-gateway";
 import { encryptSecret } from "@/lib/encryption";
 import { appCache } from "@/lib/cache";
 
@@ -59,7 +64,7 @@ export async function GET(req: NextRequest) {
         return { setting, outletConfigs, effective, lastSuccessLog, logs };
       });
 
-  const rawStatus = effective.status || "NOT_CONFIGURED";
+  const rawStatus = shownWhatsAppStatus(effective.status || "NOT_CONFIGURED", effective);
   const uiStatus =
     !metaCap.configured && rawStatus !== "CONNECTED" && rawStatus !== "DISCONNECTED"
       ? "SETUP_REQUIRED"
@@ -73,7 +78,10 @@ export async function GET(req: NextRequest) {
             outletId: null,
             label: `Organization Main (${setting.whatsappDisplayPhone})`,
             displayPhone: setting.whatsappDisplayPhone,
-            status: setting.whatsappConnectionStatus,
+            status: shownWhatsAppStatus(setting.whatsappConnectionStatus, {
+              phoneNumberId: setting.whatsappPhoneNumberId,
+              connectionMode: setting.whatsappConnectionMode,
+            }),
             isDefaultSender: !setting.defaultWhatsAppOutletId,
             isCoexistence: Boolean(setting.whatsappCoexistence),
             connectedAt: setting.whatsappConnectedAt,
@@ -86,7 +94,7 @@ export async function GET(req: NextRequest) {
       outletId: oc.outletId,
       label: `${oc.outlet.name}${oc.displayPhone ? ` (${oc.displayPhone})` : ""}`,
       displayPhone: oc.displayPhone || "",
-      status: oc.status,
+      status: shownWhatsAppStatus(oc.status, oc),
       isDefaultSender:
         setting?.defaultWhatsAppOutletId === oc.outletId || Boolean(oc.isDefaultSender),
       isCoexistence: Boolean(oc.isCoexistence),
@@ -172,6 +180,9 @@ export async function POST(req: NextRequest) {
 
   // Option B: RestroNex Managed Platform Gateway (Auto by Mobile Number)
   if (action === "ACTIVATE_PLATFORM_GATEWAY") {
+    if (!isPlatformWhatsAppReady()) {
+      return NextResponse.json({ error: PLATFORM_WHATSAPP_NOT_READY, status: "SETUP_REQUIRED" }, { status: 503 });
+    }
     const displayPhone = String(body.displayPhone || "+91 9513008467").trim();
     const now = new Date();
     const encToken = encryptSecret("PLATFORM_MANAGED_TOKEN");

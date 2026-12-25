@@ -1,5 +1,6 @@
 import { queueAndSendWhatsAppInvoice, resolveWhatsAppConfig } from "@/lib/whatsapp-invoice";
 import type { RlsContextParams } from "@/lib/rls-context";
+import { usesUnreadyPlatformWhatsApp } from "@/lib/whatsapp-gateway";
 
 export interface WhatsAppSendPayload {
   orderId: string;
@@ -73,7 +74,7 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
   ): Promise<WhatsAppSendResult> {
     try {
       const cfg = await resolveWhatsAppConfig(tenantId, outletId, { rlsContext });
-      if (!cfg.enabled || !cfg.phoneNumberId || !cfg.accessToken) {
+      if (!cfg.enabled || !cfg.phoneNumberId || !cfg.accessToken || usesUnreadyPlatformWhatsApp(cfg)) {
         return {
           ok: false,
           status: "NOT_CONFIGURED",

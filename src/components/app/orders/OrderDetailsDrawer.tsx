@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { formatINR } from "@/lib/money";
+import { buildWhatsAppBillLink } from "@/lib/whatsapp-share";
+import { useRestaurantName } from "@/components/app/RestaurantTimeZone";
 import { OrderRecord } from "./OrderTable";
 import {
   X,
@@ -36,7 +38,6 @@ interface OrderDetailsDrawerProps {
   onRequestCancel: (order: OrderRecord) => void;
   onReprintBill: (order: OrderRecord) => Promise<void>;
   onPrintKot: (order: OrderRecord) => Promise<void>;
-  onSendWhatsApp: (order: OrderRecord) => Promise<void>;
 }
 
 export function OrderDetailsDrawer({
@@ -48,8 +49,8 @@ export function OrderDetailsDrawer({
   onRequestCancel,
   onReprintBill,
   onPrintKot,
-  onSendWhatsApp,
 }: OrderDetailsDrawerProps) {
+  const restaurantName = useRestaurantName();
   const [isUpdating, setIsUpdating] = useState(false);
   const [activeAction, setActiveAction] = useState<string | null>(null);
 
@@ -563,15 +564,25 @@ export function OrderDetailsDrawer({
             </a>
           </div>
 
-          {order.customerPhone && (
-            <button
-              type="button"
-              onClick={() => onSendWhatsApp(order)}
+          {order.invoice?.publicToken && order.status !== "CANCELLED" && (
+            <a
+              href={buildWhatsAppBillLink({
+                phone: order.customerPhone,
+                customerName: order.customerName,
+                restaurantName: restaurantName || order.outlet?.name,
+                invoiceNumber: order.invoice.invoiceNumber,
+                totalPaise: order.totalPaise,
+                payment: order.isPaid ? "Paid" : "Due",
+                publicToken: order.invoice.publicToken,
+                origin: window.location.origin,
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-2xs transition"
             >
               <MessageSquare className="w-3.5 h-3.5" />
-              WhatsApp Bill
-            </button>
+              Send on WhatsApp
+            </a>
           )}
         </div>
       </div>

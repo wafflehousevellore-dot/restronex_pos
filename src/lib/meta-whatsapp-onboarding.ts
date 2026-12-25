@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { withOptionalRlsTransaction, type RlsContextParams } from "./rls-context";
 import { encryptAccessToken, decryptAccessToken } from "./whatsapp-invoice";
+import { isPlatformWhatsAppReady, PLATFORM_WHATSAPP_NOT_READY } from "./whatsapp-gateway";
 
 export interface MetaAppCapabilityStatus {
   configured: boolean;
@@ -764,6 +765,10 @@ export async function verifyConnectedWhatsAppNumber(
     phoneNumberId === "PLATFORM_MANAGED" ||
     setting?.whatsappConnectionMode === "PLATFORM_GATEWAY" ||
     outletCfg?.connectionMode === "PLATFORM_GATEWAY";
+
+  if (isPlatform && !isPlatformWhatsAppReady()) {
+    return { ok: false, status: "SETUP_REQUIRED", error: PLATFORM_WHATSAPP_NOT_READY };
+  }
 
   if (isPlatform) {
     const now = new Date();

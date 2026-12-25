@@ -71,6 +71,7 @@ import { POSRecentOrdersDrawer, RecentPOSOrder } from "./pos/POSRecentOrdersDraw
 import { POSShortcutsHelpModal } from "./pos/POSShortcutsHelpModal";
 import { cn } from "@/lib/utils";
 import { useLiveRefresh } from "@/lib/live-client";
+import { buildWhatsAppBillLink } from "@/lib/whatsapp-share";
 import { describeCartChange } from "@/lib/voice/phrases";
 import { VoicePanel } from "@/components/app/pos/VoicePanel";
 import { usePosVoice } from "@/components/app/pos/usePosVoice";
@@ -213,6 +214,10 @@ export type ReceiptData = {
   paperWidth?: "58mm" | "80mm";
   printerName?: string | null;
 };
+
+/** Says plainly when no automatic message is going out. */
+const messageStatusLabel = (status?: string) =>
+  status === "SKIPPED" ? "No number" : !status || status === "NOT_CONFIGURED" ? "Not set up" : status;
 
 /** What a bill charges for, to tell whether a saved order is the bill on screen. */
 const billContents = (lines: Array<{ menuItemId?: string | null; unitPricePaise: number; quantity: number }>) =>
@@ -2569,7 +2574,7 @@ export default function POSClient({
             {/* Customer Message Delivery Channel Status */}
             <div className="bg-surface-secondary p-3 rounded-2xl border border-border space-y-2 text-xs">
               <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                Customer Invoice Messaging
+                Automatic messages
               </div>
 
               {/* WhatsApp Status */}
@@ -2588,7 +2593,7 @@ export default function POSClient({
                         : "bg-surface-secondary text-muted-foreground"
                     }`}
                   >
-                    {activeReceipt.whatsappStatus || "QUEUED"}
+                    {messageStatusLabel(activeReceipt.whatsappStatus)}
                   </span>
                   {activeReceipt.whatsappStatus === "FAILED" && (
                     <button
@@ -2619,7 +2624,7 @@ export default function POSClient({
                         : "bg-surface-secondary text-muted-foreground"
                     }`}
                   >
-                    {activeReceipt.smsStatus || "QUEUED"}
+                    {messageStatusLabel(activeReceipt.smsStatus)}
                   </span>
                   {activeReceipt.smsStatus === "FAILED" && (
                     <button
@@ -2636,6 +2641,29 @@ export default function POSClient({
             </div>
 
             <div className="space-y-2 pt-1">
+              {activeReceipt.publicToken && (
+                <a
+                  href={buildWhatsAppBillLink({
+                    phone: activeReceipt.customerPhone,
+                    customerName: activeReceipt.customerName,
+                    restaurantName: activeReceipt.restaurantName || activeReceipt.outletName,
+                    invoiceNumber: activeReceipt.invoiceNumber,
+                    totalPaise: activeReceipt.totalPaise,
+                    payment: `Paid (${(activeReceipt.payments?.length
+                      ? activeReceipt.payments.map((p) => p.method.toUpperCase())
+                      : [activeReceipt.paymentMethod.toUpperCase()]
+                    ).join(" + ")})`,
+                    publicToken: activeReceipt.publicToken,
+                    origin: window.location.origin,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full min-h-11 rounded-xl border border-success/40 bg-success/12 hover:bg-success/20 text-success py-2.5 text-xs font-bold transition flex items-center justify-center gap-1.5"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  <span>Send on WhatsApp</span>
+                </a>
+              )}
               <button
                 type="button"
                 onClick={handleManualPrintBill}

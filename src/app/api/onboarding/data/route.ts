@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantSubscriptionEntitlements } from "@/lib/subscription";
 import { withRlsTransaction } from "@/lib/rls-context";
+import { shownWhatsAppStatus } from "@/lib/whatsapp-gateway";
 import { authErrorResponse, getAuthenticatedUser, getOrganizationMembership } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -77,6 +78,12 @@ export async function GET(_req: NextRequest) {
       });
 
   // Never serialize internal Meta IDs, template identifiers, or access tokens to the frontend
+  const whatsappStatus = setting
+    ? shownWhatsAppStatus(setting.whatsappConnectionStatus || "NOT_CONFIGURED", {
+        phoneNumberId: setting.whatsappPhoneNumberId,
+        connectionMode: setting.whatsappConnectionMode,
+      })
+    : "NOT_CONFIGURED";
   const safeSetting = setting
     ? {
         ...setting,
@@ -84,8 +91,9 @@ export async function GET(_req: NextRequest) {
         whatsappPhoneNumberId: undefined,
         whatsappWabaId: undefined,
         whatsappTemplateName: undefined,
+        whatsappConnectionStatus: whatsappStatus,
         hasWhatsappConnection:
-          setting.whatsappConnectionStatus === "CONNECTED" &&
+          whatsappStatus === "CONNECTED" &&
           Boolean(setting.whatsappPhoneNumberId && setting.whatsappAccessToken),
       }
     : null;
