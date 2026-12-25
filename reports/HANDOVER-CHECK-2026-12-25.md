@@ -31,3 +31,7 @@ Browser tests: 74 different tests passed, 9 of them on a rerun (8 blocked by the
 staff, reports, printing and onboarding browser tests were not repeated for this small change; they passed on `45f0ed7` this morning.
 After the switch: 11 addresses as expected, Marketplace shows Growth with 2 of 5 add-ons, Payments names the Rs 2,662.
 Way back: `vercel promote dpl_SKsQuCEV114pP4FWguEzb7LmtkXQ --yes` (`45f0ed7`).
+
+## 544 unpaid November orders cancelled (owner: "Yes, cancel them")
+All were table-QR test orders at Waffle ("Guest 8" and so on), Rs 92,123.78, 14 to 19 Nov, no payment, stock or customer totals attached. Status only:
+nothing was deleted; each has an audit entry. Copy and undo: `~/restronex-backups/20261225-unpaid-nov-orders` (undo.sql).
