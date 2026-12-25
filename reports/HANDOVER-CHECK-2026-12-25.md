@@ -41,3 +41,4 @@ Stock item "Cottage Cheese Paneer 1794849303804": deleted, audit entry written, 
 Menu item "TEST 1": NOT deleted. It is on 13 paid bills and 1 cancelled one, and the database refuses to delete a sold dish. It was already archived: the till hides it,
 the Menu page still lists it as Archived.
 The empty "TEST" category was hidden on the guest menu (owner: "Yes, hide it"); undo in the same backup folder.
+The empty "Audit Category 1794849299658" was hidden too (owner: "Yes, hide it"); undo in the same folder.
