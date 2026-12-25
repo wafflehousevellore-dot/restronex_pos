@@ -152,7 +152,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Webhook tenant mismatch" }, { status: 403 });
   }
 
-  const tenantId = lookup.resolvedTenantId;
+  let tenantId = lookup.resolvedTenantId;
   const preloadedOrder = lookup.order;
   const preloadedPayment = lookup.payment;
 
@@ -221,11 +221,27 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // The order of a first plan was opened before the restaurant existed, so a refund names only the buyer
+  const orderBuyerId = cleanNotes(trustedOrder?.notes).userId;
+  if (!tenantId && isSubscriptionEvent && eventType.startsWith("refund.") && typeof orderBuyerId === "string" && orderBuyerId) {
+    tenantId = await resolveTenantId(orderBuyerId, undefined, { skipCache: true });
+  }
+
   if (!tenantId) {
-    return NextResponse.json(
-      { error: "Unable to resolve target tenant for webhook event" },
-      { status: 400 }
-    );
+    // Razorpay repeats a refused message for a day and then switches the whole webhook off, so refuse
+    // only what may still succeed or needs a person: money that came in for something of ours.
+    const moneyIn = eventType === "payment.captured" || eventType === "order.paid";
+    if (moneyIn && gatewayOrderId && !trustedOrder) {
+      return NextResponse.json({ error: "Order could not be read from Razorpay yet" }, { status: 503 });
+    }
+    const isOurs = [notes.orderId, notes.order_id, notesTenantId, planSlug, notes.userId].some(Boolean);
+    if (moneyIn && isOurs) {
+      return NextResponse.json(
+        { error: "Unable to resolve target tenant for webhook event" },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json({ ok: true, ignored: true });
   }
 
   // 2. Deterministic Durable Event ID Deduplication

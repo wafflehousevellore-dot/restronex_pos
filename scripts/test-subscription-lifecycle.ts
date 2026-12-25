@@ -379,6 +379,30 @@ async function main() {
       assert.equal((await sub(t[0].id)).status, "ACTIVE");
       assert.equal((await q(`SELECT 1 FROM "SubscriptionPayment" WHERE "tenantId"=$1`, [t[0].id])).length, 1);
     });
+    await check("a new customer's declined payment is accepted and starts nothing", async () => {
+      await q(`INSERT INTO "User" (id,"clerkId",email,name,role,"updatedAt") VALUES ('u_declined','clk_declined','declined@owner.test','Declined','OWNER',now())`);
+      openOrder("order_declined", "", price, "u_declined");
+      const failed = { payment: { entity: { ...captured.get("order_declined"), status: "failed" } } };
+      assert.equal((await webhook("payment.failed", failed)).status, 200);
+      assert.equal((await webhook("payment.failed", failed, { secret: "wrong" })).status, 401);
+      assert.equal((await q(`SELECT 1 FROM "Membership" WHERE "userId"='u_declined'`)).length, 0);
+    });
+    await check("a payment that is not ours is accepted; one whose order cannot be read yet is asked for again", async () => {
+      const before = (await q(`SELECT count(*)::int n FROM "Tenant"`))[0].n;
+      const entity = { id: "pay_elsewhere", amount: 500, currency: "INR", status: "captured", notes: [] };
+      assert.equal((await webhook("payment.captured", { payment: { entity } })).status, 200);
+      assert.equal((await webhook("payment.captured", { payment: { entity: { ...entity, order_id: "order_unreadable" } } })).status, 503);
+      assert.equal((await q(`SELECT count(*)::int n FROM "Tenant"`))[0].n, before);
+    });
+    await check("a refund of a new customer's first payment is recorded", async () => {
+      const first = captured.get("order_new");
+      const r = await webhook("refund.processed", {
+        refund: { entity: { id: "rfnd_new", payment_id: first.id, amount: price, notes: [] } },
+        payment: { entity: { ...first, amount_refunded: price } },
+      });
+      assert.equal(r.status, 200, await r.text());
+      assert.equal((await q(`SELECT status FROM "SubscriptionPayment" WHERE "razorpayPaymentId"=$1`, [first.id]))[0].status, "REFUNDED");
+    });
     await check("a refund is recorded without closing the restaurant; another plan's mandate ending changes nothing", async () => {
       const before = captured.get("order_renew");
       const r = await webhook("refund.processed", {
