@@ -3,6 +3,7 @@ import { initiatePhonePePayment } from "@/lib/phonepe";
 import { onlinePaymentBlocker } from "@/lib/online-payment-guard";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { authErrorResponse, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
+import { validateAndNormalizeWhatsAppPhone } from "@/lib/whatsapp-invoice";
 
 export async function POST(req: NextRequest) {
   let body: any;
@@ -97,6 +98,23 @@ export async function POST(req: NextRequest) {
   const blocked = await onlinePaymentBlocker(order);
   if (blocked) return NextResponse.json({ error: blocked }, { status: 409 });
 
+  // A guest who types a number while paying is asking for this bill on WhatsApp
+  const billPhone = trimmedToken && typeof body.billPhone === "string" ? body.billPhone.trim() : "";
+  if (billPhone) {
+    if (!validateAndNormalizeWhatsAppPhone(billPhone).valid) {
+      return NextResponse.json(
+        { error: "Check the WhatsApp number, or leave it empty to pay without it." },
+        { status: 400 }
+      );
+    }
+    await withRlsTransaction(rlsContext, (tx) =>
+      tx.order.updateMany({
+        where: { id: order.id, tenantId: order.tenantId, isPaid: false },
+        data: { customerPhone: billPhone, whatsappConsent: true },
+      })
+    );
+  }
+
   const origin = req.nextUrl.origin;
   const qrToken = token || order.table?.qrToken || "table";
 
@@ -110,7 +128,7 @@ export async function POST(req: NextRequest) {
       orderId: order.id,
       orderNumber: order.orderNumber,
       amountPaise: order.totalPaise,
-      customerPhone: order.customerPhone,
+      customerPhone: billPhone || order.customerPhone,
       customerName: order.customerName,
       redirectUrl,
       callbackUrl,

@@ -73,7 +73,9 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const dispatchRes = await dispatchPrintJob(job.id);
+    const dispatchRes = await dispatchPrintJob(job.id, undefined, {
+      rlsContext: { ...rlsCtx, outletId: job.outletId },
+    });
     const parsed = job.contentJson ? JSON.parse(job.contentJson) : {};
 
     return NextResponse.json({

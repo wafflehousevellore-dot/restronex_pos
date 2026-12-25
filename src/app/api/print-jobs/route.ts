@@ -167,7 +167,9 @@ export async function POST(req: NextRequest) {
         })
     );
 
-    const dispatchRes = await dispatchPrintJob(job.id);
+    const dispatchRes = await dispatchPrintJob(job.id, undefined, {
+      rlsContext: { ...rlsCtx, outletId: printer.outletId },
+    });
 
     return NextResponse.json({
       ok: dispatchRes.status === "PRINTED" || dispatchRes.status === "QUEUED",

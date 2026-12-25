@@ -3,9 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { calcOrderTotals, resolveTenantTaxRates } from "@/lib/money";
 import { appCache, getOrSetCache } from "@/lib/cache";
 import { validateAndPriceCartItems } from "@/lib/addon-pricing";
-import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
-import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
-import { generateAndPersistInvoicePdf } from "@/lib/invoice-storage";
+import { sendBillAfterOnlinePayment } from "@/lib/bill-after-payment";
 import { resolveTenantGateway } from "@/lib/tenant-gateway";
 import { verifyOrderPaymentViaRazorpayApi, verifyPaymentSignature } from "@/lib/razorpay";
 import { checkPhonePeStatus } from "@/lib/phonepe";
@@ -749,20 +747,7 @@ export async function PATCH(
   appCache.del(`qr_table_${token}`);
   appCache.delPrefix(`report_${table.tenantId}`);
 
-  const origin = req.nextUrl.origin;
-  generateAndPersistInvoicePdf(updatedOrder.id, origin, {
-    rlsContext: { tenantId: updatedOrder.tenantId, outletId: updatedOrder.outletId, accessMode: "cron_system" },
-  }).catch((e) =>
-    console.error("[QR Settle Bill] PDF generation error:", e)
-  );
-  if (phone) {
-    queueAndSendWhatsAppInvoice(updatedOrder.id, { baseUrl: origin }).catch((e) =>
-      console.error("[QR Settle Bill] WhatsApp invoice dispatch error:", e)
-    );
-  }
-  queueAndDispatchBillPrintJob(updatedOrder.id, { baseUrl: origin }).catch((e) =>
-    console.error("[QR Settle Bill] Thermal receipt print error:", e)
-  );
+  await sendBillAfterOnlinePayment(updatedOrder, req.nextUrl.origin);
 
   return NextResponse.json({
     ok: true,

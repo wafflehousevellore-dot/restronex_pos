@@ -9,9 +9,7 @@ import {
   requireStaffContext,
 } from "@/lib/server-auth";
 import { appCache } from "@/lib/cache";
-import { generateAndPersistInvoicePdf } from "@/lib/invoice-storage";
-import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
-import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
+import { sendBillAfterOnlinePayment } from "@/lib/bill-after-payment";
 
 export async function POST(req: NextRequest) {
   const user = await getAuthenticatedUser();
@@ -289,20 +287,7 @@ export async function POST(req: NextRequest) {
   }
   appCache.delPrefix(`report_${result.order.tenantId}`);
 
-  // Automated post-payment workflows (Invoice PDF, WhatsApp, Thermal Receipt Print)
-  const origin = req.nextUrl.origin;
-  const postRlsCtx = { ...rlsCtx, outletId: result.order.outletId };
-  generateAndPersistInvoicePdf(result.order.id, origin, { rlsContext: postRlsCtx }).catch((e) =>
-    console.error("[Razorpay Verify] PDF error:", e)
-  );
-  if (result.order.customerPhone) {
-    queueAndSendWhatsAppInvoice(result.order.id, { baseUrl: origin, rlsContext: postRlsCtx }).catch((e) =>
-      console.error("[Razorpay Verify] WhatsApp error:", e)
-    );
-  }
-  queueAndDispatchBillPrintJob(result.order.id, { baseUrl: origin, rlsContext: postRlsCtx }).catch((e) =>
-    console.error("[Razorpay Verify] Thermal print error:", e)
-  );
+  await sendBillAfterOnlinePayment(result.order, req.nextUrl.origin);
 
   return NextResponse.json({
     ok: true,

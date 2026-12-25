@@ -49,7 +49,10 @@ export async function POST(req: NextRequest) {
         );
         if (!order) return NextResponse.json({ error: "Order not found in active tenant" }, { status: 404 });
         await requireOutletAccess(membership, order.outletId);
-        const qRes = await queueAndSendWhatsAppInvoice(order.id);
+        const qRes = await queueAndSendWhatsAppInvoice(order.id, {
+          baseUrl: req.nextUrl.origin,
+          rlsContext: { ...rlsCtx, outletId: order.outletId },
+        });
         return NextResponse.json({ ok: qRes.status !== "FAILED", result: qRes });
       }
       return NextResponse.json({ error: "WhatsApp queue record not found" }, { status: 404 });
@@ -95,7 +98,9 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const dispatchResult = await dispatchWhatsAppQueueItem(item.id);
+    const dispatchResult = await dispatchWhatsAppQueueItem(item.id, undefined, {
+      rlsContext: { ...rlsCtx, outletId: item.outletId ?? rlsCtx.outletId },
+    });
 
     return NextResponse.json({
       ok: true,

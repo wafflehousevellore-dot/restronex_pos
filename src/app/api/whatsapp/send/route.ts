@@ -176,6 +176,7 @@ export async function POST(req: NextRequest) {
   const result = await queueAndSendWhatsAppInvoice(order.id, {
     baseUrl: origin,
     transport: defaultMetaWhatsAppTransport,
+    rlsContext: { ...rlsCtx, outletId: order.outletId },
   });
 
   return NextResponse.json({

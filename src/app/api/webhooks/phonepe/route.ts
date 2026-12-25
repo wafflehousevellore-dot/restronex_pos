@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPhonePeConfig, verifyPhonePeWebhook } from "@/lib/phonepe";
 import { appCache } from "@/lib/cache";
-import { generateAndPersistInvoicePdf } from "@/lib/invoice-storage";
-import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
-import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
+import { sendBillAfterOnlinePayment } from "@/lib/bill-after-payment";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -284,21 +282,7 @@ export async function POST(req: NextRequest) {
     }
     appCache.delPrefix(`report_${order.tenantId}`);
 
-    // Dispatch background tasks outside DB tx
-    const origin = req.nextUrl.origin;
-    generateAndPersistInvoicePdf(settled.id, origin, {
-      rlsContext: { tenantId: settled.tenantId, outletId: settled.outletId, accessMode: "cron_system" },
-    }).catch((e) =>
-      console.error("[PhonePe Webhook] PDF error:", e)
-    );
-    if (settled.customerPhone) {
-      queueAndSendWhatsAppInvoice(settled.id, { baseUrl: origin }).catch((e) =>
-        console.error("[PhonePe Webhook] WhatsApp invoice error:", e)
-      );
-    }
-    queueAndDispatchBillPrintJob(settled.id, { baseUrl: origin }).catch((e) =>
-      console.error("[PhonePe Webhook] Thermal print error:", e)
-    );
+    await sendBillAfterOnlinePayment(settled, req.nextUrl.origin);
 
     return NextResponse.json({ ok: true, verified: true });
   } catch (txErr: any) {

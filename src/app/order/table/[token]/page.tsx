@@ -408,6 +408,7 @@ export default function GuestQRTableOrderPage({
         body: JSON.stringify({
           orderId: data.activeOrder.id,
           token,
+          billPhone: settlePhone.trim() || undefined,
         }),
       });
       const initiateData = await initiateRes.json();
@@ -951,7 +952,7 @@ export default function GuestQRTableOrderPage({
                   onChange={(e) => setWhatsappConsent(e.target.checked)}
                   className="h-4 w-4 rounded accent-primary"
                 />
-                <span>Send itemized tax invoice to WhatsApp upon payment</span>
+                <span>Send my bill to WhatsApp after I pay</span>
               </label>
             </div>
 
@@ -1158,7 +1159,7 @@ export default function GuestQRTableOrderPage({
                 {/* Phone for WhatsApp Receipt */}
                 <div>
                   <label className="block text-[11px] font-semibold text-muted-foreground uppercase mb-1">
-                    WhatsApp Phone for Bill PDF
+                    WhatsApp number for your bill (optional)
                   </label>
                   <input
                     value={settlePhone}

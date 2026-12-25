@@ -8,6 +8,7 @@
  */
 // These amounts are for a RestroNex registered for GST (18% added); test-no-gst-number.ts covers the other case
 process.env.NEXT_PUBLIC_PLATFORM_GSTIN = "27AAPFU0939F1ZV";
+process.env.INVOICE_SIGNING_SECRET ||= "test-only-invoice-signing-secret-000000";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -169,21 +170,18 @@ const originalLoad = (Module as any)._load;
       };
     };
   }
-  if (request === "@/lib/invoice-storage") {
-    return { generateAndPersistInvoicePdf: async () => ({ ok: true }) };
-  }
-  if (request === "@/lib/whatsapp-invoice") {
-    return { queueAndSendWhatsAppInvoice: async () => ({ ok: true }) };
-  }
-  if (request === "@/lib/thermal-printer") {
-    return { queueAndDispatchBillPrintJob: async () => ({ ok: true }) };
-  }
   return originalLoad.call(this, request, parent, isMain);
 };
 
 // Mock global fetch for Razorpay REST verification & PhonePe REST initiation/status
+const metaSends: { to: string; template: string }[] = [];
 globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
   const u = typeof url === "string" ? url : url instanceof URL ? url.toString() : url.url;
+  if (u.startsWith("https://graph.facebook.com/")) {
+    const body = JSON.parse(String(init?.body || "{}"));
+    metaSends.push({ to: body.to, template: body.template?.name });
+    return new Response(JSON.stringify({ messages: [{ id: `wamid.test.${metaSends.length}` }] }), { status: 200 });
+  }
   if (u.includes("api.razorpay.com/v1/orders") && init?.method === "POST") {
     const body = JSON.parse(String(init.body || "{}"));
     const id = gatewayMockState.nextRzpOrderId;
@@ -347,6 +345,9 @@ async function main() {
     console.log("[PG17] Applying comprehensive RLS migration...");
     const migrationSql = fs.readFileSync(MIGRATION_PATH, "utf8");
     await adminPool.query(migrationSql);
+    await adminPool.query(
+      fs.readFileSync(path.join(ROOT_DIR, "supabase/migrations/20261225000001_background_bill_read_access.sql"), "utf8")
+    );
     await adminPool.query(`ALTER ROLE restronex_app WITH LOGIN PASSWORD 'restronex_app_test_pw';`);
 
     // Seed baseline data via adminPool
@@ -1527,6 +1528,143 @@ async function main() {
       assert.equal((await post(taxPOST, "/api/tax", { gstPct: 0 })).status, 403);
       setAuth("clk_owner_a", "org_a");
     });
+    // Bills for guests who pay online: the guest is not signed in, so nothing may depend on a member of staff
+    const { POST: whatsappRetryPOST } = await import("../src/app/api/whatsapp/retry/route");
+    const { POST: printRetryPOST } = await import("../src/app/api/print-jobs/retry/route");
+    process.env.PLATFORM_WHATSAPP_ACCESS_TOKEN = "test-token";
+    process.env.PLATFORM_WHATSAPP_PHONE_NUMBER_ID = "test-number";
+    await q(`INSERT INTO "OutletWhatsAppConfig" ("id","tenantId","outletId","enabled","status","connectionMode","updatedAt")
+      VALUES ('wa_cfg_a1','tenant_a','outlet_a1',true,'CONNECTED','PLATFORM_GATEWAY',NOW())`);
+    await q(`INSERT INTO "PrinterDevice" ("id","tenantId","outletId","name","type","status","isDefaultBilling","autoPrintEnabled","updatedAt")
+      VALUES ('prn_bill','tenant_a','outlet_a1','Counter','USB_THERMAL','CONNECTED',true,true,NOW())`);
+    let guestNo = 0;
+    const qrGuestOrder = async (extra: Record<string, unknown> = {}) => {
+      setAuth(null, null);
+      const tok = `tok_guest_${++guestNo}`;
+      await q(`INSERT INTO "Table" ("id","tenantId","outletId","number","area","capacity","qrToken","qrOrderingEnabled","status","orderTotalPaise")
+        VALUES ($1,'tenant_a','outlet_a1',$2,'Main',4,$3,true,'AVAILABLE',0)`, [`tbl_guest_${guestNo}`, `G${guestNo}`, tok]);
+      const r = await qrPOST(
+        new NextRequest(`http://localhost/api/qr/${tok}`, {
+          method: "POST",
+          body: JSON.stringify({ items: [{ menuItemId: "item_a1", quantity: 1 }], idempotencyKey: `guest_${guestNo}`, ...extra }),
+        }),
+        { params: Promise.resolve({ token: tok }) }
+      );
+      assert.equal(r.status, 200);
+      return { tok, orderId: (await r.json()).orderId as string };
+    };
+    const payByPhonePe = async (o: { tok: string; orderId: string }, billPhone?: string) => {
+      const start = await post(phonepeInitiatePOST, "/api/payments/phonepe/initiate", { orderId: o.orderId, token: o.tok, billPhone });
+      assert.equal(start.status, 200);
+      const txn = (await start.json()).merchantTransactionId as string;
+      const [{ total }] = await q(`SELECT "totalPaise" AS total FROM "Order" WHERE id = $1`, [o.orderId]);
+      gatewayMockState.phonepeStatusByTxn.set(txn, {
+        success: true,
+        code: "PAYMENT_SUCCESS",
+        data: { amount: total, transactionId: `PP_${o.orderId}` },
+      });
+      const r = await phonepeStatusGET(
+        new NextRequest(`http://localhost/api/payments/phonepe/status?orderId=${o.orderId}&txnId=${txn}&token=${o.tok}`)
+      );
+      assert.equal(r.status, 200);
+      assert.equal((await r.json()).isPaid, true);
+    };
+    const billsOf = async (orderId: string) => {
+      const [r] = await q(`SELECT
+        (SELECT COUNT(*)::int FROM "InvoiceRecord" WHERE "orderId" = $1) AS invoices,
+        (SELECT COUNT(*)::int FROM "PrintJob" WHERE "orderId" = $1 AND "jobType" = 'BILL') AS prints,
+        (SELECT string_agg("recipientPhone" || ' ' || status, ',') FROM "WhatsAppMessageQueue" WHERE "orderId" = $1) AS messages`, [orderId]);
+      return [r.invoices, r.prints, r.messages];
+    };
+
+    await check("a guest who types a number while paying gets one bill: invoice, print and WhatsApp", async () => {
+      const o = await qrGuestOrder();
+      metaSends.length = 0;
+      await payByPhonePe(o, "98765 11111");
+      assert.deepEqual(await billsOf(o.orderId), [1, 1, "919876511111 SENT"]);
+      assert.deepEqual(metaSends, [{ to: "919876511111", template: "order_invoice_utility" }]);
+      const [{ content }] = await q(`SELECT "contentJson" AS content FROM "PrintJob" WHERE "orderId" = $1 AND "jobType" = 'BILL'`, [o.orderId]);
+      const lines = JSON.parse(content).textLines.join("\n");
+      for (const part of ["Alpha Main", "G1", "CGST"]) assert.ok(lines.includes(part), `printed bill lacks ${part}`);
+      const { generateAndPersistInvoicePdf } = await import("../src/lib/invoice-storage");
+      const pdf = await generateAndPersistInvoicePdf(o.orderId, "http://localhost", {
+        rlsContext: { tenantId: "tenant_a", outletId: "outlet_a1", accessMode: "cron_system" },
+      });
+      assert.equal(pdf?.pdfBuffer.subarray(0, 4).toString(), "%PDF");
+    });
+
+    await check("a wrong number is refused before paying and changes nothing", async () => {
+      const o = await qrGuestOrder({ customerPhone: "9876522222", whatsappConsent: true });
+      const r = await post(phonepeInitiatePOST, "/api/payments/phonepe/initiate", { orderId: o.orderId, token: o.tok, billPhone: "12345" });
+      assert.equal(r.status, 400);
+      const [row] = await q(`SELECT "customerPhone" AS phone, "whatsappConsent" AS ok FROM "Order" WHERE id = $1`, [o.orderId]);
+      assert.deepEqual([row.phone, row.ok], ["9876522222", true]);
+      metaSends.length = 0;
+      await payByPhonePe(o);
+      assert.deepEqual(metaSends.map((m) => m.to), ["919876522222"]);
+    });
+
+    await check("a guest who unticked the box gets a printed bill and no message", async () => {
+      const o = await qrGuestOrder({ customerPhone: "9876533333", whatsappConsent: false });
+      metaSends.length = 0;
+      await payByPhonePe(o);
+      const [invoices, prints, messages] = await billsOf(o.orderId);
+      assert.deepEqual([invoices, prints, metaSends.length], [1, 1, 0]);
+      assert.ok(!String(messages).includes("SENT"), String(messages));
+    });
+
+    await check("a Razorpay payment reported only by the webhook still sends the bill, once", async () => {
+      const o = await qrGuestOrder({ customerPhone: "9876544444", whatsappConsent: true });
+      const [{ total }] = await q(`SELECT "totalPaise" AS total FROM "Order" WHERE id = $1`, [o.orderId]);
+      process.env.RAZORPAY_WEBHOOK_SECRET ||= "whsec_bill_test";
+      const body = JSON.stringify({
+        event: "payment.captured",
+        payload: { payment: { entity: { id: "pay_guest_wh", order_id: "order_guest_wh", amount: total, currency: "INR", notes: { orderId: o.orderId, tenantId: "tenant_a" } } } },
+      });
+      const signature = crypto.createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET!).update(body).digest("hex");
+      metaSends.length = 0;
+      for (let i = 0; i < 2; i++) {
+        const r = await razorpayWebhookPOST(
+          new NextRequest("http://localhost/api/webhooks/razorpay", { method: "POST", headers: { "x-razorpay-signature": signature }, body })
+        );
+        assert.equal(r.status, 200, await r.text());
+      }
+      assert.deepEqual(await billsOf(o.orderId), [1, 1, "919876544444 SENT"]);
+      assert.equal(metaSends.length, 1);
+    });
+
+    await check("the background job reads and changes nothing of another restaurant", async () => {
+      const { withRlsTransaction } = await import("../src/lib/rls-context");
+      const ctx = { tenantId: "tenant_a", accessMode: "cron_system" as const };
+      const seen = await withRlsTransaction(ctx, async (tx) => [
+        ...(await tx.outlet.findMany({ select: { tenantId: true } })),
+        ...(await tx.table.findMany({ select: { tenantId: true } })),
+        ...(await tx.taxConfig.findMany({ select: { tenantId: true } })),
+      ]);
+      assert.deepEqual([...new Set(seen.map((r) => r.tenantId))], ["tenant_a"]);
+      const changed = await withRlsTransaction(ctx, (tx) => tx.outlet.updateMany({ data: { city: "X" } }));
+      assert.equal(changed.count, 0);
+    });
+
+    await check("staff can resend a failed WhatsApp bill and a failed print", async () => {
+      const o = await qrGuestOrder({ customerPhone: "9876555555", whatsappConsent: true });
+      await payByPhonePe(o);
+      await q(`UPDATE "WhatsAppMessageQueue" SET status = 'FAILED', "nextRetryAt" = NULL WHERE "orderId" = $1`, [o.orderId]);
+      await q(`UPDATE "PrintJob" SET status = 'FAILED' WHERE "orderId" = $1`, [o.orderId]);
+      const [{ id: queueId }] = await q(`SELECT id FROM "WhatsAppMessageQueue" WHERE "orderId" = $1`, [o.orderId]);
+      setAuth("clk_owner_a", "org_a");
+      metaSends.length = 0;
+      const w = await post(whatsappRetryPOST, "/api/whatsapp/retry", { queueId });
+      assert.equal(w.status, 200, await w.text());
+      assert.equal(metaSends.length, 1);
+      const p = await post(printRetryPOST, "/api/print-jobs/retry", { orderId: o.orderId });
+      const pj = await p.json();
+      assert.equal(p.status, 200);
+      assert.ok(!pj.error, pj.error);
+      const [job] = await q(`SELECT status FROM "PrintJob" WHERE "orderId" = $1 AND "jobType" = 'BILL'`, [o.orderId]);
+      assert.notEqual(job.status, "FAILED");
+    });
+
     console.log(`MONEY_RULES ${moneyChecks - failures.length}/${moneyChecks} passed`);
     assert.deepEqual(failures, [], "money rules failed");
 

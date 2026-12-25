@@ -2,9 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkPhonePeStatus } from "@/lib/phonepe";
 import { appCache } from "@/lib/cache";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
-import { generateAndPersistInvoicePdf } from "@/lib/invoice-storage";
-import { queueAndSendWhatsAppInvoice } from "@/lib/whatsapp-invoice";
-import { queueAndDispatchBillPrintJob } from "@/lib/thermal-printer";
+import { sendBillAfterOnlinePayment } from "@/lib/bill-after-payment";
 import { authErrorResponse, requireOutletAccess, requireStaffContext } from "@/lib/server-auth";
 
 export async function GET(req: NextRequest) {
@@ -249,21 +247,7 @@ export async function GET(req: NextRequest) {
       }
       appCache.delPrefix(`report_${order.tenantId}`);
 
-      // Dispatch non-blocking workflows
-      const origin = req.nextUrl.origin;
-      generateAndPersistInvoicePdf(settled.id, origin, {
-        rlsContext: { tenantId: settled.tenantId, outletId: settled.outletId, accessMode: "cron_system" },
-      }).catch((e) =>
-        console.error("[PhonePe Status] PDF error:", e)
-      );
-      if (settled.customerPhone) {
-        queueAndSendWhatsAppInvoice(settled.id, { baseUrl: origin }).catch((e) =>
-          console.error("[PhonePe Status] WhatsApp invoice dispatch error:", e)
-        );
-      }
-      queueAndDispatchBillPrintJob(settled.id, { baseUrl: origin }).catch((e) =>
-        console.error("[PhonePe Status] Thermal print dispatch error:", e)
-      );
+      await sendBillAfterOnlinePayment(settled, req.nextUrl.origin);
 
       return NextResponse.json({
         ok: true,

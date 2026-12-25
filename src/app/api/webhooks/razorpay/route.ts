@@ -11,6 +11,7 @@ import {
 } from "@/lib/subscription-settlement";
 import { decryptSecret } from "@/lib/encryption";
 import { appCache } from "@/lib/cache";
+import { sendBillAfterOnlinePayment } from "@/lib/bill-after-payment";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -283,6 +284,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      let settledOrder: { id: string; tenantId: string; outletId: string } | null = null;
       if (isSubscriptionEvent) {
         if (
           eventType === "payment.captured" ||
@@ -457,7 +459,7 @@ export async function POST(req: NextRequest) {
               where: { razorpayPaymentId: paymentId },
             });
             if (!dupPay) {
-              await tx.order.updateMany({
+              const claimed = await tx.order.updateMany({
                 where: { id: order.id, tenantId, isPaid: false },
                 data: {
                   isPaid: true,
@@ -466,6 +468,7 @@ export async function POST(req: NextRequest) {
                   billClosedAt: now,
                 },
               });
+              if (claimed.count > 0) settledOrder = order;
               // Money that arrives after the bill was settled another way is still recorded, so it
               // shows as a difference in reconciliation and can be refunded.
               if (razorpayOrderId) {
@@ -572,7 +575,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return { deduped: false as const };
+      return { deduped: false as const, settledOrder };
     });
 
     if (outcome.deduped) {
@@ -585,6 +588,8 @@ export async function POST(req: NextRequest) {
     }
 
     appCache.delPrefix(`report_${tenantId}`);
+    // The guest may have closed the page before it could report the payment
+    if (outcome.settledOrder) await sendBillAfterOnlinePayment(outcome.settledOrder, req.nextUrl.origin);
     return NextResponse.json({ ok: true, eventId, processed: true });
   } catch (err: any) {
     if (err?.code === "P2002") {
