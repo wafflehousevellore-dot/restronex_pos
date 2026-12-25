@@ -2,11 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { DEFAULT_META_GRAPH_VERSION, embeddedSignupExtras, readEmbeddedSignupMessage } from "@/lib/meta-graph";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   AlertTriangle,
   CheckCircle2,
-  Info,
   Loader2,
   MessageSquare,
   RefreshCw,
@@ -82,7 +82,7 @@ function loadFacebookSdk(appId: string): Promise<void> {
           appId,
           autoLogAppEvents: true,
           xfbml: false,
-          version: "v21.0",
+          version: DEFAULT_META_GRAPH_VERSION,
         });
         resolve();
       } catch (err) {
@@ -98,9 +98,22 @@ function loadFacebookSdk(appId: string): Promise<void> {
     js.defer = true;
     js.crossOrigin = "anonymous";
     js.src = "https://connect.facebook.net/en_US/sdk.js";
-    js.onerror = () => reject(new Error("Failed to load Meta Facebook SDK."));
+    js.onerror = () => {
+      js.remove(); // so the next tap tries again
+      reject(new Error("Could not open Meta's sign-in. Check your internet or ad blocker and try again."));
+    };
     document.body.appendChild(js);
   });
+}
+
+/** Bills cannot go out until Meta approves the bill message, so always say where that stands. */
+function billMessageNote(status?: string): string | undefined {
+  if (status === "APPROVED") return "Meta has approved your bill message. Bills will go out from this number.";
+  if (status === "PENDING")
+    return "Meta is still checking your bill message. Bills cannot go out until it is approved. Tap Verify Status later to check. Meta may also ask you to add a payment method in WhatsApp Manager.";
+  if (status === "REJECTED") return "Meta did not approve your bill message, so bills cannot go out yet. Please contact RestroNex.";
+  if (status === "NOT_CREATED") return "The bill message could not be set up at Meta. Tap Verify Status to try again.";
+  return undefined;
 }
 
 export default function MetaWhatsAppConnectCard({
@@ -139,6 +152,7 @@ export default function MetaWhatsAppConnectCard({
     businessId?: string;
     eventType?: string;
   }>({});
+  const signupStoppedRef = useRef<string | null>(null);
 
   async function fetchConfig() {
     setLoading(true);
@@ -170,37 +184,27 @@ export default function MetaWhatsAppConnectCard({
   // Listen to Meta Embedded Signup WA_EMBEDDED_SIGNUP postMessage session telemetry
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== "https://www.facebook.com" && event.origin !== "https://web.facebook.com") {
-        return;
-      }
-      try {
-        const payload = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
-        if (payload?.type === "WA_EMBEDDED_SIGNUP") {
-          if (
-            payload.event === "FINISH" ||
-            payload.event === "FINISH_ONLY_WABA" ||
-            payload.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
-          ) {
-            sessionMetaRef.current = {
-              wabaId: payload.data?.waba_id,
-              phoneNumberId: payload.data?.phone_number_id,
-              businessId: payload.data?.business_id,
-              eventType: payload.event,
-            };
-          } else if (payload.event === "CANCEL") {
-            setBanner({
-              type: "warning",
-              text: "WhatsApp Business connection was cancelled before Meta verification completed.",
-            });
-          }
-        }
-      } catch {
-        // Ignore unrelated postMessage frames
+      const session = readEmbeddedSignupMessage(event.origin, event.data);
+      if (!session) return;
+      if (session.event.startsWith("FINISH")) {
+        sessionMetaRef.current = {
+          wabaId: session.wabaId,
+          phoneNumberId: session.phoneNumberId,
+          businessId: session.businessId,
+          eventType: session.event,
+        };
+      } else if (session.event === "CANCEL" || session.event === "ERROR") {
+        signupStoppedRef.current = session.errorMessage || "You closed Meta's window before finishing. Nothing was changed.";
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
+
+  // Load Meta's script early: a window opened long after the tap is blocked by the browser
+  useEffect(() => {
+    if (data?.metaPartnerConfigured && data.metaAppId) loadFacebookSdk(data.metaAppId).catch(() => {});
+  }, [data?.metaPartnerConfigured, data?.metaAppId]);
 
   async function launchEmbeddedSignup() {
     setBanner(null);
@@ -208,28 +212,28 @@ export default function MetaWhatsAppConnectCard({
     if (!data?.metaPartnerConfigured || !data.metaAppId || !data.embeddedSignupConfigId) {
       setBanner({
         type: "warning",
-        text: "Meta Tech Provider / Embedded Signup prerequisites must be provisioned before connecting.",
-        detail:
-          data?.missingMetaPrerequisites?.join(" • ") ||
-          "Configure NEXT_PUBLIC_META_APP_ID, NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID, and META_APP_SECRET in server environment.",
+        text: "RestroNex has not switched this on yet.",
+        detail: "Until then, send each bill with the Send on WhatsApp button.",
       });
       return;
     }
 
     setConnecting(true);
     sessionMetaRef.current = {};
+    signupStoppedRef.current = null;
 
     try {
       await loadFacebookSdk(data.metaAppId);
 
       window.FB.login(
-        async (response: any) => {
+        // Meta's script refuses an async function here, so the work is wrapped
+        (response: any) => void (async () => {
           const authCode = response?.authResponse?.code;
           if (!authCode) {
             setConnecting(false);
             setBanner({
               type: "error",
-              text: "Meta authorization did not complete. Your existing WhatsApp Business status remains unchanged.",
+              text: signupStoppedRef.current || "Meta sign-in was not finished. Nothing was changed.",
             });
             return;
           }
@@ -259,7 +263,8 @@ export default function MetaWhatsAppConnectCard({
             } else {
               setBanner({
                 type: "success",
-                text: verifyJson.message || "WhatsApp Business verified and connected cleanly.",
+                text: verifyJson.message || "WhatsApp is connected.",
+                detail: billMessageNote(verifyJson.billMessage),
               });
             }
             await fetchConfig();
@@ -271,16 +276,12 @@ export default function MetaWhatsAppConnectCard({
           } finally {
             setConnecting(false);
           }
-        },
+        })(),
         {
           config_id: data.embeddedSignupConfigId,
           response_type: "code",
           override_default_response_type: true,
-          extras: {
-            setup: {},
-            featureType: coexistenceRequested ? "whatsapp_business_app_onboarding" : undefined,
-            sessionInfoVersion: "3",
-          },
+          extras: embeddedSignupExtras(coexistenceRequested),
         }
       );
     } catch (err: any) {
@@ -310,7 +311,8 @@ export default function MetaWhatsAppConnectCard({
       } else {
         setBanner({
           type: "success",
-          text: `Verified live sender status on Meta for ${json.displayPhone || "your account"}.`,
+          text: `${json.displayPhone || "Your number"} is connected.`,
+          detail: billMessageNote(json.billMessage),
         });
       }
       await fetchConfig();
@@ -454,8 +456,8 @@ export default function MetaWhatsAppConnectCard({
                         Mode:{" "}
                         <b className="text-foreground">
                           {data?.isCoexistence
-                            ? "WhatsApp Business App Coexistence"
-                            : "Meta Cloud API (Dedicated)"}
+                            ? "Shared with your WhatsApp Business app"
+                            : "Separate number"}
                         </b>
                       </span>
                       {data?.connectedAt && (
@@ -516,31 +518,14 @@ export default function MetaWhatsAppConnectCard({
                 </div>
               )}
 
-              {/* Meta Tech Provider Prerequisites Info when env vars missing on server */}
               {!data?.metaPartnerConfigured && !loading && (
-                <div className="rounded-2xl border border-warning/30 bg-warning/7 p-4 text-xs text-warning space-y-2">
-                  <div className="font-bold flex items-center gap-2 text-warning">
-                    <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
-                    Meta Embedded Signup Setup Required on Platform
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-warning">
-                    RestroNex uses official Meta WhatsApp Embedded Signup. Restaurant owners will authenticate directly with Facebook Login for Business without entering any API tokens or IDs manually.
-                  </p>
-                  {data?.missingMetaPrerequisites && data.missingMetaPrerequisites.length > 0 && (
-                    <div className="pt-1">
-                      <div className="font-semibold text-[11px] text-warning mb-1">
-                        Required Server Environment Keys:
-                      </div>
-                      <ul className="list-disc pl-5 text-[11px] text-warning space-y-0.5">
-                        {data.missingMetaPrerequisites.map((req) => (
-                          <li key={req} className="font-mono">{req}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  <div className="pt-1 text-[11px] text-warning flex items-center gap-1">
-                    <Info className="h-3.5 w-3.5 shrink-0" />
-                    Strict Meta Compliance: Tokens are never stored on frontend code, and no fake connection is simulated.
+                <div className="rounded-2xl border border-warning/30 bg-warning/7 p-4 text-xs text-warning flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <div>
+                    <div className="font-bold">Connecting your own number is not switched on yet</div>
+                    <p className="mt-1 text-[11px] leading-relaxed">
+                      RestroNex is waiting for Meta&apos;s approval. Until then, send each bill with the Send on WhatsApp button.
+                    </p>
                   </div>
                 </div>
               )}
@@ -558,10 +543,10 @@ export default function MetaWhatsAppConnectCard({
                 >
                   <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                     <Smartphone className="h-4 w-4 text-primary" />
-                    Use Existing WhatsApp Business App (Coexistence)
+                    Use my WhatsApp Business app number
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-                    Keep using WhatsApp Business on your counter phone alongside RestroNex where supported by Meta. Your mobile WhatsApp app will not be disconnected.
+                    Bills go out from this number, and you keep chatting from the WhatsApp Business app on your phone. This does not work with the normal WhatsApp app.
                   </p>
                 </button>
 
@@ -576,10 +561,10 @@ export default function MetaWhatsAppConnectCard({
                 >
                   <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                     <MessageSquare className="h-4 w-4 text-primary" />
-                    Connect Dedicated Cloud Number
+                    Use a separate number
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-                    Select your Meta Business Portfolio &amp; register any dedicated business phone number with Meta OTP verification.
+                    Choose a number that is not used in any WhatsApp app. RestroNex will use it only to send bills.
                   </p>
                 </button>
               </div>
@@ -602,7 +587,7 @@ export default function MetaWhatsAppConnectCard({
 
                 {!coexistenceRequested && (
                   <span className="text-[11px] text-muted-foreground">
-                    Coexistence unavailable? A dedicated Cloud number keeps your mobile WhatsApp untouched.
+                    Your phone&apos;s own WhatsApp number is not touched.
                   </span>
                 )}
               </div>

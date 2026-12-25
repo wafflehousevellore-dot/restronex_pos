@@ -4,7 +4,9 @@ import { prisma } from "../src/lib/db";
 import {
   completeMetaEmbeddedSignup,
   getMetaAppCapabilityStatus,
+  registrationPin,
   verifyConnectedWhatsAppNumber,
+  type MetaDiscoveredPhone,
   type MetaGraphTransport,
 } from "../src/lib/meta-whatsapp-onboarding";
 import {
@@ -18,13 +20,19 @@ import { verifyInvoiceAccessToken, signInvoiceAccessToken } from "../src/lib/inv
 import { POST as metaWebhookPost } from "../src/app/api/webhooks/whatsapp/route";
 
 function createMockMetaTransport(opts?: {
-  platformType?: "CLOUD_API" | "SMB";
+  onBusinessApp?: boolean;
+  notRegistered?: boolean;
+  registerFails?: boolean;
+  extraPhones?: MetaDiscoveredPhone[];
+  templateStatus?: string;
+  calls?: string[];
   phoneStatus?: string;
   otpVerifiedStatus?: string;
   tokenExchangeFails?: boolean;
   phoneNumberId?: string;
   wabaId?: string;
 }): MetaGraphTransport {
+  let registered = !opts?.notRegistered;
   return {
     async exchangeCode({ code }) {
       if (opts?.tokenExchangeFails || code === "INVALID_CODE") {
@@ -48,8 +56,10 @@ function createMockMetaTransport(opts?: {
             verified_name: "Restro Test Cafe",
             code_verification_status: opts?.otpVerifiedStatus ?? "VERIFIED",
             status: opts?.phoneStatus ?? "CONNECTED",
-            platform_type: opts?.platformType ?? "CLOUD_API",
+            platform_type: registered ? "CLOUD_API" : "NOT_APPLICABLE",
+            is_on_biz_app: opts?.onBusinessApp ?? false,
           },
+          ...(opts?.extraPhones || []),
         ],
       };
     },
@@ -62,22 +72,30 @@ function createMockMetaTransport(opts?: {
           verified_name: "Restro Test Cafe",
           code_verification_status: opts?.otpVerifiedStatus ?? "VERIFIED",
           status: opts?.phoneStatus ?? "CONNECTED",
-          platform_type: opts?.platformType ?? "CLOUD_API",
+          platform_type: registered ? "CLOUD_API" : "NOT_APPLICABLE",
+          is_on_biz_app: opts?.onBusinessApp ?? false,
         },
       };
     },
-    async registerPhone() {
+    async registerPhone({ pin }) {
+      opts?.calls?.push(`register:${pin}`);
+      if (opts?.registerFails) return { ok: false, error: "Two-step PIN mismatch" };
+      registered = true;
       return { ok: true };
     },
     async ensureUtilityTemplate({ templateName }) {
-      return { ok: true, templateName, status: "APPROVED" };
+      return { ok: true, templateName, status: opts?.templateStatus ?? "APPROVED" };
+    },
+    async startAppDataSync({ phoneNumberId }) {
+      opts?.calls?.push(`sync:${phoneNumberId}`);
+      return { ok: true };
     },
   };
 }
 
 async function run12ScenarioEmbeddedSignupSuite() {
   console.log("\n=================================================================");
-  console.log("  RESTRO NEX — 12-SCENARIO META EMBEDDED SIGNUP & OTP SUITE      ");
+  console.log("  RESTRO NEX — 16-SCENARIO META EMBEDDED SIGNUP & OTP SUITE      ");
   console.log("=================================================================\n");
 
   const runTag = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -85,7 +103,7 @@ async function run12ScenarioEmbeddedSignupSuite() {
   const createdUserIds: string[] = [];
 
   let passed = 0;
-  const total = 12;
+  const total = 16;
 
   async function seedTenantFixture(suffix: string) {
     const user = await prisma.user.create({
@@ -225,13 +243,12 @@ async function run12ScenarioEmbeddedSignupSuite() {
         userId: orgA.user.id,
         code: "META_OAUTH_CODE_CLOUD_1",
         wabaId: "waba_org_a_1",
-        phoneNumberId: "pn_org_a_1",
+        phoneNumberId: `pn_org_a_${runTag}`,
         eventType: "FINISH",
         coexistenceRequested: false,
         appCredentialsOverride: fakeAppCreds,
       },
       createMockMetaTransport({
-        platformType: "CLOUD_API",
         phoneStatus: "CONNECTED",
         otpVerifiedStatus: "VERIFIED",
         phoneNumberId: `pn_org_a_${runTag}`,
@@ -257,13 +274,13 @@ async function run12ScenarioEmbeddedSignupSuite() {
         userId: orgCoex.user.id,
         code: "META_OAUTH_CODE_COEX_1",
         wabaId: "waba_coex_1",
-        phoneNumberId: "pn_coex_1",
+        phoneNumberId: `pn_coex_${runTag}`,
         eventType: "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
         coexistenceRequested: true,
         appCredentialsOverride: fakeAppCreds,
       },
       createMockMetaTransport({
-        platformType: "SMB",
+        onBusinessApp: true,
         phoneStatus: "CONNECTED",
         otpVerifiedStatus: "VERIFIED",
         phoneNumberId: `pn_coex_${runTag}`,
@@ -280,7 +297,7 @@ async function run12ScenarioEmbeddedSignupSuite() {
         coexistenceRequested: true,
         appCredentialsOverride: fakeAppCreds,
       },
-      createMockMetaTransport({ platformType: "CLOUD_API" })
+      createMockMetaTransport()
     );
     assert(!coexDenied.ok && "code" in coexDenied && coexDenied.code === "COEXISTENCE_UNAVAILABLE", "Must report COEXISTENCE_UNAVAILABLE");
     assert("supportedAlternative" in coexDenied && Boolean(coexDenied.supportedAlternative), "Must explain supported Cloud API alternative cleanly");
@@ -587,6 +604,89 @@ async function run12ScenarioEmbeddedSignupSuite() {
     );
     assert(reconnected.ok && reconnected.status === "CONNECTED", "Reconnected cleanly after Meta verification");
     console.log("  ✓ PASS: Disconnect cleared tokens while preserving all invoices/sales; reconnect restored service");
+    passed++;
+
+    const connect = (tenantId: string, extra: object, transport: MetaGraphTransport) =>
+      completeMetaEmbeddedSignup({ tenantId, code: "CODE", appCredentialsOverride: fakeAppCreds, ...extra }, transport);
+    const other: MetaDiscoveredPhone = {
+      id: "pn_other",
+      display_phone_number: "+91 90000 00001",
+      code_verification_status: "VERIFIED",
+      status: "CONNECTED",
+      platform_type: "CLOUD_API",
+      is_on_biz_app: false,
+    };
+
+    console.log("▶ Scenario 13: A phone-app number is never registered, and its app sync is started");
+    const orgPhone = await seedTenantFixture("org_phone");
+    const phoneCalls: string[] = [];
+    const shared = await connect(
+      orgPhone.tenant.id,
+      { coexistenceRequested: true, eventType: "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" },
+      createMockMetaTransport({ onBusinessApp: true, phoneNumberId: "pn_shared", extraPhones: [other], calls: phoneCalls })
+    );
+    assert(shared.ok && shared.isCoexistence && shared.phoneNumberId === "pn_shared", "The phone-app number is chosen, not the other one");
+    assert.deepStrictEqual(phoneCalls, ["sync:pn_shared"]);
+    const chosenSeparate: string[] = [];
+    const stillShared = await connect(
+      orgPhone.tenant.id,
+      { coexistenceRequested: false },
+      createMockMetaTransport({ onBusinessApp: true, notRegistered: true, calls: chosenSeparate })
+    );
+    assert(stillShared.ok && stillShared.isCoexistence, "Meta's answer wins over the button the owner pressed");
+    assert(!chosenSeparate.some((c) => c.startsWith("register")), "Registering would take the number out of the phone app");
+    console.log("  ✓ PASS");
+    passed++;
+
+    console.log("▶ Scenario 14: A separate number is registered before it counts as connected");
+    const orgSep = await seedTenantFixture("org_separate");
+    const refused = await connect(orgSep.tenant.id, {}, createMockMetaTransport({ notRegistered: true, registerFails: true }));
+    assert(!refused.ok && "code" in refused && refused.code === "NUMBER_NOT_REGISTERED", "Not connected when Meta refuses");
+    const sepCalls: string[] = [];
+    const sep = await connect(
+      orgSep.tenant.id,
+      {},
+      createMockMetaTransport({ notRegistered: true, phoneNumberId: "pn_sep", templateStatus: "PENDING", calls: sepCalls })
+    );
+    assert(sep.ok && !sep.isCoexistence, "Connected after registering");
+    assert.deepStrictEqual(sepCalls, [`register:${registrationPin("pn_sep")}`]);
+    assert(sep.ok && sep.billMessage === "PENDING", "The owner is told the bill message is not approved yet");
+    const recheck = await verifyConnectedWhatsAppNumber({ tenantId: orgSep.tenant.id }, createMockMetaTransport({ phoneNumberId: "pn_sep" }));
+    assert(recheck.ok && recheck.billMessage === "APPROVED", "Verify Status shows when it is approved");
+    console.log("  ✓ PASS");
+    passed++;
+
+    console.log("▶ Scenario 15: The app never guesses the number, and a failed reconnect keeps the working one");
+    const before = await resolveWhatsAppConfig(orgSep.tenant.id);
+    const unclear = await connect(orgSep.tenant.id, {}, createMockMetaTransport({ extraPhones: [other] }));
+    const missing = await connect(orgSep.tenant.id, { phoneNumberId: "pn_gone" }, createMockMetaTransport());
+    for (const r of [unclear, missing]) assert(!r.ok && "code" in r && r.code === "NUMBER_NOT_FOUND", "Asks to connect again");
+    const after = await resolveWhatsAppConfig(orgSep.tenant.id);
+    assert(after.status === "CONNECTED" && after.phoneNumberId === "pn_sep" && after.accessToken === before.accessToken, "Old number still works");
+    console.log("  ✓ PASS");
+    passed++;
+
+    console.log("▶ Scenario 16: Each restaurant's bill goes out from its own number");
+    const used: Record<string, string> = {};
+    for (const [org, n] of [[orgPhone, 1], [orgSep, 2]] as const) {
+      const { order } = await seedOrder({
+        tenantId: org.tenant.id,
+        outletId: org.outlet.id,
+        item: org.item,
+        orderNum: `ORD-OWN${n}-${runTag}`,
+        invoiceNum: `INV-OWN${n}-${runTag}`,
+        phone: "+91 9876512345",
+        consent: true,
+      });
+      await queueAndSendWhatsAppInvoice(order.id, {
+        transport: async (r) => {
+          used[org.tenant.id] = r.phoneNumberId;
+          return { ok: true, wamid: `wamid.own${n}.${runTag}` };
+        },
+      });
+    }
+    assert.deepStrictEqual(used, { [orgPhone.tenant.id]: "pn_meta_9001", [orgSep.tenant.id]: "pn_sep" });
+    console.log("  ✓ PASS");
     passed++;
   } catch (err: any) {
     console.error(`\n❌ TEST FAILURE: ${err?.stack || err?.message || err}`);

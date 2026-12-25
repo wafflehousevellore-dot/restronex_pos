@@ -7,6 +7,8 @@ import {
 import { completeMetaEmbeddedSignup } from "@/lib/meta-whatsapp-onboarding";
 
 export const dynamic = "force-dynamic";
+// Connecting makes several calls to Meta, one after another
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
@@ -59,9 +61,10 @@ export async function POST(req: NextRequest) {
     displayPhone: res.displayPhone,
     connectionMode: res.connectionMode,
     isCoexistence: res.isCoexistence,
+    billMessage: res.billMessage,
     connectedAt: res.connectedAt,
     lastVerifiedAt: res.lastVerifiedAt,
-    message: `WhatsApp Business ${res.displayPhone} verified and connected via Meta.`,
+    message: `WhatsApp number ${res.displayPhone} is connected.`,
   });
   } catch (err) {
     return authErrorResponse(err);

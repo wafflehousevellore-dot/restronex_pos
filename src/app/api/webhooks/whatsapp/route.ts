@@ -145,11 +145,11 @@ export async function POST(req: NextRequest) {
             }
             const owner =
               (await tx.outletWhatsAppConfig.findFirst({
-                where: { phoneNumberId, status: "CONNECTED" },
+                where: { phoneNumberId, status: { not: "DISCONNECTED" } },
                 select: { tenantId: true },
               })) ??
               (await tx.restaurantSetting.findFirst({
-                where: { whatsappPhoneNumberId: phoneNumberId, whatsappConnectionStatus: "CONNECTED" },
+                where: { whatsappPhoneNumberId: phoneNumberId, whatsappConnectionStatus: { not: "DISCONNECTED" } },
                 select: { tenantId: true },
               }));
             return owner ? [owner.tenantId] : [];

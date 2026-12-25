@@ -1,6 +1,9 @@
-import type { Prisma } from "@/generated/prisma/client";
+import crypto from "crypto";
 import { withOptionalRlsTransaction, type RlsContextParams } from "./rls-context";
 import { encryptAccessToken, decryptAccessToken } from "./whatsapp-invoice";
+import { getEncryptionKeyCandidates } from "./encryption";
+import { metaGraphVersion } from "./meta-graph";
+import { sampleBillPdf } from "./sample-bill-pdf";
 import { isPlatformWhatsAppReady, PLATFORM_WHATSAPP_NOT_READY } from "./whatsapp-gateway";
 
 export interface MetaAppCapabilityStatus {
@@ -18,7 +21,7 @@ export function getMetaAppCapabilityStatus(): MetaAppCapabilityStatus {
   const configId = (process.env.NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID || "").trim() || null;
   const appSecret = (process.env.META_APP_SECRET || process.env.WHATSAPP_APP_SECRET || "").trim();
   const verifyToken = (process.env.WHATSAPP_VERIFY_TOKEN || "").trim();
-  const graphVersion = (process.env.META_GRAPH_API_VERSION || "v21.0").trim();
+  const graphVersion = metaGraphVersion();
 
   const missing: string[] = [];
   if (!metaAppId) missing.push("Meta App ID (NEXT_PUBLIC_META_APP_ID)");
@@ -44,7 +47,43 @@ export interface MetaDiscoveredPhone {
   code_verification_status?: string; // VERIFIED | NOT_VERIFIED | EXPIRED
   quality_rating?: string;
   status?: string; // CONNECTED | PENDING | FLAGGED | RESTRICTED | DISCONNECTED
-  platform_type?: string; // CLOUD_API | SMB | NOT_APPLICABLE
+  platform_type?: string; // CLOUD_API once registered for sending | NOT_APPLICABLE
+  is_on_biz_app?: boolean; // true: the number also stays in the WhatsApp Business phone app
+}
+
+/** The number is shared with the WhatsApp Business phone app, so we must never register it ourselves. */
+function isOnBusinessApp(phone: MetaDiscoveredPhone): boolean {
+  return phone.is_on_biz_app === true || phone.platform_type === "SMB";
+}
+
+function isPhoneVerified(phone: MetaDiscoveredPhone): boolean {
+  return phone.status === "CONNECTED" || phone.code_verification_status === "VERIFIED";
+}
+
+/** Meta only sends from a number registered for the Cloud API. A verified number is not enough. */
+function isPhoneRegistered(phone: MetaDiscoveredPhone): boolean {
+  if (isOnBusinessApp(phone)) return true;
+  if (phone.status === "PENDING") return false;
+  return phone.platform_type ? phone.platform_type === "CLOUD_API" : phone.status === "CONNECTED";
+}
+
+/** Same number always gives the same 6-digit PIN, so it can be registered again without storing it. */
+export function registrationPin(phoneNumberId: string): string {
+  const digest = crypto
+    .createHmac("sha256", getEncryptionKeyCandidates()[0])
+    .update(`whatsapp-registration-pin:${phoneNumberId}`)
+    .digest();
+  return String(digest.readUInt32BE(0) % 1_000_000).padStart(6, "0");
+}
+
+/** Whether Meta lets us send the bill message yet. */
+export type BillMessageStatus = "APPROVED" | "PENDING" | "REJECTED" | "NOT_CREATED";
+
+function toBillMessageStatus(res: { ok: boolean; status?: string }): BillMessageStatus {
+  const status = String(res.status || "").toUpperCase();
+  if (status === "APPROVED") return "APPROVED";
+  if (["REJECTED", "PAUSED", "DISABLED"].includes(status)) return "REJECTED";
+  return res.ok ? "PENDING" : "NOT_CREATED";
 }
 
 export interface MetaGraphTransport {
@@ -86,12 +125,19 @@ export interface MetaGraphTransport {
     wabaId: string;
     accessToken: string;
     templateName: string;
+    clientId?: string;
+    clientSecret?: string;
   }) => Promise<{ ok: boolean; templateName: string; status?: string; error?: string }>;
+
+  /** Meta wants this within 24 hours for numbers shared with the phone app. */
+  startAppDataSync: (args: {
+    phoneNumberId: string;
+    accessToken: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 function metaGraphBase(): string {
-  const version = (process.env.META_GRAPH_API_VERSION || "v21.0").trim();
-  return `https://graph.facebook.com/${version}`;
+  return `https://graph.facebook.com/${metaGraphVersion()}`;
 }
 
 async function fetchMetaJson(url: string, init?: RequestInit): Promise<{ ok: boolean; json: any }> {
@@ -104,6 +150,32 @@ async function fetchMetaJson(url: string, init?: RequestInit): Promise<{ ok: boo
   } finally {
     clearTimeout(tid);
   }
+}
+
+/** A template with a PDF header needs a sample file uploaded to Meta first; a web link is refused. */
+async function uploadSampleBill(appId: string, tokens: string[]): Promise<{ handle?: string; error?: string }> {
+  const pdf = sampleBillPdf();
+  let error = "Meta did not accept the sample bill";
+  for (const token of tokens) {
+    const start = new URL(`${metaGraphBase()}/${appId}/uploads`);
+    start.searchParams.set("file_name", "sample-bill.pdf");
+    start.searchParams.set("file_length", String(pdf.length));
+    start.searchParams.set("file_type", "application/pdf");
+    const auth = { Authorization: `OAuth ${token}` };
+    const session = await fetchMetaJson(start.toString(), { method: "POST", headers: auth });
+    if (session.ok && session.json?.id) {
+      const sent = await fetchMetaJson(`${metaGraphBase()}/${session.json.id}`, {
+        method: "POST",
+        headers: { ...auth, file_offset: "0", "Content-Type": "application/octet-stream" },
+        body: new Uint8Array(pdf),
+      });
+      if (sent.ok && sent.json?.h) return { handle: String(sent.json.h) };
+      error = sent.json?.error?.message || error;
+    } else {
+      error = session.json?.error?.message || error;
+    }
+  }
+  return { error };
 }
 
 export const defaultMetaGraphTransport: MetaGraphTransport = {
@@ -198,7 +270,7 @@ export const defaultMetaGraphTransport: MetaGraphTransport = {
 
   async listPhoneNumbers({ wabaId, accessToken }) {
     try {
-      const url = `${metaGraphBase()}/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,code_verification_status,quality_rating,status,platform_type`;
+      const url = `${metaGraphBase()}/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,code_verification_status,quality_rating,status,platform_type,is_on_biz_app`;
       const { ok, json } = await fetchMetaJson(url, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
@@ -213,7 +285,7 @@ export const defaultMetaGraphTransport: MetaGraphTransport = {
 
   async inspectPhoneNumber({ phoneNumberId, accessToken }) {
     try {
-      const url = `${metaGraphBase()}/${phoneNumberId}?fields=id,display_phone_number,verified_name,code_verification_status,quality_rating,status,platform_type`;
+      const url = `${metaGraphBase()}/${phoneNumberId}?fields=id,display_phone_number,verified_name,code_verification_status,quality_rating,status,platform_type,is_on_biz_app`;
       const { ok, json } = await fetchMetaJson(url, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
@@ -245,16 +317,29 @@ export const defaultMetaGraphTransport: MetaGraphTransport = {
     }
   },
 
-  async ensureUtilityTemplate({ wabaId, accessToken, templateName }) {
+  async ensureUtilityTemplate({ wabaId, accessToken, templateName, clientId, clientSecret }) {
     try {
       const listRes = await fetchMetaJson(
         `${metaGraphBase()}/${wabaId}/message_templates?name=${encodeURIComponent(templateName)}`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
-      const existing = listRes.json?.data?.[0];
+      if (!listRes.ok) {
+        return { ok: false, templateName, error: listRes.json?.error?.message || "Could not read message templates" };
+      }
+      // Meta's name filter also returns longer names that contain this one
+      const existing = (listRes.json?.data || []).find(
+        (t: any) => t.name === templateName && (!t.language || t.language === "en")
+      );
       if (existing) {
         return { ok: true, templateName, status: existing.status || "EXISTING" };
       }
+
+      if (!clientId) return { ok: false, templateName, error: "Meta App ID is missing" };
+      const sample = await uploadSampleBill(clientId, [
+        accessToken,
+        ...(clientSecret ? [`${clientId}|${clientSecret}`] : []),
+      ]);
+      if (!sample.handle) return { ok: false, templateName, error: sample.error };
 
       // Create standard transactional Utility invoice template with PDF Document header
       const createRes = await fetchMetaJson(`${metaGraphBase()}/${wabaId}/message_templates`, {
@@ -272,7 +357,7 @@ export const defaultMetaGraphTransport: MetaGraphTransport = {
               type: "HEADER",
               format: "DOCUMENT",
               example: {
-                header_handle: ["https://www.restronexpos.com/sample-invoice.pdf"],
+                header_handle: [sample.handle],
               },
             },
             {
@@ -288,11 +373,29 @@ export const defaultMetaGraphTransport: MetaGraphTransport = {
       return {
         ok: createRes.ok,
         templateName,
-        status: createRes.json?.status || (createRes.ok ? "PENDING_META_APPROVAL" : "CREATION_SKIPPED"),
+        status: createRes.json?.status || (createRes.ok ? "PENDING" : undefined),
+        error: createRes.ok ? undefined : createRes.json?.error?.message || "Meta did not accept the bill message",
       };
     } catch (err: any) {
       return { ok: false, templateName, error: err?.message };
     }
+  },
+
+  async startAppDataSync({ phoneNumberId, accessToken }) {
+    // RestroNex keeps none of this data: our webhook only reads delivery updates and STOP replies.
+    for (const sync_type of ["smb_app_state_sync", "history"]) {
+      try {
+        const { ok, json } = await fetchMetaJson(`${metaGraphBase()}/${phoneNumberId}/smb_app_data`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ messaging_product: "whatsapp", sync_type }),
+        });
+        if (!ok) return { ok: false, error: json?.error?.message || "Phone app sync was not accepted" };
+      } catch (err: any) {
+        return { ok: false, error: err?.message || "Phone app sync failed" };
+      }
+    }
+    return { ok: true };
   },
 };
 
@@ -330,6 +433,7 @@ export async function completeMetaEmbeddedSignup(
       wabaId: string;
       connectionMode: "EMBEDDED_SIGNUP" | "COEXISTENCE";
       isCoexistence: boolean;
+      billMessage: BillMessageStatus;
       connectedAt: Date;
       lastVerifiedAt: Date;
     }
@@ -343,7 +447,9 @@ export async function completeMetaEmbeddedSignup(
         | "WABA_DISCOVERY_FAILED"
         | "NO_PHONE_NUMBER"
         | "COEXISTENCE_UNAVAILABLE"
+        | "NUMBER_NOT_FOUND"
         | "NUMBER_NOT_VERIFIED"
+        | "NUMBER_NOT_REGISTERED"
         | "WEBHOOK_SUBSCRIPTION_FAILED";
       error: string;
       supportedAlternative?: string;
@@ -405,7 +511,7 @@ export async function completeMetaEmbeddedSignup(
   // 1. Server-side OAuth authorization code exchange (token NEVER touches frontend)
   const tokenRes = await transport.exchangeCode({ clientId, clientSecret, code });
   if (!tokenRes.ok || !tokenRes.accessToken) {
-    await recordVerificationFailure(params.tenantId, params.outletId || null, tokenRes.error || "Code exchange failed");
+    await recordSignupFailure(params.tenantId, params.outletId || null, tokenRes.error || "Code exchange failed");
     return {
       ok: false,
       status: 400,
@@ -422,7 +528,7 @@ export async function completeMetaEmbeddedSignup(
   if (!resolvedWabaId) {
     const disc = await transport.discoverWaba({ accessToken, clientId, clientSecret });
     if (!disc.ok || !disc.wabaId) {
-      await recordVerificationFailure(params.tenantId, params.outletId || null, disc.error || "No WABA discovered");
+      await recordSignupFailure(params.tenantId, params.outletId || null, disc.error || "No WABA discovered");
       return {
         ok: false,
         status: 400,
@@ -437,7 +543,7 @@ export async function completeMetaEmbeddedSignup(
   // 3. Subscribe app webhook to customer's WABA
   const subRes = await transport.subscribeWabaWebhook({ wabaId: resolvedWabaId, accessToken });
   if (!subRes.ok) {
-    await recordVerificationFailure(
+    await recordSignupFailure(
       params.tenantId,
       params.outletId || null,
       subRes.error || "Webhook subscription failed"
@@ -453,7 +559,7 @@ export async function completeMetaEmbeddedSignup(
   // 4. Inspect WABA phone numbers & confirm genuine verification/registration
   const phonesRes = await transport.listPhoneNumbers({ wabaId: resolvedWabaId, accessToken });
   if (!phonesRes.ok || phonesRes.phones.length === 0) {
-    await recordVerificationFailure(
+    await recordSignupFailure(
       params.tenantId,
       params.outletId || null,
       phonesRes.error || "No phone number found in WABA"
@@ -466,37 +572,49 @@ export async function completeMetaEmbeddedSignup(
     };
   }
 
-  let matchedPhone =
-    (resolvedPhoneId ? phonesRes.phones.find((p) => p.id === resolvedPhoneId) : undefined) ||
-    phonesRes.phones[0];
+  // Never guess between numbers: bills must not go out from one the owner did not choose
+  const fromPhoneApp = params.eventType === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING";
+  const candidates = resolvedPhoneId
+    ? phonesRes.phones.filter((p) => p.id === resolvedPhoneId)
+    : fromPhoneApp && phonesRes.phones.some(isOnBusinessApp)
+      ? phonesRes.phones.filter(isOnBusinessApp)
+      : phonesRes.phones;
+  if (candidates.length !== 1) {
+    const msg = resolvedPhoneId
+      ? "Meta did not return the number you chose. Please connect again."
+      : "This Meta account has more than one WhatsApp number. Please connect again and choose one.";
+    await recordSignupFailure(params.tenantId, params.outletId || null, msg);
+    return { ok: false, status: 409, code: "NUMBER_NOT_FOUND", error: msg };
+  }
+  let matchedPhone = candidates[0];
+  const isCoexistence = fromPhoneApp || isOnBusinessApp(matchedPhone);
 
-  const isCoexistenceEvent =
-    Boolean(params.coexistenceRequested) ||
-    params.eventType === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" ||
-    matchedPhone.platform_type === "SMB";
-
-  // Respect Meta Coexistence eligibility strictly: never silently migrate/disconnect a mobile WhatsApp app number
-  if (params.coexistenceRequested && matchedPhone.platform_type && matchedPhone.platform_type !== "SMB") {
-    const errMsg =
-      "WhatsApp Business App Coexistence is unavailable for this account/country/app version on Meta.";
-    await recordVerificationFailure(params.tenantId, params.outletId || null, errMsg);
+  // The owner asked to keep the phone app. Registering this number would take it out of that app, so stop.
+  if (params.coexistenceRequested && !isCoexistence) {
+    const errMsg = "Meta says this number is not on the WhatsApp Business app, so it cannot be shared with your phone.";
+    await recordSignupFailure(params.tenantId, params.outletId || null, errMsg);
     return {
       ok: false,
       status: 409,
       code: "COEXISTENCE_UNAVAILABLE",
       error: errMsg,
       supportedAlternative:
-        "Use a dedicated WhatsApp Cloud API phone number for automated RestroNex bills so your existing mobile WhatsApp Business App number is never migrated or disconnected.",
+        "Move the number to the WhatsApp Business app and try again, or choose \"Use a separate number\" and connect a number you do not use on a phone.",
     };
   }
 
-  // If pending registration & PIN provided for Cloud API (non-SMB coexistence), attempt registration
-  if (matchedPhone.status === "PENDING" && !isCoexistenceEvent && params.pin) {
-    await transport.registerPhone({
+  // A separate number must be registered before Meta will send from it. Never do this to a phone-app number.
+  if (!isCoexistence && isPhoneVerified(matchedPhone) && !isPhoneRegistered(matchedPhone)) {
+    const reg = await transport.registerPhone({
       phoneNumberId: matchedPhone.id,
       accessToken,
-      pin: params.pin,
+      pin: params.pin || registrationPin(matchedPhone.id),
     });
+    if (!reg.ok) {
+      const msg = `Meta could not switch on ${matchedPhone.display_phone_number} for sending: ${reg.error || "registration failed"}`;
+      await recordSignupFailure(params.tenantId, params.outletId || null, msg);
+      return { ok: false, status: 400, code: "NUMBER_NOT_REGISTERED", error: msg };
+    }
   }
 
   // Re-verify final live capability status of the number on Meta Graph API
@@ -508,14 +626,11 @@ export async function completeMetaEmbeddedSignup(
     matchedPhone = inspectRes.phone;
   }
 
-  const isVerifiedNumber =
-    matchedPhone.status === "CONNECTED" || matchedPhone.code_verification_status === "VERIFIED";
-
-  if (!isVerifiedNumber) {
+  if (!isPhoneVerified(matchedPhone)) {
     const msg = `Phone number ${matchedPhone.display_phone_number} is not yet verified/active on Meta (status: ${
       matchedPhone.status || "UNKNOWN"
     }, OTP: ${matchedPhone.code_verification_status || "NOT_VERIFIED"}).`;
-    await recordVerificationFailure(params.tenantId, params.outletId || null, msg);
+    await recordSignupFailure(params.tenantId, params.outletId || null, msg);
     return {
       ok: false,
       status: 400,
@@ -524,20 +639,28 @@ export async function completeMetaEmbeddedSignup(
     };
   }
 
+  if (isCoexistence) {
+    const sync = await transport.startAppDataSync({ phoneNumberId: matchedPhone.id, accessToken });
+    if (!sync.ok) console.warn("[WhatsApp connect] Phone app sync not started:", sync.error);
+  }
+
   // 5. Ensure backend transactional Utility template exists (completely invisible to restaurant owner)
   const defaultTemplate = (process.env.META_INVOICE_UTILITY_TEMPLATE || "order_invoice_utility").trim();
-  await transport.ensureUtilityTemplate({
+  const templateRes = await transport.ensureUtilityTemplate({
     wabaId: resolvedWabaId,
     accessToken,
     templateName: defaultTemplate,
+    clientId,
+    clientSecret,
   });
+  const billMessage = toBillMessageStatus(templateRes);
+  if (!templateRes.ok) console.warn("[WhatsApp connect] Bill message not created:", templateRes.error);
 
   // 6. Encrypt access token & store strictly scoped connection records
   const now = new Date();
   const encryptedToken = encryptAccessToken(accessToken);
-  const finalMode: "EMBEDDED_SIGNUP" | "COEXISTENCE" =
-    matchedPhone.platform_type === "SMB" || isCoexistenceEvent ? "COEXISTENCE" : "EMBEDDED_SIGNUP";
-  const finalCoexistence = finalMode === "COEXISTENCE";
+  const finalMode: "EMBEDDED_SIGNUP" | "COEXISTENCE" = isCoexistence ? "COEXISTENCE" : "EMBEDDED_SIGNUP";
+  const finalCoexistence = isCoexistence;
   const displayPhone = matchedPhone.display_phone_number;
 
   await withOptionalRlsTransaction(rlsCtx, async (tx) => {
@@ -692,9 +815,27 @@ export async function completeMetaEmbeddedSignup(
     wabaId: resolvedWabaId,
     connectionMode: finalMode,
     isCoexistence: finalCoexistence,
+    billMessage,
     connectedAt: now,
     lastVerifiedAt: now,
   };
+}
+
+/** A failed or cancelled re-connect must not switch off a number that is already working. */
+async function recordSignupFailure(tenantId: string, outletId: string | null, reason: string) {
+  const current = await withOptionalRlsTransaction(
+    { tenantId, outletId, accessMode: "tenant_member" },
+    async (tx) =>
+      outletId
+        ? (await tx.outletWhatsAppConfig.findFirst({ where: { tenantId, outletId }, select: { status: true } }))?.status
+        : (
+            await tx.restaurantSetting.findUnique({
+              where: { tenantId },
+              select: { whatsappConnectionStatus: true },
+            })
+          )?.whatsappConnectionStatus
+  );
+  if (current !== "CONNECTED") await recordVerificationFailure(tenantId, outletId, reason);
 }
 
 async function recordVerificationFailure(
@@ -740,6 +881,7 @@ export async function verifyConnectedWhatsAppNumber(
   ok: boolean;
   status: string;
   displayPhone?: string | null;
+  billMessage?: BillMessageStatus;
   lastVerifiedAt?: Date | null;
   error?: string;
 }> {
@@ -815,9 +957,12 @@ export async function verifyConnectedWhatsAppNumber(
   const check = await transport.inspectPhoneNumber({ phoneNumberId, accessToken });
   const now = new Date();
 
-  if (!check.ok || !check.phone || (check.phone.status !== "CONNECTED" && check.phone.code_verification_status !== "VERIFIED")) {
+  if (!check.ok || !check.phone || !isPhoneVerified(check.phone) || !isPhoneRegistered(check.phone)) {
     const errText =
-      check.error || `Meta reports phone number status as ${check.phone?.status || "UNVERIFIED"}`;
+      check.error ||
+      (check.phone && isPhoneVerified(check.phone)
+        ? "Meta has not switched on this number for sending. Please connect it again."
+        : `Meta reports phone number status as ${check.phone?.status || "UNVERIFIED"}`);
     await recordVerificationFailure(params.tenantId, params.outletId || null, errText, rlsCtx);
     return {
       ok: false,
@@ -825,6 +970,19 @@ export async function verifyConnectedWhatsAppNumber(
       error: errText,
     };
   }
+
+  const wabaId = outletCfg?.phoneNumberId ? outletCfg.wabaId : setting?.whatsappWabaId;
+  const billMessage = wabaId
+    ? toBillMessageStatus(
+        await transport.ensureUtilityTemplate({
+          wabaId,
+          accessToken,
+          templateName: outletCfg?.templateName || setting?.whatsappTemplateName || "order_invoice_utility",
+          clientId: getMetaAppCapabilityStatus().metaAppId || undefined,
+          clientSecret: (process.env.META_APP_SECRET || process.env.WHATSAPP_APP_SECRET || "").trim() || undefined,
+        })
+      )
+    : undefined;
 
   const verifiedPhone = check.phone.display_phone_number;
   await withOptionalRlsTransaction(rlsCtx, async (tx) => {
@@ -855,6 +1013,7 @@ export async function verifyConnectedWhatsAppNumber(
     ok: true,
     status: "CONNECTED",
     displayPhone: verifiedPhone,
+    billMessage,
     lastVerifiedAt: now,
   };
 }

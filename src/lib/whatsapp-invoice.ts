@@ -1,3 +1,4 @@
+import { metaGraphVersion } from "./meta-graph";
 import { normalizeTimeZone } from "@/lib/timezone";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "./db";
@@ -324,7 +325,7 @@ export async function defaultMetaWhatsAppTransport(req: {
       parameters: req.bodyParams.map((txt) => ({ type: "text", text: txt })),
     });
 
-    const endpoint = `https://graph.facebook.com/v21.0/${effectivePhoneId}/messages`;
+    const endpoint = `https://graph.facebook.com/${metaGraphVersion()}/${effectivePhoneId}/messages`;
     const metaRes = await fetch(endpoint, {
       method: "POST",
       headers: {

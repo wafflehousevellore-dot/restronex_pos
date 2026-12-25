@@ -1,3 +1,4 @@
+import { metaGraphVersion } from "@/lib/meta-graph";
 import { normalizeTimeZone } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
       try {
         const controller = new AbortController();
         const t = setTimeout(() => controller.abort(), 5000);
-        const metaRes = await fetch(`https://graph.facebook.com/v21.0/${effectivePhoneId}/messages`, {
+        const metaRes = await fetch(`https://graph.facebook.com/${metaGraphVersion()}/${effectivePhoneId}/messages`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${effectiveToken}`,
