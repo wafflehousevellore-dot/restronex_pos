@@ -1,7 +1,7 @@
-# Live release steps for `45f0ed7` (prepared 25 Dec 2026, NOT released)
+# Live release steps for `45f0ed7` (LIVE since 25 Dec 2026, 09:33 IST)
 
 `45f0ed7` = the live version `e98e476` (all its fixes) + `feat/production-readiness`. Merged without conflicts.
-Nothing below was run on the live site or its database. Each step needs the owner's "Yes, go live" for this exact version.
+The plan is below; what actually happened is at the end.
 
 ## Before
 1. Confirm live is still `dpl_AqU5MajppuArc7y6utmBHviJVuCL` (`e98e476`). If not, merge again and test again.
@@ -38,3 +38,19 @@ Nothing below was run on the live site or its database. Each step needs the owne
 - Sales lock right after the plan's last day; data is kept, and paying opens the same restaurant.
 - Voice button on the POS; reminders inside the app. No reminder emails until `RESEND_API_KEY` and `EMAIL_FROM` are set.
 - A new daily job at 08:00 IST marks ended plans and saves reminders. It never deletes a restaurant.
+
+## What happened, 25 Dec 2026 (owner: "Yes, go live")
+
+- Before: live was `e98e476`; the last order was 13 hours old.
+- Backup `~/restronex-backups/20261225-pre-45f0ed7`, checksums OK. Restored locally: 79 of 79 tables with the same row counts as live (3,484
+  rows). Not restored: Supabase's own file list (139 entries; the local image has an older layout). The uploaded files themselves were
+  not copied. Dumps must run one at a time: they share one temporary login.
+- Both database changes were rehearsed on that copy, then run on live from the same files (about 09:32). Afterwards live and the copy had the
+  same columns, indexes, policies (320), protected tables (81) and plans. Exactly 2 plans got their 7 days. App permissions checked.
+  The change is not listed in `supabase_migrations`; running it again is harmless.
+- `dpl_SKsQuCEV114pP4FWguEzb7LmtkXQ` (dub1), folder `release-live-45f0ed7`. 11 of 11 addresses as expected before and after the switch;
+  both domains point to it; health OK; live sign-in key; a forged Razorpay message is refused (401).
+- Signed in as WAFFLE PLUM HOUSE, looking only: POS with the voice button, plan page, orders, dashboard. No server errors or warnings in the
+  first minutes. 642 orders and their total unchanged.
+- NOT checked on live: a sale, a payment, a real Razorpay message, the first run of the daily job (26 Dec, 08:00 IST), a printer, emails.
+- Way back: `vercel promote dpl_AqU5MajppuArc7y6utmBHviJVuCL --yes`.

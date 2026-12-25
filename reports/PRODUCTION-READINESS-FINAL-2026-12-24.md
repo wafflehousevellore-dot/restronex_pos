@@ -301,3 +301,7 @@ The first browser round had 46 failures, all "user quota exceeded": the Clerk te
 leftovers of older tests. All 46 passed when run fewer at a time. Not tested: a real printer, real reminder emails, real money.
 Local tests' sign-ins are copied by Clerk into Staging's user list; this morning's copies were deleted (51 restaurants, 86 orders,
 3,465 users, the same as before).
+
+## 23. `45f0ed7` is LIVE since 25 Dec, 09:33 IST
+
+Details, checks and what was not checked: `LIVE-RELEASE-STEPS-45f0ed7.md`.
