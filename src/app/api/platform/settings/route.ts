@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
-import { GST_BPS } from "@/lib/checkout";
+import { platformGstBps } from "@/lib/platform-tax";
 import { isRazorpayConfigured, isRazorpayLiveMode, isWebhookConfigured } from "@/lib/razorpay";
 import { ensureSeedPlans } from "@/lib/seed";
 import {
@@ -32,7 +32,7 @@ export async function GET() {
     totpEnabled: guard.auth.totpEnabled,
     clerkMfaEnrolled: guard.auth.clerkMfaEnrolled,
     remainingBackupCodes: guard.auth.remainingBackupCodes,
-    gstBps: GST_BPS,
+    gstBps: platformGstBps(),
     razorpayConfigured: isRazorpayConfigured(),
     razorpayLiveMode: isRazorpayLiveMode(),
     webhookConfigured: isWebhookConfigured(),

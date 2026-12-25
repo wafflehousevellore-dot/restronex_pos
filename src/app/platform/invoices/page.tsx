@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 import { platformQuery } from "@/lib/platform-query";
-import { calculateGstBreakdownPaise, generateSaaSInvoiceNumber } from "@/lib/subscription-plans-config";
+import { generateSaaSInvoiceNumber } from "@/lib/subscription-plans-config";
+import { splitPlatformPayment } from "@/lib/platform-tax";
 import InvoicesAdminClient from "./InvoicesAdminClient";
 
 export default async function PlatformInvoicesPage() {
@@ -21,8 +22,7 @@ export default async function PlatformInvoicesPage() {
   );
 
   const invoices = payments.map((p, index) => {
-    const subtotal = Math.round((p.amountPaise * 100) / 118);
-    const tax = calculateGstBreakdownPaise(subtotal);
+    const tax = splitPlatformPayment(p.amountPaise);
     const invoiceNumber = p.invoiceNumber || generateSaaSInvoiceNumber(index + 1, p.createdAt);
 
     return {

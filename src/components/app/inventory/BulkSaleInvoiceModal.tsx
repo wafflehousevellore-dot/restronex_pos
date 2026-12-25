@@ -15,6 +15,7 @@ import {
   User,
 } from "lucide-react";
 import { formatINR } from "@/lib/money";
+import { billTitle } from "@/lib/receipt-display";
 
 interface BulkSaleInvoiceModalProps {
   sale: any;
@@ -35,7 +36,7 @@ export function BulkSaleInvoiceModal({ sale, isOpen, onClose }: BulkSaleInvoiceM
   const outletAddress = sale.outlet?.address || sale.tenant?.address || "Restaurant Main Branch";
   const outletCity = sale.outlet?.city || "";
   const outletPhone = sale.outlet?.phone || sale.tenant?.phone || "";
-  const gstin = sale.tenant?.gstin;
+  const gstin = sale.tenant?.settings?.gstNumber;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-xs animate-in fade-in overflow-y-auto">
@@ -87,7 +88,7 @@ export function BulkSaleInvoiceModal({ sale, isOpen, onClose }: BulkSaleInvoiceM
             </div>
 
             <div className="text-right">
-              <div className="text-xl font-black text-primary">TAX INVOICE</div>
+              <div className="text-xl font-black text-primary">{billTitle(gstin).toUpperCase()}</div>
               <div className="text-xs font-mono font-bold text-foreground mt-1">
                 #{sale.invoiceNumber}
               </div>

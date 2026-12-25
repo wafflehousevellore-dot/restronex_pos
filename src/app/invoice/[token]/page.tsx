@@ -1,3 +1,4 @@
+import { billTitle } from "@/lib/receipt-display";
 import React from "react";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -28,12 +29,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!res.ok || !res.invoice) {
     return {
       title: "Invoice Not Found | RestroNex",
-      description: "Digital tax invoice could not be located.",
+      description: "Digital bill could not be located.",
     };
   }
 
   return {
-    title: `Tax Invoice ${res.invoice.invoiceNumber} — ${res.invoice.restaurantName}`,
+    title: `${billTitle(res.invoice.gstin)} ${res.invoice.invoiceNumber} — ${res.invoice.restaurantName}`,
     description: `Official digital receipt for order ${res.invoice.orderNumber} at ${res.invoice.outletName}`,
   };
 }
@@ -56,7 +57,7 @@ export default async function PublicDigitalInvoicePage({ params }: PageProps) {
           <p className="text-sm text-muted-foreground leading-relaxed">
             {isExpired
               ? "This digital invoice link has reached its retention expiry limit. Please contact the restaurant counter for a freshly regenerated copy or reprint."
-              : "We could not find a valid tax invoice associated with this link. It may have been revoked or the URL might be incomplete."}
+              : "We could not find a valid bill associated with this link. It may have been revoked or the URL might be incomplete."}
           </p>
           <div className="pt-2 text-xs text-muted-foreground">
             RestroNex Secure Customer Billing Platform
@@ -88,7 +89,7 @@ export default async function PublicDigitalInvoicePage({ params }: PageProps) {
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-primary" />
             <span className="text-xs font-black uppercase tracking-wider text-success">
-              Verified Tax Invoice
+              Verified {billTitle(inv.gstin)}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -110,7 +111,7 @@ export default async function PublicDigitalInvoicePage({ params }: PageProps) {
           {/* Header Banner */}
           <div className="bg-surface-elevated text-foreground p-6 sm:p-8 text-center relative">
             <div className="text-xs uppercase tracking-widest text-primary font-bold mb-1">
-              Official GST Tax Invoice
+              {inv.gstin ? "Official GST Tax Invoice" : "Official Bill"}
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight">{inv.restaurantName}</h1>
             <p className="text-sm text-muted-foreground mt-1">{inv.outletName}</p>

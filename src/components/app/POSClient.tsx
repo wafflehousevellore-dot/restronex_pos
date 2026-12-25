@@ -2740,7 +2740,7 @@ export default function POSClient({
             {printableHeader.outletSubline && (
               <div className="text-[10px] mt-0.5 font-medium">{printableHeader.outletSubline}</div>
             )}
-            <div className="text-[10px] mt-0.5">TAX INVOICE / CASH BILL</div>
+            <div className="text-[10px] mt-0.5">{activeReceipt.gstin?.trim() ? "TAX INVOICE / CASH BILL" : "CASH BILL"}</div>
             {printableHeader.registrationSummary && (
               <div className="text-[10px] mt-0.5">{printableHeader.registrationSummary}</div>
             )}

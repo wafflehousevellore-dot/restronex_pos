@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { getPlatformAdminRlsContext, requirePlatformPermissionApi } from "@/lib/platform-auth";
-import { calculateGstBreakdownPaise, generateSaaSInvoiceNumber } from "@/lib/subscription-plans-config";
+import { generateSaaSInvoiceNumber } from "@/lib/subscription-plans-config";
+import { splitPlatformPayment } from "@/lib/platform-tax";
 
 export async function GET(req: NextRequest) {
   const guard = await requirePlatformPermissionApi("platform.payments.view");
@@ -33,8 +34,7 @@ export async function GET(req: NextRequest) {
 
   // Enrich each subscription payment into a certified SaaS invoice record
   const invoices = payments.map((p, index) => {
-    const subtotal = Math.round((p.amountPaise * 100) / 118); // Derived from inclusive total
-    const tax = calculateGstBreakdownPaise(subtotal);
+    const tax = splitPlatformPayment(p.amountPaise);
     const invoiceNumber = p.invoiceNumber || generateSaaSInvoiceNumber(index + 1, p.createdAt);
 
     return {

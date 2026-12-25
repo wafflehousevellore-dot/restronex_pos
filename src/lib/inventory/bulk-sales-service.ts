@@ -537,7 +537,8 @@ export class BulkSalesService {
           take: Math.min(limit, 100),
           ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
           include: {
-            outlet: { select: { id: true, name: true, city: true } },
+            tenant: { select: { name: true, phone: true, address: true, settings: { select: { gstNumber: true } } } },
+            outlet: { select: { id: true, name: true, address: true, city: true, phone: true } },
             items: {
               include: {
                 inventoryItem: { select: { id: true, name: true, unit: true, sku: true } },
@@ -578,6 +579,7 @@ export class BulkSalesService {
                 city: true,
                 state: true,
                 pincode: true,
+                settings: { select: { gstNumber: true } },
               },
             },
             outlet: {

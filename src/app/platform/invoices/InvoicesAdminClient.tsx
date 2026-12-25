@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatINR } from "@/lib/money";
+import { platformGstin } from "@/lib/platform-tax";
 import { FileText, Search, Printer, Download, X, Building2, CheckCircle2 } from "lucide-react";
 
 export default function InvoicesAdminClient({ initialInvoices }: { initialInvoices: any[] }) {
@@ -24,9 +25,11 @@ export default function InvoicesAdminClient({ initialInvoices }: { initialInvoic
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-foreground">SaaS Subscription Tax Invoices</h1>
+          <h1 className="text-2xl font-black text-foreground">{platformGstin() ? "Subscription Tax Invoices" : "Subscription Receipts"}</h1>
           <p className="text-sm text-muted-foreground">
-            Statutory B2B tax invoices with unique numbering, SAC code 998313, and 18% GST itemization.
+            {platformGstin()
+              ? "Tax invoices for plan payments, with SAC code 998313 and 18% GST."
+              : "Receipts for plan payments. No GST is charged because no GST number is set."}
           </p>
         </div>
       </div>
@@ -60,7 +63,7 @@ export default function InvoicesAdminClient({ initialInvoices }: { initialInvoic
                 <th className="px-4 py-3">Billed To</th>
                 <th className="px-4 py-3">Plan &amp; Cycle</th>
                 <th className="px-4 py-3 text-right">Taxable Subtotal</th>
-                <th className="px-4 py-3 text-right">GST (18%)</th>
+                <th className="px-4 py-3 text-right">GST</th>
                 <th className="px-4 py-3 text-right">Total Amount</th>
                 <th className="px-4 py-3 text-center">Receipt</th>
               </tr>
@@ -123,7 +126,7 @@ export default function InvoicesAdminClient({ initialInvoices }: { initialInvoic
             <div className="flex items-center justify-between border-b border-border pb-4">
               <div className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-primary" />
-                <h2 className="text-lg font-black text-foreground">RestroNex Tax Invoice</h2>
+                <h2 className="text-lg font-black text-foreground">{platformGstin() ? "RestroNex Tax Invoice" : "RestroNex Receipt"}</h2>
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -148,9 +151,13 @@ export default function InvoicesAdminClient({ initialInvoices }: { initialInvoic
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div>
                 <span className="text-muted-foreground block">Supplier (RestroNex SaaS):</span>
-                <strong className="text-foreground block text-sm">RestroNex Technologies Pvt Ltd</strong>
-                <span className="text-muted-foreground">GSTIN: 33AAACR1234F1Z5</span><br />
-                <span className="text-muted-foreground">SAC Code: 998313 (IT Software)</span>
+                <strong className="text-foreground block text-sm">RestroNex</strong>
+                {platformGstin() && (
+                  <>
+                    <span className="text-muted-foreground">GSTIN: {platformGstin()}</span><br />
+                    <span className="text-muted-foreground">SAC Code: 998313 (IT Software)</span>
+                  </>
+                )}
               </div>
               <div className="text-right">
                 <span className="text-muted-foreground block">Invoice Number:</span>
@@ -187,6 +194,7 @@ export default function InvoicesAdminClient({ initialInvoices }: { initialInvoic
                     <td className="p-3 text-center font-mono">998313</td>
                     <td className="p-3 text-right font-medium">{formatINR(selectedInvoice.subtotalPaise)}</td>
                   </tr>
+                  {platformGstin() && (<>
                   <tr>
                     <td colSpan={2} className="p-2.5 text-right font-semibold text-muted-foreground">Central GST (CGST @ 9%):</td>
                     <td className="p-2.5 text-right font-medium">{formatINR(selectedInvoice.cgstPaise)}</td>
@@ -195,6 +203,7 @@ export default function InvoicesAdminClient({ initialInvoices }: { initialInvoic
                     <td colSpan={2} className="p-2.5 text-right font-semibold text-muted-foreground">State GST (SGST @ 9%):</td>
                     <td className="p-2.5 text-right font-medium">{formatINR(selectedInvoice.sgstPaise)}</td>
                   </tr>
+                  </>)}
                   <tr className="bg-success/12 font-black text-sm">
                     <td colSpan={2} className="p-3 text-right text-foreground">Total Amount Paid (INR):</td>
                     <td className="p-3 text-right text-foreground">{formatINR(selectedInvoice.totalPaise)}</td>

@@ -316,7 +316,7 @@ export default function CheckoutClient({
           <CardHeader>
             <CardTitle className="text-foreground flex flex-wrap items-center justify-between gap-x-3">
               Order summary
-              <span className="text-xs font-normal text-muted-foreground">Server verified • GST 18%</span>
+              <span className="text-xs font-normal text-muted-foreground">Server verified{totals.gstBps ? " • GST 18%" : ""}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -351,6 +351,7 @@ export default function CheckoutClient({
                   <span>−{formatINR(totals.discountPaise)}</span>
                 </div>
               )}
+              {totals.gstBps > 0 && (<>
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>Taxable Amount</span>
                 <span className="text-foreground font-medium">{formatINR(totals.taxable)}</span>
@@ -359,6 +360,7 @@ export default function CheckoutClient({
                 <span>GST 18% (CGST 9% + SGST 9%)</span>
                 <span className="text-foreground font-medium">{formatINR(totals.gstPaise)}</span>
               </div>
+              </>)}
               <div className="flex justify-between text-base font-black pt-2 border-t border-border text-foreground">
                 <span>Total payable</span>
                 <span className="text-foreground">{formatINR(totals.totalPaise)}</span>

@@ -6,6 +6,8 @@
  * modules against an ephemeral PostgreSQL 17 cluster, connected strictly as the
  * `NOBYPASSRLS` `restronex_app` role with `PG_POOL_MAX = 1`.
  */
+// These amounts are for a RestroNex registered for GST (18% added); test-no-gst-number.ts covers the other case
+process.env.NEXT_PUBLIC_PLATFORM_GSTIN = "27AAPFU0939F1ZV";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";

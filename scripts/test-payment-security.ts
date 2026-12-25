@@ -3,6 +3,8 @@
  * Exercises real route handlers in-memory with strict mocked Prisma, Auth, Headers,
  * and external gateway fetches — zero writes or connections to Supabase/Razorpay/PhonePe.
  */
+// These amounts are for a RestroNex registered for GST (18% added); test-no-gst-number.ts covers the other case
+process.env.NEXT_PUBLIC_PLATFORM_GSTIN = "27AAPFU0939F1ZV";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import Module from "node:module";

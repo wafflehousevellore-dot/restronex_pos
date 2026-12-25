@@ -289,7 +289,7 @@ export default function SettingsAdminClient({
           <CardContent className="space-y-3 text-xs">
             <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 border-b border-border">
               <span className="text-muted-foreground">SaaS Subscription GST Rate</span>
-              <span className="font-bold text-foreground">{(gstBps / 100).toFixed(0)}% (CGST 9% + SGST 9%)</span>
+              <span className="font-bold text-foreground">{gstBps ? `${(gstBps / 100).toFixed(0)}% (CGST 9% + SGST 9%)` : "Not charged (no GST number)"}</span>
             </div>
             <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 border-b border-border">
               <span className="text-muted-foreground">Razorpay API Credentials</span>

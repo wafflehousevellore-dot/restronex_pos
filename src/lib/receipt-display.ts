@@ -6,6 +6,11 @@
 
 export const RECEIPT_POWERED_BY_FOOTER = "Powered by RestroNex";
 
+/** Only a restaurant with a GST number may call its bill a tax invoice. */
+export function billTitle(gstin?: string | null): "Tax Invoice" | "Bill" {
+  return gstin?.trim() ? "Tax Invoice" : "Bill";
+}
+
 export interface PrintableReceiptHeaderInput {
   restaurantName?: string | null;
   outletName?: string | null;

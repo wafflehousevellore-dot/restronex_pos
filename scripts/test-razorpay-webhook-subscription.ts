@@ -7,6 +7,8 @@
  * 4. Duplicate webhook (same x-razorpay-event-id) is idempotent
  * 5. Out-of-order payment.failed for an already-COMPLETED payment does NOT downgrade ACTIVE sub
  */
+// These amounts are for a RestroNex registered for GST (18% added); test-no-gst-number.ts covers the other case
+process.env.NEXT_PUBLIC_PLATFORM_GSTIN = "27AAPFU0939F1ZV";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";

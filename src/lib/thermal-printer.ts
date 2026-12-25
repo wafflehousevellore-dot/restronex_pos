@@ -1,3 +1,4 @@
+import { billTitle } from "./receipt-display";
 import { normalizeTimeZone } from "@/lib/timezone";
 import net from "net";
 import QRCode from "qrcode";
@@ -374,7 +375,7 @@ export function formatThermalReceipt(
   if (input.fssai) lines.push(centerLine(`FSSAI: ${input.fssai}`, cols));
 
   lines.push(eq);
-  lines.push(centerLine("TAX INVOICE", cols));
+  lines.push(centerLine(billTitle(input.gstin).toUpperCase(), cols));
   lines.push(dash);
   lines.push(twoColLine(`Inv: ${input.invoiceNumber}`, input.dateStr, cols));
   lines.push(twoColLine(`Ord: ${input.orderNumber}`, input.timeStr, cols));

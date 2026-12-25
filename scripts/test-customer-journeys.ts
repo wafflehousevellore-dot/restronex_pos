@@ -1,3 +1,5 @@
+// These amounts are for a RestroNex registered for GST (18% added); test-no-gst-number.ts covers the other case
+process.env.NEXT_PUBLIC_PLATFORM_GSTIN = "27AAPFU0939F1ZV";
 import crypto from "crypto";
 import { prisma } from "../src/lib/db";
 import { resolveUserCustomerJourney } from "../src/lib/customer-journey";

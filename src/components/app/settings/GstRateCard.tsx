@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
-import { taxIdError } from "@/lib/tax-ids";
+import { GST_WITHOUT_NUMBER, taxIdError } from "@/lib/tax-ids";
 
 type Notice = { ok: boolean; text: string } | null;
 
@@ -105,6 +105,7 @@ export function GstRateCard() {
         <p>
           Bills now charge <b className="text-foreground">{current}%</b>, half as CGST and half as SGST. Confirm the right rate with your accountant.
         </p>
+        {current > 0 && !savedIds.gstin && <NoticeText msg={{ ok: false, text: GST_WITHOUT_NUMBER }} />}
         <form onSubmit={save} className="flex flex-wrap items-end gap-3">
           <div>
             <Label htmlFor="gst-rate">GST rate (%)</Label>

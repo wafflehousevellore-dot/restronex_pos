@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 import { redirect } from "next/navigation";
-import { GST_BPS } from "@/lib/checkout";
+import { platformGstBps } from "@/lib/platform-tax";
 import { getPlatformOwnerSession } from "@/lib/platform-auth";
 import { isRazorpayConfigured, isRazorpayLiveMode, isWebhookConfigured } from "@/lib/razorpay";
 import SettingsAdminClient from "./SettingsAdminClient";
@@ -21,7 +21,7 @@ export default async function PlatformSettings() {
       totpEnrolledAt={authResult.totpEnrolledAt}
       totpLastVerifiedAt={authResult.totpLastVerifiedAt}
       remainingBackupCodes={authResult.remainingBackupCodes}
-      gstBps={GST_BPS}
+      gstBps={platformGstBps()}
       razorpayConfigured={isRazorpayConfigured()}
       razorpayLiveMode={isRazorpayLiveMode()}
       webhookConfigured={isWebhookConfigured()}

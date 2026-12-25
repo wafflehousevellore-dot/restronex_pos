@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { platformGstin, platformGstSuffix } from "@/lib/platform-tax";
 import { formatINR } from "@/lib/money";
 import Link from "next/link";
 import {
@@ -378,10 +379,10 @@ export default function SubscriptionClient() {
                     <CardTitle className="text-lg text-foreground">{p.name}</CardTitle>
                     <div className="mt-1 flex items-baseline gap-1">
                       <span className="text-2xl font-black text-foreground">{formatINR(p.priceMonthlyPaise)}</span>
-                      <span className="text-xs text-muted-foreground">/month + 18% GST</span>
+                      <span className="text-xs text-muted-foreground">/month{platformGstSuffix()}</span>
                     </div>
                     <div className="text-[11px] text-muted-foreground mt-0.5">
-                      {formatINR(p.priceAnnualPaise)}/year (+ GST) • {p.maxOutlets} outlet{p.maxOutlets > 1 ? "s" : ""} • {p.maxUsers} staff
+                      {formatINR(p.priceAnnualPaise)}/year{platformGstin() ? " (+ GST)" : ""} • {p.maxOutlets} outlet{p.maxOutlets > 1 ? "s" : ""} • {p.maxUsers} staff
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-2 text-xs">
@@ -473,7 +474,7 @@ export default function SubscriptionClient() {
                             onClick={() => setSelectedInvoice(p)}
                           >
                             <FileText className="h-3.5 w-3.5 mr-1" />
-                            Tax Invoice
+                            {platformGstin() ? "Tax Invoice" : "Receipt"}
                           </Button>
                         ) : (
                           <span className="text-muted-foreground">—</span>
@@ -495,7 +496,7 @@ export default function SubscriptionClient() {
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-primary" />
-                <h3 className="font-black text-foreground">SaaS Subscription Tax Receipt</h3>
+                <h3 className="font-black text-foreground">Subscription Receipt</h3>
               </div>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold" onClick={() => window.print()}>
@@ -525,13 +526,13 @@ export default function SubscriptionClient() {
                 <strong>{sub?.plan?.name || "Standard"}</strong>
               </div>
               <div className="flex justify-between border-t border-border pt-2 text-sm font-black">
-                <span>Total Amount Paid (GST Incl):</span>
+                <span>Total Amount Paid{platformGstin() ? " (GST Incl)" : ""}:</span>
                 <span className="text-foreground">{formatINR(selectedInvoice.amountPaise)}</span>
               </div>
             </div>
 
             <div className="text-[11px] text-muted-foreground bg-surface-secondary p-3 rounded-xl border border-border">
-              Supplier: RestroNex Technologies Pvt Ltd • GSTIN: 33AAACR1234F1Z5 • SAC: 998313 (IT Software Licensing)
+              Supplier: RestroNex{platformGstin() ? ` • GSTIN: ${platformGstin()} • SAC: 998313 (IT Software Licensing)` : ""}
             </div>
           </div>
         </div>

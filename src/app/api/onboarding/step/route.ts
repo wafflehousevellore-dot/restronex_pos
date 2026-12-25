@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession, resolveTenantId, setActiveOrgId } from "@/lib/auth";
 import { appCache } from "@/lib/cache";
 import { GST_RATE_ERROR, splitGstPct } from "@/lib/money";
+import { taxIdError } from "@/lib/tax-ids";
 import { slugify } from "@/lib/utils";
 import { getPrinterCompatibility } from "@/lib/thermal-printer";
 import { getOrganizationMembership } from "@/lib/server-auth";
@@ -261,7 +262,11 @@ export async function POST(req: NextRequest) {
 
   // STEP 4: Tax and Billing Settings
   if (step === 4) {
-    const { gstNumber, fssaiNumber, receiptHeader, receiptFooter, serviceChargePct, cgstRate = 900, sgstRate = 900 } = body;
+    const gstNumber = String(body.gstNumber ?? "").replace(/\s/g, "").toUpperCase();
+    const fssaiNumber = String(body.fssaiNumber ?? "").replace(/\s/g, "");
+    const idProblem = taxIdError(gstNumber, fssaiNumber);
+    if (idProblem) return NextResponse.json({ error: idProblem }, { status: 400 });
+    const { receiptHeader, receiptFooter, serviceChargePct, cgstRate = 900, sgstRate = 900 } = body;
     // The wizard sends one GST percentage; the two separate rates are what older open pages still send
     const gst = body.gstPct === undefined ? null : splitGstPct(body.gstPct);
     if (body.gstPct !== undefined && !gst) return NextResponse.json({ error: GST_RATE_ERROR }, { status: 400 });

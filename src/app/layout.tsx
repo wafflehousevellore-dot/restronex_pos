@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     "multi-outlet restaurant POS",
     "thermal printer billing",
   ],
-  authors: [{ name: "RestroNex Technologies", url: "https://www.restronexpos.com" }],
+  authors: [{ name: "RestroNex", url: "https://www.restronexpos.com" }],
   creator: "RestroNex",
   publisher: "RestroNex",
   applicationName: "RestroNex POS",

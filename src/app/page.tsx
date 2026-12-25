@@ -1,3 +1,4 @@
+import { platformGstSuffix } from "@/lib/platform-tax";
 import React from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -91,7 +92,7 @@ export default function HomePage() {
     },
     {
       q: "What subscription plans are available?",
-      a: `We offer three simple plans: Starter at ₹${starterPlan.priceMonthly}/month (1 outlet, 5 staff), Growth at ₹${growthPlan.priceMonthly}/month (up to 5 outlets, 25 staff, full inventory and QR ordering), and Business at ₹${businessPlan.priceMonthly}/month (up to 50 outlets, 200 staff, multi-chain features). Applicable 18% GST is displayed separately at checkout.`,
+      a: `We offer three simple plans: Starter at ₹${starterPlan.priceMonthly}/month (1 outlet, 5 staff), Growth at ₹${growthPlan.priceMonthly}/month (up to 5 outlets, 25 staff, full inventory and QR ordering), and Business at ₹${businessPlan.priceMonthly}/month (up to 50 outlets, 200 staff, multi-chain features).${platformGstSuffix() ? " Applicable 18% GST is displayed separately at checkout." : ""}`,
     },
   ];
 
@@ -628,7 +629,7 @@ export default function HomePage() {
                     <div className="flex items-baseline gap-1">
                       <span className="text-3xl sm:text-4xl font-black text-foreground">₹{plan.priceMonthly}</span>
                       <span className="text-xs font-semibold text-muted-foreground">/month</span>
-                      <span className="text-[11px] text-muted-foreground ml-1">{plan.gstNote}</span>
+                      <span className="text-[11px] text-muted-foreground ml-1">{platformGstSuffix()}</span>
                     </div>
 
                     <div className="pt-4 border-t border-border space-y-2 text-xs text-foreground">

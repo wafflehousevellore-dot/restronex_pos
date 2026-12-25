@@ -1,3 +1,4 @@
+import { platformGstin } from "./platform-tax";
 import { brand } from "@/lib/brand";
 import { formatINR } from "@/lib/money";
 import { retentionEndsAt } from "@/lib/subscription-rules";
@@ -62,7 +63,7 @@ export function buildReminder(f: ReminderFacts) {
     ["Plan", f.planName],
     [f.daysLeft >= 0 ? "Ends on" : "Ended on", day(f.periodEnd)],
     ["Status", status],
-    ...(f.amountDuePaise ? ([["Amount to renew (with GST)", formatINR(f.amountDuePaise)]] as [string, string][]) : []),
+    ...(f.amountDuePaise ? ([[platformGstin() ? "Amount to renew (with GST)" : "Amount to renew", formatINR(f.amountDuePaise)]] as [string, string][]) : []),
   ];
   const how = "To renew, sign in as the owner, open Subscription and press Renew. You can pay by UPI, card or net banking.";
   const help = `Need help? Write to ${brand.contact.supportEmail} or call ${brand.contact.phone}.`;

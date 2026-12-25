@@ -1,5 +1,6 @@
 "use client";
 
+import { GST_WITHOUT_NUMBER } from "@/lib/tax-ids";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -771,6 +772,9 @@ export default function OnboardingPage() {
                 <span className="text-[11px] text-muted-foreground mt-1 block">
                   Added to every bill, half as CGST and half as SGST. Enter 0 if you do not charge GST. Confirm the right rate with your accountant.
                 </span>
+                {Number(step4.gstPct) > 0 && !step4.gstNumber.trim() && (
+                  <p role="status" className="mt-1 text-xs font-semibold text-destructive">{GST_WITHOUT_NUMBER}</p>
+                )}
               </div>
 
               <div className="pt-4 flex justify-between">

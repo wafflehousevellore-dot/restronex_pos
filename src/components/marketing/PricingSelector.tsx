@@ -1,5 +1,6 @@
 "use client";
 
+import { platformGstSuffix } from "@/lib/platform-tax";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ArrowRight, ShieldCheck } from "lucide-react";
@@ -89,7 +90,7 @@ export default function PricingSelector() {
             </button>
           </div>
           <div className="text-xs text-muted-foreground font-medium text-center">
-            Instant activation on Starter, Growth & Business • +18% GST on checkout • Official Razorpay Gateway
+            Instant activation on Starter, Growth & Business{platformGstSuffix() ? " • +18% GST on checkout" : ""} • Official Razorpay Gateway
           </div>
         </div>
 
@@ -128,7 +129,7 @@ export default function PricingSelector() {
                       <span className="text-4xl font-black tracking-tight text-foreground">{formatINR(price * 100)}</span>
                       <span className="text-sm font-medium text-muted-foreground">{per}</span>
                     </div>
-                    <div className="mt-1 text-xs text-muted-foreground">{saveNote} • +18% GST on checkout</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{saveNote}{platformGstSuffix() ? " • +18% GST on checkout" : ""}</div>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-full bg-primary/12 border border-border px-2.5 py-1 text-primary font-semibold">
@@ -188,7 +189,7 @@ export default function PricingSelector() {
             <Link href="/checkout" className="text-primary underline font-medium">
               Checkout
             </Link>{" "}
-            • GST 18% calculated server-side
+            {platformGstSuffix() ? "• GST 18% calculated server-side" : ""}
           </div>
           <div className="flex flex-wrap justify-center gap-3 text-xs">
             <Link

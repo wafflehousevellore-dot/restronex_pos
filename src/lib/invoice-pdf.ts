@@ -1,3 +1,4 @@
+import { billTitle } from "./receipt-display";
 import fs from "fs";
 import path from "path";
 import PDFDocument from "pdfkit";
@@ -239,7 +240,7 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
         margin: 36,
         font: fonts.sansRegularPath,
         info: {
-          Title: `Tax Invoice - ${data.invoiceNumber}`,
+          Title: `${billTitle(data.gstin)} - ${data.invoiceNumber}`,
           Author: data.restaurantName || "RestroNex Restaurant OS",
           Subject: `Invoice ${data.invoiceNumber} for Order ${data.orderNumber}`,
         },
@@ -305,7 +306,7 @@ export async function generateInvoicePDF(data: InvoicePDFData): Promise<Buffer> 
 
       // TAX INVOICE title on top-right
       doc.fillColor("#FFFFFF").fontSize(15).font(fontName(true));
-      doc.text("TAX INVOICE", 380, 50, { width: 165, align: "right" });
+      doc.text(billTitle(data.gstin).toUpperCase(), 380, 50, { width: 165, align: "right" });
 
       doc.fillColor("#FDECEB").fontSize(10).font(fontName(true));
       doc.text(data.invoiceNumber, 380, 70, { width: 165, align: "right" });

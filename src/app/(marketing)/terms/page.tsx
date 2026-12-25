@@ -1,3 +1,4 @@
+import { platformGstSuffix } from "@/lib/platform-tax";
 import type { Metadata } from "next";
 import { PageShell } from "@/components/marketing/PageShell";
 import Link from "next/link";
@@ -56,12 +57,12 @@ export default function Terms() {
             RestroNex is licensed on a Software-as-a-Service (SaaS) subscription model. We offer three primary subscription plans:
           </p>
           <ul className="list-disc list-inside space-y-1.5 pl-2 text-muted-foreground">
-            <li><b>Starter Plan:</b> ₹99/month (or ₹990/year) + 18% GST — single outlet, up to 5 staff accounts.</li>
-            <li><b>Growth Plan:</b> ₹199/month (or ₹1,990/year) + 18% GST — up to 5 outlets, 25 staff accounts, full recipe inventory, and QR ordering.</li>
-            <li><b>Business Plan:</b> ₹299/month (or ₹2,990/year) + 18% GST — up to 50 outlets, 200 staff accounts, consolidated chain reports.</li>
+            <li><b>Starter Plan:</b> ₹99/month (or ₹990/year){platformGstSuffix()} — single outlet, up to 5 staff accounts.</li>
+            <li><b>Growth Plan:</b> ₹199/month (or ₹1,990/year){platformGstSuffix()} — up to 5 outlets, 25 staff accounts, full recipe inventory, and QR ordering.</li>
+            <li><b>Business Plan:</b> ₹299/month (or ₹2,990/year){platformGstSuffix()} — up to 50 outlets, 200 staff accounts, consolidated chain reports.</li>
           </ul>
           <p>
-            All subscription payments are processed securely through our authorized payment partner, <b>Razorpay</b>, using server-side HMAC-SHA256 signature verification. Applicable Goods &amp; Services Tax (GST) is calculated and itemized at checkout.
+            All subscription payments are processed securely through our authorized payment partner, <b>Razorpay</b>, using server-side HMAC-SHA256 signature verification.{platformGstSuffix() ? " Applicable Goods & Services Tax (GST) is calculated and itemized at checkout." : ""}
           </p>
         </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { platformGstSuffix } from "@/lib/platform-tax";
 import { useState, useEffect, Suspense } from "react";
 import Navbar from "@/components/marketing/Navbar";
 import Footer from "@/components/marketing/Footer";
@@ -172,7 +173,7 @@ function GetStartedContent() {
 
                         <div className="mt-4 flex items-baseline gap-1">
                           <span className="text-3xl font-black text-foreground">₹{price}</span>
-                          <span className="text-xs text-muted-foreground">{unit} + 18% GST</span>
+                          <span className="text-xs text-muted-foreground">{unit}{platformGstSuffix()}</span>
                         </div>
 
                         <div className="mt-5 space-y-2.5 border-t border-border pt-4">

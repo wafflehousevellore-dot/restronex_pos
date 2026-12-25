@@ -1,7 +1,7 @@
 import { pricingPlans } from "./brand";
+import { platformGstBps } from "./platform-tax";
 
 export type BillingCycle = "MONTHLY" | "ANNUAL";
-export const GST_BPS = 1800; // 18%
 export const TRIAL_DAYS = 0; // Free trials disabled
 
 export function getPlanBySlug(slug: string) {
@@ -73,7 +73,8 @@ export function calcCheckoutTotals(opts: {
 
   const discount = Math.min(Math.max(0, opts.couponDiscountPaise || 0), subtotal);
   const taxable = subtotal - discount;
-  const gst = Math.round((taxable * GST_BPS) / 10000);
+  const gstBps = platformGstBps();
+  const gst = Math.round((taxable * gstBps) / 10000);
   const total = taxable + gst;
 
   return {
@@ -85,7 +86,7 @@ export function calcCheckoutTotals(opts: {
     discountPaise: discount,
     taxable,
     gstPaise: gst,
-    gstBps: GST_BPS,
+    gstBps,
     totalPaise: total,
     trialEligible: false, // Free trials disabled - direct payment required
   };

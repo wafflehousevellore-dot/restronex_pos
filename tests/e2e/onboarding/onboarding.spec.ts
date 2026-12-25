@@ -118,6 +118,12 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
           const rate = page.getByLabel("GST Rate %");
           const saveStep4 = page.getByRole("button", { name: /Continue to Menu Setup/ });
           await expect(rate).toHaveValue("");
+          // No GST number is fine at 0%; charging GST without one is pointed out
+          const warning = page.getByText("A restaurant without a GST number must not charge GST.");
+          await expect(warning).toHaveCount(0);
+          await rate.fill("5");
+          await expect(warning).toBeVisible();
+          await rate.fill("");
           await diagnostics.withExpectedStatus("/api/onboarding/step", [400], async () => {
             const refused = page.waitForResponse((r) => r.url().includes("/api/onboarding/step"));
             await saveStep4.click();

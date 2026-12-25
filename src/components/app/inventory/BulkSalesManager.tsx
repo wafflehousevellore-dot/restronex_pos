@@ -293,8 +293,13 @@ export function BulkSalesManager({ outlets, selectedOutlet }: BulkSalesManagerPr
 
       // Open invoice modal for immediate printing
       if (data.bulkSale) {
+        // The saved sale carries the restaurant's name and GST number for the invoice heading
+        const saved = await apiFetch(`/api/inventory/bulk-sales?id=${encodeURIComponent(data.bulkSale.id)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
         setSelectedSaleForInvoice({
           ...data.bulkSale,
+          tenant: saved?.tenant,
           items: lineItems,
           outlet: outlets.find((o) => o.id === formOutletId),
         });
