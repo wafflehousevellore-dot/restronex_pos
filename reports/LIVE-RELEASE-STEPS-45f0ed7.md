@@ -15,14 +15,18 @@ Nothing below was run on the live site or its database. Each step needs the owne
    | WAFFLE PLUM HOUSE (Business and Growth) | 17 Jan 20:49 / 20:56 | 24 Jan 20:49 / 20:56 | the same |
 
    Two more (Insights Test Cafe, Restro KDS org_alpha) are test names with no plan at all.
-   The first two have no extra days stored; live then assumes 7, the new version assumes none. Open decision for the owner: store the
-   7 days for these two plans together with step 5, or let them end earlier. NOT done, not in the migration.
+   The first two have no extra days stored; live then assumes 7, the new version assumes none. The owner decided on 25 Dec to keep
+   the 7 days for these two: step 5b. With it, both stop at the same minute as in the live column.
 3. Choose a quiet hour (no open tills).
 4. Full backup of the live database to `~/restronex-backups/`, restored into an empty local database, row counts compared.
 
 ## Release
 5. Run `supabase/migrations/20261224120000_subscription_lifecycle.sql` on the live database. It only adds, waits 5 seconds at most for
    a lock, and undoes itself if it fails. The version now live keeps working after it.
+   **5b.** Then run `reports/keep-seven-extra-days.sql`, before the new app version. Expected: "plans changed: 2" (fewer if one was renewed
+   first). It touches only those two restaurants, can run twice, and refuses if more than 2 plans match.
+   Tested 25 Dec on a local copy of the live plan dates with both versions' own code: same cut-off as live to the minute, other plans
+   unchanged, and the live version behaves the same after it. NOT run on the live database.
 6. Build from a clean folder of `45f0ed7` without switching traffic, check health and the public pages, then promote.
 7. Check: health, sign-in, POS opens, plan page, no server errors, a Razorpay message answered 200.
 
