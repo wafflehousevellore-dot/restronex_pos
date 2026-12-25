@@ -165,7 +165,7 @@ In this order, each needing the owner's approval:
 ## 18. Remaining risks and actions
 
 - **New billing periods lock right after their final day**, without the old 7 extra days. A plan that already has extra days stored keeps
-  them (one known restaurant's end about 26 December), and is locked after that. Check the list of ending plans before release.
+  them. **Correction, 25 Dec:** two live plans have none stored, so they would lose their 7 days; see `LIVE-RELEASE-STEPS-45f0ed7.md`.
 - Monthly plans cost ₹1 on the live site, by the owner's decision of 24 December.
 - Voice may send speech to the browser's maker; the notice says so.
 - Owner to supply: email provider, GST number, legal retention period, a new Razorpay test key.

@@ -5,8 +5,18 @@ Nothing below was run on the live site or its database. Each step needs the owne
 
 ## Before
 1. Confirm live is still `dpl_AqU5MajppuArc7y6utmBHviJVuCL` (`e98e476`). If not, merge again and test again.
-2. List the live restaurants whose plan or extra days end in the next 14 days, and those already ended. The new version stops sales
-   the day after access ends; one restaurant's extra days end about 26 December. The owner decides about each one BEFORE the release.
+2. Live plans, read 25 Dec 09:22 IST in a read-only transaction (nothing changed). Read them again just before the release.
+
+   | Restaurant | Paid until | Sales stop, live version | Sales stop, new version |
+   | --- | --- | --- | --- |
+   | AJAY's Organization (Business) | 19 Dec 13:02 | 26 Dec 13:02 | **at the release** |
+   | Maruthi's Organization (Growth) | 4 Jan 15:23 | 11 Jan 15:23 | **4 Jan, midnight** |
+   | Trattoria Italia (test name) | 31 Dec 00:27 | 7 Jan 00:27 | 7 Jan 00:27 |
+   | WAFFLE PLUM HOUSE (Business and Growth) | 17 Jan 20:49 / 20:56 | 24 Jan 20:49 / 20:56 | the same |
+
+   Two more (Insights Test Cafe, Restro KDS org_alpha) are test names with no plan at all.
+   The first two have no extra days stored; live then assumes 7, the new version assumes none. Open decision for the owner: store the
+   7 days for these two plans together with step 5, or let them end earlier. NOT done, not in the migration.
 3. Choose a quiet hour (no open tills).
 4. Full backup of the live database to `~/restronex-backups/`, restored into an empty local database, row counts compared.
 
