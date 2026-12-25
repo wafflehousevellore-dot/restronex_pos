@@ -115,7 +115,7 @@ export function FranchiseManagerView({ outlets }: FranchiseManagerViewProps) {
                   <tr key={outlet.id} className="hover:bg-surface-elevated transition">
                     <td className="py-3.5 px-4">
                       <div className="font-extrabold text-foreground text-sm">{outlet.name}</div>
-                      <div className="text-[11px] text-muted-foreground">{outlet.city || "Bengaluru"}</div>
+                      <div className="text-[11px] text-muted-foreground">{outlet.city || "City not set"}</div>
                     </td>
 
                     <td className="py-3.5 px-4">

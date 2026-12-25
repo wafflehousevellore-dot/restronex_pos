@@ -141,7 +141,7 @@ export function OutletDirectoryGrid({
                       </div>
                       <div className="text-xs font-semibold text-muted-foreground mt-0.5 flex items-center gap-1">
                         <MapPin className="h-3 w-3 text-primary" />
-                        <span>{outlet.city || "Bengaluru"}</span>
+                        <span>{outlet.city || "City not set"}</span>
                       </div>
                     </div>
 

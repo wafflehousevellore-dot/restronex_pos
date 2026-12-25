@@ -3,6 +3,7 @@ import { getSession, resolveTenantId, setActiveOrgId } from "@/lib/auth";
 import { appCache } from "@/lib/cache";
 import { GST_RATE_ERROR, splitGstPct } from "@/lib/money";
 import { taxIdError } from "@/lib/tax-ids";
+import { typedAddress } from "@/lib/outlet-address";
 import { slugify } from "@/lib/utils";
 import { getPrinterCompatibility } from "@/lib/thermal-printer";
 import { getOrganizationMembership } from "@/lib/server-auth";
@@ -184,8 +185,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Address and city are required" }, { status: 400 });
     }
 
-    await withRlsTransaction(rlsCtx, (tx) =>
-      tx.tenant.update({
+    await withRlsTransaction(rlsCtx, async (tx) => {
+      const before = await tx.tenant.findUnique({ where: { id: tenantId }, select: { address: true, city: true } });
+      await tx.tenant.update({
         where: { id: tenantId },
         data: {
           address,
@@ -195,8 +197,19 @@ export async function POST(req: NextRequest) {
           country,
           onboardingStep: Math.max(2, body.currentStep || 2),
         },
-      })
-    );
+      });
+
+      // Bills print the outlet's address, so the first outlet follows this one until it is given its own
+      const outlet = await tx.outlet.findFirst({
+        where: { tenantId },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, address: true, city: true },
+      });
+      const own = outlet && typedAddress(outlet.address);
+      if (outlet && (!own || (outlet.address === before?.address && outlet.city === before?.city))) {
+        await tx.outlet.update({ where: { id: outlet.id }, data: { address, city } });
+      }
+    });
 
     return NextResponse.json({ ok: true, step: 2, nextStep: 3 });
   }
@@ -209,14 +222,14 @@ export async function POST(req: NextRequest) {
       if (!tenant) return { notFound: true as const, outletId: null };
 
       const finalName = outletName || `${tenant.name} — Main Branch`;
-      const finalAddress = outletAddress || tenant.address || "Main Street";
-      const finalCity = outletCity || tenant.city || "Bengaluru";
       const finalPhone = outletPhone || tenant.phone;
       const finalModes = Array.isArray(serviceModes)
         ? serviceModes.join(",")
         : serviceModes || "DINE_IN,TAKEAWAY,DELIVERY";
 
       const existingOutlet = await tx.outlet.findFirst({ where: { tenantId } });
+      const finalAddress = typedAddress(outletAddress) || typedAddress(existingOutlet?.address) || typedAddress(tenant.address);
+      const finalCity = typedAddress(outletCity) || typedAddress(existingOutlet?.city) || typedAddress(tenant.city);
       let outletId = existingOutlet?.id || null;
 
       if (existingOutlet) {

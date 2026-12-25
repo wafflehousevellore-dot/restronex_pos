@@ -78,6 +78,46 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
       await expect(page.locator("body")).not.toContainText("Organizations feature required");
       await expect(page.locator("body")).toContainText(/Step 1 of 10|Step 2 of 10/i);
 
+      // The address typed on screen is the one bills print. Sign-up used to store "Primary Outlet, Primary City"
+      // and the outlet step, which shows no address, sent that back over it.
+      const firstOutlet = () =>
+        page.evaluate(async () => {
+          const o = (await (await fetch("/api/outlets")).json()).outlets[0];
+          return [o.address, o.city];
+        });
+      const postStep = (body: Record<string, unknown>) =>
+        page.evaluate(
+          async (b) =>
+            (
+              await fetch("/api/onboarding/step", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(b),
+              })
+            ).status,
+          body
+        );
+      expect(await firstOutlet()).toEqual(["", ""]);
+      await expect(page.locator("body")).toContainText("Step 2 of 10");
+      await page.getByPlaceholder("e.g. 142, 100 Feet Road, Indiranagar").fill("9 Typed Street");
+      await page.getByPlaceholder("e.g. Bengaluru").fill("Mysuru");
+      await page.getByPlaceholder("e.g. 560038").fill("570001");
+      await page.getByRole("button", { name: /Continue to Outlet Setup/ }).click();
+      await expect(page.locator("body")).toContainText("Step 3 of 10");
+      await page.getByRole("button", { name: /Continue to Tax Settings/ }).click();
+      await expect(page.locator("body")).toContainText("Step 4 of 10");
+      expect(await firstOutlet()).toEqual(["9 Typed Street", "Mysuru"]);
+      // A page opened before this fix still sends the filler
+      expect(await postStep({ step: 3, outletAddress: "Primary Outlet", outletCity: "Primary City" })).toBe(200);
+      expect(await firstOutlet()).toEqual(["9 Typed Street", "Mysuru"]);
+      // Going back to correct the address corrects the bill too
+      expect(await postStep({ step: 2, address: "10 Typed Street", city: "Mysuru", pincode: "570001" })).toBe(200);
+      expect(await firstOutlet()).toEqual(["10 Typed Street", "Mysuru"]);
+      // An outlet given its own address keeps it
+      expect(await postStep({ step: 3, outletAddress: "Market Branch", outletCity: "Hassan" })).toBe(200);
+      expect(await postStep({ step: 2, address: "11 Typed Street", city: "Mysuru", pincode: "570001" })).toBe(200);
+      expect(await firstOutlet()).toEqual(["Market Branch", "Hassan"]);
+
       // Staff added in the wizard (step 6) must be stored with a role that has permissions.
       // Covers the current option values, a legacy alias, and a privileged value that must be downgraded.
       const staffTag = `${Date.now()}${Math.floor(Math.random() * 1000)}`;

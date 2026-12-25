@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { isPostgreSqlBackend } from "./rls-context";
+import { typedAddress } from "./outlet-address";
 
 /**
  * Canonical tenant provisioning service (Phase 1).
@@ -152,8 +153,8 @@ export async function ensureTenantDefaults(
             tenantId,
             name: outletName,
             slug: outletSlug,
-            address: spec.address?.trim() || tenant.address || "Primary Outlet",
-            city: spec.city?.trim() || tenant.city || "Primary City",
+            address: typedAddress(spec.address) || typedAddress(tenant.address),
+            city: typedAddress(spec.city) || typedAddress(tenant.city),
             phone: spec.phone?.trim() || tenant.phone,
             status: "ACTIVE",
           },

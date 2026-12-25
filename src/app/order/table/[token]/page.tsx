@@ -522,7 +522,7 @@ export default function GuestQRTableOrderPage({
               {restaurant.name}
             </h1>
             <p className="text-[11px] text-muted-foreground">
-              {outlet.name} • {outlet.city}
+              {[outlet.name, outlet.city].filter(Boolean).join(" • ")}
             </p>
           </div>
           <div className="flex items-center gap-2">

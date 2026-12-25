@@ -301,8 +301,9 @@ export async function POST(req: NextRequest) {
                 tenantId: tenant.id,
                 name: `${tenantName} — Main Outlet`,
                 slug: `main-outlet-${tenant.id.slice(-6).toLowerCase()}`,
-                address: "Primary Outlet",
-                city: "Primary City",
+                // Filled in from the address step of the setup
+                address: "",
+                city: "",
                 phone,
                 status: "ACTIVE",
               },

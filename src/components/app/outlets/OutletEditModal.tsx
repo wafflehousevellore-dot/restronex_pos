@@ -41,7 +41,7 @@ export function OutletEditModal({
   const isEditing = Boolean(outlet);
 
   const [name, setName] = useState(outlet?.name || "");
-  const [city, setCity] = useState(outlet?.city || "Bengaluru");
+  const [city, setCity] = useState(outlet ? outlet.city || "" : "Bengaluru");
   const [address, setAddress] = useState(outlet?.address || "");
   const [phone, setPhone] = useState(outlet?.phone || "");
   const [openingHours, setOpeningHours] = useState(outlet?.openingHours || "11:00 AM - 11:00 PM");
@@ -58,7 +58,7 @@ export function OutletEditModal({
   useEffect(() => {
     if (outlet) {
       setName(outlet.name || "");
-      setCity(outlet.city || "Bengaluru");
+      setCity(outlet.city || "");
       setAddress(outlet.address || "");
       setPhone(outlet.phone || "");
       setOpeningHours(outlet.openingHours || "11:00 AM - 11:00 PM");

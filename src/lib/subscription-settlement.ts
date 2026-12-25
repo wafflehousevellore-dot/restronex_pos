@@ -345,8 +345,6 @@ export async function settleOrderForOwner(opts: {
             outlet: {
               name: `${name} — Main Outlet`,
               slug: `main-outlet-${newTenantId.slice(-6).toLowerCase()}`,
-              address: "Primary Outlet",
-              city: "Primary City",
               phone,
             },
           });

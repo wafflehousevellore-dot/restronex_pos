@@ -59,8 +59,6 @@ export default function OnboardingPage() {
   const [step2, setStep2] = useState({ address: "", city: "", state: "Karnataka", pincode: "", country: "IN" });
   const [step3, setStep3] = useState({
     outletName: "",
-    outletAddress: "",
-    outletCity: "",
     outletPhone: "",
     serviceModes: ["DINE_IN", "TAKEAWAY", "DELIVERY"],
     openingHours: "10:00 AM - 11:00 PM",
@@ -141,8 +139,6 @@ export default function OnboardingPage() {
             const out = data.outlets[0];
             setStep3({
               outletName: out.name || "",
-              outletAddress: out.address || "",
-              outletCity: out.city || "",
               outletPhone: out.phone || "",
               serviceModes: (out.serviceModes || "DINE_IN,TAKEAWAY,DELIVERY").split(","),
               openingHours: out.openingHours || "10:00 AM - 11:00 PM",
