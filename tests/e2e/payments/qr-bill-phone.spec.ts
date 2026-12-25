@@ -40,3 +40,44 @@ test("the number a guest types while paying their table bill is sent with the pa
   expect(sent[1]).toMatchObject({ orderId: "ord_1", token: "demo-table", billPhone: "9876511111" });
   await expect.poll(() => alerts.at(-1)).toContain("Check the WhatsApp number");
 });
+
+test("the WhatsApp box on the guest's order starts empty, and only a tick asks for the bill", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const item = { id: "i1", name: "Paneer Tikka", pricePaise: 25000, isVeg: true, isSoldOut: false, addonGroups: [] };
+  const orders: Record<string, unknown>[] = [];
+  await page.route("**/api/qr/demo-table", (route) => {
+    if (route.request().method() === "POST") {
+      orders.push(route.request().postDataJSON());
+      return route.fulfill({ status: 400, json: { error: "Test stop" } });
+    }
+    return route.fulfill({
+      json: {
+        table: { id: "t1", number: "T1" },
+        outlet: { id: "o1", name: "Main", city: "Bengaluru" },
+        restaurant: { name: "Alpha Kitchen" },
+        categories: [{ id: "c1", name: "Mains", items: [item] }],
+        paymentConfig: { phonepeEnabled: false, cashEnabled: true },
+        activeOrder: null,
+      },
+    });
+  });
+  page.on("dialog", (d) => void d.accept());
+
+  await page.goto("/order/table/demo-table");
+  await page.getByRole("button", { name: "+ Add" }).first().click();
+  await page.getByRole("button", { name: /View Cart/i }).first().click();
+  const box = page.getByRole("checkbox", { name: "Send my bill to WhatsApp after I pay" });
+  const send = page.getByRole("button", { name: /Send Table .* Order to Kitchen|Order/i }).last();
+  await expect(box).not.toBeChecked();
+  await page.getByPlaceholder("+91 98765 43210").fill("9876511111");
+  await expect(box).not.toBeChecked();
+  if (process.env.WA_SHOT) await page.screenshot({ path: `${process.env.WA_SHOT}/qr-box.png` });
+  await send.click();
+  await expect.poll(() => orders.length).toBe(1);
+  expect(orders[0]).toMatchObject({ customerPhone: "9876511111", whatsappConsent: false });
+
+  await box.check();
+  await send.click();
+  await expect.poll(() => orders.length).toBe(2);
+  expect(orders[1]).toMatchObject({ customerPhone: "9876511111", whatsappConsent: true });
+});
