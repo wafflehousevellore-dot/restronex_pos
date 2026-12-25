@@ -35,3 +35,8 @@ Way back: `vercel promote dpl_SKsQuCEV114pP4FWguEzb7LmtkXQ --yes` (`45f0ed7`).
 ## 544 unpaid November orders cancelled (owner: "Yes, cancel them")
 All were table-QR test orders at Waffle ("Guest 8" and so on), Rs 92,123.78, 14 to 19 Nov, no payment, stock or customer totals attached. Status only:
 nothing was deleted; each has an audit entry. Copy and undo: `~/restronex-backups/20261225-unpaid-nov-orders` (undo.sql).
+
+## Test items at Waffle (owner: "delete TEST 1 and the test paneer item")
+Stock item "Cottage Cheese Paneer 1794849303804": deleted, audit entry written, copy in `~/restronex-backups/20261225-test-items`. Nothing used it.
+Menu item "TEST 1": NOT deleted. It is on 13 paid bills and 1 cancelled one, and the database refuses to delete a sold dish. It was already archived: the till hides it,
+the Menu page still lists it as Archived.
