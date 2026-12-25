@@ -237,7 +237,7 @@ export default function Navbar() {
                 onClick={() => setOpen(false)}
                 className="w-full text-center rounded-full bg-primary py-3 text-[14px] font-bold text-primary-foreground shadow-sm mt-1"
               >
-                Get Started Free
+                Get Started
               </Link>
               <InstallAppButton variant="drawer" onAction={() => setOpen(false)} />
               <div className="min-[400px]:hidden">

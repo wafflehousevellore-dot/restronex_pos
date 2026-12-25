@@ -503,7 +503,7 @@ export default function IntegrationsClient() {
             <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
             <span>{healthStats.connected} Active Integrations</span>
             <span className="text-muted-foreground">•</span>
-            <span className="text-muted-foreground">All Gateways Production Ready</span>
+            <span className="text-muted-foreground">{healthStats.pending} waiting for setup</span>
           </div>
 
           <Button

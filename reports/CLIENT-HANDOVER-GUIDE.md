@@ -23,7 +23,8 @@ Website: https://www.restronexpos.com · Support: your RestroNex administrator
 4. If an invitation email does not arrive, use **Invited → Copy Link** and send the link yourself (WhatsApp/SMS).
 
 ## 4. Restaurant and outlet setup
-- **Settings** → business name, address, GSTIN, FSSAI, receipt header/footer, currency.
+- **Settings → GST on bills** → GST rate, GST number (GSTIN) and FSSAI licence number. A red line there means bills are printing a wrong number.
+- **Outlets** → edit an outlet's name, address and phone. The text at the top and bottom of the bill is set during onboarding; ask your RestroNex administrator to change it later.
 - **Outlets → Add outlet** for branches (limited by your plan). Use the outlet switcher in the header to change the active outlet; the choice is remembered.
 - **Tables** → add tables and print their QR codes for guest ordering.
 

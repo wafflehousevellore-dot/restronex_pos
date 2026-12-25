@@ -54,7 +54,7 @@ export default function Tokens() {
     <div className="space-y-6 text-foreground">
       <div>
         <h1 className="text-2xl font-black text-foreground">Token Management — QSR Queue</h1>
-        <p className="text-xs text-muted-foreground mt-1">Live order token dispatch and overhead LED calling display integration.</p>
+        <p className="text-xs text-muted-foreground mt-1">Live order token queue for the counter.</p>
       </div>
 
       <Card>
@@ -128,7 +128,7 @@ export default function Tokens() {
 
       <Card>
         <CardContent className="pt-6 text-xs text-muted-foreground leading-relaxed">
-          Overhead Digital Display mirror enabled at <code>/display/[outletSlug]</code>. Token sequence respects queue positioning with automatic audio chime when bumped.
+          To show the queue to guests, open this page on a second screen.
         </CardContent>
       </Card>
     </div>

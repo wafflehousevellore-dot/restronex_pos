@@ -6,6 +6,7 @@ import {
   requireOutletAccess,
 } from "@/lib/server-auth";
 import { resolveMarketplaceAccess } from "@/lib/marketplace-access";
+import { findMarketplacePlan } from "@/lib/marketplace-plan";
 
 export const dynamic = "force-dynamic";
 
@@ -96,26 +97,12 @@ export async function POST(req: NextRequest) {
           };
         }
 
-        const activeSub = await tx.subscription.findFirst({
-          where: {
-            tenantId,
-            status: "ACTIVE",
-            currentPeriodEnd: { gte: new Date() },
-          },
-          include: { plan: true },
-          orderBy: { createdAt: "desc" },
-        });
-
-        const planSlug = activeSub?.plan?.slug?.toUpperCase() || "STARTER";
-        const planTier = planSlug.includes("SCALE")
-          ? "SCALE"
-          : planSlug.includes("GROWTH")
-          ? "GROWTH"
-          : "STARTER";
+        const plan = await findMarketplacePlan(tx, tenantId);
+        const planTier = plan.tier;
 
         if (service.requiredPlanTier === "SCALE" && planTier !== "SCALE") {
           return {
-            error: `"${service.name}" requires the RestroNex Scale subscription plan. Your current plan is ${activeSub?.plan?.name || "Starter"}.`,
+            error: `"${service.name}" requires the RestroNex Business plan. Your current plan is ${plan.name || "Starter"}.`,
             requiresUpgrade: true,
             upgradeRoute: "/app/subscription",
             status: 403 as const,
@@ -124,7 +111,7 @@ export async function POST(req: NextRequest) {
 
         if (service.requiredPlanTier === "GROWTH" && planTier === "STARTER") {
           return {
-            error: `"${service.name}" requires a Growth or Scale subscription plan. Please upgrade to activate this add-on.`,
+            error: `"${service.name}" requires a Growth or Business subscription plan. Please upgrade to activate this add-on.`,
             requiresUpgrade: true,
             upgradeRoute: "/app/subscription",
             status: 403 as const,
@@ -143,7 +130,7 @@ export async function POST(req: NextRequest) {
 
           if (activeNonCoreCount >= 5) {
             return {
-              error: "Growth Plan quota reached (5 non-core add-ons). Please deactivate an existing add-on or upgrade to Scale for unlimited modules.",
+              error: "Growth Plan quota reached (5 non-core add-ons). Please deactivate an existing add-on or upgrade to Business for unlimited modules.",
               quotaExceeded: true,
               upgradeRoute: "/app/subscription",
               status: 403 as const,

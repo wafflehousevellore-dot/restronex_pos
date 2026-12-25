@@ -688,6 +688,35 @@ async function main() {
     );
     assertions.count += 4;
 
+    // The plan sold as Business is the top one: every ready add-on opens, none of them locked
+    await adminPool.query(`
+      INSERT INTO "SubscriptionPlan" ("id", "name", "slug", "priceMonthlyPaise", "priceAnnualPaise", "maxOutlets", "maxUsers", "featuresJson", "isActive", "sortOrder") VALUES
+        ('plan_business', 'Business', 'business', 299900, 2999000, 20, 100, '[]', true, 2);
+      INSERT INTO "Subscription" ("id", "tenantId", "planId", "status", "billingCycle", "currentPeriodStart", "currentPeriodEnd", "createdAt", "updatedAt") VALUES
+        ('sub_b', 't_b', 'plan_business', 'ACTIVE', 'MONTHLY', NOW() - INTERVAL '2 days', NOW() + INTERVAL '28 days', NOW(), NOW());
+      INSERT INTO "MarketplaceService" ("id", "name", "category", "description", "implementationStatus", "requiredPlanTier", "isCoreDefault", "sortOrder", "updatedAt") VALUES
+        ('svc_top', 'Top Add-on', 'operations', 'Top level', 'OPERATIONAL', 'SCALE', false, 4, NOW());
+    `);
+    setActor("clk_owner_b", "t_b");
+    const business = await (await marketplaceGet.GET(makeReq("/api/marketplace"))).json();
+    assert.equal(business.planName, "Business");
+    assert.equal(business.planTier, "SCALE");
+    assert.equal(business.services.some((x: any) => x.isRestricted), false);
+    assert.equal(
+      (await marketplaceActivate.POST(makeReq("/api/marketplace/activate", "POST", JSON.stringify({ serviceId: "svc_top" })))).status,
+      200
+    );
+    // An older row renewed later is the plan billing shows, so the add-ons must follow it too
+    await adminPool.query(`
+      INSERT INTO "Subscription" ("id", "tenantId", "planId", "status", "billingCycle", "currentPeriodStart", "currentPeriodEnd", "createdAt", "updatedAt") VALUES
+        ('sub_b_growth', 't_b', 'plan_growth', 'ACTIVE', 'MONTHLY', NOW() - INTERVAL '1 day', NOW() + INTERVAL '29 days', NOW() - INTERVAL '40 days', NOW());
+    `);
+    assert.equal((await (await marketplaceGet.GET(makeReq("/api/marketplace"))).json()).planTier, "GROWTH");
+    // A plan that has ended opens nothing
+    await adminPool.query(`UPDATE "Subscription" SET "currentPeriodStart" = NOW() - INTERVAL '60 days', "currentPeriodEnd" = NOW() - INTERVAL '30 days' WHERE "tenantId" = 't_b'`);
+    assert.equal((await (await marketplaceGet.GET(makeReq("/api/marketplace"))).json()).planTier, "STARTER");
+    assertions.count += 6;
+
     console.log(`PHASE6J_MARKETPLACE_AND_KEYS_PASSED totalAssertions=${assertions.count}`);
   } finally {
     if (adminPool) await adminPool.end().catch(() => {});
