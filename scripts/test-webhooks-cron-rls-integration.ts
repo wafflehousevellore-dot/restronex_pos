@@ -255,7 +255,7 @@ async function main() {
     let passed = 0;
     const pass = (label: string) => {
       passed += 1;
-      console.log(`  [PASS ${passed}/22] ${label}`);
+      console.log(`  [PASS ${passed}/24] ${label}`);
     };
 
     // 1. Unauthenticated webhook requests rejected
@@ -507,6 +507,16 @@ async function main() {
       `UPDATE "OutletWhatsAppConfig" SET "accessTokenEnc" = $1 WHERE "id" = 'owc_a1'`,
       [encryptSecret("meta_access_tok_a")]
     );
+    const cronA = { rlsContext: { tenantId: "tenant_a", accessMode: "cron_system" as const } };
+
+    // This customer replied STOP in step 10, after the bill was queued
+    assert.equal((await dispatchWhatsAppQueueItem("wa_q_cron_a", mockWaTransport, cronA)).status, "OPTED_OUT");
+    assert.equal(waDispatchCount, 0);
+    pass("A bill waiting to be sent is not sent after STOP");
+
+    await adminPool.query(
+      `UPDATE "WhatsAppMessageQueue" SET "status" = 'QUEUED', "recipientPhone" = '919876500002' WHERE "id" = 'wa_q_cron_a'`
+    );
     await Promise.all([
       dispatchWhatsAppQueueItem("wa_q_cron_a", mockWaTransport, {
         rlsContext: { tenantId: "tenant_a", accessMode: "cron_system" },
@@ -517,6 +527,47 @@ async function main() {
     ]);
     assert.equal(waDispatchCount, 1);
     pass("Concurrent cron workers cannot dispatch the same job twice");
+
+    // STOP sent to the number all restaurants share: every restaurant that billed this customer stops, nobody else is touched
+    process.env.PLATFORM_WHATSAPP_PHONE_NUMBER_ID = "pnid_shared";
+    await adminPool.query(`
+      INSERT INTO "WhatsAppMessageQueue" ("id", "tenantId", "outletId", "orderId", "recipientPhone", "status", "idempotencyKey", "updatedAt") VALUES
+        ('wa_q_shared_a', 'tenant_a', 'outlet_a1', 'ord_a1', '919876500077', 'SENT', 'idem_shared_a', (NOW() AT TIME ZONE 'UTC')),
+        ('wa_q_shared_b', 'tenant_b', 'outlet_b1', 'ord_b1', '919876500077', 'QUEUED', 'idem_shared_b', (NOW() AT TIME ZONE 'UTC')),
+        ('wa_q_shared_c', 'tenant_b', 'outlet_b1', 'ord_b1', '919876500078', 'SENT', 'idem_shared_c', (NOW() AT TIME ZONE 'UTC'))`);
+    const sharedBody = JSON.stringify({
+      entry: [{ changes: [{ value: {
+        metadata: { phone_number_id: "pnid_shared" },
+        messages: [
+          { from: "919876500077", text: { body: " Stop. " } },
+          { from: "919876500078", text: { body: "please do not stop" } },
+          { from: "919876500079", text: { body: "STOP" } },
+        ],
+      } }] }],
+    });
+    for (let i = 0; i < 2; i++) {
+      res = await waWebhookPOST(
+        new NextRequest("http://localhost/api/webhooks/whatsapp", {
+          method: "POST",
+          headers: { "x-hub-signature-256": signMetaWebhook(sharedBody, META_APP_SECRET) },
+          body: sharedBody,
+        })
+      );
+      assert.equal(res.status, 200);
+    }
+    const sharedStops = await adminPool.query(
+      `SELECT "tenantId", "phone", "optIn", "optInSource" FROM "CustomerConsent" WHERE "phone" LIKE '91987650007%' ORDER BY "tenantId"`
+    );
+    assert.deepEqual(sharedStops.rows, [
+      { tenantId: "tenant_a", phone: "919876500077", optIn: false, optInSource: "WHATSAPP_STOP" },
+      { tenantId: "tenant_b", phone: "919876500077", optIn: false, optInSource: "WHATSAPP_STOP" },
+    ]);
+    const sharedWaiting = await dispatchWhatsAppQueueItem("wa_q_shared_b", mockWaTransport, {
+      rlsContext: { tenantId: "tenant_b", accessMode: "cron_system" },
+    });
+    assert.equal(sharedWaiting.status, "OPTED_OUT");
+    assert.equal(waDispatchCount, 1);
+    pass("STOP to the shared RestroNex number stops every restaurant that billed the customer");
 
     // 17. Failed worker/webhook operations roll back cleanly
     await assert.rejects(() =>
@@ -585,7 +636,7 @@ async function main() {
     assert.equal(unexpectedErrors.length, 0, `Unexpected errors: ${unexpectedErrors.join("\n")}`);
     console.log(
       "WEBHOOKS_CRON_RLS_INTEGRATION_PASSED",
-      JSON.stringify({ passed, total: 22, unexpectedErrors: unexpectedErrors.length })
+      JSON.stringify({ passed, total: 24, unexpectedErrors: unexpectedErrors.length })
     );
   } finally {
     if (appPrisma) await appPrisma.$disconnect().catch(() => {});

@@ -743,6 +743,23 @@ export async function dispatchWhatsAppQueueItem(
       return { early: { success: true, status: item.status, wamid: item.wamid } };
     }
 
+    // The customer may have replied STOP while this bill was waiting for another try
+    const consent = await db.customerConsent.findUnique({
+      where: { tenantId_phone_channel: { tenantId: item.tenantId, phone: item.recipientPhone, channel: "WHATSAPP" } },
+    });
+    if (consent?.optIn === false) {
+      const error = "Customer opted out of WhatsApp invoice delivery";
+      await db.whatsAppMessageQueue.update({
+        where: { id: queueId },
+        data: { status: "OPTED_OUT", lastError: error, nextRetryAt: null, updatedAt: new Date() },
+      });
+      await db.order.updateMany({
+        where: { id: item.orderId, tenantId: item.tenantId },
+        data: { whatsappStatus: "OPTED_OUT" },
+      });
+      return { early: { success: false, status: "OPTED_OUT", error } };
+    }
+
     const cfg = await resolveWhatsAppConfig(item.tenantId, item.outletId, { tx: dbTx });
 
     if (!cfg.phoneNumberId || !cfg.accessToken) {

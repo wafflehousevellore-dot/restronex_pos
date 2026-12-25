@@ -123,61 +123,46 @@ export async function POST(req: NextRequest) {
         }
 
         // 2. Handle customer STOP / UNSUBSCRIBE opt-out compliance messages
-        const messages = value.messages || [];
         const phoneNumberId = value.metadata?.phone_number_id;
-        if (messages.length > 0 && phoneNumberId) {
-          const resolved = await withRlsTransaction(
-            { accessMode: "webhook_lookup" },
-            async (tx) => {
-              const outletCfg = await tx.outletWhatsAppConfig.findFirst({
+        const stoppedPhones = new Set<string>();
+        for (const msg of value.messages || []) {
+          const text = String(msg.text?.body || "").toUpperCase().replace(/[^A-Z ]/g, "").trim();
+          const phone = normalizeWhatsAppPhone(String(msg.from || ""));
+          if (["STOP", "UNSUBSCRIBE", "OPT OUT", "OPTOUT"].includes(text) && phone.length >= 10) stoppedPhones.add(phone);
+        }
+        if (!phoneNumberId) continue;
+
+        for (const phone of stoppedPhones) {
+          const tenantIds = await withRlsTransaction({ accessMode: "webhook_lookup" }, async (tx) => {
+            // The shared RestroNex number does not say which restaurant is meant: stop all that have billed this customer
+            if (phoneNumberId === process.env.PLATFORM_WHATSAPP_PHONE_NUMBER_ID?.trim()) {
+              const sent = await tx.whatsAppMessageQueue.findMany({
+                where: { recipientPhone: phone },
+                distinct: ["tenantId"],
+                select: { tenantId: true },
+              });
+              return sent.map((row) => row.tenantId);
+            }
+            const owner =
+              (await tx.outletWhatsAppConfig.findFirst({
                 where: { phoneNumberId, status: "CONNECTED" },
                 select: { tenantId: true },
-              });
-              if (outletCfg?.tenantId) return outletCfg.tenantId;
-              const setting = await tx.restaurantSetting.findFirst({
+              })) ??
+              (await tx.restaurantSetting.findFirst({
                 where: { whatsappPhoneNumberId: phoneNumberId, whatsappConnectionStatus: "CONNECTED" },
                 select: { tenantId: true },
-              });
-              return setting?.tenantId ?? null;
-            }
-          );
+              }));
+            return owner ? [owner.tenantId] : [];
+          });
 
-          if (resolved) {
-            await withRlsTransaction(
-              { tenantId: resolved, accessMode: "webhook_system" },
-              async (tx) => {
-                for (const msg of messages) {
-                  const textBody = String(msg.text?.body || "").trim().toUpperCase();
-                  if (["STOP", "UNSUBSCRIBE", "OPT OUT", "OPTOUT"].includes(textBody)) {
-                    const senderPhone = normalizeWhatsAppPhone(String(msg.from || ""));
-                    if (senderPhone.length >= 10) {
-                      await tx.customerConsent.upsert({
-                        where: {
-                          tenantId_phone_channel: {
-                            tenantId: resolved,
-                            phone: senderPhone,
-                            channel: "WHATSAPP",
-                          },
-                        },
-                        create: {
-                          tenantId: resolved,
-                          phone: senderPhone,
-                          channel: "WHATSAPP",
-                          optIn: false,
-                          marketingOptIn: false,
-                          optInSource: "WHATSAPP_STOP",
-                        },
-                        update: {
-                          optIn: false,
-                          marketingOptIn: false,
-                          optInSource: "WHATSAPP_STOP",
-                          recordedAt: new Date(),
-                        },
-                      });
-                    }
-                  }
-                }
-              }
+          for (const tenantId of tenantIds) {
+            const stopped = { optIn: false, marketingOptIn: false, optInSource: "WHATSAPP_STOP" };
+            await withRlsTransaction({ tenantId, accessMode: "webhook_system" }, (tx) =>
+              tx.customerConsent.upsert({
+                where: { tenantId_phone_channel: { tenantId, phone, channel: "WHATSAPP" } },
+                create: { tenantId, phone, channel: "WHATSAPP", ...stopped },
+                update: { ...stopped, recordedAt: new Date() },
+              })
             );
           }
         }
