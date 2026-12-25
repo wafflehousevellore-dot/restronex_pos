@@ -150,3 +150,68 @@ Fixes from the four-part logic audit: POS bills after a lost reply, till total c
 Tests: 60/60 suites; browser 109 passed, 0 failed, 4 optional speed tests skipped. Staging: sale 0.68 s (first after upload 2.8 s), kitchen steps keep a paid bill closed, wrong total refused, no log errors.
 No database change. Go back: promote `dpl_FFsYaMDhNGY7mTSfkWyzpLN5tHQj` (`03f852e`).
 Known and not fixed: Half/Full variants are billed at the base price at the POS; unpaid orders count in sales; customer spend is not reversed on refund; Orders cards cover the newest 150 orders; kitchen slips for QR orders do not print by themselves; online payment on top of a part payment can overpay; mobile app reports show 0.
+
+## Update 18:00: `5a3e8a2` on Staging, Android 1.2.3 built (nothing live)
+
+Replaces `7dfeb00` as the version proposed for live. No database, environment or package change.
+
+- POS menu: larger cards, names, prices, + buttons and category rows; quantity shown on the card; each size (Half/Full) has its own card and price; upright-tablet layout fixed.
+- Online payment is refused once part of a bill is paid; online money arriving after a cash settlement is recorded once so it can be refunded.
+- Cancel/refund takes the bill off the customer's spend, visits and points. QR kitchen slips are queued for the print bridge. Orders page totals cover all orders. Dashboard 7/30 days are whole days.
+- Tests on `5a3e8a2`: 60/60 suites; 66/66 browser tests (pos, tables, payments, dashboard, responsive), plus kitchen, printing and reports 8/8 on the same code. The other groups passed on `6f7ff1c`; 4 optional perf tests skipped.
+- Staging sale ORD-20261224-HPHXLE ₹116.82 CASH paid; no error logs.
+- Android `android-build-1.2.3/out/RestroNex-Mobile-1.2.3.apk` (versionCode 6, same signing key as 1.2.2, SHA-256 `1e9260eec469d857c7fd81d395b1d3b101636075d70a4dbbddc684a3a7e2b583`): updates 1.2.2 on the emulator and opens. NOT tested: signed-in screens, a real phone, printing. Not published.
+- Still open: unpaid orders count in sales; report breakdowns stop at 5,000 orders; the global `* { border-color }` rule in globals.css cancels coloured borders site-wide (forced on the POS card only).
+
+## LIVE 24 Dec 19:10 IST: `5a3e8a2`
+
+Owner approved ("Yes, go live"). `dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR` (dub1), folder `release-live-5a3e8a2`. No database, package or settings change.
+
+- Before the switch: 8 paths gave the same status as live, health OK, live sign-in key.
+- After: www and the bare domain both point at it; 9 paths correct; health OK; no warning/error logs in the first minutes (little traffic).
+- NOT checked: signed-in pages and a sale on live (Chrome extension was not connected).
+- Rollback: `vercel promote dpl_FFsYaMDhNGY7mTSfkWyzpLN5tHQj --yes` (`03f852e`).
+- Android section above: 1.2.3 reached the sign-in page on the emulator.
+
+## After live, 24 Dec: Cancel button (5a47b5e, NOT live)
+
+- Ready/served/billed unpaid orders had no Cancel button on the Orders page (the API allowed it). Added; hidden once money was taken. 15/15 browser tests (bill-safety, tables, kitchen).
+- Clerk webhooks have never been accepted on live: CLERK_WEBHOOK_SIGNING_SECRET looks malformed (value not seen). Owner must paste it again, then redeploy.
+- Live test orders QR-20261224-68Q8 and QR-20261224-GE5V are the owner's, unpaid, waiting for this fix.
+
+## LIVE 24 Dec 20:08 IST: `5a47b5e`
+
+Owner approved ("Yes, go live"). `dpl_649vgLxpJfWfm8iHeB57M7uLA4WJ` (dub1), folder `release-live-5a47b5e`. Only app change since `5a3e8a2`: the Cancel button. Not run on Staging (another session's version is there). 8 paths correct before and after the switch, health OK. NOT checked: signed-in pages and a sale on live.
+Rollback: `vercel promote dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR --yes` (`5a3e8a2`).
+
+## Live sale test 24 Dec 20:13 IST (owner approved)
+
+- WAFFLE PLUM HOUSE: ORD-20261224-JSRTQ3, takeaway, cash \u20b9115.50 (5% tax), paid, invoice made, then refunded in full in the app. No server errors.
+- QR-20261224-68Q8 and QR-20261224-GE5V cancelled with the new button (reason: Test order).
+- FOUND: cancelling an order leaves its kitchen slip (PrintJob KOT, QUEUED) in the queue, so it prints when a print bridge connects. Not fixed.
+
+## Print queue fix (7607e23, NOT live)
+
+- The print bridge poll now skips slips untouched for 2 hours, slips of cancelled orders (except a bill copy staff asked for), and bills a browser/Bluetooth printer already got (they were requeued after 5 minutes, so could print twice).
+- New check fails on the old code and passes on the new. 60/60 suites, 18/18 browser tests (printing, bill-safety, kitchen, tables). Not tested with a real printer.
+
+## LIVE 24 Dec 21:58 IST: `7607e23`
+
+Owner approved ("Yes, go live"). `dpl_FFWrUiRBZ5Mm3qrKLYocosk1HXua` (dub1), folder `release-live-7607e23`. Only app change since `5a47b5e`: the print bridge poll. 8 paths correct before and after the switch, health OK. NOT tested with a real print bridge or printer.
+Rollback: `vercel promote dpl_649vgLxpJfWfm8iHeB57M7uLA4WJ --yes` (`5a47b5e`).
+
+## Small laptop POS fix (e98e476, NOT live)
+
+- Window 1024-1279 wide, POS page only: the side menu stays an icon rail and opens over the page. Before, a saved open menu or a resize left one item column. Other pages keep the user's choice.
+- 53 different browser tests pass (all POS except offers, responsive, dashboard; menu-size checks 8 widths). held-orders:20 failed once with ECONNRESET in the test runner (cause not proven) and passed on the re-run.
+
+## 25 Dec 2026, 08:36 IST: `e98e476` is live (small-laptop POS fix)
+
+- Owner approval: "Yes, go live".
+- Deployment `dpl_AqU5MajppuArc7y6utmBHviJVuCL` (dub1), folder `release-live-e98e476`. No database or settings change.
+- Rollback: `dpl_FFWrUiRBZ5Mm3qrKLYocosk1HXua` (`7607e23`).
+- Before the switch: 8 of 8 paths as expected on the new build, health OK, live Clerk key.
+- After the switch: both addresses point to it, 8 of 8 paths as expected, no log lines returned for the deployment in the first minutes.
+- Signed-in POS on live (look only): two menu columns at 1024 with the side menu saved as open; opened side menu overlays (260px) and closes (72px) with the columns unchanged; two columns at 1366.
+- The built-in browser pane cannot register `/sw.js`; normal Chromium registers and activates it on live with no console errors. The file is the same as in `7607e23`.
+- No test bill was made on live for this release.

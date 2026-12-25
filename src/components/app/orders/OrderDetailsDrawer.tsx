@@ -74,6 +74,11 @@ export function OrderDetailsDrawer({
 
   const refundedPaise = (order.payments || []).reduce((sum, p) => sum + (p.refundedPaise || 0), 0);
   const needsPayment = !order.isPaid && !isAggregator && !["CANCELLED", "REJECTED", "DRAFT"].includes(order.status);
+  // Earlier statuses have their own Cancel button; money already taken has to be refunded first
+  const canCancelUnpaid =
+    needsPayment &&
+    ["READY", "SERVED", "BILL_REQUESTED", "BILLED"].includes(order.status) &&
+    !(order.payments || []).some((p) => ["COMPLETED", "PARTIALLY_REFUNDED"].includes(p.status));
 
   const handleTakePayment = async (method: "CASH" | "UPI" | "CARD") => {
     setIsUpdating(true);
@@ -213,6 +218,17 @@ export function OrderDetailsDrawer({
               >
                 <Check className="w-3.5 h-3.5" />
                 Complete / Settle Bill
+              </button>
+            )}
+
+            {canCancelUnpaid && (
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={() => onRequestCancel(order)}
+                className="px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground hover:bg-surface-hover text-xs font-medium transition"
+              >
+                Cancel
               </button>
             )}
 
