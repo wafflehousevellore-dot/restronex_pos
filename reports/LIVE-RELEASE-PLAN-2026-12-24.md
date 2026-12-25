@@ -204,3 +204,14 @@ Rollback: `vercel promote dpl_649vgLxpJfWfm8iHeB57M7uLA4WJ --yes` (`5a47b5e`).
 
 - Window 1024-1279 wide, POS page only: the side menu stays an icon rail and opens over the page. Before, a saved open menu or a resize left one item column. Other pages keep the user's choice.
 - 53 different browser tests pass (all POS except offers, responsive, dashboard; menu-size checks 8 widths). held-orders:20 failed once with ECONNRESET in the test runner (cause not proven) and passed on the re-run.
+
+## 25 Dec 2026, 08:36 IST: `e98e476` is live (small-laptop POS fix)
+
+- Owner approval: "Yes, go live".
+- Deployment `dpl_AqU5MajppuArc7y6utmBHviJVuCL` (dub1), folder `release-live-e98e476`. No database or settings change.
+- Rollback: `dpl_FFWrUiRBZ5Mm3qrKLYocosk1HXua` (`7607e23`).
+- Before the switch: 8 of 8 paths as expected on the new build, health OK, live Clerk key.
+- After the switch: both addresses point to it, 8 of 8 paths as expected, no log lines returned for the deployment in the first minutes.
+- Signed-in POS on live (look only): two menu columns at 1024 with the side menu saved as open; opened side menu overlays (260px) and closes (72px) with the columns unchanged; two columns at 1366.
+- The built-in browser pane cannot register `/sw.js`; normal Chromium registers and activates it on live with no console errors. The file is the same as in `7607e23`.
+- No test bill was made on live for this release.
