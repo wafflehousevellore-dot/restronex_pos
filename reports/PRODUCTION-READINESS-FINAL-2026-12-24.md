@@ -11,7 +11,7 @@ The code passes its tests on this computer. It cannot be called production-ready
 
 1. No reminder email can be delivered until there is an email provider and a sending domain (BLOCKED).
 2. Staging is checked, signed in as an owner, but updates between devices take 3.4 s there (see 19). Production: NOT TESTED.
-3. A Razorpay test payment on Staging worked, but Razorpay's own message about it never arrived (FAIL, see 20).
+3. Razorpay test payments and Razorpay's own messages work on Staging (PASS, see 21). Real money: NOT TESTED.
 4. 5,000 simultaneous users is not shown. On this computer it failed (FAIL, see 14).
 5. The GST number printed on subscription receipts looks like a placeholder.
 
@@ -257,6 +257,29 @@ restaurant yet, which is every new customer. That fits these refusals; Razorpay 
 This branch starts the plan in that case. Razorpay probably switched the Staging webhook off itself after repeated failures (not confirmed);
 the live one could go the same way.
 The owner approved switching the Staging webhook back on (Test Mode); done 24 Dec 22:01 and shown as Enabled.
-Still NOT TESTED: a Razorpay message accepted by this version on Staging. The two live payments of 18 Dec were Rs 1.18 each, from the same phone number as the owner's Staging test, so they look like the owner's own
+A Razorpay message accepted by this version on Staging: PASS, see 21. The two live payments of 18 Dec were Rs 1.18 each, from the same phone number as the owner's Staging test, so they look like the owner's own
 trials (the owner has not confirmed). The live release of 24 Dec 21:58 (`7607e23`) still has the same gap.
 Checked 25 Dec 08:20: no second test payment has reached Staging or Razorpay, in Test or Live Mode, since 24 Dec 20:09.
+
+## 21. Razorpay's messages on Staging, 25 Dec 08:26 to 08:35: PASS
+
+Paid by demo netbanking in Razorpay Test Mode, as made-up owners. The RestroNex page was closed before "Success" or "Failure" was
+pressed, and no browser call reached RestroNex afterwards, so only Razorpay's own message could act.
+
+| Check | Result |
+| --- | --- |
+| New customer pays and closes the page | PASS: one restaurant, one active plan, one payment, about 6 seconds later (`75a81d7` and `8e6059e`) |
+| Both messages for one payment (`payment.captured`, `order.paid`) | PASS: both answered 200, counted once |
+| Renewal with the page closed | PASS: same restaurant, end moved from 24 Jan to 23 Feb (30 days) |
+| New customer's declined payment | **FAULT FOUND** in `75a81d7`: answered 400 six times. Fixed in `8e6059e`; Razorpay's next retry of the same message got 200. No plan started |
+| Refund of a new customer's first payment | Fault found by reading the code (400, refund not recorded). Fixed in `8e6059e`; PASS in local tests, NOT TESTED with Razorpay |
+
+A refused message is repeated and can end with Razorpay switching the webhook off, so these faults matter beyond one customer.
+Money that came in for something of ours but cannot be matched is still refused, so that it stays visible.
+
+Local suites on `8e6059e`: subscription lifecycle 31/31 (the 3 new ones failed before the fix), payments/checkout/QR 21/21 and money rules
+33/33, webhooks/cron 22/22, phase 56 security 29/29, payment security and Razorpay subscription webhook passed; type check passed.
+The browser suites were not repeated: only the webhook route changed.
+
+Staging now runs `dpl_5fzg9USGbvwBMYrfxFc8GyZTrvwF` (`8e6059e`); go back to `dpl_4ydnXVVPE5cKCSBnNC3zzGGBQxit`. My 3 test restaurants and
+5 made-up owners were deleted; "briyani" was kept. The live site (`7607e23`) has none of these fixes.
