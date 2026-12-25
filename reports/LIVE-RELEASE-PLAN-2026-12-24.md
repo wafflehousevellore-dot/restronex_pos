@@ -199,3 +199,8 @@ Rollback: `vercel promote dpl_3GYr5ZdyrCLuLmP55eu3kCxMUnaR --yes` (`5a3e8a2`).
 
 Owner approved ("Yes, go live"). `dpl_FFWrUiRBZ5Mm3qrKLYocosk1HXua` (dub1), folder `release-live-7607e23`. Only app change since `5a47b5e`: the print bridge poll. 8 paths correct before and after the switch, health OK. NOT tested with a real print bridge or printer.
 Rollback: `vercel promote dpl_649vgLxpJfWfm8iHeB57M7uLA4WJ --yes` (`5a47b5e`).
+
+## Small laptop POS fix (e98e476, NOT live)
+
+- Window 1024-1279 wide, POS page only: the side menu stays an icon rail and opens over the page. Before, a saved open menu or a resize left one item column. Other pages keep the user's choice.
+- 54 different browser tests pass (all POS except offers, responsive, dashboard; menu-size checks 8 widths). held-orders:20 failed once with ECONNRESET in the test runner (cause not proven) and passed on the re-run.
