@@ -181,6 +181,7 @@ async function main() {
     whatsAppLogs: [] as any[],
     whatsAppQueue: [] as any[],
     platformCoupons: new Map<string, any>(),
+    invoiceRecords: new Map<string, any>(),
     platformCouponRedemptions: [] as any[],
     rateLimitBuckets: new Map<string, { count: number; resetAt: Date }>(),
   };
@@ -638,7 +639,16 @@ async function main() {
       update: async ({ where, data }: any) => ({ id: where.id, ...data }),
     },
     customerConsent: { findUnique: async () => null },
-    invoiceRecord: { findUnique: async () => null, findFirst: async () => null },
+    invoiceRecord: {
+      findUnique: async ({ where }: any) => store.invoiceRecords.get(where?.orderId) || null,
+      findFirst: async () => null,
+      create: async ({ data }: any) => {
+        // One bill per order: a second invoice for the same payment is a fault
+        if (store.invoiceRecords.has(data.orderId)) throw new Error(`Second invoice for ${data.orderId}`);
+        store.invoiceRecords.set(data.orderId, data);
+        return data;
+      },
+    },
     platformCoupon: {
       findUnique: async ({ where }: any) =>
         (where?.code ? store.platformCoupons.get(String(where.code).toUpperCase()) : null) || null,

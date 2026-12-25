@@ -415,6 +415,9 @@ async function main() {
     assert.equal(r8.status, 200);
     const d8 = await r8.json();
     assert.equal(d8.ok, false);
+    assert.equal(d8.status, "OPTED_OUT");
+    const queued8 = await adminPool.query(`SELECT 1 FROM "WhatsAppMessageQueue" WHERE "orderId" = 'ord_a1_optout'`);
+    assert.equal(queued8.rowCount, 0);
     passed++;
 
     // 9. Concurrent queue claims prevent duplicate dispatch

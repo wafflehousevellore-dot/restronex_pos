@@ -180,7 +180,7 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({
-    ok: result.status !== "FAILED" && result.status !== "NOT_CONFIGURED",
+    ok: !["FAILED", "NOT_CONFIGURED", "OPTED_OUT"].includes(result.status),
     ...result,
   });
   } catch (err) {
