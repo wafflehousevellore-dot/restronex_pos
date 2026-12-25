@@ -58,6 +58,22 @@ async function main() {
   process.env.PLATFORM_WHATSAPP_ACCESS_TOKEN = "test-only";
   assert.strictEqual(shownWhatsAppStatus("CONNECTED", shared), "CONNECTED");
   ok("it counts as connected only when both keys are there");
+
+  const { getSmsProvider } = await import("../src/lib/messaging/sms-providers");
+  const { messageStatusLabel, wasMessageSent } = await import("../src/lib/messaging/message-status");
+  const env = process.env as Record<string, string | undefined>;
+  const before = env.NODE_ENV;
+  env.NODE_ENV = "production";
+  const sms = await getSmsProvider("MOCK").send({ recipientPhone: "919876543210", messageText: "x" }, { provider: "MOCK" });
+  env.NODE_ENV = before;
+  assert.deepStrictEqual([sms.ok, sms.status, sms.messageId], [false, "NOT_CONFIGURED", undefined]);
+  ok("on a real server, no SMS provider means the text is reported as not sent");
+  assert.strictEqual(messageStatusLabel("SENT", "MOCK"), "Not sent");
+  assert.strictEqual(wasMessageSent("SENT", "MOCK"), false);
+  assert.strictEqual(messageStatusLabel("SENT", "FAST2SMS"), "SENT");
+  assert.strictEqual(wasMessageSent("SENT", "FAST2SMS"), true);
+  assert.strictEqual(messageStatusLabel("NOT_CONFIGURED"), "Not set up");
+  ok("old practice messages show as not sent, real ones still show as sent");
   console.log(`\n${n} checks passed.`);
 }
 

@@ -37,6 +37,15 @@ export class MockSmsProvider implements SmsProvider {
   }> = [];
 
   async send(payload: SmsSendPayload): Promise<SmsSendResult> {
+    // Nothing leaves this provider, so a real server must never report it as sent
+    if (process.env.NODE_ENV === "production") {
+      return {
+        ok: false,
+        status: "NOT_CONFIGURED",
+        provider: "MOCK",
+        error: "No SMS provider is set up, so no text message was sent.",
+      };
+    }
     const messageId = `sms_mock_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     MockSmsProvider.sentMessages.push({
       payload,

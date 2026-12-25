@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { messageStatusLabel, wasMessageSent } from "@/lib/messaging/message-status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RefreshCw, MessageSquare, Send, CheckCircle2, AlertCircle, RotateCcw } from "lucide-react";
 import { formatINR } from "@/lib/money";
@@ -66,7 +67,12 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
       });
       const data = await res.json();
       if (res.ok) {
-        setMsg({ type: "success", text: `${log.channel} invoice message resent successfully!` });
+        const sent = log.channel === "WHATSAPP" ? data.whatsapp : data.sms;
+        setMsg(
+          wasMessageSent(sent?.status, sent?.provider)
+            ? { type: "success", text: `${log.channel} bill sent again.` }
+            : { type: "error", text: sent?.error || `The ${log.channel} bill was not sent.` }
+        );
         await loadLogs();
       } else {
         setMsg({ type: "error", text: data.error || "Retry failed." });
@@ -161,7 +167,7 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
                     minute: "2-digit",
                   });
 
-                  const isSuccess = log.status === "SENT" || log.status === "DELIVERED";
+                  const isSuccess = wasMessageSent(log.status, log.provider);
                   const isFailed = log.status === "FAILED";
 
                   return (
@@ -206,7 +212,7 @@ export default function MessageDeliveryLogsPanel({ outletId }: { outletId?: stri
                           ) : isFailed ? (
                             <AlertCircle className="h-3 w-3" />
                           ) : null}
-                          <span>{log.status}</span>
+                          <span>{messageStatusLabel(log.status, log.provider)}</span>
                         </span>
                         {log.errorMessage && (
                           <div className="text-[11px] text-destructive max-w-xs truncate mt-0.5">

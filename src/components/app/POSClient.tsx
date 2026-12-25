@@ -72,6 +72,7 @@ import { POSShortcutsHelpModal } from "./pos/POSShortcutsHelpModal";
 import { cn } from "@/lib/utils";
 import { useLiveRefresh } from "@/lib/live-client";
 import { buildWhatsAppBillLink } from "@/lib/whatsapp-share";
+import { messageStatusLabel, wasMessageSent } from "@/lib/messaging/message-status";
 import { describeCartChange } from "@/lib/voice/phrases";
 import { VoicePanel } from "@/components/app/pos/VoicePanel";
 import { usePosVoice } from "@/components/app/pos/usePosVoice";
@@ -214,10 +215,6 @@ export type ReceiptData = {
   paperWidth?: "58mm" | "80mm";
   printerName?: string | null;
 };
-
-/** Says plainly when no automatic message is going out. */
-const messageStatusLabel = (status?: string) =>
-  status === "SKIPPED" ? "No number" : !status || status === "NOT_CONFIGURED" ? "Not set up" : status;
 
 /** What a bill charges for, to tell whether a saved order is the bill on screen. */
 const billContents = (lines: Array<{ menuItemId?: string | null; unitPricePaise: number; quantity: number }>) =>
@@ -1475,15 +1472,20 @@ export default function POSClient({
             ...prev,
             whatsappStatus:
               channel === "WHATSAPP"
-                ? data.whatsapp?.status || "SENT"
+                ? data.whatsapp?.status
                 : prev.whatsappStatus,
             smsStatus:
               channel === "SMS"
-                ? data.sms?.status || "SENT"
+                ? data.sms?.status
                 : prev.smsStatus,
           };
         });
-        setMsg({ type: "success", text: `${channel} message resent successfully!` });
+        const sent = channel === "WHATSAPP" ? data.whatsapp : data.sms;
+        setMsg(
+          wasMessageSent(sent?.status, sent?.provider)
+            ? { type: "success", text: `${channel} bill sent again.` }
+            : { type: "error", text: sent?.error || `The ${channel} bill was not sent.` }
+        );
       } else {
         setMsg({ type: "error", text: data.error || `Failed to retry ${channel}` });
       }

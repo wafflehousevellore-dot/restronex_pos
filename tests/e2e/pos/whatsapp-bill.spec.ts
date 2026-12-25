@@ -24,8 +24,12 @@ test("a paid bill can be sent from the shop's own WhatsApp, and its links open f
     expect(pos.to).toBe("919876543210");
     expect(pos.text).toContain("Payment: Paid (CASH)");
     // Nothing goes out by itself here, and the till says so
-    await expect(p.getByText("QUEUED", { exact: true })).toHaveCount(0);
-    if (process.env.WA_SHOT) await p.screenshot({ path: `${process.env.WA_SHOT}/pos.png` });
+    for (const claim of ["QUEUED", "SENT"]) await expect(p.getByText(claim, { exact: true })).toHaveCount(0);
+    await expect(p.getByText("Not set up", { exact: true })).toHaveCount(2);
+    if (process.env.WA_SHOT) {
+      await p.waitForTimeout(600);
+      await p.screenshot({ path: `${process.env.WA_SHOT}/pos.png` });
+    }
 
     const [saved] = await p.evaluate(
       async (id) => (await fetch(`/api/orders?outletId=${id}`)).json(),
@@ -53,7 +57,10 @@ test("a paid bill can be sent from the shop's own WhatsApp, and its links open f
     expect(again.to).toBe("919876543210");
     expect(again.text).toContain(`Bill: ${saved.invoice.invoiceNumber}`);
     expect(again.text).not.toContain("null");
-    if (process.env.WA_SHOT) await p.screenshot({ path: `${process.env.WA_SHOT}/orders.png` });
+    if (process.env.WA_SHOT) {
+      await p.waitForTimeout(600);
+      await p.screenshot({ path: `${process.env.WA_SHOT}/orders.png` });
+    }
   } finally {
     await sb.cleanup();
   }
