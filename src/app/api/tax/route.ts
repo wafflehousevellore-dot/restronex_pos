@@ -2,7 +2,7 @@ import { taxIdError } from "@/lib/tax-ids";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
-import { resolveTenantTaxRates } from "@/lib/money";
+import { GST_RATE_ERROR, resolveTenantTaxRates, splitGstPct } from "@/lib/money";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 
 const TAX_SETTINGS_PROVIDER = "restaurant_tax_policy";
@@ -118,15 +118,13 @@ export async function POST(req: NextRequest) {
 
     // The settings form sends one GST percentage; half goes to CGST and half to SGST, saved together
     if (body.gstPct !== undefined) {
-      const totalBps = Math.round(Number(body.gstPct) * 100);
-      if (body.gstPct === "" || body.gstPct === null || !Number.isFinite(totalBps) || totalBps < 0 || totalBps > 4000) {
-        return NextResponse.json({ error: "Enter a GST rate between 0 and 40%" }, { status: 400 });
-      }
-      const cgstBps = Math.floor(totalBps / 2);
+      const gst = splitGstPct(body.gstPct);
+      if (!gst) return NextResponse.json({ error: GST_RATE_ERROR }, { status: 400 });
+      const { cgstBps, sgstBps, totalBps } = gst;
       await withRlsTransaction(rlsCtx, async (tx) => {
         await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(${`tax_rates:${tenantId}`}))`;
         const rows = await tx.taxConfig.findMany({ where: { tenantId }, orderBy: { id: "asc" } });
-        for (const [name, bps] of [["CGST", cgstBps], ["SGST", totalBps - cgstBps]] as const) {
+        for (const [name, bps] of [["CGST", cgstBps], ["SGST", sgstBps]] as const) {
           const [keep, ...extra] = rows.filter((r) => r.name.trim().toUpperCase().startsWith(name));
           if (keep) await tx.taxConfig.update({ where: { id: keep.id }, data: { name, rateBps: bps, isActive: true } });
           else await tx.taxConfig.create({ data: { tenantId, name, rateBps: bps, isActive: true } });

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession, resolveTenantId, setActiveOrgId } from "@/lib/auth";
+import { appCache } from "@/lib/cache";
+import { GST_RATE_ERROR, splitGstPct } from "@/lib/money";
 import { slugify } from "@/lib/utils";
 import { getPrinterCompatibility } from "@/lib/thermal-printer";
 import { getOrganizationMembership } from "@/lib/server-auth";
@@ -260,6 +262,9 @@ export async function POST(req: NextRequest) {
   // STEP 4: Tax and Billing Settings
   if (step === 4) {
     const { gstNumber, fssaiNumber, receiptHeader, receiptFooter, serviceChargePct, cgstRate = 900, sgstRate = 900 } = body;
+    // The wizard sends one GST percentage; the two separate rates are what older open pages still send
+    const gst = body.gstPct === undefined ? null : splitGstPct(body.gstPct);
+    if (body.gstPct !== undefined && !gst) return NextResponse.json({ error: GST_RATE_ERROR }, { status: 400 });
 
     await withRlsTransaction(rlsCtx, async (tx) => {
       await tx.restaurantSetting.upsert({
@@ -293,8 +298,8 @@ export async function POST(req: NextRequest) {
       await tx.taxConfig.deleteMany({ where: { tenantId } });
       await tx.taxConfig.createMany({
         data: [
-          { tenantId, name: "CGST", rateBps: resolvedCgst, isActive: true },
-          { tenantId, name: "SGST", rateBps: resolvedSgst, isActive: true },
+          { tenantId, name: "CGST", rateBps: gst ? gst.cgstBps : resolvedCgst, isActive: true },
+          { tenantId, name: "SGST", rateBps: gst ? gst.sgstBps : resolvedSgst, isActive: true },
         ],
       });
 
@@ -304,6 +309,7 @@ export async function POST(req: NextRequest) {
       });
     });
 
+    appCache.delPrefix("qr_table_");
     return NextResponse.json({ ok: true, step: 4, nextStep: 5 });
   }
 

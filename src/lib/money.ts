@@ -55,6 +55,17 @@ export interface TaxBreakdown extends ResolvedTaxRates {
   otherTaxPaise: number;
 }
 
+export const GST_RATE_ERROR = "Enter a GST rate between 0 and 40%";
+
+/** Turns a typed GST percentage into CGST and SGST halves, or null when it is empty or out of range. */
+export function splitGstPct(value: unknown): { cgstBps: number; sgstBps: number; totalBps: number } | null {
+  if (value === null || value === undefined || String(value).trim() === "") return null;
+  const totalBps = Math.round(Number(value) * 100);
+  if (!Number.isFinite(totalBps) || totalBps < 0 || totalBps > 4000) return null;
+  const cgstBps = Math.floor(totalBps / 2);
+  return { cgstBps, sgstBps: totalBps - cgstBps, totalBps };
+}
+
 export function resolveTenantTaxRates(
   taxConfigs: TaxConfigLike[] | null | undefined,
   defaultTotalBps = 1800

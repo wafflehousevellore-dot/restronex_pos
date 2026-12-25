@@ -93,7 +93,7 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
         { step: 1, name: data.restaurantName, businessType: "Casual Dining", phone: "+919000001199", email: data.ownerEmail },
         { step: 2, address: data.primaryOutlet.address, city: data.primaryOutlet.city, state: "Karnataka", pincode: "560001", country: "IN" },
         { step: 3, outletName: data.primaryOutlet.name, outletAddress: data.primaryOutlet.address, outletCity: data.primaryOutlet.city, outletPhone: data.primaryOutlet.phone, serviceModes: ["DINE_IN", "TAKEAWAY"] },
-        { step: 4, cgstRate: 250, sgstRate: 250, receiptHeader: data.restaurantName, receiptFooter: "Thank you!" },
+        { step: 4, gstPct: "5", receiptHeader: data.restaurantName, receiptFooter: "Thank you!" },
         { step: 5 },
         { step: 6, staffList: wizardStaff.map(({ email, name, role }) => ({ email, name, role })) },
         { step: 7, autoSendInvoice: false },
@@ -110,6 +110,29 @@ test.describe("B. Restaurant Onboarding, Organization & Outlets", () => {
           return r.status;
         }, payload);
         expect(st).toBe(200);
+
+        // Step 4 on screen: no rate is filled in for the owner, none is accepted by accident, and the chosen one is stored
+        if (payload.step === 3) {
+          await gotoAppIdle(page, "/app/onboarding");
+          await expect(page.locator("body")).toContainText("Step 4 of 10");
+          const rate = page.getByLabel("GST Rate %");
+          const saveStep4 = page.getByRole("button", { name: /Continue to Menu Setup/ });
+          await expect(rate).toHaveValue("");
+          await diagnostics.withExpectedStatus("/api/onboarding/step", [400], async () => {
+            const refused = page.waitForResponse((r) => r.url().includes("/api/onboarding/step"));
+            await saveStep4.click();
+            expect((await refused).status()).toBe(400);
+            await expect(page.locator("body")).toContainText("Enter a GST rate between 0 and 40%");
+          });
+          await rate.fill("5");
+          await saveStep4.click();
+          await expect(page.locator("body")).toContainText("Step 5 of 10");
+          const totalBps = await page.evaluate(async () => (await (await fetch("/api/tax")).json()).totalRateBps);
+          expect(totalBps).toBe(500);
+          await gotoAppIdle(page, "/app/onboarding");
+          await page.getByRole("button", { name: /Back/ }).click();
+          await expect(page.getByLabel("GST Rate %")).toHaveValue("5");
+        }
       }
 
       await gotoAppIdle(page, "/app/dashboard");

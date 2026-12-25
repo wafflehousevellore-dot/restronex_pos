@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { resolveTenantTaxRates } from "@/lib/money";
 import { Input, Label } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,8 +70,7 @@ export default function OnboardingPage() {
     receiptHeader: "",
     receiptFooter: "Thank you for dining with us! Visit again.",
     serviceChargePct: 0,
-    cgstRate: 900,
-    sgstRate: 900,
+    gstPct: "",
   });
   const [step5Categories, setStep5Categories] = useState([
     { name: "Pizzas & Mains", items: [{ name: "Margherita Pizza", price: 299, isVeg: true, description: "Classic tomato & cheese" }] },
@@ -162,6 +162,13 @@ export default function OnboardingPage() {
               bridgeUrl: p.bridgeUrl || "",
               isDefaultBilling: Boolean(p.isDefaultBilling),
             }));
+          }
+
+          // A new restaurant starts with 18% behind the scenes. Show a rate only once somebody has chosen
+          // one, so that it is never accepted unseen.
+          const savedGstBps = resolveTenantTaxRates(data.taxConfigs).totalBps;
+          if ((data.tenant.onboardingStep || 0) >= 4 || savedGstBps !== 1800) {
+            setStep4((prev) => ({ ...prev, gstPct: String(savedGstBps / 100) }));
           }
 
           if (data.setting) {
@@ -747,9 +754,23 @@ export default function OnboardingPage() {
                 />
               </div>
 
-              <div className="p-3 bg-success/12 border border-success/30 rounded-xl text-xs text-success font-medium flex items-center gap-2">
-                <Check className="h-4 w-4 shrink-0" />
-                <span>Default GST 18% (CGST 9% + SGST 9%) is pre-configured and calculated server-side.</span>
+              <div>
+                <Label htmlFor="onboarding-gst-rate" className="text-xs font-bold text-foreground">GST Rate % *</Label>
+                <Input
+                  id="onboarding-gst-rate"
+                  type="number"
+                  min="0"
+                  max="40"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={step4.gstPct}
+                  onChange={(e) => setStep4({ ...step4, gstPct: e.target.value })}
+                  placeholder="e.g. 5"
+                  className="mt-1.5 bg-surface-secondary border-border text-sm"
+                />
+                <span className="text-[11px] text-muted-foreground mt-1 block">
+                  Added to every bill, half as CGST and half as SGST. Enter 0 if you do not charge GST. Confirm the right rate with your accountant.
+                </span>
               </div>
 
               <div className="pt-4 flex justify-between">
@@ -1302,7 +1323,7 @@ export default function OnboardingPage() {
                   </div>
                   <div className="text-xs text-muted-foreground">
                     <div><b>GSTIN:</b> {step4.gstNumber || "Not registered"}</div>
-                    <div><b>Tax System:</b> GST 18% (CGST 9% + SGST 9%)</div>
+                    <div><b>Tax System:</b> {step4.gstPct === "" ? "GST rate not chosen" : `GST ${Number(step4.gstPct)}% (CGST ${Number(step4.gstPct) / 2}% + SGST ${Number(step4.gstPct) / 2}%)`}</div>
                     <div><b>Receipt Header:</b> {step4.receiptHeader || step1.name}</div>
                   </div>
                 </div>
