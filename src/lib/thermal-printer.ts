@@ -204,6 +204,50 @@ function wrapTwoColLines(left: string, right: string, width: number): string[] {
   return lines;
 }
 
+/** Characters printers lack but plain text can stand in for, so the line needs no slow picture. */
+const PRINTER_TEXT: [RegExp, string][] = [
+  [/[\u2022\u00B7\u25CF]/g, "*"],
+  [/[\u2010-\u2015\u2212]/g, "-"],
+  [/[\u2018\u2019]/g, "'"],
+  [/[\u201C\u201D]/g, '"'],
+  [/\u2026/g, "..."],
+  [/\u00D7/g, "x"],
+  [/\u20B9\s*/g, "Rs."],
+  [/[\t\u00A0\u2000-\u200A\u202F]/g, " "],
+  [/[\u200B\uFEFF]/g, ""],
+];
+
+function toPrinterText<T extends string | null | undefined>(text: T): T {
+  if (!text) return text;
+  return PRINTER_TEXT.reduce((t, [from, to]) => t.replace(from, to), text as string) as T;
+}
+
+/** The owner's own line breaks, as separate receipt lines. A raw newline inside a line would print as a picture. */
+function splitTypedLines(text: string): string[] {
+  return toPrinterText(text).split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean);
+}
+
+/** Receipt text with every field on one line, except the header and footer, which keep their line breaks. */
+function toPrinterInput(input: ThermalReceiptInput): ThermalReceiptInput {
+  const one = <T extends string | null | undefined>(t: T): T =>
+    (t ? toPrinterText(t).replace(/\s*[\r\n]+\s*/g, " ") : t) as T;
+  return {
+    ...input,
+    outletName: one(input.outletName),
+    outletAddress: one(input.outletAddress),
+    outletCity: one(input.outletCity),
+    outletPhone: one(input.outletPhone),
+    tableName: one(input.tableName),
+    customerName: one(input.customerName),
+    items: input.items.map((it) => ({
+      ...it,
+      name: one(it.name),
+      notes: one(it.notes),
+      modifiers: it.modifiers?.map((m) => ({ ...m, name: one(m.name) })),
+    })),
+  };
+}
+
 export function buildEscPosQrRasterCentered(text: string, is58mm = true): Buffer {
   try {
     const qr = QRCode.create(text, { errorCorrectionLevel: "M" });
@@ -215,13 +259,10 @@ export function buildEscPosQrRasterCentered(text: string, is58mm = true): Buffer
     const qrByteWidth = Math.ceil(qrPixels / 8);
     const pixelHeight = qrPixels;
 
-    // Line widths in bytes: 58mm = 48 bytes (384 dots), 80mm = 72 bytes (576 dots)
-    const targetLineBytes = is58mm ? 48 : 72;
-    const leftPaddingBytes = Math.max(0, Math.floor((targetLineBytes - qrByteWidth) / 2));
-    const totalLineBytes = targetLineBytes;
-
-    const totalRasterBytes = totalLineBytes * pixelHeight;
-    const raster = Buffer.alloc(totalRasterBytes, 0);
+    // Only the code itself is sent and the printer centers it. Blank paper on both sides used to
+    // be sent too, about half of all the data, which is slow over Bluetooth.
+    const totalLineBytes = qrByteWidth;
+    const raster = Buffer.alloc(totalLineBytes * pixelHeight, 0);
 
     for (let y = 0; y < pixelHeight; y++) {
       const modY = Math.floor(y / scale) - margin;
@@ -229,9 +270,7 @@ export function buildEscPosQrRasterCentered(text: string, is58mm = true): Buffer
         const modX = Math.floor(x / scale) - margin;
         if (modY >= 0 && modY < size && modX >= 0 && modX < size) {
           if (data[modY * size + modX]) {
-            const byteIndex = y * totalLineBytes + leftPaddingBytes + Math.floor(x / 8);
-            const bitOffset = 7 - (x % 8);
-            raster[byteIndex] |= (1 << bitOffset);
+            raster[y * totalLineBytes + Math.floor(x / 8)] |= 1 << (7 - (x % 8));
           }
         }
       }
@@ -244,6 +283,7 @@ export function buildEscPosQrRasterCentered(text: string, is58mm = true): Buffer
 
     // Universal ESC/POS GS v 0 raster bit image command
     return Buffer.concat([
+      Buffer.from([0x1b, 0x61, 0x01]), // ESC a 1: center
       Buffer.from([0x1d, 0x76, 0x30, 0x00, xL, xH, yL, yH]),
       raster,
       Buffer.from([0x0a]),
@@ -344,7 +384,7 @@ export function formatReceiptPaymentSection(
 }
 
 export function formatThermalReceipt(
-  input: ThermalReceiptInput,
+  rawInput: ThermalReceiptInput,
   paperWidth: "58mm" | "80mm" = "80mm"
 ): {
   paperWidth: "58mm" | "80mm";
@@ -358,19 +398,24 @@ export function formatThermalReceipt(
   const eq = "=".repeat(cols);
   const dash = "-".repeat(cols);
 
+  const input = toPrinterInput(rawInput);
+  // The receipt header may hold several lines: the name, then an address or phone the owner typed.
+  const [typedName = "", ...headerLines] = splitTypedLines(input.restaurantName);
+  const nameLine = typedName.toUpperCase();
+  const digits = (t: string) => t.replace(/\D/g, "").slice(-10);
+  const phoneInHeader = (phone: string) =>
+    digits(phone).length === 10 && headerLines.some((l) => digits(l) === digits(phone));
+
   const lines: string[] = [];
-  if (input.logoUrl) {
-    lines.push(centerLine(`[LOGO] ${input.restaurantName.toUpperCase()}`, cols));
-  } else {
-    lines.push(centerLine(input.restaurantName.toUpperCase(), cols));
-  }
+  lines.push(centerLine(input.logoUrl ? `[LOGO] ${nameLine}` : nameLine, cols));
+  for (const h of headerLines) lines.push(...wrapPlainLines("", h, cols, "").map((l) => centerLine(l, cols)));
   lines.push(centerLine(input.outletName, cols));
   if (input.outletAddress || input.outletCity) {
     lines.push(
       centerLine([input.outletAddress, input.outletCity].filter(Boolean).join(", "), cols)
     );
   }
-  if (input.outletPhone) lines.push(centerLine(`Tel: ${input.outletPhone}`, cols));
+  if (input.outletPhone && !phoneInHeader(input.outletPhone)) lines.push(centerLine(`Tel: ${input.outletPhone}`, cols));
   if (input.gstin) lines.push(centerLine(`GSTIN: ${input.gstin}`, cols));
   if (input.fssai) lines.push(centerLine(`FSSAI: ${input.fssai}`, cols));
 
@@ -481,7 +526,9 @@ export function formatThermalReceipt(
     postQrLines.push(centerLine(`UPI ID: ${extractedUpiVpa}`, cols));
     postQrLines.push(dash);
   }
-  postQrLines.push(...wrapPlainLines("", input.footerText || "Thank you for dining with us!", cols, ""));
+  for (const f of splitTypedLines(input.footerText || "Thank you for dining with us!")) {
+    postQrLines.push(...wrapPlainLines("", f, cols, ""));
+  }
   postQrLines.push(
     centerLine(
       cols >= 36 ? "Powered by RestroNex - Restaurant OS" : "Powered by RestroNex POS",
@@ -497,7 +544,7 @@ export function formatThermalReceipt(
     Buffer.from([0x1b, 0x40]), // ESC @ Initialize printer
     Buffer.from([0x1b, 0x61, 0x01]), // Center align
     Buffer.from([0x1b, 0x45, 0x01]), // Bold ON
-    Buffer.from(`${input.restaurantName.toUpperCase()}\n`, "utf8"),
+    Buffer.from(`${nameLine}\n`, "utf8"),
     Buffer.from([0x1b, 0x45, 0x00]), // Bold OFF
     Buffer.from([0x1b, 0x61, 0x00]), // Left align
     Buffer.from(preQrLines.slice(1).join("\n") + "\n", "utf8"),
@@ -842,7 +889,7 @@ export async function queueAndDispatchBillPrintJob(
           ? normalizeValidUpiVpa(paymentGateway?.keyId)
           : null;
       const merchantName =
-        paymentGateway?.merchantName || setting?.receiptHeader || order.tenant.name || "Restaurant";
+        paymentGateway?.merchantName || splitTypedLines(setting?.receiptHeader || "")[0] || order.tenant.name || "Restaurant";
       const upiQrString = buildUpiDeepLink({
         upiId: upiVpa,
         merchantName,
