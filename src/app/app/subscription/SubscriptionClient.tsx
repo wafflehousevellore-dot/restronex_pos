@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { platformGstin, platformGstSuffix } from "@/lib/platform-tax";
 import { formatINR } from "@/lib/money";
+import { isFreeForLife } from "@/lib/subscription-rules";
 import Link from "next/link";
 import {
   Check,
@@ -157,6 +158,7 @@ export default function SubscriptionClient() {
 
   const ent = subData?.entitlements;
   const sub = subData?.subscription;
+  const freeForLife = isFreeForLife(sub);
 
   return (
     <div className="space-y-6 text-foreground">
@@ -165,16 +167,20 @@ export default function SubscriptionClient() {
         <div>
           <h1 className="text-2xl font-black tracking-tight text-foreground">Subscription &amp; Billing Portal</h1>
           <p className="text-sm text-muted-foreground">
-            SaaS plan entitlements, outlet allowances, payment receipts, and contract renewal controls.
+            {freeForLife
+              ? "Your plan, outlet and staff allowances, and payment receipts."
+              : "SaaS plan entitlements, outlet allowances, payment receipts, and contract renewal controls."}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/checkout">
-            <Button className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs">
-              Checkout &amp; Plans →
-            </Button>
-          </Link>
-        </div>
+        {!freeForLife && (subData || !loading) && (
+          <div className="flex flex-wrap gap-2">
+            <Link href="/checkout">
+              <Button className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs">
+                Checkout &amp; Plans →
+              </Button>
+            </Link>
+          </div>
+        )}
       </div>
 
       {actionMsg && (
@@ -260,12 +266,15 @@ export default function SubscriptionClient() {
                     </span>
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
-                    Billed {ent.billingCycle?.toLowerCase()} • {ent.daysRemaining} days remaining in current period
+                    {freeForLife
+                      ? "Free for life. Nothing to pay or renew."
+                      : `Billed ${ent.billingCycle?.toLowerCase()} • ${ent.daysRemaining} days remaining in current period`}
                   </div>
                 </div>
               </div>
 
               {/* Renewal / Cancel Actions */}
+              {!freeForLife && (
               <div className="flex flex-wrap gap-2">
                 <Button
                   onClick={handleManualRenew}
@@ -285,18 +294,23 @@ export default function SubscriptionClient() {
                   </Button>
                 )}
               </div>
+              )}
             </div>
           </CardHeader>
 
           <CardContent className="pt-4 grid sm:grid-cols-3 gap-4 text-xs">
             <div className="p-3 bg-surface-secondary rounded-xl border border-border">
-              <div className="text-muted-foreground font-medium">Period End Date</div>
+              <div className="text-muted-foreground font-medium">{freeForLife ? "Plan Validity" : "Period End Date"}</div>
               <div className="text-sm font-bold text-foreground mt-1">
-                {new Date(sub.currentPeriodEnd).toLocaleDateString("en-IN", {
-                  dateStyle: "long",
-                })}
+                {freeForLife
+                  ? "Free for life"
+                  : new Date(sub.currentPeriodEnd).toLocaleDateString("en-IN", {
+                      dateStyle: "long",
+                    })}
               </div>
-              {sub.cancelAtPeriodEnd ? (
+              {freeForLife ? (
+                <div className="text-[11px] text-success font-semibold mt-1">No renewal needed</div>
+              ) : sub.cancelAtPeriodEnd ? (
                 <div className="text-[11px] text-warning font-bold mt-1">
                   Access active until period end. Will not auto-renew.
                 </div>
@@ -315,6 +329,8 @@ export default function SubscriptionClient() {
               <div className="text-[11px] font-semibold mt-1">
                 {ent.canAddOutlet ? (
                   <span className="text-primary">✓ Can add more outlets</span>
+                ) : freeForLife ? (
+                  <span className="text-warning">Outlet limit reached</span>
                 ) : (
                   <Link href="/checkout?change=true" className="text-warning underline font-bold flex items-center gap-1">
                     <span>Limit reached • Upgrade Plan</span>
@@ -342,6 +358,7 @@ export default function SubscriptionClient() {
       )}
 
       {/* Plans Selection Grid */}
+      {!freeForLife && (
       <div>
         <h2 className="text-base font-black text-foreground mb-3">Available SaaS Subscription Tiers</h2>
         <div className="grid sm:grid-cols-3 gap-6">
@@ -413,6 +430,8 @@ export default function SubscriptionClient() {
           })}
         </div>
       </div>
+
+      )}
 
       {/* Payment History Table & Receipt Modal */}
       {sub?.payments && sub.payments.length > 0 && (

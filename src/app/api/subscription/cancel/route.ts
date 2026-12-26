@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { findCurrentSubscription } from "@/lib/current-subscription";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
-import { endOfFinalDay } from "@/lib/subscription-rules";
+import { endOfFinalDay, FREE_FOR_LIFE_MESSAGE, isFreeForLife } from "@/lib/subscription-rules";
 
 export async function POST(req: NextRequest) {
   try {
@@ -34,6 +34,10 @@ export async function POST(req: NextRequest) {
 
         if (!subscription) {
           return { error: "No subscription found", status: 404 as const };
+        }
+
+        if (isFreeForLife(subscription)) {
+          return { error: FREE_FOR_LIFE_MESSAGE, status: 409 as const };
         }
 
         const periodEnd = new Date(subscription.currentPeriodEnd);

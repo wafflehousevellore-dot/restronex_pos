@@ -45,6 +45,15 @@ export function accessEndsAt(sub: Pick<Period, "currentPeriodEnd" | "gracePeriod
     : endOfFinalDay(new Date(sub.currentPeriodEnd), timeZone);
 }
 
+/** A plan given free for life is stored with an end date in 2099; no sold period can reach 2090. */
+const FREE_FOR_LIFE_FROM = Date.UTC(2090, 0, 1);
+
+export const FREE_FOR_LIFE_MESSAGE = "This restaurant's plan is free for life. There is nothing to pay, renew or cancel.";
+
+export function isFreeForLife(sub: Pick<Period, "status" | "currentPeriodEnd"> | null | undefined): boolean {
+  return sub?.status === "ACTIVE" && new Date(sub.currentPeriodEnd).getTime() >= FREE_FOR_LIFE_FROM;
+}
+
 /** Calendar days from today until the plan's final day at the restaurant; negative once it has passed. */
 export function daysUntilEnd(periodEnd: Date | string, timeZone?: string | null, now = new Date()): number {
   const day = (d: Date) => Date.parse(`${getTimeZoneDateString(d, timeZone)}T00:00:00Z`);

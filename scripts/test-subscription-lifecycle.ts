@@ -12,7 +12,7 @@ import path from "node:path";
 import Module from "node:module";
 import pg from "pg";
 import { NextRequest } from "next/server";
-import { accessEndsAt, daysUntilEnd, dueCheckpoint, endOfFinalDay, lifecycleState, retentionEndsAt } from "../src/lib/subscription-rules";
+import { accessEndsAt, daysUntilEnd, dueCheckpoint, endOfFinalDay, isFreeForLife, lifecycleState, retentionEndsAt } from "../src/lib/subscription-rules";
 import { buildReminder } from "../src/lib/subscription-emails";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -63,6 +63,16 @@ function rules() {
   const at = (iso: string) => ({ timeZone: ist, now: new Date(iso) });
   const sub = { status: "ACTIVE", currentPeriodEnd: end };
   return [
+    check("free for life: only an active plan ending 2090 or later, with no reminder due", () => {
+      const life = { status: "ACTIVE", currentPeriodEnd: "2099-12-31T12:00:00Z" };
+      assert.equal(isFreeForLife(life), true);
+      assert.equal(isFreeForLife({ ...life, status: "PENDING" }), false);
+      assert.equal(isFreeForLife(sub), false);
+      assert.equal(isFreeForLife({ status: "ACTIVE", currentPeriodEnd: new Date(Date.now() + 366 * 10 * DAY) }), false);
+      assert.equal(isFreeForLife(null), false);
+      assert.equal(lifecycleState(life, { timeZone: ist }), "ACTIVE");
+      assert.equal(dueCheckpoint(daysUntilEnd(life.currentPeriodEnd, ist)), null);
+    }),
     check("bought until 31 January: open that evening, locked on 1 February, India time", () => {
       assert.equal(endOfFinalDay(end, ist).toISOString(), "2026-01-31T18:29:59.999Z");
       assert.equal(lifecycleState(sub, at("2026-01-31T18:00:00Z")), "PAST_DUE");

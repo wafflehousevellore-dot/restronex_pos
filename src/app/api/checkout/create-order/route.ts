@@ -10,6 +10,8 @@ import {
   isRazorpayTestMockEnabled,
 } from "@/lib/razorpay";
 import { ensureSeedPlans } from "@/lib/seed";
+import { findCurrentSubscription } from "@/lib/current-subscription";
+import { FREE_FOR_LIFE_MESSAGE, isFreeForLife } from "@/lib/subscription-rules";
 import { withRlsTransaction } from "@/lib/rls-context";
 
 export async function POST(req: NextRequest) {
@@ -96,15 +98,20 @@ export async function POST(req: NextRequest) {
   }
 
   if (tenantId) {
-    const ownerMem = await withRlsTransaction(
+    const { ownerMem, freeForLife } = await withRlsTransaction(
       { userId, tenantId, accessMode: "tenant_member" },
-      (tx) =>
-        tx.membership.findFirst({
+      async (tx) => {
+        const ownerMem = await tx.membership.findFirst({
           where: { userId, tenantId, status: "ACTIVE", role: "OWNER" },
-        })
+        });
+        return { ownerMem, freeForLife: !!ownerMem && isFreeForLife(await findCurrentSubscription(tx, tenantId)) };
+      }
     );
     if (!ownerMem) {
       return NextResponse.json({ error: "Forbidden: tenant ownership required" }, { status: 403 });
+    }
+    if (freeForLife) {
+      return NextResponse.json({ error: FREE_FOR_LIFE_MESSAGE }, { status: 409 });
     }
   }
 

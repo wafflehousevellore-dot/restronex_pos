@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { findCurrentSubscription } from "@/lib/current-subscription";
+import { FREE_FOR_LIFE_MESSAGE, isFreeForLife } from "@/lib/subscription-rules";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 import { calcCheckoutTotals } from "@/lib/checkout";
 import { createMockOrder, getRazorpayKeyId, getRazorpayKeySecret, isRazorpayConfigured, isRazorpayTestMockEnabled } from "@/lib/razorpay";
@@ -37,6 +38,10 @@ export async function POST(req: NextRequest) {
 
       if (!currentSub || !currentSub.plan) {
         return { error: "No active or existing subscription found to renew", status: 404 as const };
+      }
+
+      if (isFreeForLife(currentSub)) {
+        return { error: FREE_FOR_LIFE_MESSAGE, status: 409 as const };
       }
 
       const outletsCount = await tx.outlet.count({ where: { tenantId } });
