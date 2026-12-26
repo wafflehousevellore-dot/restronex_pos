@@ -188,6 +188,23 @@ function findUserByClerkId(clerkUserId: string) {
   );
 }
 
+/**
+ * The platform owner's Clerk email check, remembered per Clerk user for a few minutes. Without it
+ * every page and API request of that login waited for a Clerk Backend API call. Only a verified
+ * answer is kept. The platform admin portal does not use this: it asks Clerk every time
+ * (verifyPlatformAdminClerkIdentity), and the database flags are read on every request.
+ */
+const OWNER_EMAIL_CHECK_MS = 5 * 60 * 1000;
+const ownerEmailChecks = new Map<string, { email: string; until: number }>();
+
+function recentOwnerEmail(clerkUserId: string): string | null {
+  const hit = ownerEmailChecks.get(clerkUserId);
+  if (!hit) return null;
+  if (hit.until > Date.now()) return hit.email;
+  ownerEmailChecks.delete(clerkUserId);
+  return null;
+}
+
 async function getSessionUncached(): Promise<{
   user: SessionUser | null;
   userId: string | null;
@@ -216,7 +233,9 @@ async function getSessionUncached(): Promise<{
       // a user, and for the platform-owner email-verification check, so skip it for a linked,
       // non-admin user. The session itself is still verified by auth() above.
       knownUser = await findUserByClerkId(clerkUserId).catch(() => null);
-      if (!knownUser || knownUser.isPlatformAdmin) clerkUser = await currentUser();
+      if (!knownUser || (knownUser.isPlatformAdmin && !recentOwnerEmail(clerkUserId))) {
+        clerkUser = await currentUser();
+      }
     } else {
       const h = await headers();
       const authHeader = h.get("authorization") || h.get("Authorization") || "";
@@ -241,7 +260,7 @@ async function getSessionUncached(): Promise<{
                 // Same fast path as the cookie session: skip the Clerk Backend API call for a
                 // linked, non-admin user (the JWT signature was just verified locally).
                 knownUser = await findUserByClerkId(clerkUserId).catch(() => null);
-                if (!knownUser || knownUser.isPlatformAdmin) {
+                if (!knownUser || (knownUser.isPlatformAdmin && !recentOwnerEmail(clerkUserId))) {
                   const client = await clerkClient();
                   clerkUser = await client.users.getUser(clerkUserId);
                 }
@@ -597,12 +616,18 @@ async function getSessionUncached(): Promise<{
       const primaryEmailObj =
         clerkUser?.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
         clerkUser?.emailAddresses?.[0];
+      const checkedEmail =
+        primaryEmailObj?.verification?.status === "verified"
+          ? primaryEmailObj.emailAddress.toLowerCase()
+          : null;
+      if (dbUser.isPlatformAdmin && checkedEmail) {
+        ownerEmailChecks.set(clerkUserId, { email: checkedEmail, until: Date.now() + OWNER_EMAIL_CHECK_MS });
+      }
       const verifiedPlatformOwner =
         dbUser.isPlatformAdmin &&
         dbUser.role === "PLATFORM_OWNER" &&
         dbUser.email.toLowerCase() === "wafflehousevellore@gmail.com" &&
-        primaryEmailObj?.verification?.status === "verified" &&
-        primaryEmailObj?.emailAddress?.toLowerCase() === "wafflehousevellore@gmail.com";
+        (clerkUser ? checkedEmail : recentOwnerEmail(clerkUserId)) === "wafflehousevellore@gmail.com";
 
       return {
         user: {

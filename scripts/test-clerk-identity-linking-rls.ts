@@ -49,15 +49,19 @@ const clerkFixtures: Record<string, ClerkFixture> = {
   clk_newcomer: { primary: 0, emails: [unverified("future@owner.test")] },
   clk_invitee: { primary: 0, emails: [verified("invitee2@alpha.test")] },
   clk_legacy_owner: { primary: 0, emails: [verified("legacy@alpha.test")] },
+  clk_platform: { primary: 0, emails: [verified("wafflehousevellore@gmail.com")] },
+  clk_platform_unverified: { primary: 0, emails: [unverified("wafflehousevellore@gmail.com")] },
 };
 
 const state = {
   clerkUserId: null as string | null,
   headers: {} as Record<string, string>,
   cookies: {} as Record<string, string>,
+  clerkCalls: 0,
 };
 
 function clerkUser(id: string) {
+  state.clerkCalls++;
   const f = clerkFixtures[id];
   if (!f) throw new Error(`no Clerk fixture for ${id}`);
   return {
@@ -312,6 +316,39 @@ async function main() {
         new NextRequest("http://localhost/staff/auth-callback", { headers: { cookie: `restronex_session=${token}` } })
       );
       assert.match(res.headers.get("location") || "", /error=no_membership$/, "treated as a platform admin");
+    });
+    await check("the platform owner's email is asked from Clerk once, not on every request", async () => {
+      await db.query(
+        `INSERT INTO "User" (id, "clerkId", email, name, role, "isPlatformAdmin", "updatedAt") VALUES ('u_plat', 'clk_platform', 'wafflehousevellore@gmail.com', 'Owner', 'PLATFORM_OWNER', true, NOW())`
+      );
+      const realNow = Date.now;
+      try {
+        state.clerkUserId = "clk_platform";
+        state.clerkCalls = 0;
+        for (let i = 0; i < 3; i++) assert.equal((await getSession()).user?.isPlatformAdmin, true);
+        assert.equal(state.clerkCalls, 1);
+
+        // The phone app signs in with a bearer token and shares the same answer.
+        state.clerkUserId = null;
+        state.headers = { authorization: "Bearer tok:clk_platform" };
+        assert.equal((await getSession()).user?.isPlatformAdmin, true);
+        assert.equal(state.clerkCalls, 1);
+        state.headers = {};
+        state.clerkUserId = "clk_platform";
+
+        // Losing the role in the database counts at once, whatever was remembered.
+        await db.query(`UPDATE "User" SET "isPlatformAdmin" = false WHERE id = 'u_plat'`);
+        assert.equal((await getSession()).user?.isPlatformAdmin, false);
+        await db.query(`UPDATE "User" SET "isPlatformAdmin" = true WHERE id = 'u_plat'`);
+
+        // Clerk is asked again after five minutes, and an email that is no longer verified loses the rights.
+        clerkFixtures.clk_platform = clerkFixtures.clk_platform_unverified;
+        Date.now = () => realNow() + 5 * 60 * 1000 + 1000;
+        for (let i = 0; i < 2; i++) assert.equal((await getSession()).user?.isPlatformAdmin, false);
+        assert.equal(state.clerkCalls, 3, "an unverified answer must not be remembered");
+      } finally {
+        Date.now = realNow;
+      }
     });
     await check("a verified email is still sent to its invitation", async () => {
       const res = await callback("clk_invitee");
