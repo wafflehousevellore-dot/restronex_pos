@@ -30,18 +30,22 @@ Rs 0. The free database plan allows two active projects, so the test site's data
 | 8 | About a week later: pause the Ireland database, resume the test site | Claude, after your yes |
 
 ### Step 4 in detail
-Never send these values in chat.
+Never send the password or the secret key in chat.
 
-1. In the new Supabase project, open the SQL Editor and run this with a long password of your own (letters and numbers only):
-   `alter role restronex_app_login with password 'YOUR-PASSWORD';`
-2. In Vercel, open Project `restronex`, Settings, Environment Variables, and replace these four for **Production only**:
+**A. Set the password.** Open https://supabase.com/dashboard/project/mkzxuvfgwdkvzvgefnyt/sql/new and run this line with your own long password (at least 24 letters and numbers, no symbols):
 
-| Name | Where to find it in the new Supabase project |
+```sql
+alter role restronex_app_login with password 'YOUR-PASSWORD';
+```
+
+**B. Replace four values in Vercel.** Open https://vercel.com/wafflehousevellore-4547/restronex/settings/environment-variables and edit these for **Production only**. Do not press Redeploy afterwards.
+
+| Name | New value |
 |---|---|
-| `DATABASE_URL` | Connect, Transaction pooler (port 6543). Change the user to `restronex_app_login.<project id>`, use the password from step 1, and end it with `?pgbouncer=true` |
-| `NEXT_PUBLIC_SUPABASE_URL` | Project Settings, API: Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings, API Keys: anon / public |
-| `SUPABASE_SERVICE_ROLE_KEY` | Project Settings, API Keys: service_role (secret) |
+| `DATABASE_URL` | `postgresql://restronex_app_login.mkzxuvfgwdkvzvgefnyt:YOUR-PASSWORD@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?pgbouncer=true` |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://mkzxuvfgwdkvzvgefnyt.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `sb_publishable_3pbQHqUEi1-37TdxgT35Kw_ZAYEeEwR` (public key, safe to show) |
+| `SUPABASE_SERVICE_ROLE_KEY` | The secret key from https://supabase.com/dashboard/project/mkzxuvfgwdkvzvgefnyt/settings/api-keys |
 
 The live site keeps using Ireland until a new version is built and switched on. After pasting, nobody should release any other version until the move is finished.
 
@@ -57,4 +61,5 @@ Switch back to the version live today, `dpl_4bQjPpV62WgEbH81muS6RdgaN4W5`. It ke
 ## Already tested
 - A fresh copy of live was restored on this Mac and matched live exactly.
 - The script refuses to write to the live database, the test database, or any project that is not empty.
-- Not tested yet: loading into a real new Supabase project. Step 3 does that, away from the live site.
+- Loaded into the real Mumbai project (`mkzxuvfgwdkvzvgefnyt`) on 26 December: all rows and access rules match live. New Supabase projects give public visitors table rights that live does not; these were removed. Two coupon tables are now stricter than on live, which the app does not depend on.
+- Live updates work on the new project.
