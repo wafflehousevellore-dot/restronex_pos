@@ -1,5 +1,6 @@
 "use client";
 
+import { QR_MAX_PER_DISH } from "@/lib/qr-order-limits";
 import React, { useEffect, useState, use } from "react";
 import { calcTaxBreakdown, formatINR, formatTaxRateLabel, resolveTenantTaxRates } from "@/lib/money";
 import {
@@ -189,7 +190,7 @@ export default function GuestQRTableOrderPage({
       );
       if (idx >= 0) {
         const copy = [...prev];
-        copy[idx].quantity += 1;
+        copy[idx].quantity = Math.min(QR_MAX_PER_DISH, copy[idx].quantity + 1);
         return copy;
       }
       return [
@@ -292,7 +293,7 @@ export default function GuestQRTableOrderPage({
 
   function incrementCartLine(lineId: string) {
     setCart((prev) =>
-      prev.map((l) => (l.lineId === lineId ? { ...l, quantity: l.quantity + 1 } : l))
+      prev.map((l) => (l.lineId === lineId ? { ...l, quantity: Math.min(QR_MAX_PER_DISH, l.quantity + 1) } : l))
     );
   }
 
@@ -915,6 +916,7 @@ export default function GuestQRTableOrderPage({
                   </label>
                   <input
                     value={customerName}
+                  maxLength={80}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="e.g. Rahul"
                     className="w-full bg-surface-secondary border border-border rounded-xl px-3 py-2 text-xs font-semibold text-foreground focus:outline-none focus:border-primary"
@@ -926,6 +928,7 @@ export default function GuestQRTableOrderPage({
                   </label>
                   <input
                     value={customerPhone}
+                  maxLength={20}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="+91 98765 43210"
                     className="w-full bg-surface-secondary border border-border rounded-xl px-3 py-2 text-xs font-semibold text-foreground focus:outline-none focus:border-primary"
@@ -939,6 +942,7 @@ export default function GuestQRTableOrderPage({
                 </label>
                 <input
                   value={notes}
+                  maxLength={500}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Less spicy, extra napkins, serve beverage first…"
                   className="w-full bg-surface-secondary border border-border rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary"
@@ -1341,6 +1345,7 @@ export default function GuestQRTableOrderPage({
                 </label>
                 <textarea
                   value={itemNotes}
+                  maxLength={200}
                   onChange={(e) => setItemNotes(e.target.value)}
                   placeholder="e.g. Less spicy, extra crunchy, no cutlery, allergic to nuts..."
                   rows={2}
@@ -1364,7 +1369,7 @@ export default function GuestQRTableOrderPage({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setCustomizingQty((q) => q + 1)}
+                  onClick={() => setCustomizingQty((q) => Math.min(QR_MAX_PER_DISH, q + 1))}
                   className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs shrink-0"
                 >
                   <Plus className="w-3 h-3" />

@@ -1,3 +1,4 @@
+import { csvCell } from "@/lib/csv";
 import { getTimeZoneDateString } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
@@ -10,23 +11,6 @@ import { computeEnterpriseReport, DateRangePreset } from "@/lib/enterprise-repor
 import { effectiveTaxRate } from "@/lib/tax-rate";
 
 export const dynamic = "force-dynamic";
-
-/**
- * Sanitizes a field against CSV formula injection (CSV injection / DDE attacks).
- * If a cell starts with =, +, -, @, tab, or carriage return, prefix it with a single quote.
- */
-function sanitizeCsvCell(value: any): string {
-  if (value === null || value === undefined) return '""';
-  let str = String(value);
-
-  // Check for formula injection indicators
-  if (/^[=+\-@\t\r]/.test(str)) {
-    str = `'${str}`;
-  }
-
-  // Escape inner double quotes
-  return `"${str.replace(/"/g, '""')}"`;
-}
 
 function buildCsvResponse(filename: string, headers: string[], rows: (string | number)[][], metadata: {
   reportTitle: string;
@@ -46,8 +30,8 @@ function buildCsvResponse(filename: string, headers: string[], rows: (string | n
     ``,
   ];
 
-  const headerLine = headers.map(sanitizeCsvCell).join(",");
-  const rowLines = rows.map((r) => r.map(sanitizeCsvCell).join(","));
+  const headerLine = headers.map(csvCell).join(",");
+  const rowLines = rows.map((r) => r.map(csvCell).join(","));
 
   const csvContent = [...metaLines, headerLine, ...rowLines].join("\n");
 

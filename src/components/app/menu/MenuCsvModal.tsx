@@ -1,5 +1,6 @@
 "use client";
 
+import { fromCsvCell, toCsv } from "@/lib/csv";
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState } from "react";
 import { MenuItemData } from "./ProductFormModal";
@@ -52,17 +53,17 @@ export function MenuCsvModal({
     ];
 
     const rows = items.map((it) => [
-      `"${it.name.replace(/"/g, '""')}"`,
-      `"${(it.category?.name || "General").replace(/"/g, '""')}"`,
+      it.name,
+      (it.category?.name || "General"),
       (it.pricePaise / 100).toFixed(2),
       it.isVeg ? "VEG" : "NON_VEG",
-      `"${(it.sku || "").replace(/"/g, '""')}"`,
+      (it.sku || ""),
       it.isSoldOut ? "OUT_OF_STOCK" : "IN_STOCK",
       it.isActive ? "ACTIVE" : "INACTIVE",
-      `"${(it.description || "").replace(/"/g, '""')}"`,
+      (it.description || ""),
     ]);
 
-    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csvContent = toCsv(headers, rows);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -114,7 +115,7 @@ export function MenuCsvModal({
     const defaultCatId = categories[0]?.id || "";
 
     for (let i = 1; i < lines.length; i++) {
-      const parts = lines[i].split(",").map((p) => p.trim().replace(/^"|"$/g, ""));
+      const parts = lines[i].split(",").map((p) => fromCsvCell(p.trim().replace(/^"|"$/g, "")));
       const pName = parts[nameIdx];
       const pPrice = parseFloat(parts[priceIdx]);
       const pCatName = catIdx !== -1 ? parts[catIdx] : "";

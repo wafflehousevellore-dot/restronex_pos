@@ -1,7 +1,8 @@
 const { Client } = require("pg");
 const bcrypt = require("bcryptjs");
 
-const connectionString = "postgresql://postgres.lyazkknncizzhqzamqmd:Restronex%402026@aws-0-eu-west-1.pooler.supabase.com:5432/postgres";
+const connectionString = process.env.DIRECT_URL;
+if (!connectionString) throw new Error("Set DIRECT_URL to the database this script should change");
 
 async function seed() {
   console.log("Connecting to Supabase PostgreSQL to seed initial plans and demo records...");

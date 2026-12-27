@@ -1,3 +1,4 @@
+import { toCsv } from "@/lib/csv";
 import { getTimeZoneDateString } from "@/lib/timezone";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction } from "@/lib/rls-context";
@@ -251,23 +252,23 @@ export async function GET(req: NextRequest) {
       ];
 
       const csvRows = enriched.map((c) => [
-        `"${c.id}"`,
-        `"${c.name.replace(/"/g, '""')}"`,
-        `"${c.phone}"`,
-        `"${(c.email || "").replace(/"/g, '""')}"`,
-        `"${c.segment}"`,
-        `"${c.tier.name}"`,
+        c.id,
+        c.name,
+        c.phone,
+        (c.email || ""),
+        c.segment,
+        c.tier.name,
         c.visitCount,
         (c.totalSpentPaise / 100).toFixed(2),
         c.loyaltyPoints,
         c.whatsappOptIn ? "YES" : "NO",
         c.marketingOptIn ? "YES" : "NO",
-        `"${c.birthday || ""}"`,
-        `"${c.tags.join("; ")}"`,
-        `"${new Date(c.createdAt).toISOString()}"`,
+        c.birthday || "",
+        c.tags.join("; "),
+        new Date(c.createdAt).toISOString(),
       ]);
 
-      const csvString = [csvHeaders.join(","), ...csvRows.map((r) => r.join(","))].join("\n");
+      const csvString = toCsv(csvHeaders, csvRows);
       return new NextResponse(csvString, {
         status: 200,
         headers: {

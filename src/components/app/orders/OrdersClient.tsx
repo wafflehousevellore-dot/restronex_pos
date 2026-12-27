@@ -1,5 +1,6 @@
 "use client";
 
+import { toCsv } from "@/lib/csv";
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
@@ -515,26 +516,26 @@ export function OrdersClient({
     const rows = filteredOrders.map((o) => {
       const totalItems = o.items?.reduce((s, it) => s + it.quantity, 0) || 0;
       return [
-        `"${o.orderNumber}"`,
-        `"${o.channel || o.type}"`,
-        `"${o.serviceMode || o.type}"`,
-        `"${o.customerName || "Walk-in"}"`,
-        `"${o.customerPhone || ""}"`,
-        `"${o.table?.number || ""}"`,
-        `"${o.outlet?.name || ""}"`,
-        `"${new Date(o.createdAt).toLocaleString("en-IN")}"`,
+        o.orderNumber,
+        o.channel || o.type,
+        o.serviceMode || o.type,
+        o.customerName || "Walk-in",
+        o.customerPhone || "",
+        o.table?.number || "",
+        o.outlet?.name || "",
+        new Date(o.createdAt).toLocaleString("en-IN"),
         totalItems,
         (o.subtotalPaise / 100).toFixed(2),
         (o.taxPaise / 100).toFixed(2),
         (o.discountPaise / 100).toFixed(2),
         (o.totalPaise / 100).toFixed(2),
-        `"${o.isPaid ? "PAID" : "UNPAID"}"`,
-        `"${o.payments?.[0]?.method || "CASH"}"`,
-        `"${o.status}"`,
-      ].join(",");
+        o.isPaid ? "PAID" : "UNPAID",
+        o.payments?.[0]?.method || "CASH",
+        o.status,
+      ];
     });
 
-    const csvContent = [headers.join(","), ...rows].join("\n");
+    const csvContent = toCsv(headers, rows);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

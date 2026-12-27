@@ -1176,6 +1176,19 @@ async function main() {
         );
         assert.equal(earnForeignOrder.status, 404, "Foreign orderId rejected on EARN");
 
+        // Staff who only bill cannot change points by hand: a sale does it, against the bill
+        setClerk("clk_cash_a1", "org_a");
+        for (const body of [
+          { action: "EARN", customerId: "cust_a1", eligibleAmountPaise: 100000000 },
+          { action: "REDEEM", customerId: "cust_a1", pointsToRedeem: 50 },
+        ]) {
+          const refused = await loyaltyRoute.POST(
+            new NextRequest("http://localhost/api/customers/loyalty", { method: "POST", body: JSON.stringify(body) })
+          );
+          assert.equal(refused.status, 403, `Cashier cannot ${body.action} points by hand`);
+        }
+        setClerk("clk_owner_a", "org_a");
+
         const earn1 = await loyaltyRoute.POST(
           new NextRequest("http://localhost/api/customers/loyalty", {
             method: "POST",

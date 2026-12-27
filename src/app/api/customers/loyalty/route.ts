@@ -99,13 +99,12 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { action } = body;
-    const isAdminAction = ["UPDATE_CONFIG", "ADJUST", "REVERSE"].includes(String(action));
+    // Points are worth money. A sale earns and redeems them inside /api/orders, against the bill itself;
+    // changing them by hand is for managers only.
     const { user, membership } = await requireStaffContext({
       requireSubscription: true,
       tenantId: typeof body?.tenantId === "string" ? body.tenantId : undefined,
-      ...(isAdminAction
-        ? { roles: ["OWNER", "MANAGER", "HEAD_OFFICE"] }
-        : { permission: "pos.view" }),
+      roles: ["OWNER", "MANAGER", "HEAD_OFFICE"],
     });
     const tenantId = membership.tenantId;
     const rlsContext = {

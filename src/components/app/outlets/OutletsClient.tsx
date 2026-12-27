@@ -1,5 +1,6 @@
 "use client";
 
+import { toCsv } from "@/lib/csv";
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
@@ -211,8 +212,8 @@ export function OutletsClient() {
   const handleExportCsv = () => {
     const headers = ["Branch Name", "City", "Status", "Revenue (INR)", "Orders", "AOV (INR)", "Tables", "Staff"];
     const rows = outlets.map((o) => [
-      `"${o.name}"`,
-      `"${o.city || "Bengaluru"}"`,
+      o.name,
+      o.city || "Bengaluru",
       o.status,
       ((o.revenuePaise || 0) / 100).toFixed(2),
       o.orderCount || 0,
@@ -221,7 +222,7 @@ export function OutletsClient() {
       o.staffCount || 0,
     ]);
 
-    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csvContent = toCsv(headers, rows);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

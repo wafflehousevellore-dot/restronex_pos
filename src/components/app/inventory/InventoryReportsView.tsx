@@ -1,5 +1,6 @@
 "use client";
 
+import { toCsv } from "@/lib/csv";
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useMemo } from "react";
 import { formatINR } from "@/lib/money";
@@ -66,16 +67,16 @@ export function InventoryReportsView({ movements, items }: InventoryReportsViewP
       const it = itemMap.get(m.inventoryItemId);
       return [
         new Date(m.createdAt).toLocaleString(),
-        `"${it?.name || "Item"}"`,
+        it?.name || "Item",
         m.type,
         m.quantity,
         it?.unit || "",
-        `"${(m.reference || "").replace(/"/g, '""')}"`,
-        `"${m.outlet?.name || "Main"}"`,
+        (m.reference || ""),
+        m.outlet?.name || "Main",
       ];
     });
 
-    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csvContent = toCsv(headers, rows);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

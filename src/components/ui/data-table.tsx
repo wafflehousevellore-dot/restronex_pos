@@ -1,5 +1,6 @@
 "use client";
 
+import { toCsv } from "@/lib/csv";
 import * as React from "react";
 import {
   ChevronLeft,
@@ -176,13 +177,11 @@ export function DataTable<T extends Record<string, any>>({
     const headers = columns.map((c) => (typeof c.header === "string" ? c.header : c.key));
     const rows = sortedData.map((item) =>
       columns.map((c) => {
-        const val = c.accessor ? c.accessor(item) : item[c.key];
-        if (val === null || val === undefined) return '""';
-        return `"${String(val).replace(/"/g, '""')}"`;
-      }).join(",")
+        return c.accessor ? c.accessor(item) : item[c.key];
+      })
     );
 
-    const csvContent = [headers.join(","), ...rows].join("\n");
+    const csvContent = toCsv(headers, rows);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

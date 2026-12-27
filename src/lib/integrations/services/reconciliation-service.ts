@@ -1,3 +1,4 @@
+import { toCsv } from "@/lib/csv";
 import type { Prisma } from "@/generated/prisma/client";
 import { withOptionalRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { AggregatorProvider } from "../core/integration-types";
@@ -126,7 +127,7 @@ export class AggregatorReconciliationService {
       o.provider,
       o.providerOrderId,
       o.orderNumber,
-      `"${o.outletName.replace(/"/g, '""')}"`,
+      o.outletName,
       o.orderStatus,
       o.itemCount,
       o.grossAmount.toFixed(2),
@@ -137,6 +138,6 @@ export class AggregatorReconciliationService {
       o.createdAt,
     ]);
 
-    return [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    return toCsv(headers, rows);
   }
 }

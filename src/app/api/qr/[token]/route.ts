@@ -12,6 +12,10 @@ import { withRlsTransaction } from "@/lib/rls-context";
 import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { isPhonePeEnvConfigured, normalizeValidUpiVpa } from "@/lib/upi";
 import { stripInternalScopeIds } from "@/lib/public-payload";
+import { QR_MAX_BODY_BYTES, qrOrderSchema } from "@/lib/qr-order-limits";
+
+/** Free text from a guest, cut to a sensible length; anything that is not text is ignored. */
+const guestText = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
 export async function GET(
   _req: NextRequest,
@@ -238,25 +242,22 @@ export async function POST(
       return NextResponse.json(err.body, { status: err.status, headers: err.headers });
     }
   }
-  let body: any;
+  let body: unknown;
   try {
-    body = await req.json();
+    const rawBody = await req.text();
+    if (rawBody.length > QR_MAX_BODY_BYTES) {
+      return NextResponse.json({ error: "This order is too large. Please ask the staff." }, { status: 413 });
+    }
+    body = JSON.parse(rawBody);
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  const {
-    items,
-    customerName,
-    customerPhone,
-    notes,
-    whatsappConsent,
-    idempotencyKey,
-  } = body || {};
-
   if (!token) return NextResponse.json({ error: "Missing token" }, { status: 400 });
-  if (!Array.isArray(items) || items.length === 0) {
-    return NextResponse.json({ error: "Cart is empty" }, { status: 400 });
+  const parsedOrder = qrOrderSchema.safeParse(body);
+  if (!parsedOrder.success) {
+    return NextResponse.json({ error: parsedOrder.error.issues[0].message }, { status: 400 });
   }
+  const { items, customerName, customerPhone, notes, whatsappConsent, idempotencyKey } = parsedOrder.data;
 
   let tenantId = "";
   let outletId = "";
@@ -686,8 +687,8 @@ export async function PATCH(
   }
 
   const now = new Date();
-  const phone = customerPhone?.trim() || order.customerPhone || null;
-  const name = customerName?.trim() || order.customerName || "Table Guest";
+  const phone = guestText(customerPhone, 20) || order.customerPhone || null;
+  const name = guestText(customerName, 80) || order.customerName || "Table Guest";
 
   const updatedOrder = await withRlsTransaction(qrRlsCtx, async (tx) => {
     const claimed = await tx.order.updateMany({

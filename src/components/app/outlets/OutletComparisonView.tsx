@@ -1,5 +1,6 @@
 "use client";
 
+import { toCsv } from "@/lib/csv";
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useMemo } from "react";
 import { formatINR } from "@/lib/money";
@@ -50,8 +51,8 @@ export function OutletComparisonView({
       const sharePct = totalRevenuePaise > 0 ? ((o.revenuePaise || 0) / totalRevenuePaise * 100).toFixed(1) : "0.0";
       return [
         idx + 1,
-        `"${o.name}"`,
-        `"${o.city || "Bengaluru"}"`,
+        o.name,
+        o.city || "Bengaluru",
         o.status,
         ((o.revenuePaise || 0) / 100).toFixed(2),
         `${sharePct}%`,
@@ -62,7 +63,7 @@ export function OutletComparisonView({
       ];
     });
 
-    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csvContent = toCsv(headers, rows);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

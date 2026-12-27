@@ -2,11 +2,12 @@ const { Client } = require("pg");
 const fs = require("fs");
 const path = require("path");
 
-const connectionString = "postgresql://postgres.lyazkknncizzhqzamqmd:Restronex%402026@aws-0-eu-west-1.pooler.supabase.com:5432/postgres";
+const connectionString = process.env.DIRECT_URL;
+if (!connectionString) throw new Error("Set DIRECT_URL to the database this script should change");
 const sqlPath = path.join(__dirname, "../supabase/migrations/20261101000000_init_supabase_schema.sql");
 
 async function applyMigration() {
-  console.log("Connecting to Supabase PostgreSQL at aws-0-eu-west-1.pooler.supabase.com:5432...");
+  console.log("Connecting to PostgreSQL...");
   const client = new Client({ connectionString, ssl: { rejectUnauthorized: false } });
   
   try {

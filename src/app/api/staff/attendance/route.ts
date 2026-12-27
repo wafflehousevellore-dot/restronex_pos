@@ -1,3 +1,4 @@
+import { toCsv } from "@/lib/csv";
 import { NextRequest, NextResponse } from "next/server";
 import {
   requireStaffContext,
@@ -88,14 +89,14 @@ export async function GET(req: NextRequest) {
     if (isExport) {
       // Generate CSV
       const timeZone = normalizeTimeZone(membership.tenant.timeZone);
-      const headers = "ID,Date,Employee Name,Employee Code,Role,Outlet,Check In,Check Out,Status,Method,Hours Worked\n";
+      const headers = ["ID", "Date", "Employee Name", "Employee Code", "Role", "Outlet", "Check In", "Check Out", "Status", "Method", "Hours Worked"];
       const rows = records.map((r) => {
         const checkIn = r.checkInTime ? new Date(r.checkInTime).toLocaleTimeString("en-US", { timeZone }) : "";
         const checkOut = r.checkOutTime ? new Date(r.checkOutTime).toLocaleTimeString("en-US", { timeZone }) : "";
-        return `"${r.id}","${r.date}","${r.employeeName}","${r.employeeCode || ""}","${r.role}","${r.outletName || ""}","${checkIn}","${checkOut}","${r.status}","${r.checkInMethod}","${r.hoursWorked || 0}"`;
-      }).join("\n");
+        return [r.id, r.date, r.employeeName, r.employeeCode || "", r.role, r.outletName || "", checkIn, checkOut, r.status, r.checkInMethod, r.hoursWorked || 0];
+      });
 
-      return new Response(headers + rows, {
+      return new Response(toCsv(headers, rows), {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
           "Content-Disposition": `attachment; filename="attendance-${dateParam || "all"}.csv"`,

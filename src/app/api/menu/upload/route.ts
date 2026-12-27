@@ -27,6 +27,9 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
  */
 export async function POST(req: NextRequest) {
   try {
+    if (!(req.headers.get("content-type") || "").startsWith("multipart/form-data")) {
+      return NextResponse.json({ error: "Send the picture as a file upload." }, { status: 400 });
+    }
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
     const menuItemId = formData.get("menuItemId") as string | null;
