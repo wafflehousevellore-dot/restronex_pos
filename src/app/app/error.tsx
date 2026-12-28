@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { AlertCircle, RefreshCw, Home } from "lucide-react";
 import Link from "next/link";
+import { usePageLoadRecovery } from "@/lib/use-page-load-recovery";
 
 export default function AppErrorBoundary({
   error,
@@ -11,6 +12,8 @@ export default function AppErrorBoundary({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const loadProblem = usePageLoadRecovery(error);
+
   useEffect(() => {
     console.error("[RestroNex App Error]", error);
   }, [error]);
@@ -21,16 +24,16 @@ export default function AppErrorBoundary({
         <div className="h-14 w-14 rounded-2xl bg-warning/10 text-warning grid place-items-center mx-auto text-2xl font-bold shrink-0">
           <AlertCircle className="h-7 w-7 text-warning" />
         </div>
-        <h2 className="text-xl font-extrabold text-foreground">Something Went Wrong</h2>
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          {error?.message || "An unexpected error occurred while loading this section."}
+        <h2 className="text-xl font-extrabold text-foreground">{loadProblem?.title ?? "Something Went Wrong"}</h2>
+        <p className="text-sm text-muted-foreground leading-relaxed break-words" role={loadProblem ? "status" : undefined}>
+          {loadProblem?.text || error?.message || "An unexpected error occurred while loading this section."}
         </p>
         <div className="pt-2 flex items-center justify-center gap-3">
           <button
-            onClick={() => reset()}
+            onClick={() => (loadProblem ? loadProblem.reload() : reset())}
             className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground px-5 py-2.5 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
           >
-            <RefreshCw className="h-3.5 w-3.5" /> Try Again
+            <RefreshCw className="h-3.5 w-3.5" /> {loadProblem ? "Reload" : "Try Again"}
           </button>
           <Link
             href="/app/dashboard"

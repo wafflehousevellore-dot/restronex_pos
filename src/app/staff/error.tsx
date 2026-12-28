@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { usePageLoadRecovery } from "@/lib/use-page-load-recovery";
 import { AlertTriangle, RotateCcw, Home, LogIn } from "lucide-react";
 import { AuthMessage } from "@/components/auth/AuthScreen";
 import { authPrimaryButton, authSecondaryButton } from "@/components/auth/auth-styles";
@@ -13,6 +14,8 @@ export default function StaffError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const loadProblem = usePageLoadRecovery(error);
+
   useEffect(() => {
     console.error("[Staff Error Boundary]", error);
   }, [error]);
@@ -20,11 +23,11 @@ export default function StaffError({
   return (
     <AuthMessage
       icon={<AlertTriangle />}
-      title="Station Connection Notice"
+      title={loadProblem?.title ?? "Station Connection Notice"}
       reference={error?.digest}
       actions={
         <>
-          <button type="button" onClick={() => reset()} className={authPrimaryButton}>
+          <button type="button" onClick={() => (loadProblem ? loadProblem.reload() : reset())} className={authPrimaryButton}>
             <RotateCcw className="h-4 w-4" />
             Reload Station
           </button>
@@ -39,7 +42,7 @@ export default function StaffError({
         </>
       }
     >
-      An unexpected error occurred while loading this staff workspace view.
+      {loadProblem?.text ?? "An unexpected error occurred while loading this staff workspace view."}
     </AuthMessage>
   );
 }

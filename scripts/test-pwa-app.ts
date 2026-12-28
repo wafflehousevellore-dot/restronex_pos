@@ -2,6 +2,7 @@
  * Installable app: manifest, icons, service worker rules, theme defaults and phone-screen helpers.
  *   npx tsx scripts/test-pwa-app.ts
  */
+import { FIRST_LOAD_RECOVERY_SCRIPT, isPageLoadError, nextReloadLog } from "../src/lib/page-load-error";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +25,7 @@ async function test(name: string, fn: () => void | Promise<void>) {
 }
 
 /** Loads the real sw.js with fake browser objects and returns what its handlers do. */
-function loadWorker(build = "100") {
+function loadWorker(build = "100", fetchFile: () => Promise<unknown> = async () => ({ status: 200, clone: () => "copy" })) {
   const handlers: Record<string, (e: any) => void> = {};
   const stores = new Map<string, Map<string, unknown>>();
   const calls = { skipWaiting: 0 };
@@ -54,7 +55,8 @@ function loadWorker(build = "100") {
       keys: async () => [...stores.keys()],
       delete: async (k: string) => stores.delete(k),
     },
-    fetch: async () => ({ status: 200, clone: () => "copy" }),
+    fetch: fetchFile,
+    setTimeout: (done: () => void) => setTimeout(done, 0),
     URL,
     Request: class { constructor(public url: string) {} },
     Response: class { constructor(public body: string, public init: unknown) {} },
@@ -130,6 +132,65 @@ async function main() {
     assert.equal(request("/a.png", { origin: "https://img.other.test" }), false);
     assert.equal(request("/_next/static/chunks/a.js"), true);
     assert.equal(request("/icon-192.png"), true);
+  });
+
+  await test("a file that fails to download is asked for again, but not for ever", async () => {
+    for (const [failures, saved] of [[0, true], [2, true], [3, true], [99, false]] as const) {
+      let asked = 0;
+      const w = loadWorker("100", async () => {
+        if (asked++ < failures) throw new TypeError("Failed to fetch");
+        return { status: 200, clone: () => "copy" };
+      });
+      w.request("/_next/static/chunks/a.js");
+      await new Promise((r) => setTimeout(r, 40));
+      assert.equal([...w.stores.values()].some((s) => s.has("/_next/static/chunks/a.js")), saved, `${failures} failures`);
+      assert.equal(asked, Math.min(failures + 1, 4));
+    }
+  });
+
+  await test("only a failed download counts as an internet problem, and reloads are limited", () => {
+    assert.ok(isPageLoadError(new Error("Loading chunk 6732 failed. (error: https://x.test/_next/static/chunks/a.js)")));
+    assert.ok(isPageLoadError(new Error("Loading CSS chunk 12 failed.")));
+    assert.ok(isPageLoadError(Object.assign(new Error("x"), { name: "ChunkLoadError" })));
+    for (const e of [new Error("Cannot read properties of undefined"), new Error("Failed to fetch"), null, undefined]) assert.ok(!isPageLoadError(e));
+    let log: string | null = null;
+    for (let i = 0; i < 3; i++) assert.ok((log = nextReloadLog(log, 1000 + i)));
+    assert.equal(nextReloadLog(log, 2000), null);
+    assert.ok(nextReloadLog(log, 200_000), "allowed again later");
+    assert.ok(nextReloadLog("broken", 1));
+  });
+
+  await test("while a page first opens, only our own failed files start a reload, at most three times", async () => {
+    const run = async (target: object, opts: { afterLoad?: boolean; siteUp?: boolean; saved?: string | null } = {}) => {
+      const on: Record<string, (e?: unknown) => void> = {};
+      const el = () => ({ setAttribute() {}, appendChild() {}, textContent: "" });
+      let reloads = 0;
+      let shown = 0;
+      let saved = opts.saved ?? null;
+      vm.runInNewContext(FIRST_LOAD_RECOVERY_SCRIPT, {
+        window: { addEventListener: (t: string, h: any) => (on[t] = h) },
+        document: { createElement: el, documentElement: { appendChild: () => shown++ } },
+        location: { origin: "https://x.test", reload: () => reloads++ },
+        sessionStorage: { getItem: () => saved, setItem: (_: string, v: string) => (saved = v) },
+        fetch: async () => { if (opts.siteUp === false) throw new TypeError("down"); return { ok: true }; },
+        setTimeout: (f: () => void, ms: number) => (ms === 1000 ? setTimeout(f, 0) : 0),
+      });
+      if (opts.afterLoad) on.load();
+      on.error({ target });
+      on.error({ target });
+      await new Promise((r) => setTimeout(r, 15));
+      return { reloads, shown, saved };
+    };
+    const ours = { tagName: "SCRIPT", src: "https://x.test/_next/static/chunks/a.js" };
+    const first = await run(ours);
+    assert.deepEqual([first.reloads, first.shown], [1, 1]);
+    assert.deepEqual([(await run(ours, { afterLoad: true })).shown, (await run(ours, { siteUp: false })).reloads], [0, 0]);
+    for (const other of [{ tagName: "SCRIPT", src: "https://pay.test/a.js" }, { tagName: "IMG", src: "https://x.test/_next/static/a.png" }, {}]) assert.equal((await run(other)).shown, 0);
+    let saved: string | null = null;
+    let total = 0;
+    for (let i = 0; i < 5; i++) { const r = await run(ours, { saved }); saved = r.saved; total += r.reloads; }
+    assert.equal(total, 3);
+    assert.equal(nextReloadLog(saved, Date.now()), null, "both limits agree");
   });
 
   await test("a page visit is never written to the cache", async () => {

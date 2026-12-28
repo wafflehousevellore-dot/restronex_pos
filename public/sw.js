@@ -22,8 +22,23 @@ const STATIC_ASSETS = [
   "/apple-touch-icon.png",
   "/favicon.ico",
   "/logo.png",
+  "/icon.png",
   "/manifest.webmanifest",
 ];
+
+// A restaurant's connection can drop for a moment. Asking again is cheaper than a page that fails to open.
+const RETRY_DELAYS_MS = [500, 1500, 3000];
+async function fetchWithRetry(request) {
+  for (const delay of RETRY_DELAYS_MS) {
+    try {
+      return await fetch(request);
+    } catch (err) {
+      if (request.signal && request.signal.aborted) throw err;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return fetch(request);
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -104,7 +119,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.match(request, { cacheName: STATIC_CACHE_NAME }).then((cachedResponse) => {
         if (cachedResponse) return cachedResponse;
-        return fetch(request).then((networkResponse) => {
+        return fetchWithRetry(request).then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const clone = networkResponse.clone();
             caches.open(STATIC_CACHE_NAME).then((cache) => cache.put(request, clone));
