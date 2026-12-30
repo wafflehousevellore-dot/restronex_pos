@@ -2,6 +2,7 @@
 
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useEffect, useCallback } from "react";
+import { apiFetch } from "@/lib/api";
 import { StaffMetricsCards } from "./StaffMetricsCards";
 import { StaffTabsNav, StaffTabMode } from "./StaffTabsNav";
 import { StaffDirectoryTable, StaffMemberData, PendingInvitationData } from "./StaffDirectoryTable";
@@ -58,7 +59,7 @@ export function StaffClient() {
   // Load Main Staff & Outlets
   const loadStaffData = useCallback(async () => {
     try {
-      const res = await fetch("/api/staff");
+      const res = await apiFetch("/api/staff");
       if (res.ok) {
         const j = await res.json();
         setMembers(j.memberships || []);
@@ -77,7 +78,7 @@ export function StaffClient() {
   // Load Shifts
   const loadShifts = useCallback(async () => {
     try {
-      const res = await fetch("/api/staff/shifts");
+      const res = await apiFetch("/api/staff/shifts");
       if (res.ok) {
         const j = await res.json();
         setShifts(j.shifts || []);
@@ -91,7 +92,7 @@ export function StaffClient() {
   // Load Attendance
   const loadAttendance = useCallback(async () => {
     try {
-      const res = await fetch("/api/staff/attendance");
+      const res = await apiFetch("/api/staff/attendance");
       if (res.ok) {
         const j = await res.json();
         setAttendanceRecords(j.records || []);
@@ -104,7 +105,7 @@ export function StaffClient() {
   // Load Roles
   const loadRoles = useCallback(async () => {
     try {
-      const res = await fetch("/api/staff/roles");
+      const res = await apiFetch("/api/staff/roles");
       if (res.ok) {
         const j = await res.json();
         setSystemRoles(j.systemRoles || []);
@@ -118,7 +119,7 @@ export function StaffClient() {
   // Load Activity Logs
   const loadActivityLogs = useCallback(async () => {
     try {
-      const res = await fetch("/api/staff/activity");
+      const res = await apiFetch("/api/staff/activity");
       if (res.ok) {
         const j = await res.json();
         setActivityLogs(j.logs || []);
@@ -153,7 +154,7 @@ export function StaffClient() {
     if (!confirm(`Are you sure you want to ${actionLabel} ${name}'s access?`)) return;
 
     try {
-      const res = await fetch("/api/staff", {
+      const res = await apiFetch("/api/staff", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ membershipId, status: newStatus }),
@@ -177,7 +178,7 @@ export function StaffClient() {
     if (!confirm(`Are you sure you want to permanently remove ${name} from this restaurant?`)) return;
 
     try {
-      const res = await fetch(`/api/staff?membershipId=${membershipId}`, {
+      const res = await apiFetch(`/api/staff?membershipId=${membershipId}`, {
         method: "DELETE",
       });
 
@@ -198,7 +199,7 @@ export function StaffClient() {
   async function handleResendInvite(id: string, email: string) {
     setResendingId(id);
     try {
-      const res = await fetch("/api/staff/invitations?action=resend", {
+      const res = await apiFetch("/api/staff/invitations?action=resend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
@@ -225,7 +226,7 @@ export function StaffClient() {
     if (!confirm(`Revoke pending invitation for ${email}?`)) return;
 
     try {
-      const res = await fetch(`/api/staff/invitations?id=${id}`, {
+      const res = await apiFetch(`/api/staff/invitations?id=${id}`, {
         method: "DELETE",
       });
 
@@ -244,7 +245,7 @@ export function StaffClient() {
 
   async function handleCopyInviteLink(id: string): Promise<string | null> {
     try {
-      const res = await fetch("/api/staff/invitations?action=copy_link", {
+      const res = await apiFetch("/api/staff/invitations?action=copy_link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),

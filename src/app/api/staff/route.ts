@@ -9,6 +9,8 @@ import { assertMayGrantAccess } from "@/lib/staff-grants";
 import crypto from "crypto";
 import { clerkClient } from "@clerk/nextjs/server";
 
+export const dynamic = "force-dynamic";
+
 function httpError(status: number, message: string): Error & { status: number } {
   const err = new Error(message) as Error & { status: number };
   err.status = status;
@@ -71,13 +73,16 @@ export async function GET(req: NextRequest) {
       return { memberships, outlets, pendingInvitations };
     });
 
-    return NextResponse.json({
-      memberships,
-      outlets,
-      pendingInvitations,
-      currentRole: currentMembership.role,
-      currentUserId: userId,
-    });
+    return NextResponse.json(
+      {
+        memberships,
+        outlets,
+        pendingInvitations,
+        currentRole: currentMembership.role,
+        currentUserId: userId,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err) {
     return authErrorResponse(err);
   }

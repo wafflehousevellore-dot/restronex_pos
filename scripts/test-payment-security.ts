@@ -797,6 +797,8 @@ async function main() {
     verifyOrderPaymentViaRazorpayApi,
   } = await import("../src/lib/razorpay");
   const { getPhonePeConfig, verifyPhonePeWebhook } = await import("../src/lib/phonepe");
+  const { resolveTenantGateway } = await import("../src/lib/tenant-gateway");
+  const { encryptSecret } = await import("../src/lib/encryption");
   const { calcCheckoutTotals, resolveCouponDiscount } = await import("../src/lib/checkout");
   const { POST: paymentsVerifyPOST } = await import("../src/app/api/payments/verify/route");
   const { POST: razorpayWebhookPOST } = await import("../src/app/api/webhooks/razorpay/route");
@@ -864,6 +866,7 @@ async function main() {
     store.subscriptions.length = 0;
     store.webhookEvents.clear();
     store.paymentRefunds.length = 0;
+    store.gatewayConfigs.clear();
     store.tables.set("table_a1", { id: "table_a1", number: "T1", area: "Main", tenantId: "tenant_a", outletId: "outlet_a", qrToken: "tok_table_a1_secret", qrOrderingEnabled: true, status: "AVAILABLE", currentOrderId: null, orderTotalPaise: 0 });
   }
 
@@ -873,12 +876,16 @@ async function main() {
   assert.equal(verifyWebhookSignature(dummyBody, signRazorpayWebhook(dummyBody, "Restronex@2026")), false, "Hardcoded fallback secret must fail");
   assert.equal(verifyWebhookSignature(dummyBody, signRazorpayWebhook(dummyBody)), true, "Configured webhook secret must verify");
 
-  // 1b. PhonePe fallback to PGTESTPAYUAT86 removed when unconfigured
+  // 1b. PhonePe & Razorpay cross-tenant env fallbacks removed when tenant is unconfigured
+  await assert.rejects(() => getPhonePeConfig("tenant_a"), /not configured/i, "PhonePe must fail for unconfigured tenant even if env vars exist");
+  const unconfiguredGw = await resolveTenantGateway("tenant_a");
+  assert.equal(unconfiguredGw.mode, "OFFLINE_ONLY", "Unconfigured tenant must never fall back to platform Razorpay keys");
+  assert.equal(unconfiguredGw.keyId, null, "Unconfigured tenant must not receive platform Razorpay keyId");
   const savedMid = process.env.PHONEPE_MERCHANT_ID;
   const savedSalt = process.env.PHONEPE_SALT_KEY;
   delete process.env.PHONEPE_MERCHANT_ID;
   delete process.env.PHONEPE_SALT_KEY;
-  await assert.rejects(() => getPhonePeConfig("tenant_a"), /not configured/i, "PhonePe must fail when unconfigured instead of using PGTESTPAYUAT86");
+  await assert.rejects(() => getPhonePeConfig("tenant_a"), /not configured/i, "PhonePe must fail when unconfigured");
   process.env.PHONEPE_MERCHANT_ID = savedMid;
   process.env.PHONEPE_SALT_KEY = savedSalt;
 
@@ -899,6 +906,19 @@ async function main() {
 
   // --- TEST 2: /api/payments/verify (Unauthenticated, mock_verified, Ownership, Amount, Currency, Valid, Replay) ---
   resetState();
+  store.gatewayConfigs.set("tenant_a", {
+    tenantId: "tenant_a",
+    provider: "RAZORPAY",
+    isEnabled: true,
+    keyId: process.env.RAZORPAY_KEY_ID!,
+    keySecretEncrypted: encryptSecret(process.env.RAZORPAY_KEY_SECRET!),
+    webhookSecretEncrypted: null,
+    merchantName: "Tenant A",
+    autoCapture: true,
+    cashEnabled: true,
+    cardTerminalEnabled: true,
+    upiManualEnabled: true,
+  });
   seedOrder({ id: "ord_t1", tenantId: "tenant_a", outletId: "outlet_a", totalPaise: 50000 });
   store.paymentAttempts.push({ id: "att_1", orderId: "ord_t1", tenantId: "tenant_a", outletId: "outlet_a", razorpayOrderId: "order_rzp_1", amountPaise: 50000, gatewayType: "DIRECT_RAZORPAY" });
 
@@ -1013,6 +1033,19 @@ async function main() {
 
   // --- TEST 4: /api/webhooks/phonepe ---
   resetState();
+  store.gatewayConfigs.set("tenant_a", {
+    tenantId: "tenant_a",
+    provider: "PHONEPE",
+    isEnabled: true,
+    keyId: process.env.PHONEPE_MERCHANT_ID!,
+    keySecretEncrypted: encryptSecret(process.env.PHONEPE_SALT_KEY!),
+    webhookSecretEncrypted: encryptSecret(process.env.PHONEPE_SALT_INDEX || "1"),
+    merchantName: "Tenant A",
+    autoCapture: true,
+    cashEnabled: true,
+    cardTerminalEnabled: true,
+    upiManualEnabled: true,
+  });
   seedOrder({ id: "ord_pp", tenantId: "tenant_a", outletId: "outlet_a", totalPaise: 42000 });
   store.paymentAttempts.push({ id: "att_pp", orderId: "ord_pp", tenantId: "tenant_a", outletId: "outlet_a", razorpayOrderId: "MT_PP_1", amountPaise: 42000, gatewayType: "PHONEPE" });
 
@@ -1265,6 +1298,19 @@ async function main() {
 
   // 7c. Concurrent PhonePe webhook callbacks create exactly one Payment record
   resetState();
+  store.gatewayConfigs.set("tenant_a", {
+    tenantId: "tenant_a",
+    provider: "PHONEPE",
+    isEnabled: true,
+    keyId: process.env.PHONEPE_MERCHANT_ID!,
+    keySecretEncrypted: encryptSecret(process.env.PHONEPE_SALT_KEY!),
+    webhookSecretEncrypted: encryptSecret(process.env.PHONEPE_SALT_INDEX || "1"),
+    merchantName: "Tenant A",
+    autoCapture: true,
+    cashEnabled: true,
+    cardTerminalEnabled: true,
+    upiManualEnabled: true,
+  });
   seedOrder({ id: "ord_pp_race", tenantId: "tenant_a", outletId: "outlet_a", totalPaise: 42000 });
   store.paymentAttempts.push({ id: "att_pp_race", orderId: "ord_pp_race", tenantId: "tenant_a", outletId: "outlet_a", razorpayOrderId: "MT_PP_RACE", amountPaise: 42000, gatewayType: "PHONEPE" });
   const ppRaceB64 = Buffer.from(JSON.stringify({ success: true, code: "PAYMENT_SUCCESS", data: { merchantId: "PGTESTPAYUAT99", merchantTransactionId: "MT_PP_RACE", transactionId: "T_PP_RACE", amount: 42000, state: "COMPLETED" } })).toString("base64");

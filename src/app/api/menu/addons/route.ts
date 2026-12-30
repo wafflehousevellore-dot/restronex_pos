@@ -43,6 +43,7 @@ export async function GET(req: NextRequest) {
         where: { tenantId, isActive: true },
         include: {
           options: {
+            where: { isActive: true },
             orderBy: { sortOrder: "asc" },
           },
         },
@@ -78,10 +79,13 @@ export async function GET(req: NextRequest) {
       return { groups, assignedGroupIds, productLinks };
     });
 
-    return NextResponse.json({
-      ok: true,
-      ...data,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        ...data,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err: any) {
     if (typeof err?.status === "number") return authErrorResponse(err);
     return NextResponse.json({ error: err?.message || "Failed to fetch addons" }, { status: 500 });

@@ -72,7 +72,9 @@ export function ProductAddonManager({
   >([
     { name: "", price: "0", isDefault: false, isActive: true },
   ]);
+  const [removedOptionIds, setRemovedOptionIds] = useState<string[]>([]);
   const [savingGroup, setSavingGroup] = useState(false);
+  const [deletingGroup, setDeletingGroup] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Load all tenant add-on groups
@@ -108,6 +110,7 @@ export function ProductAddonManager({
       { name: "", price: "0", isDefault: false, isActive: true },
       { name: "", price: "0", isDefault: false, isActive: true },
     ]);
+    setRemovedOptionIds([]);
     setErrorMsg(null);
     setIsCreateModalOpen(true);
   }
@@ -129,6 +132,7 @@ export function ProductAddonManager({
         isActive: opt.isActive !== false,
       }))
     );
+    setRemovedOptionIds([]);
     setErrorMsg(null);
     setIsCreateModalOpen(true);
   }
@@ -139,6 +143,10 @@ export function ProductAddonManager({
 
   function removeOptionRow(idx: number) {
     if (options.length <= 1) return;
+    const target = options[idx];
+    if (target?.id) {
+      setRemovedOptionIds((prev) => (prev.includes(target.id!) ? prev : [...prev, target.id!]));
+    }
     setOptions(options.filter((_, i) => i !== idx));
   }
 
@@ -170,13 +178,16 @@ export function ProductAddonManager({
             isRequired,
             minSelections: Number(minSelections) || 0,
             maxSelections: maxSelections ? Number(maxSelections) : null,
-            options: validOptions.map((opt) => ({
-              id: opt.id,
-              name: opt.name.trim(),
-              pricePaise: Math.round((parseFloat(opt.price || "0") || 0) * 100),
-              isDefault: opt.isDefault,
-              isActive: opt.isActive,
-            })),
+            options: [
+              ...validOptions.map((opt) => ({
+                id: opt.id,
+                name: opt.name.trim(),
+                pricePaise: Math.round((parseFloat(opt.price || "0") || 0) * 100),
+                isDefault: opt.isDefault,
+                isActive: opt.isActive,
+              })),
+              ...removedOptionIds.map((id) => ({ id, delete: true })),
+            ],
           }),
         });
         const data = await res.json();
@@ -217,6 +228,27 @@ export function ProductAddonManager({
       setErrorMsg(err.message || "Failed to save add-on group");
     } finally {
       setSavingGroup(false);
+    }
+  }
+
+  async function handleDeleteGroup() {
+    if (!editingGroup) return;
+    if (!confirm(`Delete add-on group '${editingGroup.name}'?`)) return;
+    setDeletingGroup(true);
+    setErrorMsg(null);
+    try {
+      const qs = new URLSearchParams({ id: editingGroup.id });
+      if (tenantId) qs.set("tenantId", tenantId);
+      const res = await apiFetch(`/api/menu/addons?${qs.toString()}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to delete add-on group");
+      onChangeAssignedGroupIds(assignedGroupIds.filter((id) => id !== editingGroup.id));
+      await loadGroups();
+      setIsCreateModalOpen(false);
+    } catch (err: any) {
+      setErrorMsg(err.message || "Failed to delete add-on group");
+    } finally {
+      setDeletingGroup(false);
     }
   }
 
@@ -542,6 +574,17 @@ export function ProductAddonManager({
 
             {/* Modal Actions */}
             <div className="flex gap-2 pt-3 border-t border-border">
+              {editingGroup && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={savingGroup || deletingGroup}
+                  onClick={handleDeleteGroup}
+                  className="rounded-full border-destructive/30 text-destructive hover:bg-destructive/12 text-xs font-bold cursor-pointer"
+                >
+                  {deletingGroup ? "Deleting..." : "Delete Group"}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -552,7 +595,7 @@ export function ProductAddonManager({
               </Button>
               <Button
                 type="button"
-                disabled={savingGroup}
+                disabled={savingGroup || deletingGroup}
                 onClick={handleSaveGroup}
                 className="flex-1 rounded-full bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs cursor-pointer"
               >

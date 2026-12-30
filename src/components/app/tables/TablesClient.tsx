@@ -307,7 +307,7 @@ export function TablesClient() {
         showToast("error", j.error || "Failed to delete table");
       } else {
         showToast("success", "Table removed successfully");
-        loadData();
+        loadData(true);
       }
     } catch {
       showToast("error", "Error deleting table");

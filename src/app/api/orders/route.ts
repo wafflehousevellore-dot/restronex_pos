@@ -213,11 +213,16 @@ export async function GET(req: NextRequest) {
     });
 
     if (result.single) {
-      return NextResponse.json(result.single);
+      return NextResponse.json(result.single, {
+        headers: { "Cache-Control": "private, no-store" },
+      });
     }
 
     return NextResponse.json(result.orders, {
-      headers: result.summary ? { "X-Order-Summary": JSON.stringify(result.summary) } : undefined,
+      headers: {
+        "Cache-Control": "private, no-store",
+        ...(result.summary ? { "X-Order-Summary": JSON.stringify(result.summary) } : {}),
+      },
     });
   } catch (err) {
     return authErrorResponse(err);

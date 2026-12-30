@@ -46,8 +46,15 @@ export async function resolveTenantGateway(
 
   const merchantName = config?.merchantName || tenant?.name || "Restaurant";
 
-  // Case 1: Direct Merchant Account configured by the restaurant owner
-  if (config && config.isEnabled && config.keyId && config.keySecretEncrypted) {
+  // Case 1: Direct Razorpay Merchant Account configured by the restaurant owner
+  if (
+    config &&
+    config.isEnabled &&
+    config.provider !== "PHONEPE" &&
+    config.provider !== "DIRECT_UPI" &&
+    config.keyId &&
+    config.keySecretEncrypted
+  ) {
     const decryptedSecret = decryptSecret(config.keySecretEncrypted);
     if (decryptedSecret) {
       const client = new Razorpay({
@@ -69,8 +76,8 @@ export async function resolveTenantGateway(
     }
   }
 
-  // Case 2: Razorpay Route linked account (if configured)
-  if (config?.routeAccountId && isRazorpayConfigured()) {
+  // Case 2: Razorpay Route linked account (if explicitly configured and enabled)
+  if (config?.isEnabled !== false && config?.routeAccountId && isRazorpayConfigured()) {
     const platformKeyId = getRazorpayKeyId();
     const platformKeySecret = getRazorpayKeySecret();
     const client = new Razorpay({
@@ -91,29 +98,7 @@ export async function resolveTenantGateway(
     };
   }
 
-  // Case 3: Active Razorpay Gateway configured in environment (Default automated verification)
-  if (isRazorpayConfigured()) {
-    const platformKeyId = getRazorpayKeyId();
-    const platformKeySecret = getRazorpayKeySecret();
-    const client = new Razorpay({
-      key_id: platformKeyId,
-      key_secret: platformKeySecret,
-    });
-
-    return {
-      mode: "DIRECT",
-      keyId: platformKeyId,
-      keySecret: platformKeySecret,
-      merchantName,
-      autoCapture: config?.autoCapture ?? true,
-      cashEnabled: config ? config.cashEnabled : true,
-      cardTerminalEnabled: config ? config.cardTerminalEnabled : true,
-      upiManualEnabled: config ? config.upiManualEnabled : true,
-      client,
-    };
-  }
-
-  // Case 4: Offline-only (Cash, External Card Terminal recorded by staff, Manual UPI)
+  // Case 3: Offline-only — unconfigured restaurants must never fall back to platform Razorpay keys
   return {
     mode: "OFFLINE_ONLY",
     keyId: null,

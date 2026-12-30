@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useThemeColors } from "@/theme/ThemeProvider";
-import { Pressable, Text, View } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import { useAppSession } from "@/context/AppSessionContext";
@@ -99,6 +99,16 @@ export default function SuppliersAndPurchasesScreen() {
     onError: (err: any) => showToast(err?.message || "PO receive failed", "error"),
   });
 
+  const deleteSupplierMutation = useMutation({
+    mutationFn: (supplierId: string) =>
+      api.delete(`${API_ENDPOINTS.suppliers}?supplierId=${encodeURIComponent(supplierId)}`),
+    onSuccess: () => {
+      showToast("Supplier deleted");
+      void qc.invalidateQueries({ queryKey: ["suppliers"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Failed to delete supplier", "error"),
+  });
+
   const suppliers: SupplierItem[] = Array.isArray(suppliersQuery.data)
     ? suppliersQuery.data
     : suppliersQuery.data?.suppliers ?? [];
@@ -153,13 +163,33 @@ export default function SuppliersAndPurchasesScreen() {
         ) : (
           <View style={{ gap: spacing.sm }}>
             {suppliers.map((s) => (
-              <Card key={s.id} style={{ gap: 4 }}>
-                <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 15 }}>
-                  {s.name}
-                </Text>
-                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                  {s.phone || "No phone"} {s.email ? `· ${s.email}` : ""}
-                </Text>
+              <Card key={s.id} style={{ gap: 8 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: colors.textPrimary, fontWeight: "700", fontSize: 15 }}>
+                      {s.name}
+                    </Text>
+                    <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+                      {s.phone || "No phone"} {s.email ? `· ${s.email}` : ""}
+                    </Text>
+                  </View>
+                  {canManage ? (
+                    <Button
+                      title="Delete"
+                      variant="danger"
+                      onPress={() =>
+                        Alert.alert("Delete Supplier", `Delete supplier "${s.name}"?`, [
+                          { text: "Cancel", style: "cancel" },
+                          {
+                            text: "Delete",
+                            style: "destructive",
+                            onPress: () => deleteSupplierMutation.mutate(s.id),
+                          },
+                        ])
+                      }
+                    />
+                  ) : null}
+                </View>
               </Card>
             ))}
           </View>

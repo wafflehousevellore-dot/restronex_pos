@@ -3,6 +3,8 @@ import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { authErrorResponse, requireStaffContext } from "@/lib/server-auth";
 import { buildPaginationHeaders, parsePaginationParams } from "@/lib/pagination";
 
+export const dynamic = "force-dynamic";
+
 function httpError(status: number, message: string): Error & { status: number } {
   return Object.assign(new Error(message), { status });
 }
@@ -51,7 +53,12 @@ export async function GET(req: NextRequest) {
       return { list: rows, total: count };
     });
 
-    return NextResponse.json(list, { headers: buildPaginationHeaders({ page, limit, total }) });
+    return NextResponse.json(list, {
+      headers: {
+        ...buildPaginationHeaders({ page, limit, total }),
+        "Cache-Control": "private, no-store",
+      },
+    });
   } catch (err) {
     return authErrorResponse(err);
   }
@@ -182,14 +189,31 @@ export async function DELETE(req: NextRequest) {
         where: { id: supplierId, tenantId },
         include: {
           purchaseOrders: {
-            where: { status: { in: ["DRAFT", "SUBMITTED"] } },
+            select: { id: true, status: true },
+          },
+          _count: {
+            select: { inventoryItems: true, supplierPrices: true },
           },
         },
       });
       if (!supplier) throw httpError(404, "Supplier not found");
 
-      if (supplier.purchaseOrders.length > 0) {
+      const hasPendingPo = supplier.purchaseOrders.some((po) =>
+        ["DRAFT", "SUBMITTED", "PARTIALLY_RECEIVED"].includes(po.status)
+      );
+      if (hasPendingPo) {
         throw httpError(400, "Cannot delete supplier with pending purchase orders.");
+      }
+
+      if (supplier.purchaseOrders.length > 0) {
+        throw httpError(409, "Cannot delete supplier because historical purchase orders depend on it.");
+      }
+
+      if (supplier._count.inventoryItems > 0) {
+        await tx.inventoryItem.updateMany({
+          where: { supplierId: supplier.id, tenantId },
+          data: { supplierId: null },
+        });
       }
 
       await tx.supplier.deleteMany({ where: { id: supplier.id, tenantId } });

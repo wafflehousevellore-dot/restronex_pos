@@ -5,6 +5,8 @@ import { appCache } from "@/lib/cache";
 import { GST_RATE_ERROR, resolveTenantTaxRates, splitGstPct } from "@/lib/money";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 
+export const dynamic = "force-dynamic";
+
 const TAX_SETTINGS_PROVIDER = "restaurant_tax_policy";
 
 export interface RestaurantTaxPolicy {
@@ -81,16 +83,19 @@ export async function GET(req: NextRequest) {
       policy.gstNumber = setting.gstNumber;
     }
 
-    return NextResponse.json({
-      ok: true,
-      policy,
-      taxConfigs,
-      // What bills really charge, including the default when no rate was ever saved
-      totalRateBps: resolveTenantTaxRates(taxConfigs).totalBps,
-      categories,
-      serviceChargePct: setting?.serviceChargePct || 0,
-      fssaiNumber: setting?.fssaiNumber || null,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        policy,
+        taxConfigs,
+        // What bills really charge, including the default when no rate was ever saved
+        totalRateBps: resolveTenantTaxRates(taxConfigs).totalBps,
+        categories,
+        serviceChargePct: setting?.serviceChargePct || 0,
+        fssaiNumber: setting?.fssaiNumber || null,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err) {
     return authErrorResponse(err);
   }

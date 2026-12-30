@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { formatINR } from "@/lib/money";
-import { calcCheckoutTotals, PlanPricingOverride, resolveCouponDiscount } from "@/lib/checkout";
+import { calcCheckoutTotals, PlanPricingOverride } from "@/lib/checkout";
 import { brand } from "@/lib/brand";
 import { Check, Loader2, CreditCard, Tag, X, ShieldCheck, Zap, Lock } from "lucide-react";
 import Link from "next/link";
@@ -43,7 +43,10 @@ export default function CheckoutClient({
   const [outlets, setOutlets] = useState(initialOutletCount);
   const [coupon, setCoupon] = useState("");
   const [couponInput, setCouponInput] = useState("");
+  const [couponDiscountPaise, setCouponDiscountPaise] = useState(0);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [couponStatus, setCouponStatus] = useState<string | null>(null);
+  const couponValidationSeqRef = useRef(0);
   const [totals, setTotals] = useState(initialTotals);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{type:"success"|"error"|"info"; text:string} | null>(null);
@@ -71,13 +74,11 @@ export default function CheckoutClient({
         setOutlets(boundedOutlets);
         return;
       }
-      const base = calcCheckoutTotals({ planSlug: plan, billingCycle: cycle, outletCount: boundedOutlets, planPricingOverride: override });
-      const cRes = coupon ? resolveCouponDiscount(coupon, base.subtotal) : { discountPaise: 0, label: "" };
       const t = calcCheckoutTotals({
         planSlug: plan,
         billingCycle: cycle,
         outletCount: boundedOutlets,
-        couponDiscountPaise: cRes.discountPaise,
+        couponDiscountPaise,
         planPricingOverride: override,
       });
       setTotals(t);
@@ -89,7 +90,36 @@ export default function CheckoutClient({
       }catch{}
       localStorage.setItem("restronex_checkout", payload);
     } catch(e:any){ setMsg({type:"error", text: e.message }); }
-  }, [plan, cycle, outlets, coupon, planPricingMap]);
+  }, [plan, cycle, outlets, coupon, couponDiscountPaise, planPricingMap]);
+
+  useEffect(() => {
+    if (!coupon) return;
+    const seq = ++couponValidationSeqRef.current;
+    const controller = new AbortController();
+    fetch("/api/checkout/validate-coupon", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      signal: controller.signal,
+      body: JSON.stringify({ code: coupon, planSlug: plan, billingCycle: cycle, outletCount: outlets }),
+    })
+      .then(async (res) => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
+      .then(({ ok, data }) => {
+        if (seq !== couponValidationSeqRef.current) return;
+        if (ok && data?.valid) {
+          setCouponDiscountPaise(Number(data.discountPaise) || 0);
+          setCouponStatus(`✓ Code applied: ${data.label || data.code || coupon}`);
+        } else {
+          setCoupon("");
+          setCouponDiscountPaise(0);
+          setCouponStatus(`✕ ${data?.error || "Promo code is not valid for the selected plan"}`);
+        }
+      })
+      .catch(() => {
+        // Ignore aborted requests when plan/cycle changes rapidly
+      });
+    return () => controller.abort();
+  }, [plan, cycle, outlets, coupon]);
 
   useEffect(() => {
     setActiveOrderId(null);
@@ -133,21 +163,52 @@ export default function CheckoutClient({
     };
   }, [isAuthenticated, activeOrderId, step, router]);
 
-  function applyCouponCode() {
-    const raw = couponInput.trim();
+  async function applyCouponCode() {
+    const raw = couponInput.trim().toUpperCase();
     if (!raw) return;
-    const res = resolveCouponDiscount(raw, totals.subtotal);
-    if (res.discountPaise > 0) {
-      setCoupon(raw);
-      setCouponStatus(`✓ Code applied: ${res.label}`);
-    } else {
-      setCouponStatus("✕ Invalid code or expired promotion");
+    const seq = ++couponValidationSeqRef.current;
+    setValidatingCoupon(true);
+    setCouponStatus(null);
+    try {
+      const res = await fetch("/api/checkout/validate-coupon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          code: raw,
+          planSlug: plan,
+          billingCycle: cycle,
+          outletCount: outlets,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (seq !== couponValidationSeqRef.current) return;
+      if (res.ok && data?.valid) {
+        const normalized = data.code || raw;
+        setCoupon(normalized);
+        setCouponInput(normalized);
+        setCouponDiscountPaise(Number(data.discountPaise) || 0);
+        setCouponStatus(`✓ Code applied: ${data.label || normalized}`);
+      } else {
+        setCoupon("");
+        setCouponDiscountPaise(0);
+        setCouponStatus(`✕ ${data?.error || "Invalid code or expired promotion"}`);
+      }
+    } catch {
+      if (seq !== couponValidationSeqRef.current) return;
+      setCouponStatus("✕ Unable to verify promo code right now. Please retry.");
+    } finally {
+      if (seq === couponValidationSeqRef.current) {
+        setValidatingCoupon(false);
+      }
     }
   }
 
   function removeCouponCode() {
+    couponValidationSeqRef.current += 1;
     setCoupon("");
     setCouponInput("");
+    setCouponDiscountPaise(0);
     setCouponStatus(null);
   }
 
@@ -484,10 +545,11 @@ export default function CheckoutClient({
                     <Button
                       type="button"
                       size="sm"
+                      disabled={validatingCoupon || !couponInput.trim()}
                       className="rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs h-9 px-4 cursor-pointer"
                       onClick={() => applyCouponCode()}
                     >
-                      Apply
+                      {validatingCoupon ? "Checking…" : "Apply"}
                     </Button>
                     {coupon ? (
                       <Button

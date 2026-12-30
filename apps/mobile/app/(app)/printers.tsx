@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useThemeColors } from "@/theme/ThemeProvider";
-import { Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import { useAppSession } from "@/context/AppSessionContext";
@@ -106,6 +106,16 @@ export default function PrintersAndHardwareScreen() {
     onError: (err: any) => showToast(err?.message || "Retry failed", "error"),
   });
 
+  const deletePrinterMutation = useMutation({
+    mutationFn: (printerId: string) =>
+      api.delete(`${API_ENDPOINTS.printers}?printerId=${encodeURIComponent(printerId)}`),
+    onSuccess: () => {
+      showToast("Printer removed");
+      void qc.invalidateQueries({ queryKey: ["printers"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Failed to remove printer", "error"),
+  });
+
   const printers = Array.isArray(printersQuery.data)
     ? printersQuery.data
     : printersQuery.data?.printers ?? [];
@@ -164,12 +174,31 @@ export default function PrintersAndHardwareScreen() {
                 </View>
                 <Badge label={p.status || "CONNECTED"} tone="success" />
               </View>
-              <Button
-                title="Run ESC/POS Test Print"
-                variant="secondary"
-                onPress={() => testPrintMutation.mutate(p)}
-                loading={testPrintMutation.isPending}
-              />
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Button
+                  title="Run ESC/POS Test Print"
+                  variant="secondary"
+                  onPress={() => testPrintMutation.mutate(p)}
+                  loading={testPrintMutation.isPending}
+                  style={{ flex: 1 }}
+                />
+                {canEdit ? (
+                  <Button
+                    title="Delete"
+                    variant="danger"
+                    onPress={() =>
+                      Alert.alert("Remove Printer", `Delete "${p.name}"?`, [
+                        { text: "Cancel", style: "cancel" },
+                        {
+                          text: "Delete",
+                          style: "destructive",
+                          onPress: () => deletePrinterMutation.mutate(p.id),
+                        },
+                      ])
+                    }
+                  />
+                ) : null}
+              </View>
             </Card>
           ))}
         </View>

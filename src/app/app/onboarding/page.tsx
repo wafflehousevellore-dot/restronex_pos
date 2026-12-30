@@ -76,8 +76,12 @@ export default function OnboardingPage() {
     { name: "Beverages", items: [{ name: "Fresh Lime Soda", price: 99, isVeg: true, description: "Sweet & salty refreshing cooler" }] },
   ]);
   const [step6Staff, setStep6Staff] = useState([
-    { name: "Shift Cashier", email: "cashier@restaurant.local", role: "CASHIER" },
+    { name: "", email: "", role: "CASHIER" },
   ]);
+  const [step6Invitations, setStep6Invitations] = useState<
+    Array<{ email: string; role: string; inviteUrl: string; emailSent: boolean }>
+  >([]);
+  const [copiedInviteEmail, setCopiedInviteEmail] = useState<string | null>(null);
   const [step7WhatsApp, setStep7WhatsApp] = useState({
     status: "NOT_CONFIGURED",
     displayPhone: "",
@@ -120,10 +124,14 @@ export default function OnboardingPage() {
           setSubscription(data.subscription);
 
           // Populate form states
+          const savedPhone =
+            data.tenant.phone === "+91 90000 00000" && (data.tenant.onboardingStep || 0) === 0
+              ? ""
+              : data.tenant.phone || "";
           setStep1({
             name: data.tenant.name || "",
             businessType: data.tenant.businessType || "Casual Dine",
-            phone: data.tenant.phone || "",
+            phone: savedPhone,
             email: data.tenant.email || data.user?.email || "",
           });
           setStep2({
@@ -197,6 +205,19 @@ export default function OnboardingPage() {
             }));
           }
 
+          if (Array.isArray(data.staff)) {
+            const nonOwnerStaff = data.staff.filter((m: any) => m.role !== "OWNER" && m.user?.email);
+            if (nonOwnerStaff.length > 0) {
+              setStep6Staff(
+                nonOwnerStaff.map((m: any) => ({
+                  name: m.user?.name || "",
+                  email: m.user.email,
+                  role: m.role || "CASHIER",
+                }))
+              );
+            }
+          }
+
           // Restore step progress
           const savedStep = (data.tenant.onboardingStep || 0) + 1;
           setCurrentStep(Math.min(Math.max(1, savedStep), 10));
@@ -241,6 +262,9 @@ export default function OnboardingPage() {
 
       if (json.printerId) {
         setStep8Printer((prev) => ({ ...prev, savedPrinterId: json.printerId }));
+      }
+      if (stepNum === 6 && Array.isArray(json.invitations)) {
+        setStep6Invitations(json.invitations);
       }
 
       setSuccessMsg(
@@ -380,23 +404,44 @@ export default function OnboardingPage() {
           </div>
           <div>
             <div className="text-xs uppercase tracking-wider font-bold text-muted-foreground">Subscription Status</div>
-            <div className="text-sm font-black text-foreground flex items-center gap-2">
+            <div className="text-sm font-black text-foreground flex items-center gap-2 flex-wrap">
               <span>{subscription?.plan?.name || "Starter"} Plan</span>
-              <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-success/12 text-success border border-success/30">
-                Verified Active
-              </span>
+              {subscription?.hasAccess ? (
+                <span
+                  className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                    subscription.isGracePeriod
+                      ? "bg-warning/12 text-warning border-warning/30"
+                      : "bg-success/12 text-success border-success/30"
+                  }`}
+                >
+                  {subscription.isGracePeriod ? "Grace Period" : "Verified Active"}
+                </span>
+              ) : (
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-destructive/12 text-destructive border border-destructive/30">
+                  {subscription?.status ? `Payment Required (${subscription.status})` : "No Active Plan"}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="text-xs text-muted-foreground flex items-center gap-2">
+        <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
           <span>Outlets limit: <b>{subscription?.plan?.maxOutlets || 1}</b></span>
           <span>•</span>
           <span>Staff limit: <b>{subscription?.plan?.maxUsers || 5}</b></span>
           <span>•</span>
-          <Link href="/app/subscription" className="text-primary font-semibold underline">
-            Manage Subscription
-          </Link>
+          {!subscription?.hasAccess ? (
+            <Link
+              href={`/checkout?plan=${subscription?.plan?.slug || "starter"}`}
+              className="text-destructive font-semibold underline"
+            >
+              Complete Payment
+            </Link>
+          ) : (
+            <Link href="/app/subscription" className="text-primary font-semibold underline">
+              Manage Subscription
+            </Link>
+          )}
         </div>
       </div>
 
@@ -446,6 +491,50 @@ export default function OnboardingPage() {
       {successMsg && (
         <div className="rounded-xl border border-success/30 bg-success/12 p-3 text-xs text-success font-semibold">
           {successMsg}
+        </div>
+      )}
+      {step6Invitations.length > 0 && (
+        <div className="rounded-xl border border-border bg-surface p-3.5 text-xs space-y-2 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-foreground">
+              Staff Invitations Generated ({step6Invitations.length})
+            </span>
+            <button
+              type="button"
+              onClick={() => setStep6Invitations([])}
+              className="text-[11px] text-muted-foreground hover:text-foreground underline cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+          <div className="space-y-1.5">
+            {step6Invitations.map((inv) => (
+              <div
+                key={inv.email}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-secondary border border-border px-2.5 py-2"
+              >
+                <div className="min-w-0">
+                  <span className="font-semibold text-foreground">{inv.email}</span>
+                  <span className="ml-2 text-[11px] text-muted-foreground">({inv.role})</span>
+                  <span className="ml-2 text-[11px] text-primary">
+                    {inv.emailSent ? "• Invite email sent" : "• Share invite link below"}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2.5 text-[11px] rounded-lg border-border cursor-pointer"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(inv.inviteUrl).catch(() => {});
+                    setCopiedInviteEmail(inv.email);
+                  }}
+                >
+                  {copiedInviteEmail === inv.email ? "Copied ✓" : "Copy Invite Link"}
+                </Button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -507,6 +596,11 @@ export default function OnboardingPage() {
                     placeholder="+91 98765 43210"
                     className="mt-1.5 bg-surface-secondary border-border text-sm"
                   />
+                  {(!step1.phone.trim() || step1.phone.trim() === "+91 90000 00000") && (
+                    <p className="text-[11px] text-warning mt-1">
+                      Enter your restaurant&apos;s real phone number for invoices and guest support.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -886,8 +980,11 @@ export default function OnboardingPage() {
           {/* STEP 6: Staff Setup */}
           {currentStep === 6 && (
             <div className="space-y-4 max-w-2xl">
-              <div className="text-xs text-muted-foreground">
-                Add your front-of-house team and assign their initial POS operating roles.
+              <div className="text-xs text-muted-foreground space-y-1">
+                <p>Add your front-of-house team and assign their initial POS operating roles (optional — you can skip or add more anytime in Staff Settings).</p>
+                <p className="text-[11px] text-primary">
+                  Each email added here receives an invite email and a copyable Staff Portal invite link to activate their account.
+                </p>
               </div>
 
               <div className="space-y-3">

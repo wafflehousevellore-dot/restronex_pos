@@ -94,6 +94,7 @@ export interface MenuItemDTO {
   description?: string | null;
   pricePaise: number;
   isVeg: boolean;
+  isActive?: boolean;
   isAvailable: boolean;
   isSoldOut?: boolean;
   imageUrl?: string | null;

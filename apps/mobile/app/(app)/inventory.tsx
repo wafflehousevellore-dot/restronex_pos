@@ -88,6 +88,7 @@ export default function InventoryScreen() {
       api.get<{ items?: InventoryItemDTO[]; movements?: StockMovementDTO[] } | InventoryItemDTO[]>(
         `${API_ENDPOINTS.inventory}?outletId=${activeOutletId || ""}`
       ),
+    enabled: Boolean(context?.activeTenantId),
   });
 
   const transfersQuery = useQuery({

@@ -3,6 +3,7 @@
 import React, { useState, useRef, DragEvent, ChangeEvent } from "react";
 import { UploadCloud, X, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
 import { validateImageFile, compressAndOptimizeImage } from "@/lib/image-utils";
+import { apiFetch } from "@/lib/api";
 
 interface MenuImageUploadProps {
   value?: string | null;
@@ -62,7 +63,7 @@ export function MenuImageUpload({
       setProgress(75);
 
       // 4. Upload to API
-      const res = await fetch("/api/menu/upload", {
+      const res = await apiFetch("/api/menu/upload", {
         method: "POST",
         body: formData,
       });
@@ -129,7 +130,7 @@ export function MenuImageUpload({
 
     if (currentUrl) {
       try {
-        await fetch("/api/menu/upload", {
+        const res = await apiFetch("/api/menu/upload", {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -137,6 +138,11 @@ export function MenuImageUpload({
             menuItemId,
           }),
         });
+        if (!res.ok) {
+          const j = await res.json().catch(() => ({}));
+          console.warn("Storage deletion failed:", j.error || res.status);
+          return;
+        }
       } catch (err) {
         console.warn("Storage deletion notification:", err);
       }

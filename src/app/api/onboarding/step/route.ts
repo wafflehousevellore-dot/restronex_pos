@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
+import { clerkClient } from "@clerk/nextjs/server";
 import { getSession, resolveTenantId, setActiveOrgId } from "@/lib/auth";
 import { appCache } from "@/lib/cache";
 import { GST_RATE_ERROR, splitGstPct } from "@/lib/money";
@@ -401,32 +403,81 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, step: 5, nextStep: 6 });
   }
 
-  // STEP 6: Staff Setup
+  // STEP 6: Staff Setup (creates membership + StaffInvitation + dispatches Clerk invite)
   if (step === 6) {
     const { staffList } = body;
-    await withRlsTransaction(rlsCtx, async (tx) => {
+    const host =
+      req.headers.get("x-forwarded-host") ||
+      req.headers.get("host") ||
+      req.nextUrl.host ||
+      "www.restronexpos.com";
+    const proto =
+      req.headers.get("x-forwarded-proto") ||
+      (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
+
+    const { tenantClerkOrgId, inviteRecords } = await withRlsTransaction(rlsCtx, async (tx) => {
+      const tenant = await tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { clerkOrgId: true },
+      });
+      const defaultOutlet = await tx.outlet.findFirst({
+        where: { tenantId, status: "ACTIVE" },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+
+      const pendingInvites: Array<{
+        email: string;
+        role: string;
+        rawToken: string;
+        shouldSendClerkInvite: boolean;
+      }> = [];
+
       if (Array.isArray(staffList) && staffList.length > 0) {
+        const seenEmails = new Set<string>();
         for (const st of staffList) {
-          if (!st.email) continue;
+          const normalizedEmail =
+            typeof st?.email === "string" ? st.email.trim().toLowerCase() : "";
+          if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+            continue;
+          }
+          if (seenEmails.has(normalizedEmail)) continue;
+          seenEmails.add(normalizedEmail);
+
           // Only roles with a permission set may be stored; "Manager"/"Kitchen Chef" previously saved
           // OUTLET_MANAGER/KITCHEN, which have no permissions and locked those staff out.
           const safeRole = normalizeAssignableStaffRole(st.role);
+          const cleanName =
+            typeof st?.name === "string" && st.name.trim()
+              ? st.name.trim().slice(0, 100)
+              : normalizedEmail.split("@")[0];
+
           await applyTransactionRlsContext(tx, {
-            userEmail: String(st.email).toLowerCase(),
+            userEmail: normalizedEmail,
             accessMode: "signup_flow",
           });
-          let staffUser = await tx.user.findUnique({ where: { email: st.email } });
+          let staffUser = await tx.user.findUnique({ where: { email: normalizedEmail } });
           if (!staffUser) {
             staffUser = await tx.user.create({
               data: {
-                email: st.email,
-                name: st.name || st.email.split("@")[0],
+                email: normalizedEmail,
+                name: cleanName,
                 role: safeRole,
                 isPlatformAdmin: false,
               },
             });
           }
+
           await applyTransactionRlsContext(tx, rlsCtx);
+          const existingMem = await tx.membership.findUnique({
+            where: { userId_tenantId: { userId: staffUser.id, tenantId } },
+          });
+
+          // Never downgrade the active owner if they enter their own email in Step 6
+          if (existingMem?.role === "OWNER" || staffUser.id === userId) {
+            continue;
+          }
+
           await tx.membership.upsert({
             where: { userId_tenantId: { userId: staffUser.id, tenantId } },
             create: {
@@ -436,6 +487,74 @@ export async function POST(req: NextRequest) {
             },
             update: { role: safeRole },
           });
+
+          // Generate a single-use StaffInvitation when the staff member has not linked a login yet
+          // or is being newly added to this restaurant (self-signup is disabled on Staff Portal).
+          if (!staffUser.clerkId || !existingMem) {
+            const now = new Date();
+            const existingInvite = await tx.staffInvitation.findFirst({
+              where: {
+                tenantId,
+                email: normalizedEmail,
+                acceptedAt: null,
+                revokedAt: null,
+                expiresAt: { gt: now },
+              },
+              orderBy: { createdAt: "desc" },
+            });
+
+            if (existingInvite?.rawToken) {
+              if (existingInvite.role !== safeRole || existingInvite.fullName !== cleanName) {
+                await tx.staffInvitation.update({
+                  where: { id: existingInvite.id },
+                  data: { role: safeRole, fullName: cleanName },
+                });
+              }
+              pendingInvites.push({
+                email: normalizedEmail,
+                role: safeRole,
+                rawToken: existingInvite.rawToken,
+                shouldSendClerkInvite: false,
+              });
+            } else {
+              const rawToken = crypto.randomBytes(32).toString("hex");
+              const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+              const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+              const createdInvite = await tx.staffInvitation.create({
+                data: {
+                  tenantId,
+                  email: normalizedEmail,
+                  fullName: cleanName,
+                  role: safeRole,
+                  outletId: defaultOutlet?.id ?? null,
+                  tokenHash,
+                  rawToken,
+                  invitedBy: userId,
+                  expiresAt,
+                },
+              });
+              await tx.auditLog.create({
+                data: {
+                  tenantId,
+                  userId,
+                  action: "STAFF_INVITATION_SENT",
+                  entity: "StaffInvitation",
+                  entityId: createdInvite.id,
+                  metadataJson: JSON.stringify({
+                    recipientEmail: normalizedEmail,
+                    role: safeRole,
+                    source: "onboarding_step_6",
+                  }),
+                },
+              });
+              pendingInvites.push({
+                email: normalizedEmail,
+                role: safeRole,
+                rawToken,
+                shouldSendClerkInvite: true,
+              });
+            }
+          }
         }
       }
 
@@ -443,9 +562,53 @@ export async function POST(req: NextRequest) {
         where: { id: tenantId },
         data: { onboardingStep: Math.max(6, body.currentStep || 6) },
       });
+
+      return { tenantClerkOrgId: tenant?.clerkOrgId ?? null, inviteRecords: pendingInvites };
     });
 
-    return NextResponse.json({ ok: true, step: 6, nextStep: 7 });
+    // Dispatch Clerk invitation emails best-effort outside DB transaction
+    const invitations = await Promise.all(
+      inviteRecords.map(async (inv) => {
+        const inviteUrl = `${proto}://${host}/staff/accept-invitation/${inv.rawToken}`;
+        let emailSent = false;
+        if (inv.shouldSendClerkInvite) {
+          try {
+            const client = await clerkClient();
+            await client.invitations.createInvitation({
+              emailAddress: inv.email,
+              redirectUrl: inviteUrl,
+              ignoreExisting: true,
+            });
+            emailSent = true;
+          } catch (clerkErr: any) {
+            console.warn(
+              "[Onboarding Step 6] Clerk invitation dispatch notice:",
+              clerkErr?.errors || clerkErr?.message
+            );
+          }
+
+          if (tenantClerkOrgId) {
+            try {
+              const client = await clerkClient();
+              await client.organizations.createOrganizationInvitation({
+                organizationId: tenantClerkOrgId,
+                emailAddress: inv.email,
+                role: "org:member",
+                redirectUrl: inviteUrl,
+              });
+            } catch (orgErr: any) {
+              console.warn(
+                "[Onboarding Step 6] Clerk org invitation notice:",
+                orgErr?.errors || orgErr?.message
+              );
+            }
+          }
+        }
+        return { email: inv.email, role: inv.role, inviteUrl, emailSent };
+      })
+    );
+
+    return NextResponse.json({ ok: true, step: 6, nextStep: 7, invitations });
   }
 
   // STEP 7: Connect WhatsApp Business (Optional via Meta Embedded Signup — never manual API credentials)

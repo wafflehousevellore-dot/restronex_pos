@@ -166,7 +166,15 @@ export function ProductFormModal({
     }
     setActiveTab("GENERAL");
     setErrorMsg(null);
-  }, [product, isOpen, categories]);
+    // Intentionally omit `categories` so background menu refreshes do not reset unsaved form edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product, isOpen]);
+
+  useEffect(() => {
+    if (isOpen && !product && !categoryId && categories.length > 0) {
+      setCategoryId(categories[0].id);
+    }
+  }, [isOpen, product, categoryId, categories]);
 
   if (!isOpen) return null;
 

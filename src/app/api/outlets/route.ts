@@ -12,6 +12,8 @@ import { getEntitlements } from "@/lib/entitlements";
 import { appCache } from "@/lib/cache";
 import { withRlsTransaction } from "@/lib/rls-context";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: NextRequest) {
   try {
     const user = await getAuthenticatedUser();
@@ -180,21 +182,24 @@ export async function GET(req: NextRequest) {
   const bestPerformingOutlet = sortedByRevenue[0] || null;
   const lowestPerformingOutlet = sortedByRevenue[sortedByRevenue.length - 1] || null;
 
-  return NextResponse.json({
-    outlets: enrichedOutlets,
-    analytics: {
-      totalOutlets: enrichedOutlets.length,
-      activeOutlets,
-      inactiveOutlets,
-      totalRevenuePaise,
-      totalOrders,
-      averageOrderValuePaise,
-      bestPerformingOutlet: bestPerformingOutlet ? { name: bestPerformingOutlet.name, revenuePaise: bestPerformingOutlet.revenuePaise } : null,
-      lowestPerformingOutlet: lowestPerformingOutlet ? { name: lowestPerformingOutlet.name, revenuePaise: lowestPerformingOutlet.revenuePaise } : null,
-      maxOutlets: ent?.maxOutlets || 1,
-      planName: ent?.planName || "Starter",
+  return NextResponse.json(
+    {
+      outlets: enrichedOutlets,
+      analytics: {
+        totalOutlets: enrichedOutlets.length,
+        activeOutlets,
+        inactiveOutlets,
+        totalRevenuePaise,
+        totalOrders,
+        averageOrderValuePaise,
+        bestPerformingOutlet: bestPerformingOutlet ? { name: bestPerformingOutlet.name, revenuePaise: bestPerformingOutlet.revenuePaise } : null,
+        lowestPerformingOutlet: lowestPerformingOutlet ? { name: lowestPerformingOutlet.name, revenuePaise: lowestPerformingOutlet.revenuePaise } : null,
+        maxOutlets: ent?.maxOutlets || 1,
+        planName: ent?.planName || "Starter",
+      },
     },
-  });
+    { headers: { "Cache-Control": "private, no-store" } }
+  );
   } catch (err) {
     return authErrorResponse(err);
   }

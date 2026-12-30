@@ -55,6 +55,7 @@ export class RestroNexApiClient {
 
     const headers: Record<string, string> = {
       Accept: "application/json",
+      ...(method === "GET" ? { "Cache-Control": "no-cache", Pragma: "no-cache" } : {}),
       ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(tenantId ? { "x-tenant-id": tenantId } : {}),
@@ -81,6 +82,7 @@ export class RestroNexApiClient {
       const res = await fetch(url, {
         method,
         headers,
+        cache: "no-store",
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
         signal: controller.signal,
       });

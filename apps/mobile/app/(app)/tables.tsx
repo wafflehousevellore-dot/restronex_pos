@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useThemeColors } from "@/theme/ThemeProvider";
-import { Pressable, Text, View } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_ENDPOINTS } from "@restronex/api-contracts";
 import { useAppSession } from "@/context/AppSessionContext";
@@ -103,6 +103,22 @@ export default function TablesAndReservationsScreen() {
     onError: (err: any) => showToast(err?.message || "Table update failed", "error"),
   });
 
+  const deleteTableMutation = useMutation({
+    mutationFn: (tableId: string) =>
+      api.delete(`${API_ENDPOINTS.tables}?tableId=${encodeURIComponent(tableId)}`),
+    onSuccess: (_res, tableId) => {
+      qc.setQueryData<{ tables?: TableItem[] } | TableItem[]>(["tables", activeOutletId], (prev) => {
+        if (!prev) return prev;
+        return Array.isArray(prev)
+          ? prev.filter((t) => t.id !== tableId)
+          : { ...prev, tables: prev.tables?.filter((t) => t.id !== tableId) };
+      });
+      showToast("Table deleted");
+      void qc.invalidateQueries({ queryKey: ["tables"] });
+    },
+    onError: (err: any) => showToast(err?.message || "Failed to delete table", "error"),
+  });
+
   const createReservationMutation = useMutation({
     mutationFn: () =>
       api.post(API_ENDPOINTS.reservations, {
@@ -197,13 +213,34 @@ export default function TablesAndReservationsScreen() {
                     />
                   </View>
                   {canManage ? (
-                    <Button
-                      title={`Mark ${nextStatus}`}
-                      variant="secondary"
-                      onPress={() =>
-                        updateTableStatusMutation.mutate({ tableId: t.id, status: nextStatus })
-                      }
-                    />
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      <Button
+                        title={`Mark ${nextStatus}`}
+                        variant="secondary"
+                        onPress={() =>
+                          updateTableStatusMutation.mutate({ tableId: t.id, status: nextStatus })
+                        }
+                        style={{ flex: 1 }}
+                      />
+                      <Button
+                        title="Delete"
+                        variant="danger"
+                        onPress={() =>
+                          Alert.alert(
+                            "Delete Table",
+                            `Remove Table ${t.number}? Active unpaid bills must be settled first.`,
+                            [
+                              { text: "Cancel", style: "cancel" },
+                              {
+                                text: "Delete",
+                                style: "destructive",
+                                onPress: () => deleteTableMutation.mutate(t.id),
+                              },
+                            ]
+                          )
+                        }
+                      />
+                    </View>
                   ) : null}
                 </Card>
               );

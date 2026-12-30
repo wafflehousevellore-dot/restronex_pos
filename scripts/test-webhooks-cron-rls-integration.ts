@@ -202,10 +202,11 @@ async function main() {
       INSERT INTO "Order" ("id", "tenantId", "outletId", "orderNumber", "type", "serviceMode", "status", "customerName", "customerPhone", "subtotalPaise", "taxPaise", "totalPaise", "isPaid", "updatedAt") VALUES
         ('ord_a1', 'tenant_a', 'outlet_a1', 'ORD-A-1', 'DINE_IN', 'DINE_IN', 'PLACED', 'Guest A1', '9876500001', 47619, 2381, 50000, false, (NOW() AT TIME ZONE 'UTC')),
         ('ord_a2', 'tenant_a', 'outlet_a1', 'ORD-A-2', 'DINE_IN', 'DINE_IN', 'PLACED', 'Guest A2', '9876500002', 38095, 1905, 40000, false, (NOW() AT TIME ZONE 'UTC')),
-        ('ord_b1', 'tenant_b', 'outlet_b1', 'ORD-B-1', 'DINE_IN', 'DINE_IN', 'PLACED', 'Guest B1', '9876500009', 28571, 1429, 30000, false, (NOW() AT TIME ZONE 'UTC'));
+        ('ord_b1', 'tenant_b', 'outlet_b1', 'ORD-B-1', 'DINE_IN', 'DINE_IN', 'PLACED', 'Guest B1', '9876500009', 28571, 1429, 30000, false, (NOW() AT TIME ZONE 'UTC')),
+        ('ord_b_pp', 'tenant_b', 'outlet_b1', 'ORD-B-PP', 'DINE_IN', 'DINE_IN', 'PLACED', 'Guest B2', '9876500010', 38095, 1905, 40000, false, (NOW() AT TIME ZONE 'UTC'));
 
       INSERT INTO "PaymentAttempt" ("id", "tenantId", "outletId", "orderId", "gatewayType", "razorpayOrderId", "amountPaise", "currency", "status", "updatedAt") VALUES
-        ('pa_pp_a2', 'tenant_a', 'outlet_a1', 'ord_a2', 'PHONEPE', 'MT_PP_WH_A2', 40000, 'INR', 'INITIATED', (NOW() AT TIME ZONE 'UTC'));
+        ('pa_pp_a2', 'tenant_b', 'outlet_b1', 'ord_b_pp', 'PHONEPE', 'MT_PP_WH_A2', 40000, 'INR', 'INITIATED', (NOW() AT TIME ZONE 'UTC'));
 
       INSERT INTO "WhatsAppMessageQueue" ("id", "tenantId", "outletId", "orderId", "recipientPhone", "status", "wamid", "idempotencyKey", "updatedAt") VALUES
         ('wa_q_a1', 'tenant_a', 'outlet_a1', 'ord_a1', '919876500001', 'SENT', 'wamid.test.a1', 'idem_wa_a1', (NOW() AT TIME ZONE 'UTC')),
@@ -457,7 +458,7 @@ async function main() {
     ]);
     assert.equal(ppR1.status, 200);
     assert.equal(ppR2.status, 200);
-    const ppPays = await adminPool.query(`SELECT COUNT(*)::int AS cnt FROM "Payment" WHERE "orderId" = 'ord_a2'`);
+    const ppPays = await adminPool.query(`SELECT COUNT(*)::int AS cnt FROM "Payment" WHERE "orderId" = 'ord_b_pp'`);
     assert.equal(ppPays.rows[0].cnt, 1);
     pass("Concurrent PhonePe callbacks settle payment exactly once");
 

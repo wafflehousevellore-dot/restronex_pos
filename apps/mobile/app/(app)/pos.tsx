@@ -282,13 +282,11 @@ export default function PosScreen() {
       if (paymentMethod === "SPLIT" && (!splitList || splitList.length === 0)) {
         throw new Error("Enter at least one split tender amount (Cash, UPI, or Card).");
       }
-      const mappedPaymentMethod =
-        paymentMethod === "RAZORPAY" ? "RAZORPAY_ONLINE" : paymentMethod;
       const payload = {
         outletId: activeOutletId,
         type: serviceMode,
         serviceMode,
-        paymentMethod: mappedPaymentMethod,
+        paymentMethod,
         splitPayments: splitList,
         discountPaise,
         customerPhone: customerPhone.trim() || undefined,
@@ -375,7 +373,7 @@ export default function PosScreen() {
       )}
 
       <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-        {(["CASH", "UPI", "CARD", "RAZORPAY", "PHONEPE", "SPLIT"] as const).map((pm) => (
+        {(["CASH", "UPI", "CARD", "SPLIT"] as const).map((pm) => (
           <Button
             key={pm}
             title={pm}

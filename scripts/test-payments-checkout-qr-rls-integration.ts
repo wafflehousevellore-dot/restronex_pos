@@ -405,7 +405,8 @@ async function main() {
         ('ord_a1', 'tenant_a', 'outlet_a1', 'ORD-A-101', 'DINE_IN', 'DINE_IN', 'PLACED', 'tbl_a1', 'Alice PII', '9876500001', 47619, 2381, 50000, false, (NOW() AT TIME ZONE 'UTC')),
         ('ord_a_offline', 'tenant_a', 'outlet_a1', 'ORD-A-102', 'TAKEAWAY', 'TAKEAWAY', 'PLACED', NULL, 'Bob Offline', '9876500002', 19048, 952, 20000, false, (NOW() AT TIME ZONE 'UTC')),
         ('ord_a_phonepe', 'tenant_a', 'outlet_a1', 'ORD-A-103', 'DINE_IN', 'DINE_IN', 'PLACED', 'tbl_a1', 'Carol PhonePe', '9876500003', 38095, 1905, 40000, false, (NOW() AT TIME ZONE 'UTC')),
-        ('ord_b1', 'tenant_b', 'outlet_b1', 'ORD-B-201', 'DINE_IN', 'DINE_IN', 'PLACED', NULL, 'Beta Guest', '9876500009', 28571, 1429, 30000, false, (NOW() AT TIME ZONE 'UTC'));
+        ('ord_b1', 'tenant_b', 'outlet_b1', 'ORD-B-201', 'DINE_IN', 'DINE_IN', 'PLACED', NULL, 'Beta Guest', '9876500009', 28571, 1429, 30000, false, (NOW() AT TIME ZONE 'UTC')),
+        ('ord_b_phonepe', 'tenant_b', 'outlet_b1', 'ORD-B-202', 'DINE_IN', 'DINE_IN', 'PLACED', NULL, 'Beta PhonePe', '9876500010', 38095, 1905, 40000, false, (NOW() AT TIME ZONE 'UTC'));
 
       INSERT INTO "PendingRegistration" ("id", "ownerName", "email", "businessName", "restaurantType", "phone", "status", "updatedAt") VALUES
         ('reg_c1', 'Founder C', 'signupc@newbiz.test', 'NewBiz Cafe', 'Cafe', '+91 98888 77777', 'PENDING', (NOW() AT TIME ZONE 'UTC'));
@@ -616,11 +617,20 @@ async function main() {
     assert.equal(ordA1Row.rows[0].status, "CANCELLED");
     pass("POST /api/payments/refund handles partial, over-refund block & full refund");
 
-    // 9. PhonePe initiate + status verification
-    res = await phonepeInitiatePOST(
+    // 9. PhonePe initiate rejects unconfigured/non-PhonePe tenant_a and succeeds for PhonePe-configured tenant_b
+    const unconfPpRes = await phonepeInitiatePOST(
       new NextRequest("http://localhost/api/payments/phonepe/initiate", {
         method: "POST",
         body: JSON.stringify({ orderId: "ord_a_phonepe" }),
+      })
+    );
+    assert.equal(unconfPpRes.status, 500, "Tenant without PhonePe config must not fall back to env PhonePe");
+
+    setAuth("clk_owner_b", "org_b");
+    res = await phonepeInitiatePOST(
+      new NextRequest("http://localhost/api/payments/phonepe/initiate", {
+        method: "POST",
+        body: JSON.stringify({ orderId: "ord_b_phonepe" }),
       })
     );
     assert.equal(res.status, 200);
@@ -632,7 +642,7 @@ async function main() {
       data: { amount: 999, transactionId: "PP_TXN_BAD" },
     });
     res = await phonepeStatusGET(
-      new NextRequest(`http://localhost/api/payments/phonepe/status?orderId=ord_a_phonepe&txnId=${ppTxnId}`)
+      new NextRequest(`http://localhost/api/payments/phonepe/status?orderId=ord_b_phonepe&txnId=${ppTxnId}`)
     );
     assert.equal(res.status, 400);
     gatewayMockState.phonepeStatusByTxn.set(ppTxnId, {
@@ -641,7 +651,7 @@ async function main() {
       data: { amount: 40000, transactionId: "PP_TXN_GOOD_1", paymentInstrument: { utr: "UTR12345" } },
     });
     res = await phonepeStatusGET(
-      new NextRequest(`http://localhost/api/payments/phonepe/status?orderId=ord_a_phonepe&txnId=${ppTxnId}`)
+      new NextRequest(`http://localhost/api/payments/phonepe/status?orderId=ord_b_phonepe&txnId=${ppTxnId}`)
     );
     assert.equal(res.status, 200);
     data = await res.json();
@@ -1577,6 +1587,21 @@ async function main() {
       return [r.invoices, r.prints, r.messages];
     };
 
+    const usePhonePeOnA = async (enabled: boolean) => {
+      if (enabled) {
+        await q(
+          `UPDATE "TenantPaymentGatewayConfig" SET provider = 'PHONEPE', "keyId" = $1, "keySecretEncrypted" = $2, "webhookSecretEncrypted" = $3 WHERE "tenantId" = 'tenant_a'`,
+          [PHONEPE_MID, encPhonePeSalt, encPhonePeIdx]
+        );
+      } else {
+        await q(
+          `UPDATE "TenantPaymentGatewayConfig" SET provider = 'RAZORPAY', "keyId" = $1, "keySecretEncrypted" = $2, "webhookSecretEncrypted" = NULL WHERE "tenantId" = 'tenant_a'`,
+          [RZP_KEY_ID, encRzpSecret]
+        );
+      }
+    };
+
+    await usePhonePeOnA(true);
     await check("a guest who types a number while paying gets one bill: invoice, print and WhatsApp", async () => {
       const o = await qrGuestOrder();
       metaSends.length = 0;
@@ -1613,6 +1638,7 @@ async function main() {
       assert.ok(!String(messages).includes("SENT"), String(messages));
     });
 
+    await usePhonePeOnA(false);
     await check("a Razorpay payment reported only by the webhook still sends the bill, once", async () => {
       const o = await qrGuestOrder({ customerPhone: "9876544444", whatsappConsent: true });
       const [{ total }] = await q(`SELECT "totalPaise" AS total FROM "Order" WHERE id = $1`, [o.orderId]);
@@ -1646,6 +1672,7 @@ async function main() {
       assert.equal(changed.count, 0);
     });
 
+    await usePhonePeOnA(true);
     await check("staff can resend a failed WhatsApp bill and a failed print", async () => {
       const o = await qrGuestOrder({ customerPhone: "9876555555", whatsappConsent: true });
       await payByPhonePe(o);

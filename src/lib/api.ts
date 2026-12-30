@@ -53,7 +53,7 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
   // Forward E2B edge token if we have it — prevents outer 403 when sandbox allowPublicTraffic=false
   const e2b = getE2BTrafficToken();
   if (e2b && !headers['e2b-traffic-access-token']) headers['e2b-traffic-access-token'] = e2b;
-  return fetch(url, { ...init, headers, credentials: 'same-origin' });
+  return fetch(url, { cache: init?.cache ?? 'no-store', ...init, headers, credentials: 'same-origin' });
 }
 /** The outlet picked in the header on this device, if any. */
 export function pickedOutletId(): string | undefined {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSession, resolveTenantId } from "@/lib/auth";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { calcCheckoutTotals, type BillingCycle } from "@/lib/checkout";
 import { resolveDbCouponDiscount } from "@/lib/coupon-service";
@@ -20,7 +21,22 @@ export async function POST(req: NextRequest) {
       body.billingCycle === "annual" || body.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY";
     const outletCount = Math.max(1, Math.min(500, Math.round(Number(body.outletCount) || 1)));
 
-    const result = await withRlsTransaction({ accessMode: "signup_flow" }, async (tx) => {
+    const session = await getSession().catch(() => ({
+      userId: null,
+      clerkUserId: null,
+      user: null,
+    }));
+    const tenantId = session.userId ? await resolveTenantId(session.userId) : null;
+    const rlsCtx = tenantId && session.userId
+      ? {
+          userId: session.userId,
+          clerkUserId: session.clerkUserId ?? null,
+          tenantId,
+          accessMode: "tenant_member" as const,
+        }
+      : { accessMode: "signup_flow" as const };
+
+    const result = await withRlsTransaction(rlsCtx, async (tx) => {
       const plan = await tx.subscriptionPlan.findUnique({
         where: { slug: planSlug },
       });
@@ -37,6 +53,7 @@ export async function POST(req: NextRequest) {
         subtotalPaise: baseTotals.subtotal,
         planSlug,
         billingCycle,
+        tenantId,
       });
 
       const discountedTotals = calcCheckoutTotals({

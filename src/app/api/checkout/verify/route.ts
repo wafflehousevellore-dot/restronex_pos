@@ -291,7 +291,7 @@ export async function POST(req: NextRequest) {
               country: "IN",
               timeZone: "Asia/Kolkata",
               currency: "INR",
-              onboardingStep: 1,
+              onboardingStep: pendingReg ? 1 : 0,
             },
           });
           await tx.membership.create({ data: { userId, tenantId: tenant.id, role: "OWNER" } });

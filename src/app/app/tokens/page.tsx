@@ -15,7 +15,9 @@ export default function Tokens() {
 
   const load = useCallback(async () => {
     if (!outletId) return;
-    const j = await fetch(`/api/tokens?outletId=${outletId}`).then((r) => r.json()).catch(() => []);
+    const j = await apiFetch(`/api/tokens?outletId=${encodeURIComponent(outletId)}`)
+      .then((r) => r.json())
+      .catch(() => []);
     if (Array.isArray(j)) setTokens(j);
   }, [outletId]);
 
@@ -42,12 +44,17 @@ export default function Tokens() {
   }
 
   async function advance(id: string) {
-    await apiFetch("/api/tokens", {
+    const res = await apiFetch("/api/tokens", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tokenId: id, status: "COMPLETED" }),
     });
-    load();
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return alert(err.error || "Could not advance token.");
+    }
+    setTokens((prev) => prev.map((t) => (t.id === id ? { ...t, status: "COMPLETED" } : t)));
+    void load();
   }
 
   return (

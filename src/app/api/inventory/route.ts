@@ -11,6 +11,8 @@ import {
   requireStaffContext,
 } from "@/lib/server-auth";
 
+export const dynamic = "force-dynamic";
+
 function httpError(status: number, message: string): Error & { status: number } {
   return Object.assign(new Error(message), { status });
 }
@@ -39,7 +41,8 @@ export async function GET(req: NextRequest) {
       async (tx) => {
         const allowedOutlets = await getTenantOutletScope(membership, outletId, tx);
 
-        const itemWhere: any = { tenantId };
+        const includeArchived = req.nextUrl.searchParams.get("includeArchived") === "1";
+        const itemWhere: any = includeArchived ? { tenantId } : { tenantId, isActive: true };
         if (outletId && outletId !== "ALL") {
           itemWhere.OR = [{ outletId: null }, { outletId }];
         } else if (membership.role !== "OWNER") {
@@ -229,29 +232,32 @@ export async function GET(req: NextRequest) {
       valuePaise: data.valuePaise,
     }));
 
-    return NextResponse.json({
-      items: enrichedItems,
-      movements,
-      metrics: {
-        totalItems: enrichedItems.length,
-        totalAvailableStock: Number(totalAvailableStock.toFixed(2)),
-        totalStockValuePaise,
-        lowStockCount,
-        outOfStockCount,
-        expiringCount: expiringProductsCount,
-        pendingPurchaseOrders: pendingPos,
-        totalPurchasesCount: purchasesSummary._count.id || 0,
-        totalPurchasesValuePaise: purchasesSummary._sum.totalPaise || 0,
-        totalBulkSalesCount: bulkSalesSummary._count.id || 0,
-        totalBulkSalesValuePaise: bulkSalesSummary._sum.totalPaise || 0,
-        inventoryWastagePaise: totalWastagePaiseAllTime,
-        todayConsumptionPaise,
-        todayWastagePaise,
+    return NextResponse.json(
+      {
+        items: enrichedItems,
+        movements,
+        metrics: {
+          totalItems: enrichedItems.length,
+          totalAvailableStock: Number(totalAvailableStock.toFixed(2)),
+          totalStockValuePaise,
+          lowStockCount,
+          outOfStockCount,
+          expiringCount: expiringProductsCount,
+          pendingPurchaseOrders: pendingPos,
+          totalPurchasesCount: purchasesSummary._count.id || 0,
+          totalPurchasesValuePaise: purchasesSummary._sum.totalPaise || 0,
+          totalBulkSalesCount: bulkSalesSummary._count.id || 0,
+          totalBulkSalesValuePaise: bulkSalesSummary._sum.totalPaise || 0,
+          inventoryWastagePaise: totalWastagePaiseAllTime,
+          todayConsumptionPaise,
+          todayWastagePaise,
+        },
+        charts: {
+          categoryValuations,
+        },
       },
-      charts: {
-        categoryValuations,
-      },
-    });
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err) {
     return authErrorResponse(err);
   }
@@ -740,7 +746,7 @@ export async function DELETE(req: NextRequest) {
       accessMode: "tenant_member",
     };
 
-    await withRlsTransaction(rlsCtx, async (tx) => {
+    const deleteResult = await withRlsTransaction(rlsCtx, async (tx) => {
       const item = await tx.inventoryItem.findFirst({
         where: { id: itemId, tenantId },
         include: {
@@ -751,6 +757,13 @@ export async function DELETE(req: NextRequest) {
                   menuItem: { select: { name: true } },
                 },
               },
+            },
+          },
+          _count: {
+            select: {
+              purchaseOrderItems: true,
+              bulkSaleItems: true,
+              stockTransferItems: true,
             },
           },
         },
@@ -767,6 +780,33 @@ export async function DELETE(req: NextRequest) {
         );
       }
 
+      const movementCount = await tx.stockMovement.count({
+        where: { inventoryItemId: item.id, tenantId },
+      });
+      const hasHistory =
+        movementCount > 0 ||
+        item._count.purchaseOrderItems > 0 ||
+        item._count.bulkSaleItems > 0 ||
+        item._count.stockTransferItems > 0;
+
+      if (hasHistory) {
+        await tx.inventoryItem.updateMany({
+          where: { id: item.id, tenantId },
+          data: { isActive: false },
+        });
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId,
+            action: "INVENTORY_ITEM_ARCHIVED",
+            entity: "InventoryItem",
+            entityId: item.id,
+            metadataJson: JSON.stringify({ name: item.name }),
+          },
+        });
+        return { archived: true as const };
+      }
+
       await tx.inventoryItem.deleteMany({ where: { id: item.id, tenantId } });
       await tx.auditLog.create({
         data: {
@@ -778,10 +818,18 @@ export async function DELETE(req: NextRequest) {
           metadataJson: JSON.stringify({ name: item.name }),
         },
       });
+      return { archived: false as const };
     });
 
     appCache.delPrefix(`report_${tenantId}`);
-    return NextResponse.json({ ok: true, deleted: true });
+    return NextResponse.json({
+      ok: true,
+      deleted: true,
+      archived: deleteResult.archived,
+      ...(deleteResult.archived
+        ? { message: "Ingredient has stock/order history, so it was archived from active stock." }
+        : {}),
+    });
   } catch (err) {
     return authErrorResponse(err);
   }

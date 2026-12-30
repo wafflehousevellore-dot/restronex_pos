@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { apiFetch } from "@/lib/api";
+import { useLiveRefresh } from "@/lib/live-client";
 import { MenuOverviewMetrics, MenuMetricsData } from "./MenuOverviewMetrics";
 import { MenuCategorySidebar, CategoryData } from "./MenuCategorySidebar";
 import { MenuProductTable } from "./MenuProductTable";
@@ -38,6 +39,8 @@ export function MenuClient({
 
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CategoryData | null>(null);
+  const [openCategoryDeleteConfirm, setOpenCategoryDeleteConfirm] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
 
   const [csvModalMode, setCsvModalMode] = useState<"EXPORT" | "IMPORT" | null>(null);
 
@@ -66,6 +69,10 @@ export function MenuClient({
   useEffect(() => {
     loadMenu();
   }, [loadMenu]);
+
+  useLiveRefresh(["menu"], () => {
+    void loadMenu();
+  });
 
   // Compute live metrics
   const computedMetrics: MenuMetricsData = useMemo(() => {
@@ -102,16 +109,17 @@ export function MenuClient({
     };
   }, [items, categories]);
 
-  // Filter Items by active metric filter if selected
+  // Filter Items by active status and active metric filter if selected
   const displayedItems = useMemo(() => {
-    if (activeMetricFilter === "ACTIVE") return items.filter((it) => it.isActive);
-    if (activeMetricFilter === "OUT_OF_STOCK") return items.filter((it) => it.isSoldOut);
+    const baseItems = showArchived ? items : items.filter((it) => it.isActive !== false);
+    if (activeMetricFilter === "ACTIVE") return items.filter((it) => it.isActive !== false);
+    if (activeMetricFilter === "OUT_OF_STOCK") return baseItems.filter((it) => it.isSoldOut);
     if (activeMetricFilter === "WITH_MODIFIERS")
-      return items.filter((it) => it.addonLinks && it.addonLinks.length > 0);
-    if (activeMetricFilter === "VEG") return items.filter((it) => it.isVeg);
-    if (activeMetricFilter === "NON_VEG") return items.filter((it) => !it.isVeg);
-    return items;
-  }, [items, activeMetricFilter]);
+      return baseItems.filter((it) => it.addonLinks && it.addonLinks.length > 0);
+    if (activeMetricFilter === "VEG") return baseItems.filter((it) => it.isVeg);
+    if (activeMetricFilter === "NON_VEG") return baseItems.filter((it) => !it.isVeg);
+    return baseItems;
+  }, [items, activeMetricFilter, showArchived]);
 
   // Multi-select handlers
   const handleToggleSelectItem = (id: string) => {
@@ -203,24 +211,42 @@ export function MenuClient({
     const res = await apiFetch(`/api/menu?type=item&id=${encodeURIComponent(product.id)}`, {
       method: "DELETE",
     });
+    const j = await res.json().catch(() => ({}));
 
     if (res.ok) {
-      showToast(`Deleted '${product.name}'.`);
-      setItems((prev) => prev.filter((it) => it.id !== product.id));
+      showToast(j.message || `Deleted '${product.name}'.`);
+      if (j.archived) {
+        setItems((prev) =>
+          prev.map((it) =>
+            it.id === product.id ? { ...it, isActive: false, isSoldOut: true } : it
+          )
+        );
+      } else {
+        setItems((prev) => prev.filter((it) => it.id !== product.id));
+      }
       setSelectedItemIds((prev) => prev.filter((id) => id !== product.id));
+      await loadMenu();
     } else {
-      showToast("Error deleting product.", "error");
+      showToast(j.error || "Error deleting product.", "error");
     }
   };
 
   // Category Actions
   const handleOpenCreateCategory = () => {
     setEditingCategory(null);
+    setOpenCategoryDeleteConfirm(false);
     setIsCategoryModalOpen(true);
   };
 
   const handleOpenEditCategory = (cat: CategoryData) => {
     setEditingCategory(cat);
+    setOpenCategoryDeleteConfirm(false);
+    setIsCategoryModalOpen(true);
+  };
+
+  const handleOpenDeleteCategory = (cat: CategoryData) => {
+    setEditingCategory(cat);
+    setOpenCategoryDeleteConfirm(true);
     setIsCategoryModalOpen(true);
   };
 
@@ -240,7 +266,9 @@ export function MenuClient({
       await loadMenu();
     } else {
       const err = await res.json().catch(() => ({}));
-      showToast(err.error || "Failed to save category.", "error");
+      const msg = err.error || "Failed to save category.";
+      showToast(msg, "error");
+      throw new Error(msg);
     }
   };
 
@@ -266,7 +294,9 @@ export function MenuClient({
       await loadMenu();
     } else {
       const err = await res.json().catch(() => ({}));
-      showToast(err.error || "Failed to delete category.", "error");
+      const msg = err.error || "Failed to delete category.";
+      showToast(msg, "error");
+      throw new Error(msg);
     }
   };
 
@@ -416,8 +446,8 @@ export function MenuClient({
           onSelectCategory={(cId) => setSelectedCategoryId(cId)}
           onOpenCreateCategory={handleOpenCreateCategory}
           onOpenEditCategory={handleOpenEditCategory}
-          onDeleteCategory={handleOpenEditCategory}
-          totalProductsCount={items.length}
+          onDeleteCategory={handleOpenDeleteCategory}
+          totalProductsCount={computedMetrics.activeProducts}
         />
 
         {/* Right: Products Management Table (Section 4) */}
@@ -435,6 +465,9 @@ export function MenuClient({
           onToggleStock={handleToggleStock}
           onExportCsv={() => setCsvModalMode("EXPORT")}
           onImportCsv={() => setCsvModalMode("IMPORT")}
+          showArchived={showArchived}
+          archivedCount={computedMetrics.inactiveProducts}
+          onToggleShowArchived={() => setShowArchived((prev) => !prev)}
           isLoading={isLoading}
         />
       </div>
@@ -462,9 +495,13 @@ export function MenuClient({
       {/* 5. Category Create / Edit Modal (Section 3) */}
       <CategoryModal
         isOpen={isCategoryModalOpen}
-        onClose={() => setIsCategoryModalOpen(false)}
+        onClose={() => {
+          setIsCategoryModalOpen(false);
+          setOpenCategoryDeleteConfirm(false);
+        }}
         category={editingCategory}
         allCategories={categories}
+        initialDeleteConfirm={openCategoryDeleteConfirm}
         onSaveCategory={handleSaveCategory}
         onDeleteCategoryWithReassign={handleDeleteCategoryWithReassign}
       />

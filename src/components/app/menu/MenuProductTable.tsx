@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { formatINR } from "@/lib/money";
 import { MenuItemData } from "./ProductFormModal";
 import { CategoryData } from "./MenuCategorySidebar";
@@ -37,6 +37,9 @@ interface MenuProductTableProps {
   onToggleStock: (product: MenuItemData) => void;
   onExportCsv: () => void;
   onImportCsv: () => void;
+  showArchived?: boolean;
+  archivedCount?: number;
+  onToggleShowArchived?: () => void;
   isLoading: boolean;
 }
 
@@ -54,6 +57,9 @@ export function MenuProductTable({
   onToggleStock,
   onExportCsv,
   onImportCsv,
+  showArchived = false,
+  archivedCount = 0,
+  onToggleShowArchived,
   isLoading,
 }: MenuProductTableProps) {
   const [search, setSearch] = useState("");
@@ -116,7 +122,13 @@ export function MenuProductTable({
   };
 
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / pageSize));
-  const paginatedItems = sortedItems.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedItems = sortedItems.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize);
 
   const allOnPageSelected =
     paginatedItems.length > 0 && paginatedItems.every((it) => selectedItemIds.includes(it.id));
@@ -187,6 +199,20 @@ export function MenuProductTable({
             <option value="IN_STOCK">In-Stock Only</option>
             <option value="OUT_OF_STOCK">Out-of-Stock Only</option>
           </select>
+
+          {archivedCount > 0 && onToggleShowArchived && (
+            <button
+              type="button"
+              onClick={onToggleShowArchived}
+              className={`px-2.5 py-1.5 text-xs rounded-lg border font-semibold transition cursor-pointer ${
+                showArchived
+                  ? "bg-primary/12 border-primary/40 text-primary"
+                  : "bg-surface-secondary border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {showArchived ? `Showing Archived (${archivedCount})` : `Show Archived (${archivedCount})`}
+            </button>
+          )}
         </div>
 
         {/* Right Toolbar: CSV Export/Import & Add Product */}

@@ -2,6 +2,7 @@
 
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState } from "react";
+import { apiFetch } from "@/lib/api";
 import {
   Clock,
   Calendar,
@@ -68,7 +69,7 @@ export function AttendanceDashboard({
 
     setCheckingOutId(recordId);
     try {
-      const res = await fetch("/api/staff/attendance", {
+      const res = await apiFetch("/api/staff/attendance", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ recordId }),

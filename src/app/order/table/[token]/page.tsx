@@ -21,6 +21,12 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import { buildUpiDeepLink, normalizeValidUpiVpa } from "@/lib/upi";
 
+declare global {
+  interface Window {
+    Razorpay?: any;
+  }
+}
+
 export type QRCartAddon = {
   groupId: string;
   groupName: string;
@@ -80,15 +86,20 @@ export default function GuestQRTableOrderPage({
   const [verifyingPhonePe, setVerifyingPhonePe] = useState(false);
   const [phonePeStatusMsg, setPhonePeStatusMsg] = useState<string | null>(null);
 
-  async function fetchMenu() {
+  async function fetchMenu(fresh = false) {
     try {
-      const res = await fetch(`/api/qr/${token}`);
+      const res = await fetch(`/api/qr/${token}${fresh ? "?fresh=1" : ""}`, {
+        cache: "no-store",
+      });
       const j = await res.json();
       if (!res.ok) {
         setError(j.error || "Failed to load table menu");
       } else {
         setData(j);
-        if (!j.paymentConfig?.phonepeEnabled && j.paymentConfig?.cashEnabled !== false) {
+        const hasOnlineGateway = Boolean(
+          j.paymentConfig?.phonepeEnabled || j.paymentConfig?.razorpayKeyId
+        );
+        if (!hasOnlineGateway && j.paymentConfig?.cashEnabled !== false) {
           setPayOnline(false);
         }
         if (j.activeOrder?.customerPhone && !customerPhone) {
@@ -132,7 +143,7 @@ export default function GuestQRTableOrderPage({
               setSettleSuccessMsg("Payment verified successfully via PhonePe!");
               // Clean URL query parameters
               window.history.replaceState({}, document.title, window.location.pathname);
-              fetchMenu();
+              fetchMenu(true);
             } else {
               setPhonePeStatusMsg(
                 res.message || "Payment is pending or was cancelled. Staff can assist at the counter."
@@ -325,7 +336,99 @@ export default function GuestQRTableOrderPage({
     });
   }
 
-  // Submit Order with PHONEPE PAYMENT GATEWAY AUTOMATIC VERIFICATION
+  async function openRazorpayForOrder(params: {
+    orderId: string;
+    orderNumber: string;
+    totalPaise: number;
+    phone?: string;
+    guestName?: string;
+    consent?: boolean;
+    onSettled: (verifiedData: any) => void;
+    onDismissOrFail: (notice: string) => void;
+  }) {
+    const intentRes = await fetch("/api/payments/create-intent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId: params.orderId, qrToken: token }),
+    });
+    const intent = await intentRes.json();
+
+    if (!intentRes.ok || !intent.onlinePaymentAvailable || !intent.razorpayOrderId || !intent.keyId) {
+      params.onDismissOrFail(
+        intent.error ||
+          intent.message ||
+          "Razorpay online payment is currently unavailable. Please settle at the counter."
+      );
+      return;
+    }
+
+    if (!window.Razorpay) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://checkout.razorpay.com/v1/checkout.js";
+        script.onload = resolve;
+        script.onerror = reject;
+        document.body.appendChild(script);
+      });
+    }
+
+    let handled = false;
+    const rzp = new window.Razorpay({
+      key: intent.keyId,
+      amount: intent.amountPaise,
+      currency: intent.currency || "INR",
+      name: intent.merchantName || data?.paymentConfig?.merchantName || data?.restaurant?.name || "Restaurant",
+      description: `Table ${data?.table?.number ?? ""} • Order #${params.orderNumber}`,
+      order_id: intent.razorpayOrderId,
+      prefill: {
+        name: params.guestName || undefined,
+        contact: params.phone || undefined,
+      },
+      theme: { color: "#FF574F" },
+      handler: async (response: any) => {
+        handled = true;
+        try {
+          const patchRes = await fetch(`/api/qr/${token}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              orderId: params.orderId,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              customerName: params.guestName || undefined,
+              customerPhone: params.phone || undefined,
+              whatsappConsent: params.consent,
+            }),
+          });
+          const patchJson = await patchRes.json();
+          if (!patchRes.ok && !patchJson.deduped) {
+            params.onDismissOrFail(
+              patchJson.error || "Payment verification is pending. Please check with your steward."
+            );
+            return;
+          }
+          params.onSettled(patchJson);
+        } catch {
+          params.onDismissOrFail("Network error while verifying payment. Please confirm with staff.");
+        }
+      },
+      modal: {
+        ondismiss: () => {
+          if (!handled) {
+            params.onDismissOrFail("Payment window closed before completion. You can retry or pay at counter.");
+          }
+        },
+      },
+    });
+    rzp.on("payment.failed", (r: any) => {
+      handled = true;
+      params.onDismissOrFail(r?.error?.description || "Razorpay payment failed. Please retry or pay at counter.");
+    });
+    rzp.open();
+  }
+
+  // Submit Order with PhonePe or Razorpay Online Verification
   async function submitOrder() {
     if (cart.length === 0) return;
     setSubmitting(true);
@@ -346,7 +449,7 @@ export default function GuestQRTableOrderPage({
           customerPhone,
           whatsappConsent,
           notes,
-          payOnline: false, // Initially unpaid until verified by PhonePe
+          payOnline: false, // Initially unpaid until verified by payment gateway
         }),
       });
       const orderData = await res.json();
@@ -354,74 +457,137 @@ export default function GuestQRTableOrderPage({
         throw new Error(orderData.error || "Failed to place order");
       }
 
-      // If customer chose "Pay Later at Counter" or PhonePe is disabled, finish without gateway redirect
-      if (!payOnline || !data?.paymentConfig?.phonepeEnabled) {
+      // If customer chose "Pay at Counter" or no online gateway is enabled, finish without checkout
+      if (!payOnline || (!data?.paymentConfig?.phonepeEnabled && !data?.paymentConfig?.razorpayKeyId)) {
         setPlacedOrder({
           ...orderData,
           isPaid: false,
         });
         setCart([]);
         setIsCartOpen(false);
-        fetchMenu();
+        setSubmitting(false);
+        fetchMenu(true);
         return;
       }
 
-      // Step 2: Initiate PhonePe Payment Gateway
-      const initiateRes = await fetch("/api/payments/phonepe/initiate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderId: orderData.orderId,
-          token,
-        }),
+      if (data?.paymentConfig?.phonepeEnabled) {
+        // Step 2a: Initiate PhonePe Payment Gateway
+        const initiateRes = await fetch("/api/payments/phonepe/initiate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderId: orderData.orderId,
+            token,
+          }),
+        });
+        const initiateData = await initiateRes.json();
+
+        if (!initiateRes.ok || !initiateData.redirectUrl) {
+          setPlacedOrder({
+            ...orderData,
+            isPaid: false,
+            fallbackNotice:
+              initiateData.error || "PhonePe gateway offline. Order registered for counter payment.",
+          });
+          setCart([]);
+          setIsCartOpen(false);
+          setSubmitting(false);
+          fetchMenu(true);
+          return;
+        }
+
+        // Redirect customer to PhonePe Pay Page (1-tap PhonePe, GPay, Paytm, Cards)
+        window.location.href = initiateData.redirectUrl;
+        return;
+      }
+
+      // Step 2b: Initiate Razorpay Checkout (order is already queued in kitchen)
+      await openRazorpayForOrder({
+        orderId: orderData.orderId,
+        orderNumber: orderData.orderNumber,
+        totalPaise: orderData.totals?.total || cartGrandTotalPaise,
+        phone: customerPhone.trim() || undefined,
+        guestName: customerName.trim() || undefined,
+        consent: whatsappConsent,
+        onSettled: (verified) => {
+          setPlacedOrder({
+            ...orderData,
+            orderNumber: verified.orderNumber || orderData.orderNumber,
+            totals: { ...(orderData.totals || {}), total: verified.totalPaise ?? orderData.totals?.total ?? cartGrandTotalPaise },
+            status: "BILLED",
+            isPaid: true,
+            paymentMethod: "Razorpay",
+          });
+          setCart([]);
+          setIsCartOpen(false);
+          setSubmitting(false);
+          fetchMenu(true);
+        },
+        onDismissOrFail: (notice) => {
+          setPlacedOrder({
+            ...orderData,
+            isPaid: false,
+            fallbackNotice: notice,
+          });
+          setCart([]);
+          setIsCartOpen(false);
+          setSubmitting(false);
+          fetchMenu(true);
+        },
       });
-      const initiateData = await initiateRes.json();
-
-      if (!initiateRes.ok || !initiateData.redirectUrl) {
-        // Fallback: order is registered in kitchen, guest can pay at counter
-        setPlacedOrder({
-          ...orderData,
-          isPaid: false,
-          fallbackNotice: initiateData.error || "PhonePe gateway offline. Order registered for counter payment.",
-        });
-        setCart([]);
-        setIsCartOpen(false);
-        fetchMenu();
-        return;
-      }
-
-      // Redirect customer to PhonePe Pay Page (1-tap PhonePe, GPay, Paytm, Cards)
-      window.location.href = initiateData.redirectUrl;
     } catch (err: any) {
       alert(err.message || "Order submission failed. Please call your steward.");
       setSubmitting(false);
     }
   }
 
-  // Settle active unpaid table bill with PHONEPE PAYMENT GATEWAY
+  // Settle active unpaid table bill via PhonePe or Razorpay
   async function handleSettleActiveBill() {
     if (!data?.activeOrder?.id) return;
     setSettlingBill(true);
     try {
-      const initiateRes = await fetch("/api/payments/phonepe/initiate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderId: data.activeOrder.id,
-          token,
-          billPhone: settlePhone.trim() || undefined,
-        }),
-      });
-      const initiateData = await initiateRes.json();
+      if (data?.paymentConfig?.phonepeEnabled) {
+        const initiateRes = await fetch("/api/payments/phonepe/initiate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderId: data.activeOrder.id,
+            token,
+            billPhone: settlePhone.trim() || undefined,
+          }),
+        });
+        const initiateData = await initiateRes.json();
 
-      if (!initiateRes.ok || !initiateData.redirectUrl) {
-        throw new Error(initiateData.error || "PhonePe gateway is currently unavailable. Please pay at counter.");
+        if (!initiateRes.ok || !initiateData.redirectUrl) {
+          throw new Error(initiateData.error || "PhonePe gateway is currently unavailable. Please pay at counter.");
+        }
+
+        window.location.href = initiateData.redirectUrl;
+        return;
       }
 
-      // Redirect diner to PhonePe Pay Page
-      window.location.href = initiateData.redirectUrl;
+      if (data?.paymentConfig?.razorpayKeyId) {
+        await openRazorpayForOrder({
+          orderId: data.activeOrder.id,
+          orderNumber: data.activeOrder.orderNumber,
+          totalPaise: data.activeOrder.totalPaise,
+          phone: settlePhone.trim() || undefined,
+          onSettled: () => {
+            setSettleSuccessMsg("Payment verified successfully via Razorpay!");
+            setSettlingBill(false);
+            fetchMenu(true);
+          },
+          onDismissOrFail: (notice) => {
+            setSettlingBill(false);
+            alert(notice);
+          },
+        });
+        return;
+      }
+
+      throw new Error("Online payment is not enabled for this outlet. Please pay at counter.");
     } catch (err: any) {
-      alert(err.message || "Failed to initiate PhonePe payment.");
+      alert(err.message || "Failed to initiate online payment.");
       setSettlingBill(false);
     }
   }
@@ -480,6 +646,9 @@ export default function GuestQRTableOrderPage({
   const { table, outlet, restaurant, categories, activeOrder, paymentConfig } = data;
 
   const phonepeEnabled = Boolean(paymentConfig?.phonepeEnabled);
+  const razorpayEnabled = Boolean(paymentConfig?.razorpayKeyId);
+  const onlineGatewayEnabled = phonepeEnabled || razorpayEnabled;
+  const gatewayLabel = phonepeEnabled ? "PhonePe" : "Razorpay";
   const upiId = normalizeValidUpiVpa(paymentConfig?.upiId) || "";
   const merchantName =
     paymentConfig?.merchantName || restaurant?.name || outlet?.name || "Restaurant";
@@ -579,25 +748,25 @@ export default function GuestQRTableOrderPage({
                 Settle your bill online with <b>instant automatic verification</b> via PhonePe, Google Pay, Paytm, or Cards!
               </p>
               <div className="flex items-center gap-2 pt-0.5">
-                {phonepeEnabled && (
+                {onlineGatewayEnabled && (
                   <button
                     onClick={() => setIsSettleModalOpen(true)}
                     className="flex-1 rounded-xl bg-violet hover:bg-violet/90 text-violet-foreground py-2.5 px-3 text-xs font-extrabold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <ShieldCheck className="h-4 w-4" />
-                    ⚡ Pay via PhonePe (Auto-Verified)
+                    ⚡ Pay via {gatewayLabel} (Auto-Verified)
                   </button>
                 )}
                 <button
                   onClick={() => setIsSettleModalOpen(true)}
                   className={`${
-                    phonepeEnabled
+                    onlineGatewayEnabled
                       ? "rounded-xl border border-warning/30 bg-surface/80 hover:bg-surface-elevated text-warning"
                       : "flex-1 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground"
                   } py-2 px-3 text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer`}
                 >
                   <Receipt className="h-3.5 w-3.5" />
-                  {hasDirectUpi && !phonepeEnabled ? "View Bill & UPI QR" : "View Bill"}
+                  {hasDirectUpi && !onlineGatewayEnabled ? "View Bill & UPI QR" : "View Bill"}
                 </button>
               </div>
             </div>
@@ -643,7 +812,8 @@ export default function GuestQRTableOrderPage({
                 <span>Payment</span>
                 {placedOrder.isPaid ? (
                   <span className="font-bold text-violet bg-violet/12 px-2 py-0.5 rounded-full border border-violet/30 text-[11px] flex items-center gap-1">
-                    <ShieldCheck className="h-3.5 w-3.5 text-violet" /> Verified via PhonePe UPI
+                    <ShieldCheck className="h-3.5 w-3.5 text-violet" /> Verified via{" "}
+                    {placedOrder.paymentMethod === "Razorpay" ? "Razorpay" : "PhonePe UPI"}
                   </span>
                 ) : (
                   <span className="text-warning bg-warning/10 px-2 py-0.5 rounded-full text-[11px] font-semibold">
@@ -981,8 +1151,8 @@ export default function GuestQRTableOrderPage({
               <label className="block text-[11px] font-bold text-foreground uppercase tracking-wide">
                 Choose Payment Method
               </label>
-              <div className={`grid ${phonepeEnabled ? "grid-cols-2" : "grid-cols-1"} gap-2`}>
-                {phonepeEnabled && (
+              <div className={`grid ${onlineGatewayEnabled ? "grid-cols-2" : "grid-cols-1"} gap-2`}>
+                {onlineGatewayEnabled && (
                   <button
                     type="button"
                     onClick={() => setPayOnline(true)}
@@ -995,11 +1165,11 @@ export default function GuestQRTableOrderPage({
                     <div className="flex items-center justify-between mb-1">
                       <ShieldCheck className="h-4 w-4 text-violet" />
                       <span className="text-[11px] font-black uppercase px-1.5 py-0.5 rounded-full bg-violet text-violet-foreground">
-                        0% Fee
+                        Auto-Verified
                       </span>
                     </div>
-                    <div className="text-xs font-black text-foreground">⚡ Pay with PhonePe</div>
-                    <div className="text-[11px] text-muted-foreground">Auto-Verified UPI & Cards</div>
+                    <div className="text-xs font-black text-foreground">⚡ Pay with {gatewayLabel}</div>
+                    <div className="text-[11px] text-muted-foreground">UPI, Cards & Wallets</div>
                   </button>
                 )}
 
@@ -1007,7 +1177,7 @@ export default function GuestQRTableOrderPage({
                   type="button"
                   onClick={() => setPayOnline(false)}
                   className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                    !payOnline || !phonepeEnabled
+                    !payOnline || !onlineGatewayEnabled
                       ? "border-primary bg-primary/12 text-foreground ring-2 ring-primary/30"
                       : "border-border bg-surface text-muted-foreground hover:bg-surface-elevated"
                   }`}
@@ -1020,14 +1190,14 @@ export default function GuestQRTableOrderPage({
                 </button>
               </div>
 
-              {payOnline && phonepeEnabled && (
+              {payOnline && onlineGatewayEnabled && (
                 <div className="p-3 rounded-2xl bg-violet/12 border border-violet/30 text-[11px] text-violet flex items-center justify-between">
                   <div className="flex items-center gap-1.5 font-bold">
                     <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    <span>PhonePe Gateway: 0% Fee Auto-Verification</span>
+                    <span>{gatewayLabel} Gateway: Instant Auto-Verification</span>
                   </div>
                   <span className="text-[11px] bg-surface px-2 py-0.5 rounded-full font-extrabold border border-violet/30">
-                    PhonePe • GPay • Paytm
+                    UPI • Cards • Wallets
                   </span>
                 </div>
               )}
@@ -1071,16 +1241,16 @@ export default function GuestQRTableOrderPage({
               onClick={submitOrder}
               disabled={submitting}
               className={`w-full rounded-xl py-3.5 text-sm font-black shadow-sm transition disabled:opacity-50 cursor-pointer active:scale-98 flex items-center justify-center gap-2 ${
-                payOnline && phonepeEnabled ? "bg-violet text-violet-foreground hover:bg-violet/90" : "bg-primary text-primary-foreground hover:bg-primary-hover"
+                payOnline && onlineGatewayEnabled ? "bg-violet text-violet-foreground hover:bg-violet/90" : "bg-primary text-primary-foreground hover:bg-primary-hover"
               }`}
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  {payOnline && phonepeEnabled ? "Opening PhonePe Gateway…" : "Sending Order…"}
+                  {payOnline && onlineGatewayEnabled ? `Opening ${gatewayLabel} Gateway…` : "Sending Order…"}
                 </>
-              ) : payOnline && phonepeEnabled ? (
-                `🚀 Pay ${formatINR(cartGrandTotalPaise)} via PhonePe & Order →`
+              ) : payOnline && onlineGatewayEnabled ? (
+                `🚀 Pay ${formatINR(cartGrandTotalPaise)} via ${gatewayLabel} & Order →`
               ) : (
                 `Send Table ${table.number} Order to Kitchen →`
               )}
@@ -1173,8 +1343,8 @@ export default function GuestQRTableOrderPage({
                   />
                 </div>
 
-                {/* PhonePe Automated Payment Gateway Button */}
-                {phonepeEnabled ? (
+                {/* Online Automated Payment Gateway Button */}
+                {onlineGatewayEnabled ? (
                   <button
                     onClick={handleSettleActiveBill}
                     disabled={settlingBill}
@@ -1183,12 +1353,12 @@ export default function GuestQRTableOrderPage({
                     {settlingBill ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Opening PhonePe Gateway…
+                        Opening {gatewayLabel} Gateway…
                       </>
                     ) : (
                       <>
                         <ShieldCheck className="h-4 w-4" />
-                        🚀 Pay {formatINR(activeOrder.totalPaise)} via PhonePe (Auto-Verified)
+                        🚀 Pay {formatINR(activeOrder.totalPaise)} via {gatewayLabel} (Auto-Verified)
                       </>
                     )}
                   </button>
@@ -1207,11 +1377,11 @@ export default function GuestQRTableOrderPage({
                       className="text-[11px] text-muted-foreground hover:text-foreground underline cursor-pointer inline-flex items-center gap-1"
                     >
                       <QrCode className="h-3 w-3" />
-                      {showManualSettleUpi || !phonepeEnabled
+                      {showManualSettleUpi || !onlineGatewayEnabled
                         ? "Direct Restaurant UPI QR"
                         : "Having issues? Show Direct Staff UPI QR"}
                     </button>
-                    {(showManualSettleUpi || !phonepeEnabled) && (
+                    {(showManualSettleUpi || !onlineGatewayEnabled) && (
                       <div className="mt-2 p-3 bg-surface-secondary border border-border rounded-xl flex flex-col items-center gap-2">
                         <a
                           href={activeOrderUpiLink}

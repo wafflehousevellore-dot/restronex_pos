@@ -5,6 +5,8 @@ import { withRlsTransaction } from "@/lib/rls-context";
 import { normalizeValidUpiVpa } from "@/lib/upi";
 import Razorpay from "razorpay";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: NextRequest) {
   try {
     const requestedTenantId = req.nextUrl.searchParams.get("tenantId") || undefined;
@@ -36,24 +38,27 @@ export async function GET(req: NextRequest) {
   const directUpiId =
     config?.provider === "DIRECT_UPI" ? (normalizeValidUpiVpa(config?.keyId) || "") : "";
 
-  return NextResponse.json({
-    tenantId,
-    provider: config?.provider || null,
-    isEnabled: config?.isEnabled ?? false,
-    keyId: config?.keyId || "",
-    keyIdMasked: config?.provider === "DIRECT_UPI" ? directUpiId : maskCredential(config?.keyId),
-    hasSecret: !!config?.keySecretEncrypted,
-    merchantName: config?.merchantName || tenant?.name || "",
-    upiId: directUpiId,
-    phonepeMid,
-    phonepeSaltIndex: phonepeSaltIndex || "1",
-    hasPhonepeSecret,
-    autoCapture: config?.autoCapture ?? true,
-    cashEnabled: config?.cashEnabled ?? true,
-    cardTerminalEnabled: config?.cardTerminalEnabled ?? true,
-    upiManualEnabled: config?.upiManualEnabled ?? true,
-    routeAccountId: config?.routeAccountId || null,
-  });
+  return NextResponse.json(
+    {
+      tenantId,
+      provider: config?.provider || null,
+      isEnabled: config?.isEnabled ?? false,
+      keyId: config?.keyId || "",
+      keyIdMasked: config?.provider === "DIRECT_UPI" ? directUpiId : maskCredential(config?.keyId),
+      hasSecret: !!config?.keySecretEncrypted,
+      merchantName: config?.merchantName || tenant?.name || "",
+      upiId: directUpiId,
+      phonepeMid,
+      phonepeSaltIndex: phonepeSaltIndex || "1",
+      hasPhonepeSecret,
+      autoCapture: config?.autoCapture ?? true,
+      cashEnabled: config?.cashEnabled ?? true,
+      cardTerminalEnabled: config?.cardTerminalEnabled ?? true,
+      upiManualEnabled: config?.upiManualEnabled ?? true,
+      routeAccountId: config?.routeAccountId || null,
+    },
+    { headers: { "Cache-Control": "private, no-store" } }
+  );
   } catch (err) {
     return authErrorResponse(err);
   }

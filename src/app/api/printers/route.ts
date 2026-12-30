@@ -46,7 +46,8 @@ export async function GET(req: NextRequest) {
       printers.map((p) => ({
         ...p,
         compatibility: getPrinterCompatibility(p.type),
-      }))
+      })),
+      { headers: { "Cache-Control": "private, no-store" } }
     );
   } catch (err) {
     return authErrorResponse(err);

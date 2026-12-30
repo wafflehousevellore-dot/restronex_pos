@@ -448,6 +448,12 @@ export function authErrorResponse(err: unknown): NextResponse {
       { status }
     );
   }
+  if ((err as any)?.code === "P2003") {
+    return NextResponse.json(
+      { error: "Cannot delete or modify this record because historical records still reference it." },
+      { status: 409 }
+    );
+  }
   console.error("[Auth/API Error]:", err);
   return NextResponse.json({ error: "Internal server error" }, { status: 500 });
 }

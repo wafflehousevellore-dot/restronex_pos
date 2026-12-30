@@ -12,7 +12,7 @@ import {
   type OrganizationMembership,
 } from "@/lib/server-auth";
 import { applyTransactionRlsContext, withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
-import { appCache, getOrSetCache } from "@/lib/cache";
+import { appCache } from "@/lib/cache";
 import crypto from "crypto";
 
 // IN_PROGRESS: older kitchen updates saved this instead of PREPARING
@@ -95,76 +95,61 @@ export async function GET(req: NextRequest) {
       return NextResponse.json([]);
     }
     const canManageQr = hasPermission(membership, "tables.manage");
-    const cacheKey = `tables_${tenantId}_${allowedOutletIds.join(",")}_${canManageQr ? "m" : "v"}`;
-    const rlsCtx: RlsContextParams = {
-      ...baseRlsContext(user, membership),
-      outletId: allowedOutletIds.length === 1 ? allowedOutletIds[0] : null,
-    };
-
-    // After a live signal the screen wants what was just saved, also when another server saved it
-    const readShared: typeof getOrSetCache = req.nextUrl.searchParams.has("fresh") ? (_key, read) => read() : getOrSetCache;
-    const enriched = await readShared(
-      cacheKey,
-      () =>
-        withRlsTransaction(rlsCtx, async (tx) => {
-          const tables = await tx.table.findMany({
-            where: { tenantId, outletId: { in: allowedOutletIds } },
+    const rlsCtx = baseRlsContext(user, membership);
+    const enriched = await withRlsTransaction(rlsCtx, async (tx) => {
+      const tables = await tx.table.findMany({
+        where: { tenantId, outletId: { in: allowedOutletIds } },
+        include: {
+          outlet: { select: { id: true, name: true, slug: true } },
+          tenant: { select: { id: true, name: true } },
+          orders: {
+            where: OPEN_ORDER,
             include: {
-              outlet: { select: { id: true, name: true, slug: true } },
-              tenant: { select: { id: true, name: true } },
-              orders: {
-                where: OPEN_ORDER,
-                include: {
-                  items: { include: { addons: true } },
-                  payments: {
-                    select: {
-                      id: true,
-                      method: true,
-                      amountPaise: true,
-                      status: true,
-                      refundedPaise: true,
-                      createdAt: true,
-                    },
-                  },
+              items: { include: { addons: true } },
+              payments: {
+                select: {
+                  id: true,
+                  method: true,
+                  amountPaise: true,
+                  status: true,
+                  refundedPaise: true,
+                  createdAt: true,
                 },
-                orderBy: { createdAt: "desc" },
-                take: 1,
               },
             },
-            orderBy: { number: "asc" },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
+        orderBy: { number: "asc" },
+      });
+
+      const result = [];
+      for (const t of tables) {
+        let token = t.qrToken;
+        if (!token && canManageQr) {
+          const candidate = generateQrToken();
+          const assigned = await tx.table.updateMany({
+            where: { id: t.id, tenantId, outletId: t.outletId, qrToken: null },
+            data: { qrToken: candidate },
           });
+          if (assigned.count === 1) token = candidate;
+        }
 
-          const result = [];
-          for (const t of tables) {
-            let token = t.qrToken;
-            if (!token && canManageQr) {
-              const candidate = generateQrToken();
-              const assigned = await tx.table.updateMany({
-                where: { id: t.id, tenantId, outletId: t.outletId, qrToken: null },
-                data: { qrToken: candidate },
-              });
-              if (assigned.count === 1) token = candidate;
-            }
+        const activeOrder = t.orders && t.orders.length > 0 ? t.orders[0] : null;
+        const liveTotalPaise = activeOrder ? activeOrder.totalPaise : t.orderTotalPaise;
 
-            const activeOrder = t.orders && t.orders.length > 0 ? t.orders[0] : null;
-            const liveTotalPaise = activeOrder ? activeOrder.totalPaise : t.orderTotalPaise;
-
-            result.push({
-              ...t,
-              qrToken: token ?? null,
-              activeOrder,
-              orderTotalPaise: liveTotalPaise,
-            });
-          }
-          return result;
-        }),
-      8
-    );
+        result.push({
+          ...t,
+          qrToken: token ?? null,
+          activeOrder,
+          orderTotalPaise: liveTotalPaise,
+        });
+      }
+      return result;
+    });
 
     const res = NextResponse.json(enriched);
-    // No browser caching: with stale-while-revalidate the browser served the pre-change list after a
-    // create/edit/delete/transfer, so staff saw deleted tables or old statuses for up to 15 s.
-    // The short server-side cache above (invalidated on every write) still absorbs polling load.
     res.headers.set("Cache-Control", "private, no-store");
     return res;
   } catch (err) {
@@ -570,6 +555,17 @@ export async function DELETE(req: NextRequest) {
       if (OCCUPIED_TABLE_STATUSES.includes(table.status) || table.currentOrderId) {
         throw httpError(400, "Cannot delete an occupied or billed table");
       }
+      const openOrderCount = await tx.order.count({
+        where: { tableId: table.id, tenantId, ...OPEN_ORDER },
+      });
+      if (openOrderCount > 0) {
+        throw httpError(400, "Cannot delete a table with open active orders");
+      }
+      // Preserve historical completed/cancelled orders while detaching tableId FK so delete succeeds
+      await tx.order.updateMany({
+        where: { tableId: table.id, tenantId },
+        data: { tableId: null },
+      });
       const deleted = await tx.table.deleteMany({
         where: {
           id: table.id,

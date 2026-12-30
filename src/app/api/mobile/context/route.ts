@@ -54,46 +54,55 @@ export async function GET(req: NextRequest) {
     if (activeMembership) {
       const hasAllOutlets = ["OWNER", "HEAD_OFFICE"].includes(activeMembership.role);
       const scopedOutletIds = activeMembership.authorizedOutlets.map((o) => o.id);
-      outlets = await withRlsTransaction(
+      const tenantData = await withRlsTransaction(
         {
           userId: user.id,
           clerkUserId: user.clerkUserId ?? null,
           tenantId: activeMembership.tenantId,
           accessMode: "tenant_member",
         },
-        (tx) =>
-          tx.outlet.findMany({
-            where: {
-              tenantId: activeMembership.tenantId,
-              status: "ACTIVE",
-              ...(hasAllOutlets ? {} : { id: { in: scopedOutletIds } }),
-            },
-            select: { id: true, name: true, city: true, status: true },
-            orderBy: { createdAt: "asc" },
-          })
+        async (tx) => {
+          const [outletRows, ent] = await Promise.all([
+            tx.outlet.findMany({
+              where: {
+                tenantId: activeMembership.tenantId,
+                status: "ACTIVE",
+                ...(hasAllOutlets ? {} : { id: { in: scopedOutletIds } }),
+              },
+              select: { id: true, name: true, city: true, status: true },
+              orderBy: { createdAt: "asc" },
+            }),
+            getEntitlements(activeMembership.tenantId, {
+              tx,
+              userId: user.id,
+              clerkUserId: user.clerkUserId,
+            }),
+          ]);
+          return { outletRows, ent };
+        }
       );
-
-      entitlements = await getEntitlements(activeMembership.tenantId, {
-        userId: user.id,
-        clerkUserId: user.clerkUserId,
-      });
+      outlets = tenantData.outletRows;
+      entitlements = tenantData.ent;
     }
 
-    return NextResponse.json({
-      user,
-      memberships: memberships.map((m) => ({
-        id: m.id,
-        tenantId: m.tenantId,
-        role: m.role,
-        outletId: m.outletId,
-        assignedOutletIds: m.outletMembers.map((om) => om.outletId),
-        tenant: m.tenant,
-      })),
-      activeTenantId: activeMembership?.tenantId ?? null,
-      activeRole: activeMembership?.role ?? null,
-      outlets,
-      entitlements,
-    });
+    return NextResponse.json(
+      {
+        user,
+        memberships: memberships.map((m) => ({
+          id: m.id,
+          tenantId: m.tenantId,
+          role: m.role,
+          outletId: m.outletId,
+          assignedOutletIds: m.outletMembers.map((om) => om.outletId),
+          tenant: m.tenant,
+        })),
+        activeTenantId: activeMembership?.tenantId ?? null,
+        activeRole: activeMembership?.role ?? null,
+        outlets,
+        entitlements,
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
   } catch (err: any) {
     console.error("[Mobile Context Error]:", err);
     return NextResponse.json({ error: err?.message || "Failed to load mobile context" }, { status: 500 });

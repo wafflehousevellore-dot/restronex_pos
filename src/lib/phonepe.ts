@@ -15,8 +15,8 @@ const UAT_HOST = "https://api-preprod.phonepe.com/apis/pg-sandbox";
 const PROD_HOST = "https://api.phonepe.com/apis/hermes";
 
 /**
- * Resolves explicit PhonePe credentials for a restaurant tenant or environment.
- * Rejects unconfigured setups instead of silently falling back to UAT credentials.
+ * Resolves explicit per-tenant PhonePe credentials from TenantPaymentGatewayConfig.
+ * Unconfigured tenants fail closed and never fall back to platform env or UAT credentials.
  */
 export async function getPhonePeConfig(
   tenantId: string,
@@ -36,7 +36,7 @@ export async function getPhonePeConfig(
     { tx: options?.tx }
   );
 
-  // Case 1: Custom PhonePe credentials configured in DB
+  // Explicit per-tenant PhonePe credentials configured in DB
   if (config && config.provider === "PHONEPE" && config.isEnabled && config.keyId) {
     const saltKey = decryptSecret(config.keySecretEncrypted);
     if (!saltKey) {
@@ -56,25 +56,7 @@ export async function getPhonePeConfig(
     };
   }
 
-  // Case 2: Explicitly configured environment variables
-  const envMid = process.env.PHONEPE_MERCHANT_ID || "";
-  const envSaltKey = process.env.PHONEPE_SALT_KEY || "";
-  const envSaltIndex = process.env.PHONEPE_SALT_INDEX || "1";
-  if (envMid && envSaltKey) {
-    const isUat = envMid.startsWith("PGTEST");
-    if (isUat && process.env.NODE_ENV === "production" && process.env.PHONEPE_ALLOW_UAT !== "true") {
-      throw new Error("PhonePe UAT credentials cannot be used in production");
-    }
-    return {
-      merchantId: envMid,
-      saltKey: envSaltKey,
-      saltIndex: envSaltIndex,
-      hostUrl: isUat ? UAT_HOST : PROD_HOST,
-      isUat,
-    };
-  }
-
-  throw new Error("PhonePe credentials are not configured");
+  throw new Error("PhonePe credentials are not configured for this restaurant");
 }
 
 /**

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
-import { appCache, getOrSetCache } from "@/lib/cache";
+import { appCache } from "@/lib/cache";
 import { deleteTenantFile, STORAGE_BUCKETS } from "@/lib/supabase-storage";
 import {
   assertOutletOwnedByTenant,
@@ -23,6 +23,8 @@ export async function GET(req: NextRequest) {
     });
     const tenantId = membership.tenantId;
     const outletId = req.nextUrl.searchParams.get("outletId");
+    const compact = req.nextUrl.searchParams.get("compact") === "1";
+    const activeOnly = req.nextUrl.searchParams.get("activeOnly") === "1" || compact;
     const rlsCtx: RlsContextParams = {
       userId: user.id,
       clerkUserId: user.clerkUserId ?? null,
@@ -31,109 +33,111 @@ export async function GET(req: NextRequest) {
       accessMode: "tenant_member",
     };
 
-    if (outletId) {
-      await withRlsTransaction(rlsCtx, async (tx) => {
+    const { categories, items } = await withRlsTransaction(rlsCtx, async (tx) => {
+      if (outletId) {
         await assertOutletOwnedByTenant(outletId, tenantId, { tx });
         await requireOutletAccess(membership, outletId, tx);
-      });
-    }
+      }
 
-    const cacheKey = `menu_api_${tenantId}_${outletId || "all"}`;
-    const menuData = await getOrSetCache(
-      cacheKey,
-      async () => {
-        const { categories, items } = await withRlsTransaction(rlsCtx, async (tx) => {
-          const catRows = await tx.menuCategory.findMany({
-            where: { tenantId },
+      const catRows = await tx.menuCategory.findMany({
+        where: { tenantId },
+        include: {
+          items: {
+            ...(activeOnly ? { where: { isActive: true } } : {}),
+            select: { id: true, name: true, pricePaise: true, isSoldOut: true, isActive: true },
+          },
+        },
+        orderBy: { sortOrder: "asc" },
+      });
+      const itemRows = await tx.menuItem.findMany({
+        where: { tenantId, ...(activeOnly ? { isActive: true } : {}) },
+        include: {
+          variants: {
+            ...(compact ? { where: { isActive: true } } : {}),
+            orderBy: { pricePaise: "asc" },
+          },
+          ...(!compact ? { modifiers: true } : {}),
+          category: compact ? { select: { id: true, name: true } } : true,
+          addonLinks: {
+            where: {
+              isActive: true,
+              OR: [{ outletId: null }, ...(outletId ? [{ outletId }] : [])],
+            },
             include: {
-              items: {
-                select: { id: true, name: true, pricePaise: true, isSoldOut: true, isActive: true },
+              addonGroup: {
+                include: {
+                  options: {
+                    where: { isActive: true },
+                    orderBy: { sortOrder: "asc" },
+                  },
+                },
               },
             },
             orderBy: { sortOrder: "asc" },
-          });
-          const itemRows = await tx.menuItem.findMany({
-            where: { tenantId },
-            include: {
-              variants: {
-                orderBy: { pricePaise: "asc" },
-              },
-              modifiers: true,
-              category: true,
-              addonLinks: {
-                where: {
-                  isActive: true,
-                  OR: [{ outletId: null }, ...(outletId ? [{ outletId }] : [])],
-                },
-                include: {
-                  addonGroup: {
-                    include: {
-                      options: {
-                        where: { isActive: true },
-                        orderBy: { sortOrder: "asc" },
-                      },
+          },
+          ...(!compact
+            ? {
+                recipe: {
+                  include: {
+                    ingredients: {
+                      include: { inventoryItem: true },
                     },
                   },
                 },
-                orderBy: { sortOrder: "asc" },
-              },
-              recipe: {
-                include: {
-                  ingredients: {
-                    include: { inventoryItem: true },
-                  },
-                },
-              },
-            },
-            orderBy: { name: "asc" },
-          });
-          return { categories: catRows, items: itemRows };
-        });
+              }
+            : {}),
+        },
+        orderBy: { name: "asc" },
+      });
+      return { categories: catRows, items: itemRows };
+    });
 
-        const totalProducts = items.length;
-        let activeProducts = 0;
-        let inactiveProducts = 0;
-        let outOfStockProducts = 0;
-        let productsWithModifiers = 0;
-        let vegCount = 0;
-        let nonVegCount = 0;
+    const enrichedItems = items.map((it: any) => ({
+      ...it,
+      isAvailable: Boolean(it.isActive && !it.isSoldOut),
+    }));
 
-        items.forEach((it) => {
-          if (it.isActive) activeProducts++;
-          else inactiveProducts++;
+    const totalProducts = enrichedItems.length;
+    let activeProducts = 0;
+    let inactiveProducts = 0;
+    let outOfStockProducts = 0;
+    let productsWithModifiers = 0;
+    let vegCount = 0;
+    let nonVegCount = 0;
 
-          if (it.isSoldOut) outOfStockProducts++;
+    enrichedItems.forEach((it: any) => {
+      if (it.isActive) activeProducts++;
+      else inactiveProducts++;
 
-          if ((it.addonLinks && it.addonLinks.length > 0) || (it.modifiers && it.modifiers.length > 0)) {
-            productsWithModifiers++;
-          }
+      if (it.isSoldOut) outOfStockProducts++;
 
-          if (it.isVeg) vegCount++;
-          else nonVegCount++;
-        });
+      if ((it.addonLinks && it.addonLinks.length > 0) || (it.modifiers && it.modifiers.length > 0)) {
+        productsWithModifiers++;
+      }
 
-        const metrics = {
-          totalProducts,
-          activeProducts,
-          inactiveProducts,
-          outOfStockProducts,
-          productsWithModifiers,
-          categoriesCount: categories.length,
-          vegCount,
-          nonVegCount,
-        };
+      if (it.isVeg) vegCount++;
+      else nonVegCount++;
+    });
 
-        return {
-          categories,
-          items,
-          cats: categories,
-          metrics,
-        };
-      },
-      20
-    );
+    const metrics = {
+      totalProducts,
+      activeProducts,
+      inactiveProducts,
+      outOfStockProducts,
+      productsWithModifiers,
+      categoriesCount: categories.length,
+      vegCount,
+      nonVegCount,
+    };
 
-    return NextResponse.json(menuData);
+    const menuData = {
+      categories,
+      items: enrichedItems,
+      cats: categories,
+      metrics,
+    };
+
+    return NextResponse.json(menuData, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     return authErrorResponse(err);
   }
@@ -579,6 +583,40 @@ export async function PATCH(req: NextRequest) {
 
     const { action, itemIds, itemId } = body;
 
+    if (
+      action === "toggle_stock" ||
+      (!action && (itemId || body.id) && (body.isSoldOut !== undefined || body.isAvailable !== undefined))
+    ) {
+      const targetId = String(itemId || body.id);
+      const nextIsSoldOut =
+        body.isSoldOut !== undefined ? Boolean(body.isSoldOut) : !Boolean(body.isAvailable);
+
+      const updatedItem = await withRlsTransaction(rlsCtx, async (tx) => {
+        const existing = await tx.menuItem.findFirst({
+          where: { id: targetId, tenantId },
+          select: { id: true, isActive: true },
+        });
+        if (!existing) return null;
+        await tx.menuItem.updateMany({
+          where: { id: existing.id, tenantId },
+          data: { isSoldOut: nextIsSoldOut },
+        });
+        return {
+          id: existing.id,
+          isActive: existing.isActive,
+          isSoldOut: nextIsSoldOut,
+          isAvailable: Boolean(existing.isActive && !nextIsSoldOut),
+        };
+      });
+
+      if (!updatedItem) {
+        return NextResponse.json({ error: "Menu item not found" }, { status: 404 });
+      }
+      appCache.delPrefix(`menu_api_${tenantId}`);
+      appCache.delPrefix(`qr_menu_${tenantId}`);
+      return NextResponse.json({ success: true, item: updatedItem });
+    }
+
     if (action === "bulk_stock") {
       if (!Array.isArray(itemIds) || itemIds.length === 0) {
         return NextResponse.json({ error: "itemIds array required" }, { status: 400 });
@@ -835,12 +873,38 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
-    const imageUrlToDelete = await withRlsTransaction(rlsCtx, async (tx) => {
+    const deleteResult = await withRlsTransaction(rlsCtx, async (tx) => {
       const existingItem = await tx.menuItem.findFirst({
         where: { id, tenantId },
       });
       if (!existingItem) {
         throw httpError(404, "Item not found");
+      }
+
+      const orderItemCount = await tx.orderItem.count({
+        where: { menuItemId: id, order: { tenantId } },
+      });
+
+      if (orderItemCount > 0) {
+        await tx.menuItem.updateMany({
+          where: { id, tenantId },
+          data: { isActive: false, isSoldOut: true },
+        });
+        await tx.productAddonGroup.updateMany({
+          where: { menuItemId: id, tenantId },
+          data: { isActive: false },
+        });
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId,
+            action: "MENU_ITEM_ARCHIVED",
+            entity: "MenuItem",
+            entityId: id,
+            metadataJson: JSON.stringify({ name: existingItem.name, orderItemCount }),
+          },
+        });
+        return { archived: true as const, imageUrlToDelete: null };
       }
 
       await tx.menuItem.deleteMany({ where: { id, tenantId } });
@@ -854,12 +918,12 @@ export async function DELETE(req: NextRequest) {
           metadataJson: JSON.stringify({ name: existingItem.name }),
         },
       });
-      return existingItem.imageUrl;
+      return { archived: false as const, imageUrlToDelete: existingItem.imageUrl };
     });
 
-    if (imageUrlToDelete) {
+    if (deleteResult.imageUrlToDelete) {
       try {
-        await deleteTenantFile(tenantId, imageUrlToDelete, STORAGE_BUCKETS.PUBLIC_ASSETS);
+        await deleteTenantFile(tenantId, deleteResult.imageUrlToDelete, STORAGE_BUCKETS.PUBLIC_ASSETS);
       } catch (err: any) {
         console.warn("Notice: Old image cleanup during item deletion:", err?.message);
       }
@@ -867,7 +931,13 @@ export async function DELETE(req: NextRequest) {
 
     appCache.delPrefix(`menu_api_${tenantId}`);
     appCache.delPrefix(`qr_menu_${tenantId}`);
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      archived: deleteResult.archived,
+      ...(deleteResult.archived
+        ? { message: "Item had past orders, so it was archived and removed from active menus." }
+        : {}),
+    });
   } catch (err) {
     return authErrorResponse(err);
   }

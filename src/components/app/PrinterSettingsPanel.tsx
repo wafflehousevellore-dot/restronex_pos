@@ -180,7 +180,13 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
 
   async function deletePrinter(id: string) {
     if (!confirm("Remove this printer device configuration?")) return;
-    await apiFetch(`/api/printers?printerId=${id}`, { method: "DELETE" });
+    const res = await apiFetch(`/api/printers?printerId=${id}`, { method: "DELETE" });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setStatusBanner({ type: "error", text: j.error || "Failed to remove printer configuration" });
+      return;
+    }
+    setStatusBanner({ type: "success", text: "Printer removed" });
     loadData(filterOutletId);
   }
 

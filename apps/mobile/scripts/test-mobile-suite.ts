@@ -8,6 +8,7 @@ import {
 } from "../../../packages/validation/src/index";
 import { API_ENDPOINTS, formatINRFromPaise } from "../../../packages/api-contracts/src/index";
 import { RestroNexApiClient, ApiError, resolveApiBaseUrl } from "../src/lib/api-client";
+import { withAddons } from "../src/lib/menu-normalize";
 import { formatClerkError, selectVerificationFactor } from "../src/lib/clerk-auth-flow";
 import { formatMoney } from "../src/theme/tokens";
 
@@ -49,11 +50,13 @@ async function main() {
   assert.equal(formatMoney(12550), "₹125.50");
   console.log("PASS 2: API contracts & INR money formatting verified");
 
-  // 3. RestroNexApiClient header injection & error handling (mocked global fetch)
+  // 3. RestroNexApiClient header injection, no-store cache & error handling (mocked global fetch)
   const originalFetch = globalThis.fetch;
   let capturedHeaders: Record<string, string> = {};
+  let capturedCache: RequestCache | undefined;
   globalThis.fetch = (async (_url: any, init: any) => {
     capturedHeaders = init.headers;
+    capturedCache = init.cache;
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   }) as any;
 
@@ -63,11 +66,59 @@ async function main() {
       getAuthToken: async () => "clerk_jwt_sample",
       getTenantId: () => "ten_alpha",
     });
+    const getRes = await client.get<{ ok: boolean }>("/api/menu?compact=1");
+    assert.equal(getRes.ok, true);
+    assert.equal(capturedCache, "no-store");
+    assert.equal(capturedHeaders["Cache-Control"], "no-cache");
+
     const res = await client.post<{ ok: boolean }>("/api/orders", { total: 100 }, "idem_key_123");
     assert.equal(res.ok, true);
     assert.equal(capturedHeaders["Authorization"], "Bearer clerk_jwt_sample");
     assert.equal(capturedHeaders["x-tenant-id"], "ten_alpha");
     assert.equal(capturedHeaders["x-idempotency-key"], "idem_key_123");
+
+    const normalizedMenu = withAddons({
+      categories: [],
+      items: [
+        {
+          id: "mi_active",
+          categoryId: "c1",
+          name: "Active Latte",
+          pricePaise: 15000,
+          isVeg: true,
+          isActive: true,
+          isSoldOut: false,
+          isAvailable: true,
+        },
+        {
+          id: "mi_soldout",
+          categoryId: "c1",
+          name: "Sold Out Muffin",
+          pricePaise: 10000,
+          isVeg: true,
+          isActive: true,
+          isSoldOut: true,
+          isAvailable: true,
+        },
+        {
+          id: "mi_archived",
+          categoryId: "c1",
+          name: "Deleted Dish",
+          pricePaise: 20000,
+          isVeg: true,
+          isActive: false,
+          isSoldOut: false,
+          isAvailable: true,
+        },
+      ],
+    });
+    assert.deepEqual(
+      normalizedMenu.items?.map((i) => ({ id: i.id, isAvailable: i.isAvailable })),
+      [
+        { id: "mi_active", isAvailable: true },
+        { id: "mi_soldout", isAvailable: false },
+      ]
+    );
 
     globalThis.fetch = (async () =>
       new Response(JSON.stringify({ error: "Forbidden: suspended" }), { status: 403 })) as any;

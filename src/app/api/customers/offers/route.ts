@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     const offers = await withRlsTransaction(rlsContext, async (tx) => {
       return await getOffersConfig(membership.tenantId, { tx });
     });
-    return NextResponse.json(offers);
+    return NextResponse.json(offers, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     return authErrorResponse(err);
   }

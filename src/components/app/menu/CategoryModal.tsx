@@ -9,6 +9,7 @@ interface CategoryModalProps {
   onClose: () => void;
   category: CategoryData | null; // null for create, object for edit
   allCategories: CategoryData[];
+  initialDeleteConfirm?: boolean;
   onSaveCategory: (data: {
     id?: string;
     name: string;
@@ -25,6 +26,7 @@ export function CategoryModal({
   onClose,
   category,
   allCategories,
+  initialDeleteConfirm = false,
   onSaveCategory,
   onDeleteCategoryWithReassign,
 }: CategoryModalProps) {
@@ -34,6 +36,7 @@ export function CategoryModal({
   const [isActive, setIsActive] = useState(true);
   const [imageUrl, setImageUrl] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Deletion flow with safe reassignment
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -56,9 +59,10 @@ export function CategoryModal({
       setIsActive(true);
       setImageUrl("");
     }
-    setShowDeleteConfirm(false);
+    setErrorMsg(null);
+    setShowDeleteConfirm(Boolean(category && initialDeleteConfirm));
     setReassignCategoryId("");
-  }, [category, isOpen]);
+  }, [category, isOpen, initialDeleteConfirm]);
 
   if (!isOpen) return null;
 
@@ -67,6 +71,7 @@ export function CategoryModal({
     if (!name.trim()) return;
 
     setIsSubmitting(true);
+    setErrorMsg(null);
     try {
       await onSaveCategory({
         id: category?.id,
@@ -77,6 +82,8 @@ export function CategoryModal({
         imageUrl: imageUrl.trim() || null,
       });
       onClose();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Failed to save category.");
     } finally {
       setIsSubmitting(false);
     }
@@ -85,12 +92,15 @@ export function CategoryModal({
   const handleConfirmDelete = async () => {
     if (!category || !onDeleteCategoryWithReassign) return;
     setIsSubmitting(true);
+    setErrorMsg(null);
     try {
       await onDeleteCategoryWithReassign(
         category.id,
         reassignCategoryId ? reassignCategoryId : undefined
       );
       onClose();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Failed to delete category.");
     } finally {
       setIsSubmitting(false);
     }
@@ -119,6 +129,12 @@ export function CategoryModal({
           </button>
         </div>
 
+        {errorMsg && (
+          <div className="mx-4 mt-3 p-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-xs font-semibold text-destructive">
+            {errorMsg}
+          </div>
+        )}
+
         {/* Delete Confirmation View */}
         {showDeleteConfirm ? (
           <div className="p-4 space-y-4 text-xs">
@@ -135,21 +151,29 @@ export function CategoryModal({
             {assignedProductsCount > 0 ? (
               <div className="space-y-2">
                 <p className="font-semibold text-foreground">
-                  This category contains <strong>{assignedProductsCount} products</strong>. Choose
-                  a category to safely reassign them to before deletion:
+                  This category contains <strong>{assignedProductsCount} products</strong> (including
+                  any archived products with past orders). Choose a category to reassign them to
+                  before deletion:
                 </p>
-                <select
-                  value={reassignCategoryId}
-                  onChange={(e) => setReassignCategoryId(e.target.value)}
-                  className="w-full p-2 border border-border rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary"
-                >
-                  <option value="">Select target category to reassign...</option>
-                  {otherCategories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                {otherCategories.length === 0 ? (
+                  <p className="text-destructive font-semibold">
+                    Create another category first so these items can be moved before deleting this
+                    category.
+                  </p>
+                ) : (
+                  <select
+                    value={reassignCategoryId}
+                    onChange={(e) => setReassignCategoryId(e.target.value)}
+                    className="w-full p-2 border border-border rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="">Select target category to reassign...</option>
+                    {otherCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             ) : (
               <p className="text-muted-foreground">

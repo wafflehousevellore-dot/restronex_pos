@@ -19,7 +19,7 @@ export interface CategoryData {
   sortOrder?: number;
   isActive?: boolean;
   imageUrl?: string | null;
-  items?: Array<{ id: string; name: string }>;
+  items?: Array<{ id: string; name: string; isActive?: boolean }>;
 }
 
 interface MenuCategorySidebarProps {
@@ -122,7 +122,7 @@ export function MenuCategorySidebar({
         ) : (
           filteredCategories.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;
-            const count = cat.items?.length || 0;
+            const count = cat.items?.filter((it) => it.isActive !== false).length || 0;
 
             return (
               <div

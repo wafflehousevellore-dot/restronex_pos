@@ -54,7 +54,20 @@ interface AppSessionValue {
   showToast: (message: string, tone?: "success" | "error") => void;
 }
 
-const LIVE_POLL_KEYS = ["orders", "kds", "dashboard", "tables", "tokens"] as const;
+const LIVE_POLL_KEYS = ["orders", "kds", "dashboard", "tables", "tokens", "menu", "menu-manage"] as const;
+const SSE_SYNC_KEYS = [
+  "orders",
+  "kds",
+  "dashboard",
+  "tables",
+  "tokens",
+  "reports",
+  "menu",
+  "menu-manage",
+  "inventory",
+  "suppliers",
+  "printers",
+] as const;
 
 const AppSessionContext = createContext<AppSessionValue | null>(null);
 
@@ -94,10 +107,15 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   const blocked401SessionRef = useRef<string | null>(null);
   const inFlightContextRef = useRef(false);
   const isOnlineRef = useRef(true);
+  const activeTenantIdRef = useRef<string | null>(null);
   const lastSessionIdRef = useRef<string | null>(null);
   const isSignedInRef = useRef(Boolean(isSignedIn));
   const getTokenRef = useRef(getToken);
   const sessionRef = useRef(session);
+
+  useEffect(() => {
+    activeTenantIdRef.current = activeTenantId;
+  }, [activeTenantId]);
 
   const [api] = useState(
     () =>
@@ -139,10 +157,10 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
           "AUTH_CLIENT_TOKEN_NULL"
         );
       },
-      () => activeTenantId
+      () => activeTenantIdRef.current
     );
     setAuthReady(true);
-  }, [api, isSignedIn, getToken, session, activeTenantId]);
+  }, [api, isSignedIn, getToken, session]);
 
   useEffect(() => {
     isOnlineRef.current = isOnline;
@@ -242,8 +260,11 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       return;
     }
 
-    // Check live connectivity so offline devices fail fast instead of hanging until timeout
-    const net = await NetInfo.fetch().catch(() => null);
+    // Check live connectivity & read saved tenant ID concurrently for faster startup
+    const [net, savedTenant] = await Promise.all([
+      NetInfo.fetch().catch(() => null),
+      getStoredTenantId(),
+    ]);
     const reachable = net ? Boolean(net.isConnected && net.isInternetReachable !== false) : isOnlineRef.current;
     if (!reachable) {
       setIsOnline(false);
@@ -258,7 +279,6 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     setContextErrorCode(null);
     setSessionExpired(false);
     try {
-      const savedTenant = await getStoredTenantId();
       let data: MobileContextResponse;
       try {
         data = await api.get<MobileContextResponse>(
@@ -371,25 +391,47 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       return;
     }
 
-    const disconnectSse = connectRealtimeSseStream({
-      baseUrl: resolveApiBaseUrl(),
-      getToken: () =>
-        sessionRef.current?.getToken().catch(() => null) ||
-        getTokenRef.current().catch(() => null),
-      tenantId: activeTenantId,
-      outletId: activeOutletId,
-      onConnected: () => syncEngine.setTransportMode("sse_live"),
-      onDisconnected: () => syncEngine.setTransportMode("polling_fallback"),
-      onEvent: (evt) => {
-        const ts = typeof evt.data?.timestamp === "string" ? evt.data.timestamp : null;
-        void syncEngine.triggerSync(qc, "sse_event", {
-          force: true,
-          keys: ["orders", "kds", "dashboard", "tables", "tokens", "reports"],
-          eventId: evt.id || (ts ? `${evt.event}:${ts}` : undefined),
-          eventTimestamp: ts,
-        });
-      },
-    });
+    let disposed = false;
+    let disconnectSse: (() => void) | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectDelayMs = 3000;
+
+    const connectSse = () => {
+      if (disposed) return;
+      disconnectSse?.();
+      disconnectSse = connectRealtimeSseStream({
+        baseUrl: resolveApiBaseUrl(),
+        getToken: () =>
+          sessionRef.current?.getToken().catch(() => null) ||
+          getTokenRef.current().catch(() => null),
+        tenantId: activeTenantId,
+        outletId: activeOutletId,
+        onConnected: () => {
+          reconnectDelayMs = 3000;
+          syncEngine.setTransportMode("sse_live");
+        },
+        onDisconnected: () => {
+          syncEngine.setTransportMode("polling_fallback");
+          if (disposed || reconnectTimer) return;
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            reconnectDelayMs = Math.min(reconnectDelayMs * 2, 15_000);
+            connectSse();
+          }, reconnectDelayMs);
+        },
+        onEvent: (evt) => {
+          const ts = typeof evt.data?.timestamp === "string" ? evt.data.timestamp : null;
+          void syncEngine.triggerSync(qc, "sse_event", {
+            force: true,
+            keys: SSE_SYNC_KEYS,
+            eventId: evt.id || (ts ? `${evt.event}:${ts}` : undefined),
+            eventTimestamp: ts,
+          });
+        },
+      });
+    };
+
+    connectSse();
 
     // Fallback polling runs ONLY when SSE is not connected
     const interval = setInterval(() => {
@@ -397,14 +439,14 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         AppState.currentState === "active" &&
         syncEngine.getSnapshot().transportMode !== "sse_live"
       ) {
-        // Menu, inventory, staff etc. change rarely and have their own staleTime/foreground
-        // refresh: polling them every 10 s re-fetched the POS menu while the cashier was using it.
         void triggerLiveSync("interval", LIVE_POLL_KEYS);
       }
     }, 10_000);
 
     return () => {
-      disconnectSse();
+      disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      disconnectSse?.();
       clearInterval(interval);
     };
   }, [isLoaded, isSignedIn, context, sessionExpired, isOnline, activeTenantId, activeOutletId, qc, syncEngine, triggerLiveSync]);
@@ -413,12 +455,14 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     async (tenantId: string) => {
       // Server validates membership; never trust client ID alone
       await api.post(API_ENDPOINTS.selectTenant, { tenantId });
+      activeTenantIdRef.current = tenantId;
       setActiveTenantId(tenantId);
       await setStoredTenantId(tenantId);
       await setStoredOutletId(null);
+      qc.clear();
       await refreshContext();
     },
-    [api, refreshContext]
+    [api, qc, refreshContext]
   );
 
   const selectOutlet = useCallback(

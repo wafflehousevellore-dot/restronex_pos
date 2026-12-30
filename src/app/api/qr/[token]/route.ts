@@ -10,7 +10,7 @@ import { checkPhonePeStatus } from "@/lib/phonepe";
 import { canTakeOrders } from "@/lib/current-subscription";
 import { withRlsTransaction } from "@/lib/rls-context";
 import { buildRateLimitErrorResponse, checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { isPhonePeEnvConfigured, normalizeValidUpiVpa } from "@/lib/upi";
+import { normalizeValidUpiVpa } from "@/lib/upi";
 import { stripInternalScopeIds } from "@/lib/public-payload";
 import { QR_MAX_BODY_BYTES, qrOrderSchema } from "@/lib/qr-order-limits";
 
@@ -18,14 +18,18 @@ import { QR_MAX_BODY_BYTES, qrOrderSchema } from "@/lib/qr-order-limits";
 const guestText = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ token: string }> }
 ) {
   const { token } = await params;
   if (!token) return NextResponse.json({ error: "Missing QR token" }, { status: 400 });
 
-  // 1. Cached Table Lookup with active order state (never exposes guest PII or gateway secrets)
-  const cachedTableData = await getOrSetCache(
+  const readQrShared: typeof getOrSetCache = req.nextUrl.searchParams.has("fresh")
+    ? (_key, read) => read()
+    : getOrSetCache;
+
+  // 1. Short-TTL Table Lookup with active order state (never exposes guest PII or gateway secrets)
+  const cachedTableData = await readQrShared(
     `qr_table_${token}`,
     async () => {
       return withRlsTransaction(
@@ -87,10 +91,9 @@ export async function GET(
           const merchantName = gatewayConfig?.merchantName || table.tenant.name;
           const provider = gatewayConfig?.isEnabled ? gatewayConfig.provider : null;
           const phonepeEnabled = Boolean(
-            (gatewayConfig?.isEnabled &&
+            gatewayConfig?.isEnabled &&
               gatewayConfig.provider === "PHONEPE" &&
-              gatewayConfig.keyId) ||
-              isPhonePeEnvConfigured()
+              gatewayConfig.keyId
           );
           const razorpayKeyId =
             enabledKeyId && provider !== "PHONEPE" && provider !== "DIRECT_UPI"
@@ -136,7 +139,7 @@ export async function GET(
         }
       );
     },
-    15
+    2
   );
 
   if (!cachedTableData) {
@@ -150,7 +153,7 @@ export async function GET(
     );
   }
 
-  const categories = await getOrSetCache(
+  const categories = await readQrShared(
     `qr_menu_${cachedTableData.table.tenantId}`,
     async () => {
       return withRlsTransaction(
@@ -194,7 +197,7 @@ export async function GET(
           })
       );
     },
-    30
+    2
   );
 
   // FRD-API-01: this response is public (anyone holding the QR link). Internal row IDs

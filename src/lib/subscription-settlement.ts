@@ -340,7 +340,7 @@ export async function settleOrderForOwner(opts: {
             country: "IN",
             timeZone: "Asia/Kolkata",
             currency: "INR",
-            onboardingStep: 1,
+            onboardingStep: pendingReg ? 1 : 0,
             ownerUserId: userId,
             outlet: {
               name: `${name} — Main Outlet`,

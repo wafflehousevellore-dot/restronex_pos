@@ -2,6 +2,7 @@
 
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState } from "react";
+import { apiFetch } from "@/lib/api";
 import {
   Calendar,
   Clock,
@@ -67,7 +68,7 @@ export function ShiftManagerView({
 
   async function handleStartShift(shiftId: string) {
     try {
-      const res = await fetch("/api/staff/shifts", {
+      const res = await apiFetch("/api/staff/shifts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ shiftId, status: "ACTIVE" }),
@@ -83,7 +84,7 @@ export function ShiftManagerView({
     if (!minutes || isNaN(Number(minutes))) return;
 
     try {
-      const res = await fetch("/api/staff/shifts", {
+      const res = await apiFetch("/api/staff/shifts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ shiftId, breakMinutes: Number(minutes) }),
@@ -98,7 +99,7 @@ export function ShiftManagerView({
     if (!confirm(`End the shift of ${shift.employeeName}?`)) return;
 
     try {
-      const res = await fetch("/api/staff/shifts", {
+      const res = await apiFetch("/api/staff/shifts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ shiftId: shift.id, status: "COMPLETED" }),
@@ -118,7 +119,7 @@ export function ShiftManagerView({
     setReconcilingShift({ ...shift, expectedCashPaise: undefined });
     try {
       const params = new URLSearchParams({ outletId: shift.outletId, date: shift.scheduledDate });
-      const res = await fetch(`/api/staff/shifts?${params.toString()}`);
+      const res = await apiFetch(`/api/staff/shifts?${params.toString()}`);
       const j = res.ok ? await res.json() : null;
       const fresh = j?.shifts?.find((s: StaffShiftItem) => s.id === shift.id);
       if (fresh?.expectedCashPaise === undefined) throw new Error("No register figures");
@@ -138,7 +139,7 @@ export function ShiftManagerView({
     setSubmittingReconcile(true);
 
     try {
-      const res = await fetch("/api/staff/shifts", {
+      const res = await apiFetch("/api/staff/shifts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
