@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { apiFetch } from "@/lib/api";
+import { useLiveRefresh } from "@/lib/live-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -63,8 +65,8 @@ export default function PaymentsClient() {
     setLoading(true);
     try {
       const [resPayments, resConfig] = await Promise.all([
-        fetch("/api/payments"),
-        fetch("/api/settings/payments"),
+        apiFetch("/api/payments"),
+        apiFetch("/api/settings/payments"),
       ]);
 
       if (resPayments.ok) {
@@ -99,6 +101,10 @@ export default function PaymentsClient() {
   useEffect(() => {
     loadData();
   }, []);
+
+  useLiveRefresh(["settings", "orders"], () => {
+    void loadData();
+  });
 
   async function handleSavePhonePe(e: React.FormEvent) {
     e.preventDefault();

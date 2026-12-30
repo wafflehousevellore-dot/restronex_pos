@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { GstRateCard } from "@/components/app/settings/GstRateCard";
+import { RestaurantDetailsCard } from "@/components/app/settings/RestaurantDetailsCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageSquare, Printer, ArrowRight } from "lucide-react";
 
@@ -55,6 +56,8 @@ export default function Settings() {
           <p className="text-xs text-muted-foreground mt-1">Configure USB, LAN, BLE, or Local Bridge receipt printers per outlet.</p>
         </Link>
       </div>
+
+      <RestaurantDetailsCard />
 
       <GstRateCard />
 

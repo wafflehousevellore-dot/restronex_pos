@@ -116,7 +116,13 @@ export default function PosScreen() {
   const colors = useThemeColors();
   const qc = useQueryClient();
   const { isTablet } = useResponsive();
-  const { api, context, activeOutletId, isOnline, showToast } = useAppSession();
+  const { api, context, activeOutletId, activeOutlet, isOnline, showToast } = useAppSession();
+  const activeTenant = useMemo(
+    () => context?.memberships.find((m) => m.tenantId === context.activeTenantId)?.tenant ?? null,
+    [context]
+  );
+  const resolvedRestaurantName =
+    activeTenant?.settings?.receiptHeader?.trim() || activeTenant?.name || "RestroNex POS";
 
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
@@ -674,7 +680,18 @@ export default function PosScreen() {
               title="Share Receipt"
               onPress={() =>
                 void shareReceiptText({
-                  restaurantName: "RestroNex POS",
+                  restaurantName:
+                    lastOrder.receiptMeta?.restaurantName?.trim() || resolvedRestaurantName,
+                  outletName: lastOrder.receiptMeta?.outletName || activeOutlet?.name || null,
+                  gstin:
+                    lastOrder.receiptMeta?.gstin !== undefined
+                      ? lastOrder.receiptMeta.gstin
+                      : activeTenant?.settings?.gstNumber ?? null,
+                  fssai:
+                    lastOrder.receiptMeta?.fssai !== undefined
+                      ? lastOrder.receiptMeta.fssai
+                      : activeTenant?.settings?.fssaiNumber ?? null,
+                  footerText: activeTenant?.settings?.receiptFooter ?? null,
                   invoiceNumber: lastOrder.orderNumber,
                   date: new Date(lastOrder.createdAt).toLocaleString("en-IN"),
                   items: (lastOrder.items || []).map((i) => ({
@@ -723,7 +740,9 @@ export default function PosScreen() {
               onPress={() =>
                 void Linking.openURL(
                   `https://wa.me/?text=${encodeURIComponent(
-                    `RestroNex Order #${lastOrder.orderNumber} — Total ${formatMoney(lastOrder.totalPaise)}`
+                    `${
+                      lastOrder.receiptMeta?.restaurantName?.trim() || resolvedRestaurantName
+                    } Order #${lastOrder.orderNumber} — Total ${formatMoney(lastOrder.totalPaise)}`
                   )}`
                 )
               }

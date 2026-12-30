@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import {
   LayoutDashboard,
@@ -63,8 +63,8 @@ export const navigationGroups: NavGroup[] = [
     items: [
       { label: "POS Billing", href: "/app/pos", icon: ShoppingCart, badge: "POS" },
       { label: "Orders", href: "/app/orders", icon: ReceiptText },
-      { label: "Online Orders", href: "/app/integrations/online", icon: Globe, badge: "Live", shell: true },
-      { label: "Tables & Floor", href: "/app/tables", icon: Table2, shell: true },
+      { label: "Online Orders", href: "/app/integrations/online", icon: Globe, badge: "Live" },
+      { label: "Tables & Floor", href: "/app/tables", icon: Table2 },
     ],
   },
   {
@@ -72,14 +72,14 @@ export const navigationGroups: NavGroup[] = [
     title: "Kitchen",
     items: [
       { label: "KDS Screen", href: "/app/kitchen", icon: ChefHat, badge: "Live", shell: true },
-      { label: "Token Management", href: "/app/tokens", icon: Tv2, shell: true },
+      { label: "Token Management", href: "/app/tokens", icon: Tv2 },
     ],
   },
   {
     id: "catalog",
     title: "Catalog",
     items: [
-      { label: "Products & Pricing", href: "/app/menu", icon: UtensilsCrossed, shell: true },
+      { label: "Products & Pricing", href: "/app/menu", icon: UtensilsCrossed },
     ],
   },
   {
@@ -87,8 +87,8 @@ export const navigationGroups: NavGroup[] = [
     title: "Inventory",
     items: [
       { label: "Inventory & Stock", href: "/app/inventory", icon: PackageSearch, exact: true, shell: true },
-      { label: "Bulk Stock Sales", href: "/app/inventory?tab=BULK_SALES", icon: Store, badge: "Direct", shell: true },
-      { label: "Suppliers & Purchases", href: "/app/inventory?tab=PURCHASES", icon: Truck, shell: true },
+      { label: "Bulk Stock Sales", href: "/app/inventory?tab=BULK_SALES", icon: Store, badge: "Direct" },
+      { label: "Suppliers & Purchases", href: "/app/inventory?tab=PURCHASES", icon: Truck },
     ],
   },
   {
@@ -97,7 +97,7 @@ export const navigationGroups: NavGroup[] = [
     items: [
       { label: "Reports & Analytics", href: "/app/reports", icon: BarChart3, shell: true },
       { label: "Payments & Day-End", href: "/app/payments", icon: CreditCard },
-      { label: "Subscription", href: "/app/subscription", icon: MessageSquareShare, shell: true },
+      { label: "Subscription", href: "/app/subscription", icon: MessageSquareShare },
     ],
   },
   {
@@ -105,17 +105,17 @@ export const navigationGroups: NavGroup[] = [
     title: "People",
     items: [
       { label: "Customers & CRM", href: "/app/customers", icon: Users, shell: true },
-      { label: "Staff & Team", href: "/app/staff", icon: ShieldUser, shell: true },
+      { label: "Staff & Team", href: "/app/staff", icon: ShieldUser },
     ],
   },
   {
     id: "settings",
     title: "Settings",
     items: [
-      { label: "Integrations Hub", href: "/app/integrations", icon: Layers, shell: true },
-      { label: "Marketplace", href: "/app/marketplace", icon: Layers, badge: "Add-ons", shell: true },
+      { label: "Integrations Hub", href: "/app/integrations", icon: Layers },
+      { label: "Marketplace", href: "/app/marketplace", icon: Layers, badge: "Add-ons" },
       { label: "Settings", href: "/app/settings", icon: SlidersHorizontal, shell: true },
-      { label: "Audit Logs", href: "/app/audit-logs", icon: History, shell: true },
+      { label: "Audit Logs", href: "/app/audit-logs", icon: History },
     ],
   },
 ];
@@ -140,6 +140,7 @@ export function AppSidebar({
   user,
 }: AppSidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [activeQuery, setActiveQuery] = React.useState("");
   const [collapsedGroups, setCollapsedGroups] = React.useState<Record<string, boolean>>({});
 
@@ -278,6 +279,12 @@ export function AppSidebar({
                           key={item.href}
                           href={item.href}
                           prefetch={item.shell ? true : undefined}
+                          onMouseEnter={() => {
+                            if (!item.shell) router.prefetch(item.href);
+                          }}
+                          onTouchStart={() => {
+                            if (!item.shell) router.prefetch(item.href);
+                          }}
                           onClick={(e) => {
                             const newTab = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
                             if (!newTab && item.href.split("?")[0] !== pathname) setPendingHref(item.href);

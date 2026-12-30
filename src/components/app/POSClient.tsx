@@ -269,10 +269,16 @@ export default function POSClient({
   initialTaxRates?: ResolvedTaxRates;
   initialSelectedOutletId?: string;
 }) {
-  const taxRates = useMemo(
-    () => initialTaxRates ?? resolveTenantTaxRates([]),
-    [initialTaxRates]
+  const [taxRates, setTaxRates] = useState<ResolvedTaxRates>(
+    () => initialTaxRates ?? resolveTenantTaxRates([])
   );
+  const [brandSettings, setBrandSettings] = useState<POSBrandSettings>(
+    () => initialBrandSettings ?? {}
+  );
+  const [paymentSettings, setPaymentSettings] = useState<POSPaymentSettings>(
+    () => initialPaymentSettings ?? {}
+  );
+  const [outlets, setOutlets] = useState<Outlet[]>(initialOutlets);
   const taxSummaryLabel = useMemo(() => {
     if (taxRates.totalBps === 0) return "Taxes (0%)";
     const parts: string[] = [];
@@ -289,20 +295,24 @@ export default function POSClient({
   }, [taxRates]);
   const [items, setItems] = useState<MenuItem[]>(initialItems);
   const [tables, setTables] = useState<Table[]>(initialTables);
-  // Prices, sold-out marks and tables changed on another device; the bill on screen stays as it is
-  useLiveRefresh(["menu", "tables"], async () => {
+  // Prices, sold-out marks, tables, and restaurant billing settings changed on another device
+  useLiveRefresh(["menu", "tables", "settings"], async () => {
     try {
       const res = await apiFetch("/api/pos/catalog");
       if (!res.ok) return;
       const now = await res.json();
-      const own = new Set(initialOutlets.map((o) => o.id));
+      const liveOutlets: Outlet[] = Array.isArray(now.outlets) ? now.outlets : outlets;
+      const own = new Set(liveOutlets.map((o) => o.id));
+      if (Array.isArray(now.outlets)) setOutlets(now.outlets);
+      if (now.taxRates) setTaxRates(now.taxRates);
+      if (now.brandSettings) setBrandSettings(now.brandSettings);
+      if (now.paymentSettings) setPaymentSettings(now.paymentSettings);
       setItems(now.items);
       setTables(now.tables.filter((t: Table) => !t.outletId || own.has(t.outletId)));
     } catch {
       // Offline: the dishes already on screen stay usable
     }
   });
-  const [outlets] = useState<Outlet[]>(initialOutlets);
   // Phone layout: search and the printer/held/recent tools open from the header buttons
   const [phoneSearchOpen, setPhoneSearchOpen] = useState(false);
   const [phoneToolsOpen, setPhoneToolsOpen] = useState(false);
@@ -1295,16 +1305,16 @@ export default function POSClient({
         orderNumber,
         invoiceNumber,
         restaurantName:
-          data.receiptMeta?.restaurantName ?? initialBrandSettings?.restaurantName ?? null,
+          data.receiptMeta?.restaurantName ?? brandSettings?.restaurantName ?? null,
         outletName: data.receiptMeta?.outletName || outletObj?.name || "",
         gstin:
           data.receiptMeta?.gstin !== undefined
             ? data.receiptMeta.gstin
-            : (initialBrandSettings?.gstin ?? null),
+            : (brandSettings?.gstin ?? null),
         fssai:
           data.receiptMeta?.fssai !== undefined
             ? data.receiptMeta.fssai
-            : (initialBrandSettings?.fssai ?? null),
+            : (brandSettings?.fssai ?? null),
         date: new Date().toLocaleString("en-IN"),
         orderType,
         tableName: tableObj?.number,
@@ -1630,10 +1640,10 @@ export default function POSClient({
     setActiveReceipt({
       orderNumber: saved.orderNumber,
       invoiceNumber: saved.invoice?.invoiceNumber || `INV-${saved.orderNumber.replace("ORD-", "")}`,
-      restaurantName: initialBrandSettings?.restaurantName ?? null,
+      restaurantName: brandSettings?.restaurantName ?? null,
       outletName: saved.outlet?.name || "",
-      gstin: initialBrandSettings?.gstin ?? null,
-      fssai: initialBrandSettings?.fssai ?? null,
+      gstin: brandSettings?.gstin ?? null,
+      fssai: brandSettings?.fssai ?? null,
       date: new Date(saved.createdAt).toLocaleString("en-IN", { timeZone: restaurantTimeZone || undefined }),
       orderType: saved.type,
       tableName: saved.table?.number,
@@ -2522,8 +2532,8 @@ export default function POSClient({
 
       <POSUpiPaymentModal
         open={showUpiModal}
-        upiId={initialPaymentSettings?.upiId ?? null}
-        merchantName={initialPaymentSettings?.merchantName ?? initialBrandSettings?.restaurantName ?? null}
+        upiId={paymentSettings?.upiId ?? null}
+        merchantName={paymentSettings?.merchantName ?? brandSettings?.restaurantName ?? null}
         amountPaise={grandTotalPaise}
         onClose={() => setShowUpiModal(false)}
         onReceived={() => {

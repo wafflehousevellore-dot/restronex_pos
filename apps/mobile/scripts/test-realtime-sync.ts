@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { CrossPlatformSyncEngine, REALTIME_SYNC_QUERY_KEYS, parseSseChunk } from "../src/lib/realtime-sync";
+import {
+  CrossPlatformSyncEngine,
+  REALTIME_SYNC_QUERY_KEYS,
+  parseSseChunk,
+  queryKeysForLiveKinds,
+} from "../src/lib/realtime-sync";
 
 async function main() {
   const engine = new CrossPlatformSyncEngine(500);
@@ -65,7 +70,14 @@ async function main() {
   assert.ok((engine.getSnapshot().lastLatencyMs ?? 0) >= 100);
   console.log("PASS 5: SSE chunk parsed and synchronization latency measured");
 
-  console.log("ALL REALTIME SYNC ENGINE TESTS PASSED (5/5)");
+  const settingsKeys = queryKeysForLiveKinds(["settings"]);
+  assert.ok(settingsKeys.includes("restaurant-settings"));
+  assert.ok(settingsKeys.includes("outlets-list"));
+  assert.ok(settingsKeys.includes("tax-config"));
+  assert.ok(settingsKeys.includes("printers"));
+  console.log("PASS 6: Live settings signal maps to restaurant, outlet, tax, and printer keys");
+
+  console.log("ALL REALTIME SYNC ENGINE TESTS PASSED (6/6)");
 }
 
 main().catch((err) => {

@@ -3,6 +3,7 @@
 import { useRestaurantToday } from "@/components/app/RestaurantTimeZone";
 import React, { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
+import { useLiveRefresh } from "@/lib/live-client";
 import { StaffMetricsCards } from "./StaffMetricsCards";
 import { StaffTabsNav, StaffTabMode } from "./StaffTabsNav";
 import { StaffDirectoryTable, StaffMemberData, PendingInvitationData } from "./StaffDirectoryTable";
@@ -145,6 +146,12 @@ export function StaffClient() {
 
     return () => clearInterval(interval);
   }, [loadStaffData, loadShifts, loadAttendance, loadRoles, loadActivityLogs]);
+
+  useLiveRefresh(["staff", "settings"], () => {
+    loadStaffData();
+    loadRoles();
+    loadActivityLogs();
+  });
 
   // Suspend or Reactivate Staff Member
   async function handleToggleStatus(membershipId: string, currentStatus: string, name: string) {

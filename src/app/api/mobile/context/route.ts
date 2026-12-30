@@ -34,6 +34,12 @@ export async function GET(req: NextRequest) {
                 name: true,
                 slug: true,
                 businessType: true,
+                email: true,
+                phone: true,
+                address: true,
+                city: true,
+                state: true,
+                pincode: true,
                 currency: true,
                 timeZone: true,
                 status: true,
@@ -50,6 +56,13 @@ export async function GET(req: NextRequest) {
     const activeMembership = await getOrganizationMembership(user.id, requestedTenantId, user.clerkUserId);
     let outlets: Array<{ id: string; name: string; city: string; status: string }> = [];
     let entitlements: Awaited<ReturnType<typeof getEntitlements>> | null = null;
+    let activeSettings: {
+      receiptHeader: string | null;
+      receiptFooter: string | null;
+      gstNumber: string | null;
+      fssaiNumber: string | null;
+      serviceChargePct: number;
+    } | null = null;
 
     if (activeMembership) {
       const hasAllOutlets = ["OWNER", "HEAD_OFFICE"].includes(activeMembership.role);
@@ -62,7 +75,7 @@ export async function GET(req: NextRequest) {
           accessMode: "tenant_member",
         },
         async (tx) => {
-          const [outletRows, ent] = await Promise.all([
+          const [outletRows, ent, settingsRow] = await Promise.all([
             tx.outlet.findMany({
               where: {
                 tenantId: activeMembership.tenantId,
@@ -77,12 +90,23 @@ export async function GET(req: NextRequest) {
               userId: user.id,
               clerkUserId: user.clerkUserId,
             }),
+            tx.restaurantSetting.findUnique({
+              where: { tenantId: activeMembership.tenantId },
+              select: {
+                receiptHeader: true,
+                receiptFooter: true,
+                gstNumber: true,
+                fssaiNumber: true,
+                serviceChargePct: true,
+              },
+            }),
           ]);
-          return { outletRows, ent };
+          return { outletRows, ent, settingsRow };
         }
       );
       outlets = tenantData.outletRows;
       entitlements = tenantData.ent;
+      activeSettings = tenantData.settingsRow;
     }
 
     return NextResponse.json(
@@ -94,7 +118,10 @@ export async function GET(req: NextRequest) {
           role: m.role,
           outletId: m.outletId,
           assignedOutletIds: m.outletMembers.map((om) => om.outletId),
-          tenant: m.tenant,
+          tenant: {
+            ...m.tenant,
+            ...(m.tenantId === activeMembership?.tenantId ? { settings: activeSettings } : {}),
+          },
         })),
         activeTenantId: activeMembership?.tenantId ?? null,
         activeRole: activeMembership?.role ?? null,

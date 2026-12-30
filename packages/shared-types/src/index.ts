@@ -34,9 +34,22 @@ export interface TenantSummary {
   name: string;
   slug: string;
   businessType: string;
+  email?: string;
+  phone?: string;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  pincode?: string | null;
   currency: string;
   timeZone: string;
   status: string;
+  settings?: {
+    receiptHeader?: string | null;
+    receiptFooter?: string | null;
+    gstNumber?: string | null;
+    fssaiNumber?: string | null;
+    serviceChargePct?: number;
+  } | null;
 }
 
 export interface OutletSummary {

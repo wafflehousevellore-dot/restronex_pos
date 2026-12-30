@@ -10,13 +10,14 @@ import { runAfterResponse } from "@/lib/after-response";
  * Sent over Supabase Realtime Broadcast. The channel name is a keyed hash of the restaurant and the
  * day, given only to signed-in members, so it cannot be guessed from outside and does not last.
  */
-export type LiveKind = "orders" | "tables" | "menu" | "stock";
+export type LiveKind = "orders" | "tables" | "menu" | "stock" | "settings" | "staff";
 
 /** What a saved change to these tables means for the screens. Bill lines and add-ons change with their parent. */
 export const LIVE_MODELS: Record<string, LiveKind> = {
   order: "orders",
   kitchenTicket: "orders",
   payment: "orders",
+  customer: "orders",
   table: "tables",
   menuCategory: "menu",
   menuItem: "menu",
@@ -24,9 +25,20 @@ export const LIVE_MODELS: Record<string, LiveKind> = {
   addonGroup: "menu",
   addonOption: "menu",
   productAddonGroup: "menu",
+  offer: "menu",
   inventoryItem: "stock",
   purchaseOrder: "stock",
   stockMovement: "stock",
+  supplier: "stock",
+  tenant: "settings",
+  outlet: "settings",
+  restaurantSetting: "settings",
+  taxConfig: "settings",
+  integrationConfig: "settings",
+  tenantPaymentGatewayConfig: "settings",
+  printerDevice: "settings",
+  membership: "staff",
+  staffInvitation: "staff",
 };
 const WRITE = /^(create|update|upsert|delete)/;
 

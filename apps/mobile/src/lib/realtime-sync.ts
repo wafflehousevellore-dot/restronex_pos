@@ -15,8 +15,45 @@ export const REALTIME_SYNC_QUERY_KEYS = [
   "tokens",
   "customers",
   "staff",
+  "staff-roles",
+  "suppliers",
+  "outlets-list",
+  "tax-config",
+  "restaurant-settings",
+  "payment-settings",
+  "whatsapp-config",
+  "marketplace",
+  "subscription-status",
   "audit-logs",
 ] as const;
+
+const LIVE_KIND_KEY_MAP: Record<string, readonly string[]> = {
+  orders: ["orders", "kds", "dashboard", "reports", "finance", "customers", "tokens", "print-jobs"],
+  tables: ["tables", "reservations", "dashboard"],
+  menu: ["menu", "menu-manage", "menu-for-recipes", "dashboard"],
+  stock: ["inventory", "inventory-transfers", "inventory-wholesale", "suppliers", "recipes", "purchases", "dashboard"],
+  settings: [
+    "restaurant-settings",
+    "outlets-list",
+    "tax-config",
+    "printers",
+    "print-jobs",
+    "payment-settings",
+    "whatsapp-config",
+    "marketplace",
+    "subscription-status",
+  ],
+  staff: ["staff", "staff-roles", "attendance", "audit-logs"],
+};
+
+export function queryKeysForLiveKinds(kinds?: readonly string[]): string[] {
+  if (!kinds || kinds.length === 0) return [...REALTIME_SYNC_QUERY_KEYS];
+  const keys = new Set<string>();
+  for (const kind of kinds) {
+    for (const k of LIVE_KIND_KEY_MAP[kind] ?? []) keys.add(k);
+  }
+  return keys.size > 0 ? Array.from(keys) : [...REALTIME_SYNC_QUERY_KEYS];
+}
 
 export type SyncReason =
   | "initial"
@@ -275,5 +312,145 @@ export function connectRealtimeSseStream(params: {
       }
       xhr = null;
     }
+  };
+}
+
+/**
+ * Connects to Supabase Realtime Broadcast via /api/live using Hermes native WebSocket
+ * so restaurant settings, outlet, tax, menu, table, and order edits sync across web & mobile.
+ */
+export function connectLiveSignalWebSocket(params: {
+  baseUrl: string;
+  getToken: () => Promise<string | null>;
+  tenantId: string | null;
+  onSignal: (kinds: string[], eventKey?: string) => void;
+}): () => void {
+  let closed = false;
+  let ws: WebSocket | null = null;
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let refCounter = 1;
+
+  const cleanupSocket = () => {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (ws) {
+      try {
+        ws.close();
+      } catch {
+        // ignore
+      }
+      ws = null;
+    }
+  };
+
+  const scheduleReconnect = (delayMs = 10_000) => {
+    if (closed || reconnectTimer) return;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      void start();
+    }, delayMs);
+  };
+
+  const start = async () => {
+    if (closed || typeof WebSocket === "undefined") return;
+    cleanupSocket();
+
+    const token = await params.getToken().catch(() => null);
+    if (!token || closed) {
+      scheduleReconnect(12_000);
+      return;
+    }
+
+    let live: { enabled?: boolean; url?: string; key?: string; topics?: string[] } | null = null;
+    try {
+      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+      if (params.tenantId) headers["x-tenant-id"] = params.tenantId;
+      const res = await fetch(`${params.baseUrl.replace(/\/+$/, "")}/api/live`, {
+        headers,
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        scheduleReconnect(15_000);
+        return;
+      }
+      live = await res.json();
+    } catch {
+      scheduleReconnect(15_000);
+      return;
+    }
+
+    if (closed || !live?.enabled || !live.url || !live.key || !Array.isArray(live.topics)) {
+      return;
+    }
+
+    const wsUrl = `${live.url.replace(/^http/, "ws")}/realtime/v1/websocket?apikey=${encodeURIComponent(
+      live.key
+    )}&vsn=1.0.0`;
+    const sock = new WebSocket(wsUrl);
+    ws = sock;
+
+    sock.onopen = () => {
+      if (closed || ws !== sock) return;
+      for (const topic of live!.topics!) {
+        sock.send(
+          JSON.stringify({
+            topic: `realtime:${topic}`,
+            event: "phx_join",
+            payload: { config: { broadcast: { self: false, ack: false } } },
+            ref: String(refCounter++),
+          })
+        );
+      }
+      heartbeatTimer = setInterval(() => {
+        if (ws === sock && sock.readyState === WebSocket.OPEN) {
+          sock.send(
+            JSON.stringify({
+              topic: "phoenix",
+              event: "heartbeat",
+              payload: {},
+              ref: String(refCounter++),
+            })
+          );
+        }
+      }, 25_000);
+    };
+
+    sock.onmessage = (evt) => {
+      if (closed || typeof evt.data !== "string") return;
+      try {
+        const msg = JSON.parse(evt.data);
+        if (msg?.event === "broadcast" && msg?.payload?.event === "changed") {
+          const kinds = Array.isArray(msg.payload?.payload?.kinds)
+            ? (msg.payload.payload.kinds as string[])
+            : [];
+          params.onSignal(kinds, msg.ref ? `ws:${msg.ref}` : undefined);
+        }
+      } catch {
+        // ignore malformed frame
+      }
+    };
+
+    sock.onerror = () => {
+      cleanupSocket();
+      scheduleReconnect(12_000);
+    };
+    sock.onclose = () => {
+      cleanupSocket();
+      scheduleReconnect(10_000);
+    };
+  };
+
+  void start();
+
+  return () => {
+    closed = true;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    cleanupSocket();
   };
 }

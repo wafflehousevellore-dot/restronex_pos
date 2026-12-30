@@ -4,6 +4,12 @@ export interface NormalizedOrderReceipt extends OrderDTO {
   subtotalPaise: number;
   taxPaise: number;
   discountPaise: number;
+  receiptMeta?: {
+    restaurantName?: string | null;
+    outletName?: string | null;
+    gstin?: string | null;
+    fssai?: string | null;
+  };
 }
 
 /**
@@ -33,6 +39,7 @@ export function normalizeCreatedOrderResponse(res: any): NormalizedOrderReceipt 
     taxPaise,
     discountPaise,
     totalPaise,
+    receiptMeta: res?.receiptMeta ?? raw.receiptMeta,
     createdAt: String(raw.createdAt ?? new Date().toISOString()),
     items: Array.isArray(raw.items) ? raw.items : [],
   };

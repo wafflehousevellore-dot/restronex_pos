@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useLiveRefresh } from "@/lib/live-client";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { MobileBottomNav } from "./MobileBottomNav";
@@ -17,6 +18,11 @@ export interface AppShellProps {
   outlet?: any;
 }
 
+function AppLiveSync({ onRefresh }: { onRefresh: () => void }) {
+  useLiveRefresh(["settings"], onRefresh);
+  return null;
+}
+
 export default function AppShell({
   children,
   user,
@@ -24,6 +30,7 @@ export default function AppShell({
   outlet,
 }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   // The user's own choice; until there is one, small laptops and tablets start with the icon rail
   const [savedCollapsed, setSavedCollapsed] = React.useState<boolean | null>(null);
   const [smallDesktop, setSmallDesktop] = React.useState<boolean>(false);
@@ -65,6 +72,7 @@ export default function AppShell({
   return (
     <RestroNexThemeProvider>
       <ToastProvider>
+        {tenant?.id ? <AppLiveSync onRefresh={() => router.refresh()} /> : null}
         <div className="min-h-screen bg-background text-foreground flex flex-col antialiased">
           {/* Reusable Grouped Sidebar for Desktop & Compact Mobile Drawer */}
           <AppSidebar

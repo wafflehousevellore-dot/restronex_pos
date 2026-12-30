@@ -3,6 +3,10 @@ import { formatMoney } from "@/theme/tokens";
 
 export interface PrintableReceiptData {
   restaurantName: string;
+  outletName?: string | null;
+  gstin?: string | null;
+  fssai?: string | null;
+  footerText?: string | null;
   invoiceNumber: string;
   date: string;
   items: Array<{ name: string; quantity: number; unitPricePaise: number; totalPaise: number }>;
@@ -17,6 +21,9 @@ export interface PrintableReceiptData {
 export function buildThermalTextReceipt(data: PrintableReceiptData): string {
   const lines = [
     data.restaurantName.toUpperCase(),
+    ...(data.outletName ? [data.outletName] : []),
+    ...(data.gstin ? [`GSTIN: ${data.gstin}`] : []),
+    ...(data.fssai ? [`FSSAI: ${data.fssai}`] : []),
     `Invoice: ${data.invoiceNumber}`,
     `Date: ${data.date}`,
     "--------------------------------",
@@ -30,7 +37,7 @@ export function buildThermalTextReceipt(data: PrintableReceiptData): string {
     `Tax: ${formatMoney(data.taxPaise)}`,
     `TOTAL: ${formatMoney(data.totalPaise)}`,
     `Payment: ${data.paymentMethod} (${data.paymentStatus})`,
-    "Thank you for your business!",
+    data.footerText?.trim() || "Thank you for your business!",
   ];
   return lines.join("\n");
 }

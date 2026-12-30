@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { apiFetch, fetchOutlets } from "@/lib/api";
+import { useLiveRefresh } from "@/lib/live-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import {
@@ -78,6 +79,10 @@ export default function PrinterSettingsPanel({ selectedOutletId }: { selectedOut
     loadData(filterOutletId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterOutletId]);
+
+  useLiveRefresh(["settings", "orders"], () => {
+    void loadData(filterOutletId);
+  });
 
   async function handleAddPrinter(e: React.FormEvent) {
     e.preventDefault();

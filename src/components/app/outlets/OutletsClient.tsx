@@ -95,7 +95,7 @@ export function OutletsClient() {
     const interval = setInterval(loadData, 25000);
     return () => clearInterval(interval);
   }, [loadData]);
-  useLiveRefresh(["orders", "stock"], loadData);
+  useLiveRefresh(["orders", "stock", "settings"], loadData);
 
   // Select outlet and switch context
   const handleSelectOutlet = (outletId: string) => {

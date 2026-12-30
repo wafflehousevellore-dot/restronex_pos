@@ -30,7 +30,7 @@ export const RELOAD_LOG_KEY = "restronex_page_reloads";
  * waits until the site answers and reloads, with the same limit. After the first load the error screens
  * (use-page-load-recovery) take over, so a bill in progress is never reloaded from here.
  */
-export const FIRST_LOAD_RECOVERY_SCRIPT = `(function(){var busy=false,loaded=false;
+export const FIRST_LOAD_RECOVERY_SCRIPT = `(function(){var busy=false,loaded=document.readyState==="complete";
 window.addEventListener("load",function(){loaded=true});
 window.addEventListener("error",function(ev){var t=ev.target;if(busy||loaded||!t||!t.tagName)return;
 var u=t.tagName==="SCRIPT"?t.src:t.tagName==="LINK"&&t.rel==="stylesheet"?t.href:"";

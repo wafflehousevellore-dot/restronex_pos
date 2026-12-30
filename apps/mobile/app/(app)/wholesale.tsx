@@ -36,6 +36,9 @@ export default function WholesaleScreen() {
   const colors = useThemeColors();
   const qc = useQueryClient();
   const { api, context, activeOutletId, selectOutlet, isOnline, showToast } = useAppSession();
+  const activeTenant = context?.memberships.find((m) => m.tenantId === context.activeTenantId)?.tenant;
+  const resolvedRestaurantName =
+    activeTenant?.settings?.receiptHeader?.trim() || activeTenant?.name || "RestroNex Wholesale";
 
   const [search, setSearch] = useState("");
   const [customerName, setCustomerName] = useState("");
@@ -336,7 +339,9 @@ export default function WholesaleScreen() {
               title="Share Invoice"
               onPress={() =>
                 void shareReceiptText({
-                  restaurantName: "RestroNex Wholesale",
+                  restaurantName: resolvedRestaurantName,
+                  gstin: activeTenant?.settings?.gstNumber ?? null,
+                  fssai: activeTenant?.settings?.fssaiNumber ?? null,
                   invoiceNumber: createdInvoice.invoiceNumber,
                   date: new Date(createdInvoice.createdAt).toLocaleString("en-IN"),
                   items: [],

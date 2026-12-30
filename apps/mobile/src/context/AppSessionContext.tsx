@@ -18,7 +18,9 @@ import { ApiError, RestroNexApiClient, resolveApiBaseUrl } from "@/lib/api-clien
 import { getOfflineQueue, syncOfflineQueue } from "@/lib/offline-queue";
 import {
   CrossPlatformSyncEngine,
+  connectLiveSignalWebSocket,
   connectRealtimeSseStream,
+  queryKeysForLiveKinds,
   type SyncReason,
   type SyncSnapshot,
   type SyncTransportMode,
@@ -54,7 +56,18 @@ interface AppSessionValue {
   showToast: (message: string, tone?: "success" | "error") => void;
 }
 
-const LIVE_POLL_KEYS = ["orders", "kds", "dashboard", "tables", "tokens", "menu", "menu-manage"] as const;
+const LIVE_POLL_KEYS = [
+  "orders",
+  "kds",
+  "dashboard",
+  "tables",
+  "tokens",
+  "menu",
+  "menu-manage",
+  "outlets-list",
+  "tax-config",
+  "restaurant-settings",
+] as const;
 const SSE_SYNC_KEYS = [
   "orders",
   "kds",
@@ -67,6 +80,10 @@ const SSE_SYNC_KEYS = [
   "inventory",
   "suppliers",
   "printers",
+  "outlets-list",
+  "tax-config",
+  "restaurant-settings",
+  "staff",
 ] as const;
 
 const AppSessionContext = createContext<AppSessionValue | null>(null);
@@ -433,6 +450,24 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     connectSse();
 
+    const disconnectWs = connectLiveSignalWebSocket({
+      baseUrl: resolveApiBaseUrl(),
+      getToken: () =>
+        sessionRef.current?.getToken().catch(() => null) ||
+        getTokenRef.current().catch(() => null),
+      tenantId: activeTenantId,
+      onSignal: (kinds) => {
+        const keys = queryKeysForLiveKinds(kinds);
+        void syncEngine.triggerSync(qc, "sse_event", {
+          force: true,
+          keys,
+        });
+        if (kinds.includes("settings") || kinds.includes("staff")) {
+          void refreshContext();
+        }
+      },
+    });
+
     // Fallback polling runs ONLY when SSE is not connected
     const interval = setInterval(() => {
       if (
@@ -447,9 +482,10 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       disposed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       disconnectSse?.();
+      disconnectWs();
       clearInterval(interval);
     };
-  }, [isLoaded, isSignedIn, context, sessionExpired, isOnline, activeTenantId, activeOutletId, qc, syncEngine, triggerLiveSync]);
+  }, [isLoaded, isSignedIn, context, sessionExpired, isOnline, activeTenantId, activeOutletId, qc, syncEngine, triggerLiveSync, refreshContext]);
 
   const selectTenant = useCallback(
     async (tenantId: string) => {

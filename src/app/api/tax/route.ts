@@ -2,7 +2,8 @@ import { taxIdError } from "@/lib/tax-ids";
 import { NextRequest, NextResponse } from "next/server";
 import { withRlsTransaction, type RlsContextParams } from "@/lib/rls-context";
 import { appCache } from "@/lib/cache";
-import { GST_RATE_ERROR, resolveTenantTaxRates, splitGstPct } from "@/lib/money";
+import { GST_RATE_ERROR, resolveTenantTaxRates } from "@/lib/money";
+import { upsertTenantGstRate } from "@/lib/tax-config";
 import { requireStaffContext, authErrorResponse } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -122,33 +123,14 @@ export async function POST(req: NextRequest) {
     };
 
     // The settings form sends one GST percentage; half goes to CGST and half to SGST, saved together
-    if (body.gstPct !== undefined) {
-      const gst = splitGstPct(body.gstPct);
-      if (!gst) return NextResponse.json({ error: GST_RATE_ERROR }, { status: 400 });
-      const { cgstBps, sgstBps, totalBps } = gst;
-      await withRlsTransaction(rlsCtx, async (tx) => {
-        await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(${`tax_rates:${tenantId}`}))`;
-        const rows = await tx.taxConfig.findMany({ where: { tenantId }, orderBy: { id: "asc" } });
-        for (const [name, bps] of [["CGST", cgstBps], ["SGST", sgstBps]] as const) {
-          const [keep, ...extra] = rows.filter((r) => r.name.trim().toUpperCase().startsWith(name));
-          if (keep) await tx.taxConfig.update({ where: { id: keep.id }, data: { name, rateBps: bps, isActive: true } });
-          else await tx.taxConfig.create({ data: { tenantId, name, rateBps: bps, isActive: true } });
-          if (extra.length > 0) {
-            await tx.taxConfig.updateMany({ where: { id: { in: extra.map((r) => r.id) }, tenantId }, data: { isActive: false } });
-          }
-        }
-        await tx.auditLog.create({
-          data: {
-            tenantId,
-            userId,
-            action: "TAX_RATE_UPDATED",
-            entity: "TaxConfig",
-            metadataJson: JSON.stringify({ from: resolveTenantTaxRates(rows).totalBps, to: totalBps }),
-          },
-        });
-      });
+    const rawGst = body.gstPct !== undefined ? body.gstPct : body.gstRate;
+    if (rawGst !== undefined) {
+      const outcome = await withRlsTransaction(rlsCtx, (tx) =>
+        upsertTenantGstRate(tx, { tenantId, userId, gstPct: rawGst })
+      );
+      if (!outcome) return NextResponse.json({ error: GST_RATE_ERROR }, { status: 400 });
       appCache.delPrefix("qr_table_");
-      return NextResponse.json({ ok: true, totalRateBps: totalBps });
+      return NextResponse.json({ ok: true, totalRateBps: outcome.totalRateBps });
     }
 
     const { id, name, ratePct, rateBps, isActive } = body;
@@ -236,6 +218,8 @@ export async function PATCH(req: NextRequest) {
       pricingMode,
       gstScheme,
       gstNumber,
+      gstPct,
+      gstRate,
       legalEntityName,
       defaultSacCode,
       enableCgstSgstSplit,
@@ -250,7 +234,21 @@ export async function PATCH(req: NextRequest) {
     const idError = taxIdError(cleanGstin, cleanFssai);
     if (idError) return NextResponse.json({ error: idError }, { status: 400 });
 
+    const requestedGstPct = gstPct !== undefined ? gstPct : gstRate;
+    let updatedTotalRateBps: number | undefined;
+
     const policy = await withRlsTransaction(rlsCtx, async (tx) => {
+      if (requestedGstPct !== undefined) {
+        const rateOutcome = await upsertTenantGstRate(tx, {
+          tenantId,
+          userId,
+          gstPct: requestedGstPct,
+        });
+        if (!rateOutcome) {
+          throw Object.assign(new Error(GST_RATE_ERROR), { statusCode: 400 });
+        }
+        updatedTotalRateBps = rateOutcome.totalRateBps;
+      }
       const existingConfig = await tx.integrationConfig.findUnique({
         where: { tenantId_provider: { tenantId, provider: TAX_SETTINGS_PROVIDER } },
       });
@@ -318,7 +316,12 @@ export async function PATCH(req: NextRequest) {
       return nextPolicy;
     });
 
-    return NextResponse.json({ ok: true, policy });
+    appCache.delPrefix("qr_table_");
+    return NextResponse.json({
+      ok: true,
+      policy,
+      ...(updatedTotalRateBps !== undefined ? { totalRateBps: updatedTotalRateBps } : {}),
+    });
   } catch (err) {
     return authErrorResponse(err);
   }

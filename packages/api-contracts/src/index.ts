@@ -36,6 +36,7 @@ export const API_ENDPOINTS = {
   paymentsPhonepeInitiate: "/api/payments/phonepe/initiate",
   paymentsPhonepeStatus: "/api/payments/phonepe/status",
   settingsPayments: "/api/settings/payments",
+  settingsRestaurant: "/api/settings/restaurant",
   recipes: "/api/recipes",
   suppliers: "/api/suppliers",
   supplierPrices: "/api/supplier-prices",

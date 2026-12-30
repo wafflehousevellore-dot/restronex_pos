@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import { useLiveRefresh } from "@/lib/live-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -20,6 +22,7 @@ function NoticeText({ msg }: { msg: Notice }) {
 
 /** Shows the GST rate and the tax numbers used on bills, and lets the owner or a manager correct them. */
 export function GstRateCard() {
+  const router = useRouter();
   const [current, setCurrent] = useState<number | null>(null);
   const [rate, setRate] = useState("");
   const [saving, setSaving] = useState(false);
@@ -29,7 +32,7 @@ export function GstRateCard() {
   const [savedIds, setSavedIds] = useState({ gstin: "", fssai: "" });
   const [idsMsg, setIdsMsg] = useState<Notice>(null);
 
-  useEffect(() => {
+  const loadTax = useCallback(() => {
     apiFetch("/api/tax")
       .then(async (r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -43,6 +46,12 @@ export function GstRateCard() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    loadTax();
+  }, [loadTax]);
+
+  useLiveRefresh(["settings"], loadTax);
 
   if (current === null) return null;
 
@@ -60,7 +69,8 @@ export function GstRateCard() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setMsg({ ok: false, text: data.error || "The rate could not be saved." });
       setCurrent(data.totalRateBps / 100);
-      setMsg({ ok: true, text: "Saved. Reload POS on every device that has it open." });
+      setMsg({ ok: true, text: "Saved. Live POS screens update automatically." });
+      router.refresh();
     } catch {
       setMsg({ ok: false, text: "Network error. The rate may not be saved." });
     } finally {
@@ -86,7 +96,8 @@ export function GstRateCard() {
       setSavedIds(ids);
       setGstin(ids.gstin);
       setFssai(ids.fssai);
-      setIdsMsg({ ok: true, text: "Saved. Reload POS on every device that has it open." });
+      setIdsMsg({ ok: true, text: "Saved. Live POS screens update automatically." });
+      router.refresh();
     } catch {
       setIdsMsg({ ok: false, text: "Network error. The numbers may not be saved." });
     } finally {
